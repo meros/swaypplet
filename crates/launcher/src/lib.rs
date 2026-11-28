@@ -271,6 +271,14 @@ impl LauncherView {
         );
     }
 
+    /// Take the field out of the view, for a host that places it itself
+    /// (the Helm keeps it above its stage, whatever the stage shows). Its
+    /// keys and search work wherever it goes.
+    pub fn detach_entry(&self) -> gtk4::SearchEntry {
+        self.root.remove(&self.entry);
+        self.entry.clone()
+    }
+
     pub fn entry(&self) -> &gtk4::SearchEntry {
         &self.entry
     }

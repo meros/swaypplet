@@ -51,16 +51,27 @@ const HELM_CARD_SIZE: swaypplet_ui::shell::fit::CardSize = swaypplet_ui::shell::
     }),
 };
 
-/// Omnibox prefixes and the deck page each one opens. Settings' panes
-/// carry their own (`swaypplet_settings::PANE_PREFIXES`) and open settings'
-/// own surface, read by the same router (`swaypplet_launcher::route`), on
-/// Enter rather than as they are typed, since that closes the Helm; `:set`
-/// alone opens it as it was. A bare `:` lists all of them on the
-/// `prefixes` page, which is built from this table so the list cannot go
-/// stale.
-const ROUTES: &[(&[&str], &str, &str)] = &[
-    (
-        &[
+/// A page of the Helm: its stack name, its title (plain words, one heading
+/// per sheet, R1-17) and the omnibox prefixes that open it as they are
+/// typed. Settings' panes carry their own (`swaypplet_settings::PANE_PREFIXES`)
+/// and open settings' own surface, read by the same router
+/// (`swaypplet_launcher::route`), on Enter rather than as they are typed,
+/// since that closes the Helm; `:set` alone opens it as it was. A bare `:`
+/// lists all of them on the `prefixes` page, which is built from this table
+/// so the list cannot go stale. The one registry of pages: the router, the
+/// launcher's page rows, the prefix list and the page headers all read it.
+#[derive(Debug, Clone, Copy)]
+struct PageDef {
+    name: &'static str,
+    title: &'static str,
+    prefixes: &'static [&'static str],
+}
+
+const PAGES: &[PageDef] = &[
+    PageDef {
+        name: "wifi",
+        title: "Wi-Fi & network",
+        prefixes: &[
             ":wifi",
             ":net",
             ":vpn",
@@ -69,32 +80,57 @@ const ROUTES: &[(&[&str], &str, &str)] = &[
             ":wg",
             ":wireguard",
         ],
-        "wifi",
-        "Wi-Fi Networks",
-    ),
-    (&[":bt", ":blue"], "bluetooth", "Bluetooth Devices"),
-    (&[":disp", ":screen"], "displays", "Display & Monitors"),
-    (&[":clip", ":cb"], "clipboard", "Clipboard History"),
-    (&[":power", ":sys"], "power", "System State & Power"),
-    (
-        &[":notif", ":quiet", ":dnd"],
-        "notifications",
-        "Notifications Center",
-    ),
-    (&[":media", ":music"], "media", "Media Player"),
-    (
-        &[":audio", ":vol", ":sound", ":sink", ":mic"],
-        "audio",
-        "Audio & Sound Devices",
-    ),
+    },
+    PageDef {
+        name: "bluetooth",
+        title: "Bluetooth",
+        prefixes: &[":bt", ":blue"],
+    },
+    PageDef {
+        name: "displays",
+        title: "Displays",
+        prefixes: &[":disp", ":screen"],
+    },
+    PageDef {
+        name: "audio",
+        title: "Sound",
+        prefixes: &[":audio", ":vol", ":sound", ":sink", ":mic"],
+    },
+    PageDef {
+        name: "clipboard",
+        title: "Clipboard",
+        prefixes: &[":clip", ":cb"],
+    },
+    PageDef {
+        name: "notifications",
+        title: "Notifications",
+        prefixes: &[":notif", ":quiet", ":dnd"],
+    },
+    PageDef {
+        name: "power",
+        title: "Power & system",
+        prefixes: &[":power", ":sys"],
+    },
+    PageDef {
+        name: "media",
+        title: "Now playing",
+        prefixes: &[":media", ":music"],
+    },
+    // A bare `:` (Route::Prefixes); no prefix of its own.
+    PageDef {
+        name: "prefixes",
+        title: "Prefixes",
+        prefixes: &[],
+    },
 ];
 
-/// [`ROUTES`] as the router reads it: prefixes and the page.
-const DECKS: [(&[&str], &str); ROUTES.len()] = {
-    let mut table: [(&[&str], &str); ROUTES.len()] = [(&[], ""); ROUTES.len()];
+/// The pages a prefix opens, as the router reads them.
+const ROUTED: usize = PAGES.len() - 1;
+const DECKS: [(&[&str], &str); ROUTED] = {
+    let mut table: [(&[&str], &str); ROUTED] = [(&[], ""); ROUTED];
     let mut i = 0;
-    while i < ROUTES.len() {
-        table[i] = (ROUTES[i].0, ROUTES[i].1);
+    while i < ROUTED {
+        table[i] = (PAGES[i].prefixes, PAGES[i].name);
         i += 1;
     }
     table
@@ -177,7 +213,13 @@ pub struct Panel {
     launcher: Rc<LauncherView>,
     deck_stack: gtk4::Stack,
     on_settings: OnSettings,
+    /// When the surface last began to open: a page switch inside its
+    /// entrance gets no settle of its own.
+    opened: Rc<std::cell::Cell<Option<std::time::Instant>>>,
 }
+
+/// How far a page's content settles from (spec §8).
+const PAGE_SETTLE: f64 = 8.0;
 
 impl Panel {
     pub fn new(
@@ -238,9 +280,9 @@ impl Panel {
         let launcher = Rc::new(LauncherView::new());
         // The pages this card routes to, for the launcher to offer by name.
         launcher.set_pages(
-            ROUTES
+            PAGES[..ROUTED]
                 .iter()
-                .map(|(prefixes, _, title)| swaypplet_launcher::Page::new(title, prefixes))
+                .map(|p| swaypplet_launcher::Page::new(p.title, p.prefixes))
                 .chain(
                     swaypplet_settings::prefixes()
                         .map(|(prefixes, title)| swaypplet_launcher::Page::new(&title, prefixes)),
@@ -248,20 +290,27 @@ impl Panel {
                 .collect(),
         );
 
-        // ── Deck stack (Launcher stage ↔ In-place utility sub-sheets) ─────────
-        let deck_stack = ui::page_stack(
-            gtk4::StackTransitionType::Crossfade,
-            swaypplet_tokens::motion::EXPAND,
-        );
-        deck_stack.set_vexpand(true);
+        // ── The stage (docs/helm/spec.md §4, §8) ──────────────────────────────
+        // Search (the results, the deck under them) or a page, under the
+        // field. A page takes the whole stage: the results and the deck go
+        // until Esc. The switch is one frame; what moves is an 8 px settle
+        // of the stage's content (below), never a crossfade, which would
+        // fade the fills.
+        let deck_stack = gtk4::Stack::new();
+        deck_stack.set_transition_type(gtk4::StackTransitionType::None);
+        deck_stack.set_hhomogeneous(true);
+        deck_stack.set_vhomogeneous(true);
         deck_stack.add_css_class("helm-deck-stack");
 
-        // Page 1: Default Elephant launcher stage
-        let launcher_box = ui::vbox(0);
-        launcher_box.set_vexpand(true);
-        launcher_box.add_css_class("helm-launcher-stage");
-        launcher_box.append(launcher.widget());
-        deck_stack.add_named(&launcher_box, Some("launcher"));
+        let search_page = ui::vbox(0);
+        search_page.add_css_class("helm-launcher-stage");
+        launcher.widget().set_vexpand(true);
+        search_page.append(launcher.widget());
+        deck_stack.add_named(&search_page, Some("launcher"));
+
+        // The field stands above the stage, whatever the stage shows.
+        let field = launcher.detach_entry();
+        field.add_css_class("helm-field");
 
         // Helper for returning from sub-sheets to search
         let return_to_search = {
@@ -274,89 +323,27 @@ impl Panel {
             })
         };
 
-        // Page 2: Wi-Fi Networks
-        {
+        // The pages, from the one registry.
+        let power_container = ui::vbox(4);
+        power_container.append(power.widget());
+        power_container.append(users.widget());
+        power_container.append(backup.widget());
+        let prefix_list = build_prefix_list();
+        for page in PAGES {
+            let content: gtk4::Widget = match page.name {
+                "wifi" => network.widget().clone().upcast(),
+                "bluetooth" => bluetooth.widget().clone().upcast(),
+                "displays" => display.widget().clone().upcast(),
+                "audio" => audio.widget().clone().upcast(),
+                "clipboard" => clipboard.widget().clone().upcast(),
+                "notifications" => notifications.widget().clone().upcast(),
+                "power" => power_container.clone().upcast(),
+                "media" => media.widget().clone().upcast(),
+                _ => prefix_list.clone().upcast(),
+            };
             let ret = return_to_search.clone();
-            let wifi_sheet = build_subsheet("Wi-Fi Networks", "󰤨", network.widget(), move || ret());
-            deck_stack.add_named(&wifi_sheet, Some("wifi"));
-        }
-
-        // Page 3: Bluetooth Devices
-        {
-            let ret = return_to_search.clone();
-            let bt_sheet =
-                build_subsheet("Bluetooth Devices", "󰂯", bluetooth.widget(), move || {
-                    ret()
-                });
-            deck_stack.add_named(&bt_sheet, Some("bluetooth"));
-        }
-
-        // Page 4: Displays & Output configuration
-        {
-            let ret = return_to_search.clone();
-            let disp_sheet =
-                build_subsheet("Display & Monitors", "󰍹", display.widget(), move || {
-                    ret()
-                });
-            deck_stack.add_named(&disp_sheet, Some("displays"));
-        }
-
-        // Page 5: Clipboard History
-        {
-            let ret = return_to_search.clone();
-            let clip_sheet =
-                build_subsheet("Clipboard History", "󰅍", clipboard.widget(), move || {
-                    ret()
-                });
-            deck_stack.add_named(&clip_sheet, Some("clipboard"));
-        }
-
-        // Page 6: System Power Diagnostics & Users
-        {
-            let ret = return_to_search.clone();
-            let power_container = ui::vbox(4);
-            power_container.append(power.widget());
-            power_container.append(users.widget());
-            power_container.append(backup.widget());
-            let power_sheet =
-                build_subsheet("System State & Power", "󰁹", &power_container, move || ret());
-            deck_stack.add_named(&power_sheet, Some("power"));
-        }
-
-        // Page 7: Notifications Center
-        {
-            let ret = return_to_search.clone();
-            let notif_sheet = build_subsheet(
-                "Notifications Center",
-                "󰂚",
-                notifications.widget(),
-                move || ret(),
-            );
-            deck_stack.add_named(&notif_sheet, Some("notifications"));
-        }
-
-        // Page 8: Media Player
-        {
-            let ret = return_to_search.clone();
-            let media_sheet = build_subsheet("Media Player", "󰝚", media.widget(), move || ret());
-            deck_stack.add_named(&media_sheet, Some("media"));
-        }
-
-        // Page 9: Audio & Sound Devices
-        {
-            let ret = return_to_search.clone();
-            let audio_sheet =
-                build_subsheet("Audio & Sound Devices", "󰕾", audio.widget(), move || {
-                    ret()
-                });
-            deck_stack.add_named(&audio_sheet, Some("audio"));
-        }
-
-        // Page 11: the prefixes, for a bare `:`.
-        {
-            let ret = return_to_search.clone();
-            let sheet = build_subsheet("Prefixes", "󰘳", &build_prefix_list(), move || ret());
-            deck_stack.add_named(&sheet, Some("prefixes"));
+            let sheet = build_page(page.title, &content, move || ret());
+            deck_stack.add_named(&sheet, Some(page.name));
         }
 
         // ── Top Telemetry Ribbon ─────────────────────────────────────────────
@@ -376,11 +363,49 @@ impl Panel {
             &on_settings,
         );
 
+        // The deck belongs to search: a page takes its room too.
+        search_page.append(&flight_deck);
+
+        // The settle: the stage's content arrives 8 px off and comes to
+        // rest, forward from below on `enter`, back from above on `exit`
+        // (spec §8). Clipped, so the 8 px never draws over the field. None
+        // while the surface itself is entering: its 24 px rise is enough.
+        let settle = anim::SlideBin::new();
+        settle.set_child(&deck_stack);
+        settle.set_overflow(gtk4::Overflow::Hidden);
+        let opened: Rc<std::cell::Cell<Option<std::time::Instant>>> = Rc::default();
+        {
+            let (settle, opened) = (settle.clone(), opened.clone());
+            let was = Rc::new(RefCell::new(Some("launcher".to_string())));
+            deck_stack.connect_visible_child_name_notify(move |stack| {
+                let now = stack.visible_child_name().map(|n| n.to_string());
+                let before = was.replace(now.clone());
+                if before == now {
+                    return;
+                }
+                let entering = opened.get().is_some_and(|t| {
+                    t.elapsed().as_secs_f64() * 1000.0 < anim::ms(swaypplet_tokens::motion::ENTER)
+                });
+                log::debug!("helm: page {before:?} → {now:?}{}", if entering { " (entering: no settle)" } else { "" });
+                if entering {
+                    settle.jump_to(0.0);
+                    return;
+                }
+                if now.as_deref() == Some("launcher") {
+                    settle.jump_to(-PAGE_SETTLE);
+                    settle.slide_to_with(0.0, swaypplet_tokens::motion::EXIT, anim::accelerate);
+                } else {
+                    settle.jump_to(PAGE_SETTLE);
+                    settle.slide_to_with(0.0, swaypplet_tokens::motion::ENTER, anim::decelerate);
+                }
+            });
+        }
+
         // ── Assemble Content ─────────────────────────────────────────────────
         let content = ui::vbox(0);
         content.append(&telemetry_ribbon);
-        content.append(&deck_stack);
-        content.append(&flight_deck);
+        content.append(&field);
+        content.append(&settle);
         root.append(&content);
 
         // `root`, not the slide bin around it, is what carries the size
@@ -537,6 +562,7 @@ impl Panel {
             launcher,
             deck_stack,
             on_settings,
+            opened,
         }
     }
 
@@ -548,6 +574,7 @@ impl Panel {
         if self.surface.is_shown() && self.surface.window().is_visible() {
             self.surface.hide();
         } else {
+            self.opened.set(Some(std::time::Instant::now()));
             self.launcher.reset();
             self.deck_stack.set_visible_child_name("launcher");
             // Pinned where it opens, so an output coming or going (an extra
@@ -680,9 +707,9 @@ fn build_prefix_list() -> gtk4::Box {
     hint.add_css_class("prefix-hint");
     list.append(&hint);
 
-    let rows: Vec<(String, String)> = ROUTES
+    let rows: Vec<(String, String)> = PAGES[..ROUTED]
         .iter()
-        .map(|(prefixes, _, title)| (prefixes.join("  "), title.to_string()))
+        .map(|p| (p.prefixes.join("  "), p.title.to_string()))
         .chain(swaypplet_settings::prefixes().map(|(prefixes, title)| (prefixes.join("  "), title)))
         .chain(std::iter::once((
             route::SETTINGS.join("  "),
@@ -711,39 +738,18 @@ fn build_prefix_list() -> gtk4::Box {
     list
 }
 
-fn build_subsheet(
+/// A page: its header (Back with its key, the title at 18/600) over its
+/// content, which scrolls from nothing inside the stage.
+fn build_page(
     title: &str,
-    icon: &str,
-    content: &impl IsA<gtk4::Widget>,
-    on_back: impl Fn() + 'static,
-) -> gtk4::Box {
-    build_subsheet_with_tabs(title, icon, None::<&gtk4::Widget>, content, on_back)
-}
-
-fn build_subsheet_with_tabs(
-    title: &str,
-    icon: &str,
-    tabs: Option<&impl IsA<gtk4::Widget>>,
     content: &impl IsA<gtk4::Widget>,
     on_back: impl Fn() + 'static,
 ) -> gtk4::Box {
     let container = ui::vbox(3);
     container.add_css_class("helm-subsheet");
 
-    let header = if tabs.is_some() {
-        ui::vbox(3)
-    } else {
-        ui::hbox(3)
-    };
+    let header = ui::hbox(3);
     header.add_css_class("subsheet-header");
-
-    let top_row = if tabs.is_some() {
-        let row = ui::hbox(3);
-        header.append(&row);
-        row
-    } else {
-        header.clone()
-    };
 
     let back_btn = ui::button_with(
         ui::Face::Label("← Back (Esc)"),
@@ -752,29 +758,21 @@ fn build_subsheet_with_tabs(
     );
     back_btn.set_valign(gtk4::Align::Center);
     back_btn.connect_clicked(move |_| on_back());
-    top_row.append(&back_btn);
+    header.append(&back_btn);
 
-    let title_lbl = ui::text(&format!("{icon}  {title}"), Text::TitleSm, Tone::Fg);
+    let title_lbl = ui::text(title, Text::Title, Tone::Fg);
     title_lbl.set_hexpand(true);
     title_lbl.set_halign(gtk4::Align::Start);
-    top_row.append(&title_lbl);
-
-    if let Some(tabs) = tabs {
-        header.append(tabs.as_ref());
-    }
-
+    header.append(&title_lbl);
     container.append(&header);
 
-    // The floor is a property rather than a CSS `min-height`, because GTK
-    // takes the larger of the two and a rule would then outrank the fit when
-    // it has to shrink this list to keep the card on a short screen.
+    // From nothing: the stage's height is the fit's, and the page scrolls
+    // inside it.
     let scroller = gtk4::ScrolledWindow::builder()
         .hscrollbar_policy(gtk4::PolicyType::Never)
         .vscrollbar_policy(gtk4::PolicyType::Automatic)
         .propagate_natural_width(false)
         .vexpand(true)
-        // From nothing: the stage's height is the fit's, and the page
-        // scrolls inside it.
         .min_content_height(0)
         .child(content)
         .build();
@@ -1749,9 +1747,9 @@ mod tests {
 
     #[test]
     fn every_prefix_routes_to_its_own_page() {
-        for (prefixes, page, _) in ROUTES {
-            for p in *prefixes {
-                assert_eq!(resolve(p), Route::Deck(page), "{p}");
+        for page in &PAGES[..ROUTED] {
+            for p in page.prefixes {
+                assert_eq!(resolve(p), Route::Deck(page.name), "{p}");
             }
         }
         for (prefixes, pane) in swaypplet_settings::PANE_PREFIXES {
@@ -1775,8 +1773,8 @@ mod tests {
     #[test]
     fn no_prefix_is_claimed_by_two_pages() {
         let mut seen = std::collections::HashSet::new();
-        for (prefixes, _, _) in ROUTES {
-            for p in *prefixes {
+        for page in PAGES {
+            for p in page.prefixes {
                 assert!(seen.insert(*p), "{p} is claimed twice");
             }
         }
