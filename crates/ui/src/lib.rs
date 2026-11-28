@@ -8,6 +8,7 @@ pub mod glass;
 pub(crate) mod gtk_test;
 pub mod glass_fade;
 pub mod preset;
+pub mod scatter;
 pub mod shell;
 pub mod theme;
 pub mod ui;

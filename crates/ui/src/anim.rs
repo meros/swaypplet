@@ -265,6 +265,9 @@ enum Motion {
 thread_local! {
     /// Whether this sway has the layer motion option, once asked.
     static MOTION: Cell<Option<Motion>> = const { Cell::new(None) };
+    /// A zero-motion request that came in while the probe was out
+    /// (`request_motion`): namespace and edge, sent once the answer is in.
+    static ZERO_PENDING: RefCell<Vec<(String, &'static str)>> = const { RefCell::new(Vec::new()) };
 }
 
 /// A namespace no surface uses, for asking sway what it can parse.
@@ -288,13 +291,18 @@ fn motion_support() -> Motion {
     swaypplet_base::sway::ipc::run_command_result(
         &format!("layer_effects \"{PROBE_NAMESPACE}\" \"motion probe\""),
         |accepted| {
-            MOTION.with(|m| {
-                m.set(Some(if accepted {
-                    Motion::Client
-                } else {
-                    Motion::Compositor
-                }))
-            });
+            let motion = if accepted {
+                Motion::Client
+            } else {
+                Motion::Compositor
+            };
+            MOTION.with(|m| m.set(Some(motion)));
+            let pending = ZERO_PENDING.with(|z| std::mem::take(&mut *z.borrow_mut()));
+            if motion == Motion::Compositor {
+                for (ns, edge) in pending {
+                    send_motion(&ns, edge, 0.0);
+                }
+            }
         },
     );
     Motion::Asked
@@ -304,15 +312,26 @@ fn motion_support() -> Motion {
 /// its axis. Sent on every show once sway is known to take it: it is one IPC
 /// call, and a `swaymsg reload` drops runtime layer_effects.
 fn request_motion(namespace: &str, bin: &SlideBin, px: f64) {
-    if motion_support() != Motion::Compositor {
-        return;
-    }
     let edge = match (bin.imp().horizontal.get(), px >= 0.0) {
         (true, true) => "right",
         (true, false) => "left",
         (false, true) => "bottom",
         (false, false) => "top",
     };
+    match motion_support() {
+        Motion::Compositor => send_motion(namespace, edge, px),
+        // A zero is a correction (a mist, cancelling the slide an earlier
+        // run left in sway), not an optimisation, so it must not be lost to
+        // the probe still being out on the first show.
+        Motion::Asked if px == 0.0 => {
+            ZERO_PENDING.with(|z| z.borrow_mut().push((namespace.to_string(), edge)));
+        }
+        _ => {}
+    }
+}
+
+/// One `motion slide` for `namespace`, sent the way it always was.
+fn send_motion(namespace: &str, edge: &str, px: f64) {
     swaypplet_base::sway::ipc::run_command_then(
         &format!(
             "layer_effects \"{namespace}\" \"motion slide {edge} {}\"",
@@ -572,6 +591,9 @@ struct RevealInner {
     pane: gtk4::Widget,
     content: RefCell<Option<gtk4::Widget>>,
     slide: RefCell<Option<(SlideBin, f64)>>,
+    /// EXPERIMENT: when set, the content's fade is this mist's progress and
+    /// the slide does not run. See `crate::scatter`.
+    scatter: RefCell<Option<crate::scatter::ScatterBin>>,
     shown: Cell<bool>,
     tick: RefCell<Option<gtk4::TickCallbackId>>,
     /// The compositor's own alpha for this surface, when it offers one. Bound
@@ -622,6 +644,7 @@ impl Reveal {
                 pane: pane.clone().upcast(),
                 content: RefCell::new(None),
                 slide: RefCell::new(None),
+                scatter: RefCell::new(None),
                 shown: Cell::new(false),
                 tick: RefCell::new(None),
                 alpha: RefCell::new(None),
@@ -641,6 +664,22 @@ impl Reveal {
     /// rather than playing a transition. Cancels any transition in flight.
     pub fn set_alpha(&self, a: f64) {
         self.cancel_tick();
+        if let Some(bin) = &*self.inner.scatter.borrow() {
+            // A finger on a mist: it follows as progress, the surface alpha
+            // as the transition would pair it. Pane and content stay opaque
+            // (a hide leaves the content at 0): the mist fades them.
+            self.inner.pane.set_opacity(1.0);
+            if let Some(c) = &*self.inner.content.borrow() {
+                c.set_opacity(1.0);
+            }
+            bin.set_progress(1.0 - a);
+            let compositor = self.compositor_alpha();
+            bin.set_compensate(compositor);
+            if compositor {
+                self.set_material_alpha(crate::scatter::surface_alpha(1.0 - a));
+            }
+            return;
+        }
         self.set_material_alpha(a);
         if let Some(c) = &*self.inner.content.borrow() {
             c.set_opacity(if self.inner.alpha.borrow().is_some() {
@@ -682,6 +721,16 @@ impl Reveal {
     /// curve (see the type's docs).
     pub fn slide(self, bin: &SlideBin, px: f64) -> Self {
         *self.inner.slide.borrow_mut() = Some((bin.clone(), px));
+        self
+    }
+
+    /// EXPERIMENT: enter and leave through `bin`'s mist instead of the
+    /// fade and the settle. The whole element materialises: the surface
+    /// alpha rides [`crate::scatter::surface_alpha`], taking the glass with
+    /// it, and the mist makes up for that alpha so its structure still
+    /// shows. The slide stays at rest.
+    pub fn scatter(self, bin: &crate::scatter::ScatterBin) -> Self {
+        *self.inner.scatter.borrow_mut() = Some(bin.clone());
         self
     }
 
@@ -729,7 +778,16 @@ impl Reveal {
                 && let (Some(ns), Some((bin, px))) =
                     (inner.window.namespace(), &*inner.slide.borrow())
             {
-                request_motion(&ns, bin, *px);
+                // A mist does not move: zero travel, stated rather than left
+                // out, because sway keeps a runtime `motion` from an earlier
+                // run until it reloads and would go on sliding the surface
+                // from the alpha this Reveal sends.
+                let px = if inner.scatter.borrow().is_some() {
+                    0.0
+                } else {
+                    *px
+                };
+                request_motion(&ns, bin, px);
             }
         }
         if !animations_enabled() {
@@ -743,6 +801,9 @@ impl Reveal {
             }
             if let Some((bin, _)) = &*inner.slide.borrow() {
                 bin.jump_to(0.0);
+            }
+            if let Some(bin) = &*inner.scatter.borrow() {
+                bin.set_progress(0.0);
             }
             return;
         }
@@ -760,6 +821,9 @@ impl Reveal {
             }
             if let Some((bin, px)) = &*inner.slide.borrow() {
                 bin.jump_to(if self.client_slides() { *px } else { 0.0 });
+            }
+            if let Some(bin) = &*inner.scatter.borrow() {
+                bin.set_progress(1.0);
             }
         }
         self.animate(true);
@@ -782,6 +846,10 @@ impl Reveal {
     /// alpha, and the card redraws nothing to move.
     fn client_slides(&self) -> bool {
         let inner = &self.inner;
+        if inner.scatter.borrow().is_some() {
+            // The mist has its own in/out; nothing slides.
+            return false;
+        }
         if inner.alpha.borrow().is_none() || !inner.window.is_layer_window() {
             return true;
         }
@@ -820,6 +888,16 @@ impl Reveal {
         }
     }
 
+    /// Whether the compositor's alpha modifier is bound to the surface as it
+    /// is now (a re-realized window has a new surface and a stale handle).
+    fn compositor_alpha(&self) -> bool {
+        self.inner
+            .alpha
+            .borrow()
+            .as_ref()
+            .is_some_and(|a| a.is_valid())
+    }
+
     fn cancel_tick(&self) {
         if let Some(id) = self.inner.tick.take() {
             id.remove();
@@ -840,7 +918,14 @@ impl Reveal {
             c.set_opacity(0.0);
         }
         if let Some((bin, px)) = &*inner.slide.borrow() {
-            bin.jump_to(*px);
+            bin.jump_to(if inner.scatter.borrow().is_some() {
+                0.0
+            } else {
+                *px
+            });
+        }
+        if let Some(bin) = &*inner.scatter.borrow() {
+            bin.set_progress(1.0);
         }
         if !inner.window.is_visible() {
             self.hidden();
@@ -879,6 +964,10 @@ impl Reveal {
     /// target, so retriggers mid-transition reverse smoothly.
     fn animate(&self, entering: bool) {
         self.cancel_tick();
+        if let Some(bin) = self.inner.scatter.borrow().clone() {
+            self.animate_scatter(&bin, entering);
+            return;
+        }
         let inner = &self.inner;
         let compositor_owns = inner.alpha.borrow().is_some();
         let pane_from = self.material_alpha();
@@ -929,6 +1018,70 @@ impl Reveal {
                 {
                     c.set_opacity(from + (target - from) * e);
                 }
+            }
+            if t >= 1.0 {
+                this.inner.tick.take();
+                if !entering {
+                    this.finish_hide();
+                }
+                glib::ControlFlow::Break
+            } else {
+                glib::ControlFlow::Continue
+            }
+        });
+        *inner.tick.borrow_mut() = Some(id);
+    }
+}
+
+impl Reveal {
+    /// EXPERIMENT: the mist's timeline. Progress runs linearly in time (each
+    /// particle carries its own curve, accelerate out and therefore
+    /// decelerate in), from wherever it is, so a retrigger reverses
+    /// smoothly. Pane and content stay opaque; the surface alpha and the mist
+    /// fade them, together.
+    fn animate_scatter(&self, bin: &crate::scatter::ScatterBin, entering: bool) {
+        let inner = &self.inner;
+        inner.pane.set_opacity(1.0);
+        if let Some(c) = &*inner.content.borrow() {
+            c.set_opacity(1.0);
+        }
+        // With the compositor's alpha, glass and mist materialise together
+        // and the mist makes up for the alpha. Without it the material is the
+        // pane, inside the mist's own picture, and the mist alone fades.
+        let compositor = self.compositor_alpha();
+        bin.set_compensate(compositor);
+        if let Some((slide, _)) = &*inner.slide.borrow() {
+            slide.jump_to(0.0);
+        }
+        let from = bin.progress();
+        let to = if entering { 0.0 } else { 1.0 };
+        let total = ms(if entering {
+            swaypplet_tokens::motion::ENTER
+        } else {
+            swaypplet_tokens::motion::EXIT
+        }) * (from - to).abs();
+        let start = glib::monotonic_time();
+        let this = self.clone();
+        let bin = bin.clone();
+        let id = inner.pane.add_tick_callback(move |_, _| {
+            let t = if total <= 0.0 {
+                1.0
+            } else {
+                (((glib::monotonic_time() - start) as f64 / 1000.0) / total).clamp(0.0, 1.0)
+            };
+            let p = from + (to - from) * t;
+            bin.set_progress(p);
+            if compositor && let Some(m) = &*this.inner.alpha.borrow() {
+                // Pending, not committed: the bin redraws this frame, and the
+                // toolkit's commit then carries this alpha with the buffer
+                // drawn at the same progress. Committed here, it would land
+                // on the previous frame's buffer, whose particles were gained
+                // for the previous alpha: a dip of up to half late in an
+                // exit, wherever sway repaints between the two commits.
+                m.set_pending(crate::scatter::surface_alpha(p));
+                this.inner.pane.set_opacity(1.0);
+                // A frame that does not move the mist must still commit.
+                bin.queue_draw();
             }
             if t >= 1.0 {
                 this.inner.tick.take();

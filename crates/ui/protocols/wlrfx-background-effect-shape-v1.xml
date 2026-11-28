@@ -42,7 +42,7 @@
     only be done by creating a new major version of the extension.
   </description>
 
-  <interface name="wlrfx_background_effect_shape_manager_v1" version="1">
+  <interface name="wlrfx_background_effect_shape_manager_v1" version="2">
     <description summary="create background effect shape objects">
       A global to attach a shape object to a wl_surface.
     </description>
@@ -68,7 +68,7 @@
     </request>
   </interface>
 
-  <interface name="wlrfx_background_effect_shape_v1" version="1">
+  <interface name="wlrfx_background_effect_shape_v1" version="2">
     <description summary="the effect area of one surface">
       The shape state is double-buffered and applied on the next
       wl_surface.commit, together with the buffer and the other state of that
@@ -111,6 +111,32 @@
 
         An empty array sets an empty effect area: the surface has no
         background effect for this commit.
+      </description>
+      <arg name="shapes" type="array"/>
+    </request>
+
+    <!-- Version 2 additions -->
+
+    <request name="set_feathered_shapes" since="2">
+      <description summary="set the rounded rectangles, with soft edges">
+        Like set_shapes, with a feather per rectangle: the array holds 9
+        wl_fixed_t values per rectangle, the 8 of set_shapes followed by
+        feather.
+
+        feather is a distance in surface-local logical units, the same units
+        as the coordinates. The effect is drawn at full strength from that far
+        inside the rectangle's outline and fades smoothly to nothing at the
+        outline, all of it together (for glass: blur, refraction, tint and
+        highlights). It never reaches outside the outline. 0 is the hard edge
+        of set_shapes, and set_shapes is this request with every feather 0. A
+        feather larger than half the shorter side leaves the effect short of
+        full strength at the centre. A negative feather raises invalid_shapes,
+        as does an array whose length is not a multiple of 9 values; every
+        other rule of set_shapes applies.
+
+        Either request replaces the pending state the other set. The feather
+        is double-buffered with the rest of the shape state, so a client can
+        animate it by sending a new list with each commit.
       </description>
       <arg name="shapes" type="array"/>
     </request>
