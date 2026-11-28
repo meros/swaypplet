@@ -68,7 +68,7 @@ const ROUTES: &[(&[&str], &str, &str)] = &[
     (&[":disp", ":screen"], "displays", "Display & Monitors"),
     (&[":clip", ":cb"], "clipboard", "Clipboard History"),
     (&[":power", ":sys"], "power", "System State & Power"),
-    (&[":notif"], "notifications", "Notifications Center"),
+    (&[":notif", ":quiet", ":dnd"], "notifications", "Notifications Center"),
     (&[":media", ":music"], "media", "Media Player"),
     (
         &[":audio", ":vol", ":sound", ":sink", ":mic"],
@@ -1735,6 +1735,12 @@ mod tests {
         assert_eq!(resolve(":vpn"), Route::Deck("wifi"));
         assert_eq!(resolve(":mic"), Route::Deck("audio"));
         assert_eq!(resolve(":notif"), Route::Deck("notifications"));
+        // Quiet is a switch on the notifications page (R3-8).
+        assert_eq!(resolve(":quiet"), Route::Deck("notifications"));
+        assert_eq!(resolve(":dnd"), Route::Deck("notifications"));
+        // A shot still opens Alerts, where the shot settings live.
+        assert_eq!(resolve(":shot"), Route::Pane("alerts"));
+        assert_eq!(resolve(":capture"), Route::Pane("alerts"));
         // Settings' prefixes open its own surface, not a deck page.
         assert_eq!(resolve(":glass"), Route::Pane("glass"));
         assert_eq!(resolve(":wallpaper"), Route::Pane("look"));
