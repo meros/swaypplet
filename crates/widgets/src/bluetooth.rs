@@ -104,8 +104,6 @@ pub fn subtitle(d: &Device, group: Group, op: Option<&Op>) -> (String, ui::Tone)
 enum Secondary {
     Hidden,
     Send(&'static str, Command),
-    /// Back out of the forget question.
-    CancelForget,
 }
 
 struct DeviceRow {
@@ -119,12 +117,10 @@ struct DeviceRow {
     forget_item: gtk4::Button,
     action: Rc<RefCell<Option<Command>>>,
     second: Rc<RefCell<Secondary>>,
-    /// Forget was pressed once; the row asks before doing it.
-    asking: Rc<Cell<bool>>,
 }
 
 impl DeviceRow {
-    fn new(service: &Rc<BluetoothService>, d: &Device, redraw: &Rc<dyn Fn()>) -> Self {
+    fn new(service: &Rc<BluetoothService>, d: &Device) -> Self {
         let row = ui::row(device_icon(d.icon_hint.as_deref()), &d.name, "");
         let primary = ui::button_with(
             ui::Face::Label("Connect"),
@@ -156,7 +152,6 @@ impl DeviceRow {
         row.end.append(&secondary);
         let action: Rc<RefCell<Option<Command>>> = Rc::default();
         let second = Rc::new(RefCell::new(Secondary::Hidden));
-        let asking = Rc::new(Cell::new(false));
 
         let list = ui::menu();
         ui::card::adopt(&list, ui::Card::Solid);
@@ -168,7 +163,13 @@ impl DeviceRow {
             b
         };
         let rename_item = item("Rename…", false);
-        let forget_item = item("Forget…", true);
+        // Forget asks on its own face (`ui::arm`, 3 s): a plain label, so
+        // the question can take its place.
+        let forget_item = item("Forget", true);
+        forget_item.set_label("Forget");
+        if let Some(l) = forget_item.child().and_downcast::<gtk4::Label>() {
+            l.set_xalign(0.0);
+        }
         {
             let (pop, rename) = (popover.clone(), rename.clone());
             rename_item.connect_clicked(move |_| {
@@ -177,12 +178,15 @@ impl DeviceRow {
             });
         }
         {
-            let (pop, asking, redraw) = (popover.clone(), asking.clone(), redraw.clone());
-            forget_item.connect_clicked(move |_| {
-                pop.popdown();
-                asking.set(true);
-                redraw();
-            });
+            let (pop, service, mac) = (popover.clone(), service.clone(), d.mac.clone());
+            ui::arm(
+                &forget_item,
+                "Forget? It needs pairing again · Press again",
+                move |_| {
+                    pop.popdown();
+                    service.send(Command::Forget(mac.clone()));
+                },
+            );
         }
         let more = ui::button_with(
             ui::Face::Glyph {
@@ -209,21 +213,12 @@ impl DeviceRow {
             });
         }
         {
-            let (service, second, asking, redraw) = (
-                service.clone(),
-                second.clone(),
-                asking.clone(),
-                redraw.clone(),
-            );
+            let (service, second) = (service.clone(), second.clone());
             secondary.connect_clicked(move |_| {
                 let what = second.borrow().clone();
                 match what {
                     Secondary::Hidden => {}
                     Secondary::Send(_, c) => service.send(c),
-                    Secondary::CancelForget => {
-                        asking.set(false);
-                        redraw();
-                    }
                 }
             });
         }
@@ -236,7 +231,6 @@ impl DeviceRow {
             forget_item,
             action,
             second,
-            asking,
         }
     }
 
@@ -252,24 +246,12 @@ impl DeviceRow {
         self.row.icon.set_label(device_icon(d.icon_hint.as_deref()));
         ui::set_selected(&self.row.root, group == Group::Connected);
         ui::set_busy(&self.row.root, op.is_some_and(Op::busy));
-        if op.is_some() {
-            self.asking.set(false);
-        }
-
-        let (text, tone) = if self.asking.get() {
-            (
-                format!("Forget {}? It will need pairing again.", d.name),
-                ui::Tone::Fg,
-            )
-        } else {
-            subtitle(d, group, op)
-        };
+        let (text, tone) = subtitle(d, group, op);
         self.row.subtitle.set_label(&text);
         ui::set_text_style(&self.row.subtitle, ui::Text::Caption, tone);
         self.row.subtitle.set_visible(!text.is_empty());
         // A reason or a code is read whole; a status fits one line.
-        let whole =
-            self.asking.get() || matches!(op, Some(Op::Failed(_) | Op::Confirm(_) | Op::Show(_)));
+        let whole = matches!(op, Some(Op::Failed(_) | Op::Confirm(_) | Op::Show(_)));
         self.row.subtitle.set_wrap(whole);
         self.row.subtitle.set_ellipsize(if whole {
             gtk4::pango::EllipsizeMode::None
@@ -278,12 +260,7 @@ impl DeviceRow {
         });
 
         let mac = d.mac.clone();
-        let (primary, second) = if self.asking.get() {
-            (
-                Some(("Forget", Command::Forget(mac), ui::Kind::Destructive)),
-                Secondary::CancelForget,
-            )
-        } else {
+        let (primary, second) = {
             match op {
                 Some(Op::Confirm(_)) => (
                     Some((
@@ -335,11 +312,10 @@ impl DeviceRow {
         let label = match &second {
             Secondary::Hidden => None,
             Secondary::Send(label, _) => Some(*label),
-            Secondary::CancelForget => Some("Cancel"),
         };
         self.secondary.set_visible(label.is_some());
         // The menu steps aside while the row asks a question of its own.
-        let quiet = self.asking.get() || matches!(op, Some(Op::Confirm(_) | Op::Failed(_)));
+        let quiet = matches!(op, Some(Op::Confirm(_) | Op::Failed(_)));
         // Not `is_visible()`: that asks the closed popover too.
         self.more.set_visible(!quiet && (can_rename || can_forget));
         if let Some(label) = label {
@@ -364,7 +340,6 @@ struct Widgets {
 pub struct BluetoothSection {
     widgets: Rc<Widgets>,
     service: Rc<BluetoothService>,
-    redraw: RefCell<Option<Rc<dyn Fn()>>>,
 }
 
 impl BluetoothSection {
@@ -444,7 +419,6 @@ impl BluetoothSection {
         let this = Rc::new(BluetoothSection {
             widgets,
             service,
-            redraw: RefCell::new(None),
         });
         let redraw: Rc<dyn Fn()> = {
             let weak = Rc::downgrade(&this);
@@ -454,16 +428,12 @@ impl BluetoothSection {
                 }
             })
         };
-        *this.redraw.borrow_mut() = Some(redraw.clone());
         this.service.connect_change(move || redraw());
         this.draw();
         this
     }
 
     fn draw(&self) {
-        let Some(redraw) = self.redraw.borrow().clone() else {
-            return;
-        };
         let state = self.service.state();
         let w = &self.widgets;
         let snap = &state.snapshot;
@@ -539,7 +509,7 @@ impl BluetoothSection {
             for d in &members {
                 let row = rows
                     .entry(d.mac.clone())
-                    .or_insert_with(|| DeviceRow::new(&self.service, d, &redraw));
+                    .or_insert_with(|| DeviceRow::new(&self.service, d));
                 if changed {
                     list.append(&row.row.root);
                 }

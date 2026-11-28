@@ -369,16 +369,19 @@ pub fn build_session_row() -> gtk4::Box {
     });
     row.append(&suspend);
 
-    let logout = rail_btn("󰍃", "Logout", false);
-    logout.connect_clicked(|_| Session::Logout.run());
+    // The three that end the session ask first (`ui::arm`, spec §7.1).
+    let logout = rail_btn("󰍃", "Log out", false);
+    ui::arm(&logout, "Log out now? · Press again", |_| Session::Logout.run());
     row.append(&logout);
 
-    let reboot = rail_btn("󰜉", "Reboot", true);
-    wire_confirm(&reboot, "Reboot", || Session::Reboot.run());
+    let reboot = rail_btn("󰜉", "Restart", true);
+    ui::arm(&reboot, "Restart now? · Press again", |_| Session::Reboot.run());
     row.append(&reboot);
 
-    let shutdown = rail_btn("󰐥", "Shutdown", true);
-    wire_confirm(&shutdown, "Shutdown", || Session::Poweroff.run());
+    let shutdown = rail_btn("󰐥", "Shut down", true);
+    ui::arm(&shutdown, "Shut down now? · Press again", |_| {
+        Session::Poweroff.run()
+    });
     row.append(&shutdown);
 
     row
@@ -410,27 +413,3 @@ fn rail_btn(icon: &str, tooltip: &str, danger: bool) -> gtk4::Button {
     btn
 }
 
-/// Arm a two-click confirmation on `btn`: the first click starts a 3 s window
-/// (the armed pulse + "Click again…" tooltip); a second click inside the
-/// window runs `exec`. The window auto-clears after 3 s.
-fn wire_confirm<F: Fn() + 'static>(btn: &gtk4::Button, verb: &'static str, exec: F) {
-    let pending = Rc::new(Cell::new(false));
-    btn.connect_clicked(move |b| {
-        if pending.get() {
-            exec();
-            return;
-        }
-        pending.set(true);
-        ui::set_armed(b, true);
-        b.set_tooltip_text(Some(&format!("Click again to {}", verb.to_lowercase())));
-
-        let pending_c = pending.clone();
-        let b_c = b.clone();
-        glib::timeout_add_seconds_local(3, move || {
-            pending_c.set(false);
-            ui::set_armed(&b_c, false);
-            b_c.set_tooltip_text(Some(verb));
-            glib::ControlFlow::Break
-        });
-    });
-}

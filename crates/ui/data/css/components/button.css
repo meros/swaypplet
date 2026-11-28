@@ -132,21 +132,26 @@ button.ui-btn.selected {
 
 /* ── Armed ──
    A destructive button after its first press, waiting for the second: the
-   danger fill, breathing, so the one thing on screen that will act on the
-   next click says so. The pulse is an attention loop and keeps its own
-   period (§3.8). */
+   danger fill, and along its foot a 2px bar that drains once over the
+   window the second press has (`ui::ARMED`, 3 s), so the one thing on
+   screen that will act on the next press says so, and for how long. It
+   never repeats and never fades the fill (spec §7.1, §8). */
 
 button.ui-btn.armed {
     background-color: var(--danger-bg);
+    background-image: linear-gradient(var(--on-status), var(--on-status));
+    background-repeat: no-repeat;
+    background-position: left bottom;
+    background-size: 0 2px;
     color: var(--on-status);
-    animation: ui-armed-pulse 800ms ease-in-out infinite alternate;
+    animation: ui-armed-drain 3s linear 1 forwards;
 }
 
 button.ui-btn.armed > label {
     color: inherit;
 }
 
-@keyframes ui-armed-pulse {
-    from { opacity: 0.7; }
-    to { opacity: 1; }
+@keyframes ui-armed-drain {
+    from { background-size: 100% 2px; }
+    to { background-size: 0 2px; }
 }
