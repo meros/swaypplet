@@ -10,6 +10,10 @@ use swaypplet_ui::ui::icons;
 // ── MediaSection ──────────────────────────────────────────────────────────────
 
 struct Widgets {
+    /// Everything about a player: art, title, progress, controls.
+    player: gtk4::Box,
+    /// "Nothing playing", in its place when no player is there.
+    empty: gtk4::Label,
     title_label: gtk4::Label,
     artist_label: gtk4::Label,
     play_pause_btn: gtk4::Button,
@@ -45,7 +49,6 @@ impl MediaSection {
         // ── Root container ───────────────────────────────────────────────────
         let root = ui::group(2);
         root.add_css_class("section-group");
-        root.set_visible(false);
 
         // ── Section title row with player badge ──────────────────────────────
         let title_row = ui::hbox(2);
@@ -60,6 +63,17 @@ impl MediaSection {
         title_row.append(&section_title);
         title_row.append(&player_badge);
         root.append(&title_row);
+
+        // No player: the page says so rather than showing nothing.
+        let empty = ui::text("Nothing playing", ui::Text::Body, ui::Tone::Muted);
+        empty.add_css_class("section-empty");
+        empty.set_halign(gtk4::Align::Start);
+        empty.set_visible(false);
+        root.append(&empty);
+
+        // The player's parts, shown together.
+        let player = ui::vbox(2);
+        root.append(&player);
 
         // ── Content row: album art + track info ──────────────────────────────
         let content_row = ui::hbox(4);
@@ -107,7 +121,7 @@ impl MediaSection {
         info_box.append(&title_label);
         info_box.append(&artist_label);
         content_row.append(&info_box);
-        root.append(&content_row);
+        player.append(&content_row);
 
         // ── Progress bar + time ──────────────────────────────────────────────
         let progress_row = ui::vbox(1);
@@ -122,7 +136,7 @@ impl MediaSection {
 
         progress_row.append(&progress_bar);
         progress_row.append(&time_label);
-        root.append(&progress_row);
+        player.append(&progress_row);
 
         // ── Controls row ──────────────────────────────────────────────────────
         let controls = ui::hbox(3);
@@ -168,7 +182,7 @@ impl MediaSection {
         controls.append(&prev_btn);
         controls.append(&play_pause_btn);
         controls.append(&next_btn);
-        root.append(&controls);
+        player.append(&controls);
 
         // Sent on the service's own connection to the player it shows; the
         // player announces the result itself, so nothing is read back.
@@ -182,6 +196,8 @@ impl MediaSection {
         }
 
         let widgets = Rc::new(Widgets {
+            player,
+            empty,
             title_label,
             artist_label,
             play_pause_btn,
@@ -209,6 +225,25 @@ impl MediaSection {
             });
         }
 
+        // The progress tick lives only while the section is on screen: it
+        // starts when the page maps and stops when it unmaps (the page
+        // left, or the Helm closed), so nothing ticks at rest (R3-10).
+        {
+            let w = widgets.clone();
+            let pt = progress_timer.clone();
+            let mpris_c = mpris.clone();
+            root.connect_map(move |root| Self::apply_state(root, &w, &mpris_c, &pt));
+        }
+        {
+            let pt = progress_timer.clone();
+            root.connect_unmap(move |_| {
+                if let Some(cancelled) = pt.borrow_mut().take() {
+                    cancelled.set(true);
+                    log::debug!("media: progress tick off (unmapped)");
+                }
+            });
+        }
+
         let section = MediaSection {
             root,
             widgets,
@@ -232,13 +267,13 @@ impl MediaSection {
         }
 
         let state: Option<MediaState> = mpris.snapshot();
+        w.player.set_visible(state.is_some());
+        w.empty.set_visible(state.is_none());
         match &state {
             None => {
-                root.set_visible(false);
+                w.player_badge.set_visible(false);
             }
             Some(ms) => {
-                root.set_visible(true);
-
                 // Title + artist
                 w.title_label.set_label(ms.display_title());
                 w.artist_label.set_label(&ms.artist);
@@ -275,8 +310,8 @@ impl MediaSection {
                     w.time_label.set_label(&time);
                     w.time_label.set_visible(true);
 
-                    // Live-update progress while playing
-                    if ms.status == PlaybackStatus::Playing {
+                    // Live-update progress while playing and on screen.
+                    if ms.status == PlaybackStatus::Playing && root.is_mapped() {
                         let w_c = w.clone();
                         let mpris_c = mpris.clone();
                         let cancelled = Rc::new(std::cell::Cell::new(false));
@@ -295,6 +330,7 @@ impl MediaSection {
                             glib::ControlFlow::Continue
                         });
                         *progress_timer.borrow_mut() = Some(cancelled);
+                        log::debug!("media: progress tick on");
                     }
                 } else {
                     w.progress_bar.set_visible(false);
