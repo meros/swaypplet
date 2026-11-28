@@ -1165,8 +1165,8 @@ fn build_levels(
     // ── Brightness ──
     let sun = gtk4::Label::new(Some(icons::BRIGHTNESS));
     ui::glyph::adopt(&sun, Text::Title, Tone::Faint);
-    sun.set_margin_start(6);
-    sun.set_margin_end(6);
+    sun.set_margin_start(swaypplet_tokens::space(2));
+    sun.set_margin_end(swaypplet_tokens::space(2));
     let badj = brightness.brightness_scale().adjustment();
     let bright = ui::level(&sun, &badj, "Open Displays");
     {
