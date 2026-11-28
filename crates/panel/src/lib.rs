@@ -33,15 +33,23 @@ use swaypplet_widgets::{
 /// across it (macOS Control Center, Raycast). One strip of every control
 /// on a card about 1300 px wide was the other answer the 2026-09
 /// alternatives zoo rendered (docs/alternatives-zoo.html); the owner chose
-/// this one. No height: the sections decide how tall the card is, and the
-/// deck stack has no sensible fixed height to fall back on.
+/// this one.
+///
+/// One height per output (the fixed stage, docs/helm/spec.md §2.2): the
+/// chrome around the deck stack is measured, and the stack gets a list's
+/// room past its own minimum, 280 on an output at least 950 tall and 232
+/// below it, never under 80; under 120 with full pads the card goes
+/// compact. It does not change between search and a page, or while typing.
 const HELM_CARD_SIZE: swaypplet_ui::shell::fit::CardSize = swaypplet_ui::shell::fit::CardSize {
     width: 800,
-    height: None,
+    height: swaypplet_ui::shell::fit::Height::Stage(swaypplet_ui::shell::fit::StageRule {
+        list_full: 280,
+        list_short: 232,
+        short_below: 950,
+        list_min: 80,
+        compact_under: 120,
+    }),
 };
-
-/// How tall a sub-sheet's body stands on a screen with room for it.
-const SUBSHEET_HEIGHT: i32 = 340;
 
 /// Omnibox prefixes and the deck page each one opens. Settings' panes
 /// carry their own (`swaypplet_settings::PANE_PREFIXES`) and open settings'
@@ -109,11 +117,6 @@ fn settings_open(route: Route<'_>) -> Option<Open> {
 /// Opens settings' own surface; the app hides the Helm first.
 pub type OnSettings = Rc<dyn Fn(Open)>;
 
-/// What the card's lists shrink to on an output too short for the card at
-/// full density. They still scroll, so this costs visible rows and nothing
-/// else. Everything below them in the card, the action deck above all, stays
-/// on screen instead of being pushed off the bottom edge.
-const COMPACT_LIST_HEIGHT: i32 = 80;
 
 // ── Sections bundle ───────────────────────────────────────────────────────────
 
@@ -385,21 +388,18 @@ impl Panel {
         // request: the bin lays its child out with a BinLayout, so a request
         // on the bin would be overridden by the child's own.
         //
-        // The lists are what the card gives up when the output is short, and
-        // the only thing it gives up: every control keeps its place and its
-        // size, the lists just show fewer rows before scrolling.
-        let lists = elastic_lists(&launcher, &deck_stack);
+        // The deck stack is the stage: the fit gives it one height per
+        // output, and every list on it scrolls inside that from a small
+        // minimum, so no page can make the card grow.
+        launcher.scroller().set_min_content_height(0);
+        deck_stack.set_vexpand(false);
         swaypplet_ui::shell::fit::install_monitor_fit(
             &window,
             &top_spacer,
             &root,
             HELM_CARD_SIZE,
-            Some(Rc::new(move |compact| {
-                for (list, full) in &lists {
-                    list.set_min_content_height(if compact { COMPACT_LIST_HEIGHT } else { *full });
-                }
-            })),
             None,
+            swaypplet_ui::shell::fit::Part::Stage(deck_stack.upcast_ref()),
         );
 
         // Enter/exit transition for the glass menu: fast pane tint,
@@ -648,38 +648,6 @@ impl Panel {
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
-/// Every list in the card whose height may be given up on a short output: the
-/// launcher's results, and the body of each sub-sheet.
-///
-/// Collected by walking the built pages rather than threaded through
-/// `build_subsheet`, which nine call sites would have had to pass along. Each
-/// sub-sheet keeps its scroller as a direct child, so one level is enough.
-/// Each list is paired with the height it was built with, so full density is
-/// whatever the widget already asked for and no number is written twice.
-fn elastic_lists(
-    launcher: &LauncherView,
-    deck_stack: &gtk4::Stack,
-) -> Vec<(gtk4::ScrolledWindow, i32)> {
-    let mut lists = vec![launcher.scroller().clone()];
-    let mut page = deck_stack.first_child();
-    while let Some(current) = page {
-        let mut child = current.first_child();
-        while let Some(widget) = child {
-            if let Ok(list) = widget.clone().downcast::<gtk4::ScrolledWindow>() {
-                lists.push(list);
-            }
-            child = widget.next_sibling();
-        }
-        page = current.next_sibling();
-    }
-    lists
-        .into_iter()
-        .map(|list| {
-            let full = list.min_content_height();
-            (list, full)
-        })
-        .collect()
-}
 
 /// A launcher result that opens something: a settings pane or row, in
 /// settings; a Helm page by its prefix, which the omnibox routes like a
@@ -807,8 +775,9 @@ fn build_subsheet_with_tabs(
         .vscrollbar_policy(gtk4::PolicyType::Automatic)
         .propagate_natural_width(false)
         .vexpand(true)
-        .min_content_height(SUBSHEET_HEIGHT)
-        .max_content_height(420)
+        // From nothing: the stage's height is the fit's, and the page
+        // scrolls inside it.
+        .min_content_height(0)
         .child(content)
         .build();
     container.append(&scroller);

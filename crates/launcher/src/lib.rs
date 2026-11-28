@@ -61,7 +61,7 @@ const SCROLL_MARGIN: f64 = 8.0;
 /// (`install_monitor_fit`'s `list`).
 const LAUNCHER_CARD_SIZE: swaypplet_ui::shell::fit::CardSize = swaypplet_ui::shell::fit::CardSize {
     width: 560,
-    height: Some(520),
+    height: swaypplet_ui::shell::fit::Height::Max(520),
 };
 
 /// What the host does when a row is activated.
@@ -538,7 +538,7 @@ impl Launcher {
             container,
             LAUNCHER_CARD_SIZE,
             None,
-            Some(view.scroller()),
+            swaypplet_ui::shell::fit::Part::List(view.scroller()),
         );
 
         // Enter/exit transition (motion on glass, anim.rs): the container is
