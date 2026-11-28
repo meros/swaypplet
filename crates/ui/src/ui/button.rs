@@ -69,15 +69,17 @@ impl Face<'_> {
     fn apply(self, b: &gtk4::Button) {
         match self {
             Face::Label(l) => b.set_label(l),
+            // A glyph says nothing to a screen reader either: the tooltip
+            // is its name (H-K5), not the glyph's code point.
             Face::Glyph { glyph, tooltip } => {
                 b.set_label(glyph);
                 b.add_css_class("icon");
-                b.set_tooltip_text(Some(tooltip));
+                name_by(b, tooltip);
             }
             Face::Icon { child, tooltip } => {
                 b.set_child(Some(child));
                 b.add_css_class("icon");
-                b.set_tooltip_text(Some(tooltip));
+                name_by(b, tooltip);
             }
             Face::Child(child) => b.set_child(Some(child)),
         }
@@ -98,6 +100,13 @@ pub fn adopt(b: &(impl IsA<gtk4::Button> + IsA<gtk4::Widget>), kind: Kind, size:
 /// A button of words, at the normal size.
 pub fn button(label: &str, kind: Kind) -> gtk4::Button {
     button_with(Face::Label(label), kind, Size::Normal)
+}
+
+/// A wordless face's tooltip, as its tooltip and its accessible name.
+fn name_by(b: &gtk4::Button, tooltip: &str) {
+    debug_assert!(!tooltip.trim().is_empty(), "a glyph or icon button needs a name");
+    b.set_tooltip_text(Some(tooltip));
+    b.update_property(&[gtk4::accessible::Property::Label(tooltip)]);
 }
 
 pub fn button_with(face: Face, kind: Kind, size: Size) -> gtk4::Button {
@@ -223,4 +232,36 @@ pub fn set_armed(b: &(impl IsA<gtk4::Button> + IsA<gtk4::Widget>), armed: bool) 
 /// Round a button into a full pill (`--radius-pill`).
 pub fn set_pill(b: &(impl IsA<gtk4::Button> + IsA<gtk4::Widget>), pill: bool) {
     toggle(b, "pill", pill);
+}
+
+#[cfg(test)]
+mod names {
+    /// Every glyph or icon button in the workspace has a name: a face whose
+    /// tooltip is empty would give a screen reader nothing (H-K5).
+    #[test]
+    fn every_wordless_face_is_named() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let mut bad = Vec::new();
+        let mut stack = vec![root];
+        while let Some(dir) = stack.pop() {
+            let Ok(entries) = std::fs::read_dir(&dir) else { continue };
+            for e in entries.flatten() {
+                let p = e.path();
+                if p.is_dir() {
+                    if !p.ends_with("target") {
+                        stack.push(p);
+                    }
+                } else if p.extension().is_some_and(|x| x == "rs") {
+                    let src = std::fs::read_to_string(&p).unwrap_or_default();
+                    for (i, line) in src.lines().enumerate() {
+                        let t = line.trim();
+                        if t.starts_with("tooltip: \"\"") || t.contains("tooltip: \"\" }") {
+                            bad.push(format!("{}:{}", p.display(), i + 1));
+                        }
+                    }
+                }
+            }
+        }
+        assert!(bad.is_empty(), "unnamed glyph or icon faces: {bad:?}");
+    }
 }
