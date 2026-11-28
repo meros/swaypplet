@@ -427,6 +427,24 @@ fn settings_in(
     )
 }
 
+/// `r` with a subtitle that is words (R1-21). Elephant puts an app's `Exec`
+/// line, its keyword list or a file's location there when the app has no
+/// comment; none of those says anything a person reads, so it goes: a path
+/// (it starts with `/`, or names the nix store), a command line (it passes
+/// a `--flag`), and a bare keyword list (`motion,graphics,vfx,`).
+pub fn words_only(mut r: SearchResult) -> SearchResult {
+    if is_not_words(&r.subtext) {
+        r.subtext.clear();
+    }
+    r
+}
+
+fn is_not_words(s: &str) -> bool {
+    let s = s.trim();
+    let keywords = s.contains(',') && !s.contains(' ');
+    s.starts_with('/') || s.contains("/nix/store") || s.contains(" --") || keywords
+}
+
 fn calc_row(expr: &str, v: f64) -> SearchResult {
     let value = calc::format(v);
     row(
@@ -464,6 +482,25 @@ pub fn exec_line(shell: &str, cmd: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn a_subtitle_that_is_a_path_goes() {
+        let with = |sub: &str| words_only(row("desktopapplications", "x".into(), "X".into(), sub.into())).subtext;
+        assert_eq!(with("/nix/store/abc-ghostty/bin/ghostty"), "");
+        assert_eq!(with("/usr/bin/firefox"), "");
+        assert_eq!(with("  /home/me/notes.txt"), "");
+        assert_eq!(with("env FOO=1 /nix/store/abc/bin/x"), "");
+        assert_eq!(with("Web Browser"), "Web Browser");
+        assert_eq!(with("Slack Client for Linux"), "Slack Client for Linux");
+        assert_eq!(with("AC/DC tribute"), "AC/DC tribute");
+        assert_eq!(
+            with("google-chrome-stable --profile-directory=Default --app-id=abc"),
+            ""
+        );
+        assert_eq!(with("motion,graphics,animation,vfx,"), "");
+        assert_eq!(with("Photos, videos and music"), "Photos, videos and music");
+        assert_eq!(with(""), "");
+    }
     use super::*;
 
     #[test]

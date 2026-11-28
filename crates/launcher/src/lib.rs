@@ -119,6 +119,9 @@ struct LauncherState {
     /// The windows `stream` captures, sorted, so a rebuild that shows the
     /// same windows keeps the capture it has.
     stream_ids: RefCell<Vec<String>>,
+    /// A quiet line above the list, while elephant does not answer: what
+    /// still shows comes from here (requirements §5.5).
+    notice: gtk4::Label,
 }
 
 /// The provider of the rows this launcher adds itself: a window of the app
@@ -180,7 +183,25 @@ impl LauncherView {
         // that has to shrink the list to fit a short output.
         scroller.set_min_content_height(RESULTS_HEIGHT);
 
+        // GtkSearchEntry waits 150 ms after a key before it says the text
+        // changed (its `search-delay`); the local rows cost microseconds, so
+        // they draw on the key's own frame and only elephant is asked later
+        // (DEBOUNCE_MS, on a worker). Spec §5.4, R3-15.
+        log::debug!("launcher: GTK search delay was {} ms", entry.search_delay());
+        entry.set_search_delay(0);
+
+        let notice = swaypplet_ui::ui::text(
+            "Live results aren't answering. Showing apps, settings and actions.",
+            swaypplet_ui::ui::Text::Label,
+            swaypplet_ui::ui::Tone::Muted,
+        );
+        notice.add_css_class("launcher-notice");
+        notice.set_xalign(0.0);
+        notice.set_wrap(true);
+        notice.set_visible(false);
+
         root.append(&entry);
+        root.append(&notice);
         root.append(&scroller);
 
         let view = LauncherView {
@@ -202,6 +223,7 @@ impl LauncherView {
                 live: RefCell::default(),
                 stream: RefCell::default(),
                 stream_ids: RefCell::default(),
+                notice,
             })),
             on_activate: Rc::default(),
             intercept: Rc::default(),
@@ -721,6 +743,7 @@ fn frecent_rows() -> Vec<SearchResult> {
         .into_iter()
         .filter(|r| sources::allows(&l, &r.provider))
         .take(MAX_FRECENT_ROWS)
+        .map(sources::words_only)
         .collect()
 }
 
@@ -924,31 +947,37 @@ fn run_search(
     }
     swaypplet_base::spawn::spawn_work(
         move || {
-            let results = if providers.is_empty() {
-                Vec::new()
+            let (results, down) = if providers.is_empty() {
+                (Vec::new(), None)
             } else {
                 // Twice what shows, so a frecent row just below the cut can
                 // rise into it.
                 match elephant::query(&asked, &providers, (MAX_VISIBLE_RESULTS * 2) as i32) {
-                    Ok(results) => results,
+                    Ok(results) => (results, Some(false)),
                     Err(e) => {
                         log::warn!("Elephant query failed: {}", e);
-                        Vec::new()
+                        (Vec::new(), Some(true))
                     }
                 }
             };
+            // A subtitle is words, never a path (R1-21).
+            let results: Vec<_> = results.into_iter().map(sources::words_only).collect();
             // An app already open offers its windows first.
             let running = if windows {
                 windows::running_windows(&asked, &results)
             } else {
                 Vec::new()
             };
-            (running, results)
+            (running, results, down)
         },
-        move |(mut running, results)| {
+        move |(mut running, results, down)| {
             // A newer query superseded this one while it ran — drop the results.
             if generation != state.borrow().query_generation {
                 return;
+            }
+            // Whether elephant answered, when it was asked.
+            if let Some(down) = down {
+                state.borrow().notice.set_visible(down);
             }
             let l = launcher_settings();
             let now = frecency::now();
