@@ -13,7 +13,8 @@
 }
 
 entry.ui-entry,
-passwordentry.ui-entry {
+passwordentry.ui-entry,
+searchentry.ui-entry {
     min-height: var(--field-height);
     padding: 0 var(--space-4);
     border: none;
@@ -28,23 +29,42 @@ passwordentry.ui-entry {
 }
 
 entry.ui-entry:focus-within,
-passwordentry.ui-entry:focus-within {
+passwordentry.ui-entry:focus-within,
+searchentry.ui-entry:focus-within {
     box-shadow: inset 0 0 0 1px var(--border-strong), 0 0 0 2px var(--focus-ring);
     outline: none;
 }
 
 entry.ui-entry text placeholder,
-passwordentry.ui-entry text placeholder {
+passwordentry.ui-entry text placeholder,
+searchentry.ui-entry text placeholder {
     color: var(--fg-faint);
 }
 
+entry.ui-entry image,
+passwordentry.ui-entry image,
+searchentry.ui-entry image {
+    color: var(--fg-muted);
+    transition: color var(--motion-state);
+}
+
+entry.ui-entry image:hover,
+passwordentry.ui-entry image:hover,
+searchentry.ui-entry image:hover {
+    color: var(--fg);
+}
+
 entry.ui-entry:disabled,
-passwordentry.ui-entry:disabled {
+passwordentry.ui-entry:disabled,
+searchentry.ui-entry:disabled {
     color: var(--fg-disabled);
+    background-color: var(--fill-disabled);
+    opacity: 0.45;
 }
 
 entry.ui-entry selection,
-passwordentry.ui-entry selection {
+passwordentry.ui-entry selection,
+searchentry.ui-entry selection {
     background-color: var(--accent-tint);
     color: var(--fg);
 }
@@ -104,7 +124,12 @@ dropdown.ui-dropdown > button:active {
     background-image: linear-gradient(var(--state-pressed), var(--state-pressed));
 }
 
-dropdown.ui-dropdown > button:focus-visible {
+dropdown.ui-dropdown:focus-visible {
+    outline: none;
+}
+
+dropdown.ui-dropdown > button:focus-visible,
+dropdown.ui-dropdown:focus-visible > button {
     box-shadow: inset 0 0 0 1px var(--border-strong), 0 0 0 2px var(--focus-ring);
     outline: none;
 }
@@ -155,7 +180,8 @@ dropdown.ui-dropdown > button:disabled {
 
 /* The field a surface is for (the launcher's search): a row tall, and its
    text a step up from the body so what you type is what you read first. */
-entry.ui-entry.large {
+entry.ui-entry.large,
+searchentry.ui-entry.large {
     min-height: var(--row-height);
     font-size: var(--type-title-sm);
 }

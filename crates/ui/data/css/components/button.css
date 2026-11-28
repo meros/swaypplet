@@ -130,6 +130,22 @@ button.ui-btn.selected {
     color: var(--on-accent);
 }
 
+/* A button standing on bare wallpaper (the greeter's users): never a solid
+   accent fill over the wallpaper. A subtle scrim stays under the 0.28 glass
+   mask threshold while keeping text legible, and an inset accent ring marks
+   the selected user. */
+button.ui-btn.pill.ui-on-wallpaper {
+    background-color: var(--scrim);
+    color: var(--fg-on-wallpaper);
+}
+
+button.ui-btn.ui-on-wallpaper.selected {
+    border-radius: var(--radius-pill);
+    background-color: var(--scrim);
+    color: var(--fg-on-wallpaper);
+    box-shadow: inset 0 0 0 2px var(--focus-ring);
+}
+
 /* ── Armed ──
    A destructive button after its first press, waiting for the second: the
    danger fill, breathing, so the one thing on screen that will act on the

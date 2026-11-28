@@ -56,7 +56,6 @@ pub fn tile_split(icon: &str, title: &str) -> SplitTile {
     let root = hbox(0);
     root.add_css_class("ui-tile");
     root.add_css_class("ui-tile-split");
-    root.set_overflow(gtk4::Overflow::Hidden);
 
     let toggle = gtk4::ToggleButton::new();
     toggle.add_css_class("ui-tile-toggle");

@@ -272,6 +272,7 @@ impl SettingsSection {
 
         // ── The sidebar: search over the panes' rows, then the panes ─────────
         let search = gtk4::SearchEntry::new();
+        swaypplet_ui::ui::entry::adopt(&search, swaypplet_ui::ui::FieldSize::Normal);
         search.set_placeholder_text(Some("Search settings"));
         search.add_css_class("settings-search");
 

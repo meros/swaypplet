@@ -14,11 +14,17 @@
 }
 
 .ui-avatar-presence {
-    min-width: 10px;
-    min-height: 10px;
+    min-width: 8px;
+    min-height: 8px;
     border-radius: var(--radius-pill);
     background-color: var(--success);
     box-shadow: 0 0 0 2px var(--surface-raised);
+}
+
+.ui-avatar-presence.small {
+    min-width: 6px;
+    min-height: 6px;
+    box-shadow: 0 0 0 1px var(--surface-raised);
 }
 
 /* The avatar's monogram fill: identity, so a categorical colour picked by

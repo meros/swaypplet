@@ -1224,11 +1224,11 @@ fn provider_label(provider: &str) -> &str {
 fn provider_icon(provider: &str) -> &'static str {
     match provider {
         sources::CALC => "󰃬",
-        sources::RUN => "",
+        sources::RUN => swaypplet_ui::ui::icons::TERMINAL,
         sources::PAGE | sources::SETTING => "󰒓",
         sources::ACTION => "󱐋",
         "desktopapplications" => "󰀻",
-        "runner" => "",
+        "runner" => swaypplet_ui::ui::icons::TERMINAL,
         "windows" => "󰖯",
         "clipboard" => "󰅌",
         "calc" | "calculator" => "󰃬",

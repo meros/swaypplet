@@ -183,3 +183,8 @@ pub fn arm(button: &gtk4::Button, question: &str, act: impl Fn(&gtk4::Button) + 
 pub fn set_armed(b: &(impl IsA<gtk4::Button> + IsA<gtk4::Widget>), armed: bool) {
     toggle(b, "armed", armed);
 }
+
+/// Round a button into a full pill (`--radius-pill`).
+pub fn set_pill(b: &(impl IsA<gtk4::Button> + IsA<gtk4::Widget>), pill: bool) {
+    toggle(b, "pill", pill);
+}

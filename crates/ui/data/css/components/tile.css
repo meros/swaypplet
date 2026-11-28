@@ -77,8 +77,9 @@ button.ui-tile-toggle.on:disabled {
 }
 
 /* ── Split tile ──────────
-   The tile's fill and its accent stay on the outer box, which clips both
-   halves to its corners; the halves carry only the state overlays. */
+   The tile's fill and its accent stay on the outer box, while each half
+   takes its own outer corner radii so keyboard focus rings (`outline-offset`)
+   are never clipped by an overflow container. */
 
 .ui-tile-split > .ui-tile-toggle,
 .ui-tile-split > button.ui-tile-toggle:disabled {
@@ -88,13 +89,18 @@ button.ui-tile-toggle.on:disabled {
     color: inherit;
 }
 
+.ui-tile-split > .ui-tile-body {
+    border-radius: var(--radius-tile) 0 0 var(--radius-tile);
+}
+
 .ui-tile-split > .ui-tile-detail {
     padding: 0 var(--space-3);
     border-left: 1px solid var(--border-subtle);
+    border-radius: 0 var(--radius-tile) var(--radius-tile) 0;
 }
 
 .ui-tile-split.on > .ui-tile-detail {
-    border-left-color: var(--on-accent-muted);
+    border-left-color: var(--border-subtle);
 }
 
 /* The chevron whose detail is folded out: it turns to point at it. */

@@ -112,7 +112,7 @@ impl AvatarImage {
 /// widget carries `.ui-avatar`; the caller adds `.active` to ring the current
 /// user.
 /// The presence dot's diameter, as `.ui-avatar-presence` sets it.
-const PRESENCE_DOT: i32 = 10;
+const PRESENCE_DOT: i32 = 8;
 
 pub fn avatar(name: &str, icon_path: Option<&str>, size: i32, logged_in: bool) -> gtk4::Widget {
     let texture = icon_path.and_then(|p| gdk::Texture::from_filename(p).ok());
@@ -149,17 +149,25 @@ pub fn avatar(name: &str, icon_path: Option<&str>, size: i32, logged_in: bool) -
     frame.set_valign(gtk4::Align::Center);
 
     if logged_in {
+        let small = size <= 32;
         let dot = gtk4::Box::new(gtk4::Orientation::Horizontal, 0);
         dot.add_css_class("ui-avatar-presence");
+        if small {
+            dot.add_css_class("small");
+        }
         dot.set_halign(gtk4::Align::End);
         dot.set_valign(gtk4::Align::End);
-        // On the circle's rim at 45°, not in the square's corner, which is
-        // outside the circle: the rim point sits r(1 - 1/√2) in from each
-        // edge, and the dot is centred on it.
-        let inset = (f64::from(size) / 2.0 * (1.0 - std::f64::consts::FRAC_1_SQRT_2)
-            - f64::from(PRESENCE_DOT) / 2.0)
-            .round()
-            .max(0.0) as i32;
+        // On small avatars (24–32 px), anchor the dot to the outer corner so
+        // its ring never overlaps the monogram; on larger ones, centre it on
+        // the circle's rim at 45°.
+        let inset = if small {
+            0
+        } else {
+            (f64::from(size) / 2.0 * (1.0 - std::f64::consts::FRAC_1_SQRT_2)
+                - f64::from(PRESENCE_DOT) / 2.0)
+                .round()
+                .max(0.0) as i32
+        };
         dot.set_margin_end(inset);
         dot.set_margin_bottom(inset);
         frame.add_overlay(&dot);

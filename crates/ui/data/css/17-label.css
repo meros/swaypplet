@@ -24,7 +24,6 @@
 .label-toast-mark {
     min-width: 44px;
     min-height: 44px;
-    margin-right: var(--space-4);
 }
 
 @keyframes label-toast-in {

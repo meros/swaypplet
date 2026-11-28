@@ -54,7 +54,7 @@ pub use bar::{
     set_bay_state, set_category, set_danger, set_quiet, set_receded, set_ribbon, set_selection,
 };
 pub use button::{
-    Face, Kind, Size, arm, button, button_with, set_armed, set_button_kind, toggle_button,
+    Face, Kind, Size, arm, button, button_with, set_armed, set_button_kind, set_pill, toggle_button,
 };
 pub use card::{Card, CardTint, group, set_card_tint, set_success, well};
 pub use chip::{
@@ -71,7 +71,7 @@ pub use popover::popover;
 pub use progress::{progress, set_progress_status};
 pub use row::{Row, list, list_row, row, row_button, set_busy, set_instant, set_selected};
 #[allow(unused_imports)]
-pub use slider::{Density, check, set_over_range, slider_row, switch, switch_row};
+pub use slider::{Density, check, set_muted, set_over_range, slider_row, switch, switch_row};
 pub use surface::{canvas, window};
 pub use text::{
     Text, Tone, Weight, glyph, heading, live_caption, on_shade, on_wallpaper, overline, set_mono,

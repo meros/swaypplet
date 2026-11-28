@@ -80,7 +80,7 @@ impl Toast {
         mark.set_vexpand(true);
         mark.set_halign(gtk4::Align::Center);
         mark.set_valign(gtk4::Align::Center);
-        let tile = ui::card::well();
+        let tile = ui::card::group(0);
         tile.add_css_class("label-toast-mark");
         tile.set_valign(gtk4::Align::Center);
         tile.append(&mark);
@@ -93,7 +93,7 @@ impl Toast {
         ui::set_text_style(&name, ui::Text::DisplaySm, ui::Tone::Fg);
         name.set_valign(gtk4::Align::Center);
 
-        let content = ui::hbox(4);
+        let content = ui::hbox(3);
         content.append(&tile);
         content.append(&name);
         outer.append(&content);

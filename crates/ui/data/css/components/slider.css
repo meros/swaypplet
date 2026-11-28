@@ -45,6 +45,10 @@ scale.ui-slider:hover slider {
     transform: scale(1.1);
 }
 
+scale.ui-slider:focus-visible {
+    outline: none;
+}
+
 scale.ui-slider:focus-visible slider {
     outline: 2px solid var(--focus-ring);
     outline-offset: 2px;
@@ -136,6 +140,11 @@ scale.ui-slider.over fill {
     background-color: var(--warning-bg);
 }
 
+scale.ui-slider.muted highlight,
+scale.ui-slider.muted fill {
+    background-color: var(--fg-disabled);
+}
+
 /* ── Dense slider ──
    The slider for a column of twenty: the same track, a smaller knob and
    less air. The knob's negative margin centres it on the track, so the
@@ -179,6 +188,10 @@ checkbutton.ui-check check:hover {
 checkbutton.ui-check check:checked {
     border-color: transparent;
     background-color: var(--accent-bg);
+}
+
+checkbutton.ui-check:focus-visible {
+    outline: none;
 }
 
 checkbutton.ui-check:focus-visible check {
