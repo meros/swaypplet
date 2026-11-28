@@ -32,6 +32,12 @@ pub fn set_over_range(s: &gtk4::Scale, over: bool) {
     toggle(s, "over", over);
 }
 
+/// A muted stream or device: the fill steps back to disabled ink so it does
+/// not contradict a muted icon.
+pub fn set_muted(s: &gtk4::Scale, muted: bool) {
+    toggle(s, "muted", muted);
+}
+
 pub struct SliderRow {
     pub root: gtk4::Box,
     pub icon: gtk4::Label,
