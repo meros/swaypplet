@@ -16,6 +16,12 @@ pub struct BrightnessSection {
     /// Guard flag: true while `refresh()` is programmatically updating the scale
     /// so the value-changed handler does not call `brightnessctl set` in response.
     updating: Rc<RefCell<bool>>,
+    /// The slider row, and what stands in its place without a backlight.
+    row: gtk4::Box,
+    none: gtk4::Label,
+    /// Told whether there is a backlight, after each read (the Helm's
+    /// brightness level, which gives way to "No backlight" too).
+    on_backlight: Rc<RefCell<Vec<Box<dyn Fn(bool)>>>>,
 }
 
 impl BrightnessSection {
@@ -43,6 +49,12 @@ impl BrightnessSection {
         pct_label.set_width_chars(5);
 
         section.body.append(&row.root);
+        // A desktop monitor has no backlight this can drive: say so rather
+        // than show a slider that moves nothing (A6).
+        let none = ui::text("No backlight", ui::Text::Label, ui::Tone::Muted);
+        none.set_xalign(0.0);
+        none.set_visible(false);
+        section.body.append(&none);
 
         let updating = Rc::new(RefCell::new(false));
 
@@ -65,6 +77,9 @@ impl BrightnessSection {
             scale,
             pct_label,
             updating,
+            row: row.root.clone(),
+            none,
+            on_backlight: Rc::default(),
         };
         section.refresh();
         section
@@ -77,17 +92,36 @@ impl BrightnessSection {
         let scale = self.scale.clone();
         let pct_label = self.pct_label.clone();
         let summary_text = self.section.summary.clone();
+        let (row, none, observers) = (
+            self.row.clone(),
+            self.none.clone(),
+            self.on_backlight.clone(),
+        );
 
-        // A failed read leaves the slider where it was.
+        // No reading means no backlight to drive: the slider gives way to
+        // "No backlight", and whoever shows a level is told.
         swaypplet_base::spawn::spawn_work(brightness::read, move |pct_opt| {
+            let present = pct_opt.is_some();
+            row.set_visible(present);
+            none.set_visible(!present);
             if let Some(pct) = pct_opt {
                 *updating.borrow_mut() = true;
                 scale.set_value(pct as f64);
                 pct_label.set_text(&format!("{}%", pct));
                 summary_text.set_text(&format!("{}%", pct));
                 *updating.borrow_mut() = false;
+            } else {
+                summary_text.set_text("No backlight");
+            }
+            for f in observers.borrow().iter() {
+                f(present);
             }
         });
+    }
+
+    /// Run `f` with whether there is a backlight, after every read.
+    pub fn connect_backlight(&self, f: impl Fn(bool) + 'static) {
+        self.on_backlight.borrow_mut().push(Box::new(f));
     }
 
     pub fn widget(&self) -> &gtk4::Box {

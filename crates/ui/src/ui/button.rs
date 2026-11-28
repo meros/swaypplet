@@ -176,7 +176,9 @@ pub fn arm(button: &gtk4::Button, question: &str, act: impl Fn(&gtk4::Button) + 
             }
             b.set_tooltip_text(was.tooltip.as_deref());
             b.update_property(&[gtk4::accessible::Property::Label(
-                &was.tooltip.or(b.label().map(|l| l.to_string())).unwrap_or_default(),
+                &was.tooltip
+                    .or(b.label().map(|l| l.to_string()))
+                    .unwrap_or_default(),
             )]);
             true
         }

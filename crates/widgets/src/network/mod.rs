@@ -58,6 +58,27 @@ const FIRST_ROWS: usize = 8;
 
 /// A signal is only coloured when it is a problem: weak is a warning, none
 /// is danger, and anything usable stays in the icon's own tone.
+/// What the page says in place of the networks, if it has none to show.
+fn off_note(s: &Snapshot) -> Option<(&'static str, &'static str)> {
+    if !s.available {
+        Some((
+            "The network service isn't answering",
+            "Wi-Fi settings return when it does",
+        ))
+    } else if !s.has_wifi {
+        Some(("No Wi-Fi hardware", "Wired connections still work"))
+    } else if s.wifi_blocked {
+        Some((
+            "Wi-Fi is off at a hardware switch",
+            "Turn it on with the switch or key on the computer",
+        ))
+    } else if !s.wifi_enabled {
+        Some(("Wi-Fi is off", "Turn it on to see networks in range"))
+    } else {
+        None
+    }
+}
+
 fn signal_tone(strength: u8) -> ui::Tone {
     match strength {
         0..=20 => ui::Tone::Danger,
@@ -98,6 +119,10 @@ struct Inner {
     airplane_row: gtk4::Box,
     airplane: Switch,
     off_note: gtk4::Box,
+    off_title: Label,
+    off_sub: Label,
+    /// The radios' group: gone when it has no row to show.
+    radios: gtk4::Box,
     current: Current,
 
     list_box: gtk4::Box,
@@ -297,6 +322,9 @@ impl NetworkSection {
                 airplane_row: air.root.clone(),
                 airplane,
                 off_note,
+                off_title,
+                off_sub,
+                radios: radios.clone(),
                 current: Current {
                     card,
                     row,
@@ -773,18 +801,26 @@ impl NetworkSection {
         let i = &self.0;
         i.wifi_row.set_visible(s.has_wifi);
         i.wifi_switch.set_active(s.wifi_enabled);
+        // A hardware switch outranks this one.
+        i.wifi_switch.set_sensitive(!s.wifi_blocked);
         i.wifi_switch.set_state(s.wifi_enabled);
         let airplane = model::airplane(s);
         i.airplane.set_active(airplane);
         i.airplane.set_state(airplane);
         i.airplane_row
             .set_visible(s.has_wifi || s.bluetooth_powered.is_some());
-        let off = s.has_wifi && !s.wifi_enabled;
-        i.off_note.set_visible(off);
-        i.list_box.set_visible(s.has_wifi && s.wifi_enabled);
-        if !s.available {
-            i.off_note.set_visible(true);
+        i.radios
+            .set_visible(s.has_wifi || s.bluetooth_powered.is_some());
+        // Why there are no networks to show, in its own words: the
+        // service down is not "Wi-Fi is off" (A6).
+        let note = off_note(s);
+        i.off_note.set_visible(note.is_some());
+        if let Some((title, sub)) = note {
+            i.off_title.set_label(title);
+            i.off_sub.set_label(sub);
         }
+        i.list_box
+            .set_visible(s.available && s.has_wifi && s.wifi_enabled);
     }
 
     fn draw_current(&self, s: &Snapshot) {
@@ -1035,5 +1071,26 @@ impl NetworkSection {
 
     pub fn widget(&self) -> &gtk4::Box {
         &self.0.section.root
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_page_says_why_it_shows_no_networks() {
+        let on = swaypplet_devices::network::fixture::snapshot("");
+        assert_eq!(off_note(&on), None);
+        let title = |name: &str| {
+            off_note(&swaypplet_devices::network::fixture::snapshot(name)).map(|n| n.0)
+        };
+        assert_eq!(
+            title("service-down"),
+            Some("The network service isn't answering")
+        );
+        assert_eq!(title("no-wifi"), Some("No Wi-Fi hardware"));
+        assert_eq!(title("blocked"), Some("Wi-Fi is off at a hardware switch"));
+        assert_eq!(title("airplane"), Some("Wi-Fi is off"));
     }
 }

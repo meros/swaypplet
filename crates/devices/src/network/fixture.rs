@@ -40,6 +40,7 @@ fn base() -> Snapshot {
         available: true,
         has_wifi: true,
         wifi_enabled: true,
+        wifi_blocked: false,
         wwan_enabled: None,
         bluetooth_powered: Some(true),
         active: ActiveConnection::Wifi {
@@ -170,6 +171,29 @@ pub fn snapshot(name: &str) -> Snapshot {
             s.connectivity = ConnectivityState::None;
             s.networks.clear();
             s.vpns.iter_mut().for_each(|v| v.active = false);
+        }
+        // NetworkManager is not on the bus.
+        "service-down" => {
+            s = Snapshot::default();
+        }
+        // The radio is off at a hardware switch.
+        "blocked" => {
+            s.wifi_enabled = false;
+            s.wifi_blocked = true;
+            s.active = ActiveConnection::Disconnected;
+            s.details = None;
+            s.connectivity = ConnectivityState::None;
+            s.networks.clear();
+        }
+        // A machine with no Wi-Fi at all, on a cable.
+        "no-wifi" => {
+            s.has_wifi = false;
+            s.wifi_enabled = false;
+            s.networks.clear();
+            s.details = None;
+            s.active = ActiveConnection::Ethernet {
+                device: "enp0s31f6".into(),
+            };
         }
         _ => {}
     }

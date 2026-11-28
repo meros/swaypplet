@@ -785,7 +785,7 @@ mod fixtures {
         ]
         .into_iter()
         .collect();
-        BtState {
+        let mut state = BtState {
             snapshot: Snapshot {
                 available: true,
                 powered: true,
@@ -794,6 +794,21 @@ mod fixtures {
                 adapter: Some("/org/bluez/hci0".into()),
             },
             ops,
+        };
+        // `SWAYPPLET_BT_FIXTURE=unavailable` (no adapter or no bluetoothd)
+        // or `=nothing` (a finished look that found no one new).
+        match std::env::var("SWAYPPLET_BT_FIXTURE").as_deref() {
+            Ok("unavailable") => {
+                state.snapshot = Snapshot::default();
+                state.ops.clear();
+            }
+            Ok("nothing") => {
+                state.snapshot.discovering = false;
+                state.snapshot.devices.retain(|d| d.paired);
+                state.ops.clear();
+            }
+            _ => {}
         }
+        state
     }
 }
