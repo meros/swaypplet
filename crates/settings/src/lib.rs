@@ -421,12 +421,11 @@ impl SettingsSection {
         self.mark_changed();
     }
 
-    /// Mark each row the settings file changes from the system's: its name
-    /// in the accent and the strong weight, and a tooltip saying so and how
-    /// to put it back. The name and not a dot beside it, so a marked row
-    /// keeps its place in the pane's column; the weight as well as the
-    /// colour, so the mark reads without the colour (the accent at body
-    /// size is under the text tokens' contrast floor, §3.2).
+    /// Mark each row the settings file changes from the system's: a 6px
+    /// accent dot in the gutter before its name, the name in its own ink
+    /// and at its own x, and a tooltip saying so and how to put it back.
+    /// Not the name in the accent: at body size that is under the text
+    /// tokens' contrast floor (§3.2) and reads as a link.
     fn mark_changed(&self) {
         let values = |s: swaypplet_model::store::Settings| serde_json::to_value(s.effective()).ok();
         let (Some(now), Some(system)) = (
@@ -441,22 +440,7 @@ impl SettingsSection {
         };
         for mark in self.marks.borrow().iter() {
             let changed = mark.keys.iter().any(|k| at(&now, k) != at(&system, k));
-            swaypplet_ui::ui::set_tone(
-                &mark.label,
-                if changed {
-                    swaypplet_ui::ui::Tone::Accent
-                } else {
-                    swaypplet_ui::ui::Tone::Fg
-                },
-            );
-            swaypplet_ui::ui::set_weight(
-                &mark.label,
-                if changed {
-                    swaypplet_ui::ui::Weight::Strong
-                } else {
-                    swaypplet_ui::ui::Weight::Regular
-                },
-            );
+            swaypplet_ui::ui::set_changed(&mark.label, changed);
             mark.label.set_tooltip_text(changed.then_some(
                 "Changed from the system's default. Right-click the row to put it back.",
             ));

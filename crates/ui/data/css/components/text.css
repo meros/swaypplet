@@ -5,7 +5,7 @@
    typographic roles: strong, glyph, mono, numeric, overline, text on bare
    wallpaper, a caption whose tone moves.
 
-   owns: ui-hero ui-display ui-display-sm ui-title ui-title-sm ui-body ui-label ui-caption ui-strong ui-glyph ui-mono ui-numeric ui-muted ui-faint ui-accent ui-success ui-warning ui-danger ui-overline ui-on-wallpaper ui-on-shade ui-live-caption
+   owns: ui-hero ui-display ui-display-sm ui-title ui-title-sm ui-body ui-label ui-caption ui-strong ui-glyph ui-mono ui-numeric ui-muted ui-faint ui-accent ui-success ui-warning ui-danger ui-overline ui-on-wallpaper ui-on-shade ui-live-caption ui-changed
    ══════════════════════════════════════════════════════════════════════ */
 
 .ui-hero       { font-size: var(--type-hero);       font-weight: var(--w-light); }
@@ -91,4 +91,17 @@ button.ui-btn.ui-on-wallpaper {
     font-size: var(--type-caption);
     font-weight: var(--w-strong);
     letter-spacing: 1px;
+}
+
+/* A name whose value differs from the system's (ui::set_changed): a 6px
+   accent dot in the gutter before it, the text itself left in its own ink
+   and at its own x. The negative margin hands the padding back, so a
+   marked name and an unmarked one start on the same rail. */
+.ui-changed {
+    margin-left: calc(-1 * var(--space-4));
+    padding-left: var(--space-4);
+    background-image: radial-gradient(circle, var(--accent) 2.5px, transparent 3px);
+    background-size: 6px 6px;
+    background-repeat: no-repeat;
+    background-position: var(--space-1) 50%;
 }
