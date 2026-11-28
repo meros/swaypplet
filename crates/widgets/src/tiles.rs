@@ -208,6 +208,15 @@ pub fn refresh_status(label: &gtk4::Label, spec: &TileSpec) {
     }
 }
 
+/// The fold's question for a timed switch (spec §3.8).
+fn fold_question(which: Inhibitor) -> &'static str {
+    match which.label() {
+        "No Sleep" => "Keep the laptop awake for",
+        "No Lock" => "Keep the screen unlocked for",
+        _ => "For",
+    }
+}
+
 /// The durations a timed switch offers, in minutes; `None` is until the
 /// switch is turned off.
 pub const DURATIONS: [(&str, Option<u32>); 5] = [
@@ -232,7 +241,10 @@ type OnPick = Rc<dyn Fn(Option<u32>)>;
 /// changes it, a pick arms the switch and folds it away, and it folds away
 /// whenever the panel closes.
 pub struct DurationFold {
-    pub root: gtk4::Revealer,
+    /// The band and the fold, one two-page stack (spec §3.8): the fold
+    /// slides over the band on open and back under on close, at `expand`;
+    /// nothing above it moves, and the card keeps its height.
+    pub root: gtk4::Stack,
     title: gtk4::Label,
     /// Which switch it is open for.
     open: Cell<Option<Inhibitor>>,
@@ -246,10 +258,11 @@ pub struct DurationFold {
 
 impl DurationFold {
     pub fn new() -> Rc<DurationFold> {
-        let root = swaypplet_ui::ui::revealer(
-            gtk4::RevealerTransitionType::SlideDown,
+        let root = swaypplet_ui::ui::page_stack(
+            gtk4::StackTransitionType::OverDown,
             swaypplet_tokens::motion::EXPAND,
         );
+        root.set_vhomogeneous(true);
         let body = swaypplet_ui::ui::vbox(2);
         body.add_css_class("deck-fold");
         let title = swaypplet_ui::ui::heading("");
@@ -257,7 +270,7 @@ impl DurationFold {
         let row = swaypplet_ui::ui::hbox(2);
         body.append(&title);
         body.append(&row);
-        root.set_child(Some(&body));
+        root.add_named(&body, Some("fold"));
         let fold = Rc::new(DurationFold {
             root,
             title,
@@ -296,12 +309,13 @@ impl DurationFold {
         which: Inhibitor,
         done: impl Fn(bool) + 'static,
     ) {
-        if self.open.get() == Some(which) && self.root.reveals_child() {
+        if self.open.get() == Some(which) && self.is_open() {
             self.close();
             return;
         }
         self.mark(None);
-        self.title.set_label(&format!("{} for", which.label()));
+        self.title
+            .set_label(&format!("{} · {}", which.label(), fold_question(which)));
         let done: Rc<dyn Fn(bool)> = Rc::new(done);
         let weak = Rc::downgrade(self);
         *self.on_pick.borrow_mut() = Some(Rc::new(move |minutes| {
@@ -325,20 +339,34 @@ impl DurationFold {
         }));
         self.open.set(Some(which));
         self.mark(Some(anchor));
-        self.root.set_reveal_child(true);
+        self.root
+            .set_transition_type(gtk4::StackTransitionType::OverDown);
+        self.root.set_visible_child_name("fold");
     }
 
     /// Fold away and forget the switch it was open for.
     pub fn close(&self) {
-        self.root.set_reveal_child(false);
+        self.root
+            .set_transition_type(gtk4::StackTransitionType::UnderUp);
+        self.root.set_visible_child_name("band");
         self.open.set(None);
         self.on_pick.borrow_mut().take();
         self.mark(None);
     }
 
+    /// What the fold covers when it is out: the band (the levels and the
+    /// actions). The band is the stack's first page.
+    pub fn set_band(&self, band: &impl IsA<gtk4::Widget>) {
+        self.root.add_named(band, Some("band"));
+        // The band shows at rest, without a slide.
+        self.root
+            .set_transition_type(gtk4::StackTransitionType::None);
+        self.root.set_visible_child_name("band");
+    }
+
     /// Whether it is out (for Esc, which folds it before anything else).
     pub fn is_open(&self) -> bool {
-        self.root.reveals_child()
+        self.root.visible_child_name().as_deref() == Some("fold")
     }
 
     /// Fold away and give focus back to the chevron that opened it.
