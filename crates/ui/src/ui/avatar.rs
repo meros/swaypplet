@@ -168,6 +168,12 @@ pub fn avatar(name: &str, icon_path: Option<&str>, size: i32, logged_in: bool) -
     frame.upcast()
 }
 
+/// Ring `avatar` as the selected/current user (`.ui-avatar-frame.active`),
+/// or clear the ring.
+pub fn set_avatar_active(avatar: &impl IsA<gtk4::Widget>, active: bool) {
+    super::class::toggle(avatar, "active", active);
+}
+
 /// Hash a username to one of the six categorical slots, stably.
 fn category_for(name: &str) -> u32 {
     let mut h: u32 = 2166136261;
