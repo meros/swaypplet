@@ -115,6 +115,12 @@ pub fn set_weight(w: &impl IsA<gtk4::Widget>, weight: Weight) {
     toggle(w, "ui-strong", weight == Weight::Strong);
 }
 
+/// Mark a name whose value differs from the default: an accent dot in the
+/// gutter before it, the text keeping its ink and its x.
+pub fn set_changed(w: &impl IsA<gtk4::Widget>, changed: bool) {
+    toggle(w, "ui-changed", changed);
+}
+
 /// Tabular figures, so a number that changes does not shift what is beside
 /// it (a clock, a level, a time).
 pub fn set_numeric(w: &impl IsA<gtk4::Widget>, numeric: bool) {

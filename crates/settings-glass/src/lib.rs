@@ -459,9 +459,11 @@ fn build_presets(state: &Rc<State>) -> gtk4::Box {
         let btn = form::preset_button(p.name);
         btn.set_tooltip_text(Some(p.hint));
         {
-            let (btn, tuning) = (btn.clone(), p.tuning());
+            // When a preset is also what the system ships, System alone is
+            // marked: two presets lit at once read as two choices.
+            let (btn, tuning, system) = (btn.clone(), p.tuning(), Tuning::system(&state.system));
             state.sync.borrow_mut().push(Box::new(move |t| {
-                swaypplet_ui::ui::set_selected(&btn, *t == tuning);
+                swaypplet_ui::ui::set_selected(&btn, *t == tuning && *t != system);
             }));
         }
         let state = state.clone();
