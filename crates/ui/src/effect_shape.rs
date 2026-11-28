@@ -87,6 +87,10 @@ pub struct Shape {
     pub w: f64,
     pub h: f64,
     pub radii: [f64; 4],
+    /// Soft edge, in the same units: the effect is whole this far inside
+    /// the outline and fades to nothing at it (protocol version 2,
+    /// `set_feathered_shapes`). 0 is the hard edge.
+    pub feather: f64,
 }
 
 impl Shape {
@@ -114,6 +118,12 @@ pub fn build(cards: impl IntoIterator<Item = Shape>) -> Vec<Shape> {
         if s.w < 1.0 / 256.0 || s.h < 1.0 / 256.0 {
             continue;
         }
+        // Negative is a fatal `invalid_shapes`.
+        s.feather = if s.feather.is_finite() {
+            s.feather.max(0.0)
+        } else {
+            0.0
+        };
         let half = s.w.min(s.h) / 2.0;
         for r in &mut s.radii {
             *r = if r.is_finite() {
@@ -174,6 +184,20 @@ pub fn pack(shapes: &[Shape]) -> Vec<u8> {
     out
 }
 
+/// `set_feathered_shapes`'s array: the eight of [`pack`] and the feather,
+/// nine `wl_fixed_t` per card.
+pub fn pack_feathered(shapes: &[Shape]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(shapes.len() * 9 * 4);
+    for s in shapes {
+        for v in [
+            s.x, s.y, s.w, s.h, s.radii[0], s.radii[1], s.radii[2], s.radii[3], s.feather,
+        ] {
+            out.extend_from_slice(&fixed(v).to_ne_bytes());
+        }
+    }
+    out
+}
+
 /// One surface's shape object, owned for as long as the caller keeps this.
 ///
 /// Guarded exactly like [`swaypplet_base::alpha::SurfaceAlpha`], for the same reason:
@@ -187,9 +211,10 @@ struct SurfaceShape {
     dead: Rc<std::cell::Cell<bool>>,
     hook: std::cell::Cell<Option<glib::SignalHandlerId>>,
     conn: Connection,
-    /// What the compositor has now, packed; `None` until the first send, so
-    /// that an empty first list still goes out.
-    last: RefCell<Option<Vec<u8>>>,
+    /// What the compositor has now, packed, and whether as feathered shapes;
+    /// `None` until the first send, so that an empty first list still goes
+    /// out.
+    last: RefCell<Option<(bool, Vec<u8>)>>,
 }
 
 /// The window's Wayland surface as GDK holds it *right now*.
@@ -245,13 +270,28 @@ impl SurfaceShape {
         if !self.is_valid() {
             return false;
         }
-        let packed = pack(shapes);
-        if self.last.borrow().as_ref() == Some(&packed) {
+        // Feathered only when a card asks for a feather and the compositor
+        // speaks version 2. Every other list goes as it always did, so a
+        // compositor without feathers, and every card at rest, sees nothing
+        // new. A feather a version-1 compositor cannot take is dropped: the
+        // edge stays hard.
+        let feathered = self.object.version() >= 2 && shapes.iter().any(|s| s.feather > 0.0);
+        let packed = if feathered {
+            pack_feathered(shapes)
+        } else {
+            pack(shapes)
+        };
+        let next = (feathered, packed);
+        if self.last.borrow().as_ref() == Some(&next) {
             return false;
         }
-        self.object.set_shapes(packed.clone());
+        if next.0 {
+            self.object.set_feathered_shapes(next.1.clone());
+        } else {
+            self.object.set_shapes(next.1.clone());
+        }
         let _ = self.conn.flush();
-        *self.last.borrow_mut() = Some(packed);
+        *self.last.borrow_mut() = Some(next);
         true
     }
 }
@@ -470,12 +510,29 @@ fn measure(card: &gtk4::Widget, window: &gtk4::Window) -> Option<Shape> {
     };
     let rect = bounds;
     let r = radius * scale;
+    // EXPERIMENT (crate::scatter): a card in a mist has a soft edge, from
+    // the nearest ScatterBin above it. Capped at half the shorter side, so a
+    // small card still reaches full strength at its centre.
+    let mut feather = 0.0f64;
+    let mut w = card.parent();
+    while let Some(widget) = w {
+        if widget == *window.upcast_ref::<gtk4::Widget>() {
+            break;
+        }
+        if let Some(bin) = widget.downcast_ref::<crate::scatter::ScatterBin>() {
+            let half = f64::from(rect.width().min(rect.height())) / 2.0;
+            feather = bin.feather().min(half);
+            break;
+        }
+        w = widget.parent();
+    }
     Some(Shape {
         x: f64::from(rect.x()),
         y: f64::from(rect.y()),
         w: f64::from(rect.width()),
         h: f64::from(rect.height()),
         radii: [r; 4],
+        feather,
     })
 }
 
@@ -546,7 +603,9 @@ impl Dispatch<wl_registry::WlRegistry, ()> for Finder {
         } = event
             && interface == Manager::interface().name
         {
-            state.manager = Some(registry.bind(name, version.min(1), qh, ()));
+            // Version 2 adds feathered shapes; a version-1 compositor gets
+            // exactly what it always did.
+            state.manager = Some(registry.bind(name, version.min(2), qh, ()));
         }
     }
 }
@@ -565,6 +624,7 @@ mod tests {
             w,
             h,
             radii: [r; 4],
+            feather: 0.0,
         }
     }
 
@@ -586,6 +646,7 @@ mod tests {
             w: 3.0,
             h: 4.0,
             radii: [0.5, 0.25, 0.0, 1.0],
+            feather: 0.0,
         };
         let bytes = pack(&[s, s]);
         assert_eq!(bytes.len(), 2 * 8 * 4);
@@ -646,5 +707,22 @@ mod tests {
         let c = pack(&build([card(10.5, 10.0, 100.0, 40.0, 14.0)]));
         assert_eq!(a, b);
         assert_ne!(a, c);
+    }
+
+    #[test]
+    fn a_feather_is_nine_values_and_never_negative() {
+        let s = Shape {
+            feather: 12.5,
+            ..card(1.0, 2.0, 30.0, 40.0, 4.0)
+        };
+        let bytes = pack_feathered(&[s, s]);
+        assert_eq!(bytes.len(), 2 * 9 * 4);
+        let last = i32::from_ne_bytes(bytes[8 * 4..9 * 4].try_into().unwrap());
+        assert_eq!(last, fixed(12.5));
+        let out = build([Shape {
+            feather: -3.0,
+            ..card(0.0, 0.0, 10.0, 10.0, 0.0)
+        }]);
+        assert_eq!(out[0].feather, 0.0);
     }
 }

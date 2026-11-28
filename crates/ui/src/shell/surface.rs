@@ -97,6 +97,7 @@ pub struct Builder<'a> {
     /// `None` until the caller says: a card, or none.
     card: Option<Option<crate::ui::Card>>,
     slide: Option<(gtk4::Orientation, f64)>,
+    scatter: bool,
     wrap: Option<Wrap<'a>>,
     apron: Option<(gtk4::Align, &'a str)>,
 }
@@ -121,6 +122,7 @@ impl Surface {
             resizable: None,
             card: None,
             slide: None,
+            scatter: false,
             wrap: None,
             apron: None,
         }
@@ -350,6 +352,14 @@ impl<'a> Builder<'a> {
         self
     }
 
+    /// EXPERIMENT (`crate::scatter`): with `SWAYPPLET_SCATTER=1`, the card
+    /// enters and leaves through a mist instead of the fade and the slide.
+    /// Without the variable this does nothing.
+    pub fn scatter(mut self) -> Self {
+        self.scatter = true;
+        self
+    }
+
     /// Put something between the root and the card (or its slide bin): `f`
     /// is given that widget and returns what the root holds instead. For a
     /// card placed inside its surface by a parent of its own (a notification
@@ -444,6 +454,23 @@ impl<'a> Builder<'a> {
             (Some(card), None) => Some(card.clone().upcast()),
             _ => None,
         };
+        // EXPERIMENT (crates/ui/src/scatter.rs): a surface that asked for
+        // it condenses out of a mist instead of sliding, when
+        // SWAYPPLET_SCATTER=1.
+        let scatter = (self.scatter && card.is_some() && crate::scatter::enabled()).then(|| {
+            let bin = crate::scatter::ScatterBin::new();
+            // The hidden pose, as the slide bin's: a surface presented
+            // before its first show must not draw a frame of the card.
+            bin.set_progress(1.0);
+            bin
+        });
+        let held = match (held, &scatter) {
+            (Some(held), Some(bin)) => {
+                bin.set_child(&held);
+                Some(bin.clone().upcast())
+            }
+            (held, _) => held,
+        };
         if let Some(held) = held {
             let held = match self.wrap {
                 Some(wrap) => wrap(&held),
@@ -455,8 +482,12 @@ impl<'a> Builder<'a> {
 
         let reveal = card.as_ref().map(|card| {
             let reveal = anim::Reveal::new(&window, card);
-            match &slide {
+            let reveal = match &slide {
                 Some((bin, px)) => reveal.slide(bin, *px),
+                None => reveal,
+            };
+            match &scatter {
+                Some(bin) => reveal.scatter(bin),
                 None => reveal,
             }
         });
