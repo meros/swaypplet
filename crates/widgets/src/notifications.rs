@@ -18,6 +18,9 @@ pub struct NotificationsSection {
     section: Rc<ui::Section>,
     list_box: gtk4::Box,
     empty_label: gtk4::Label,
+    /// The body's own "Notifications" heading, which a page's title says
+    /// already.
+    title: gtk4::Label,
     store: Rc<RefCell<NotificationStore>>,
     on_activate: OnActivate,
 }
@@ -47,6 +50,8 @@ impl NotificationsSection {
             store::store_clear_all(&store_clear);
         });
 
+        clear_btn.set_hexpand(true);
+        clear_btn.set_halign(gtk4::Align::End);
         header.append(&title);
         header.append(&clear_btn);
         section.body.append(&header);
@@ -73,6 +78,7 @@ impl NotificationsSection {
             section,
             list_box,
             empty_label,
+            title,
             store: store.clone(),
             on_activate: Rc::new(RefCell::new(None)),
         };
@@ -115,6 +121,9 @@ impl NotificationsSection {
     /// toggle row.
     pub fn expand_for_page(&self) {
         self.section.show_as_page();
+        // The sheet's title already says Notifications; Clear all stays,
+        // at the end of its line.
+        self.title.set_visible(false);
     }
 
     pub fn widget(&self) -> &gtk4::Box {
