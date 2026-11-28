@@ -118,7 +118,7 @@ const PANES: [Pane; 10] = [
         title: "Alerts",
         glyph: swaypplet_ui::ui::icons::NOTIFICATION,
         group: Group::Settings,
-        prefixes: &[":alerts", ":quiet", ":shot", ":capture"],
+        prefixes: &[":alerts", ":shot", ":capture"],
         search: swaypplet_settings_alerts::SEARCH,
     },
     Pane {
