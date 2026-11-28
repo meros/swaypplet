@@ -416,6 +416,39 @@ pub fn run(component: &str) {
                 }
                 place(dnd.root.upcast_ref());
                 host.append(&grid);
+                // `SWAYPPLET_PREVIEW_TILES=states`: the five states of a tile
+                // side by side (spec §9.2): off, on, working, failed,
+                // unavailable.
+                if std::env::var("SWAYPPLET_PREVIEW_TILES").as_deref() == Ok("states") {
+                    let states = gtk4::Grid::builder()
+                        .row_spacing(swaypplet_tokens::space(3))
+                        .column_spacing(swaypplet_tokens::space(3))
+                        .column_homogeneous(true)
+                        .build();
+                    states.set_margin_top(swaypplet_tokens::space(5));
+                    let cases: [(&str, &str); 5] = [
+                        ("Off", "Off"),
+                        ("On", "Home-5G"),
+                        ("Working", "Turning on…"),
+                        ("Failed", "Couldn't turn on"),
+                        ("Unavailable", ""),
+                    ];
+                    for (i, (name, status)) in cases.iter().enumerate() {
+                        let t = swaypplet_ui::ui::tile_split("󰤨", name);
+                        swaypplet_ui::ui::set_tile_status(&t, status);
+                        match *name {
+                            "On" => t.toggle.set_active(true),
+                            "Working" => swaypplet_ui::ui::set_loading(&t.toggle, true),
+                            "Failed" => swaypplet_ui::ui::set_failed(&t.toggle, true),
+                            "Unavailable" => {
+                                swaypplet_ui::ui::set_unavailable(&t.toggle, Some("No Wi-Fi hardware"))
+                            }
+                            _ => {}
+                        }
+                        states.attach(&t.root, (i % 3) as i32, (i / 3) as i32, 1, 1);
+                    }
+                    host.append(&states);
+                }
             }
             // Audio and Bluetooth draw fixtures: every state worth a look at
             // once, and nothing a click in the preview could change on the

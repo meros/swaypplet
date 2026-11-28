@@ -375,7 +375,25 @@ fn wire(btn: &gtk4::ToggleButton, spec: &TileSpec) {
             btn_h.set_active(false);
             return;
         }
+        // Working: a second press is ignored (spec §9.2).
+        if btn_h.has_css_class("loading") {
+            btn_h.set_active(!btn_h.is_active());
+            return;
+        }
         let target = btn_h.is_active();
+        // The line says what is happening, and comes back after.
+        let status = swaypplet_ui::ui::tile_status_of(&btn_h);
+        let was = status
+            .as_ref()
+            .map(|l| (l.label().to_string(), l.is_visible()));
+        if let Some(l) = &status {
+            l.set_label(if target {
+                "Turning on…"
+            } else {
+                "Turning off…"
+            });
+            l.set_visible(true);
+        }
         let (label, tooltip_on, tooltip_off) = (spec.label, spec.tooltip_on, spec.tooltip_off);
         set_tooltip(&btn_h, target, tooltip_on, tooltip_off);
         log::info!("tile[{label}]: toggle requested — target {target}");
@@ -388,7 +406,17 @@ fn wire(btn: &gtk4::ToggleButton, spec: &TileSpec) {
             move || action(target),
             move |success| {
                 swaypplet_ui::ui::set_loading(&btn_done, false);
+                let restore = {
+                    let (status, was) = (status.clone(), was.clone());
+                    move || {
+                        if let (Some(l), Some((text, shown))) = (&status, &was) {
+                            l.set_label(text);
+                            l.set_visible(*shown);
+                        }
+                    }
+                };
                 if success {
+                    restore();
                     log::info!("tile[{label}]: now {target}");
                     // Established, not optimistic: a failed toggle never
                     // reaches in-process consumers.
@@ -397,10 +425,23 @@ fn wire(btn: &gtk4::ToggleButton, spec: &TileSpec) {
                     }
                 } else {
                     log::warn!("tile[{label}]: toggle failed — reverting in 2s");
+                    // Failed: the ring and the words, for 2 s, then the
+                    // tile goes back to what it was (spec §9.1, §9.2).
+                    swaypplet_ui::ui::set_failed(&btn_done, true);
+                    if let Some(l) = &status {
+                        l.set_label(if target {
+                            "Couldn't turn on"
+                        } else {
+                            "Couldn't turn off"
+                        });
+                        l.set_visible(true);
+                    }
                     let b = btn_done.clone();
                     glib::timeout_add_local_once(std::time::Duration::from_secs(2), move || {
+                        swaypplet_ui::ui::set_failed(&b, false);
                         b.set_active(!target);
                         set_tooltip(&b, !target, tooltip_on, tooltip_off);
+                        restore();
                     });
                 }
             },
