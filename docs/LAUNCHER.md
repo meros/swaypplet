@@ -2,7 +2,9 @@
 
 The search at the top of the Helm card (and the standalone launcher, the
 same `LauncherView`). Code: `crates/launcher/src/`. Settings: the Launcher tab
-(`launcher` in the settings file, docs/SETTINGS.md).
+(`launcher` in the settings file, docs/SETTINGS.md). The field is the one
+primary on the card: a row tall, the query at 18/400 (field-large,
+docs/design-system.md §3.4).
 
 ## What a query can be
 

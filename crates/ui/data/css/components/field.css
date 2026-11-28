@@ -178,12 +178,15 @@ dropdown.ui-dropdown > button:disabled {
     animation: ui-field-reject var(--dur-long) var(--ease-decelerate);
 }
 
-/* The field a surface is for (the launcher's search): a row tall, and its
-   text a step up from the body so what you type is what you read first. */
+/* The field a surface is for (the launcher's and the Helm's search): a row
+   tall, and its text at the title size but regular weight, so what you
+   type is what you read first without shouting (field-large, 18/400;
+   design-system §3.4, R3-1). */
 entry.ui-entry.large,
 searchentry.ui-entry.large {
     min-height: var(--row-height);
-    font-size: var(--type-title-sm);
+    font-size: var(--type-title);
+    font-weight: var(--w-regular);
 }
 
 /* ── Dropdown list ──
