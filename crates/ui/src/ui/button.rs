@@ -122,76 +122,96 @@ pub fn set_button_kind(b: &(impl IsA<gtk4::Button> + IsA<gtk4::Widget>), kind: K
     swap(b, Kind::ALL.iter().filter_map(|k| k.class()), kind.class());
 }
 
-/// How long an armed button waits for its second press.
-pub const ARMED: std::time::Duration = std::time::Duration::from_secs(6);
+/// How long an armed button waits for its second press: one window for
+/// every ask, the Helm's and settings' alike (spec §7.1, R3-7).
+pub const ARMED: std::time::Duration = std::time::Duration::from_secs(3);
 
 /// A button that asks before it acts: its first press arms it (its face
-/// becomes `question`, pulsing), and a second press within [`ARMED`] runs
-/// `act`; otherwise it disarms and shows its own face again. For an action
-/// that throws something away (a profile, a learned history, an agent's
-/// work), where the first press is the question.
+/// becomes `question` on the danger fill), and a second press within
+/// [`ARMED`] runs `act`; otherwise it disarms and shows its own face again.
+/// For an action that throws something away or ends the session, where the
+/// first press is the question.
+///
+/// A label face is replaced by the question; a glyph face keeps its glyph
+/// (it has no room for words) and asks through its tooltip. Either way the
+/// question is the button's accessible label while it is armed. Esc takes
+/// the question back (the Esc ladder's first step), and focus stays.
 pub fn arm(button: &gtk4::Button, question: &str, act: impl Fn(&gtk4::Button) + 'static) {
-    use std::cell::{Cell, RefCell};
+    use std::cell::RefCell;
     use std::rc::Rc;
-    let armed = Rc::new(Cell::new(false));
-    // The face it had: its label, or for a glyph its child. GTK reuses a
-    // label child for the question, so a label is kept as text.
-    #[derive(Default)]
-    enum Was {
-        #[default]
-        Nothing,
-        Label(String),
-        Child(gtk4::Widget),
+
+    /// The face it had, to put back.
+    struct Was {
+        label: Option<String>,
+        tooltip: Option<String>,
     }
-    let face: Rc<RefCell<Was>> = Rc::default();
+    /// Armed: what to put back, and the lapse that will.
+    type Armed = Option<(Was, glib::SourceId)>;
+    let armed: Rc<RefCell<Armed>> = Rc::default();
     let question = question.to_string();
+
+    // Put the face back. The lapse is removed here, so a quick re-arm gets
+    // its full window rather than the rest of the last one.
     let disarm = {
-        let face = face.clone();
-        move |b: &gtk4::Button| {
-            set_armed(b, false);
-            match std::mem::take(&mut *face.borrow_mut()) {
-                Was::Label(text) => b.set_label(&text),
-                Was::Child(child) => b.set_child(Some(&child)),
-                Was::Nothing => {}
+        let armed = armed.clone();
+        move |b: &gtk4::Button, lapsed: bool| -> bool {
+            let Some((was, lapse)) = armed.borrow_mut().take() else {
+                return false;
+            };
+            if !lapsed {
+                lapse.remove();
             }
+            set_armed(b, false);
+            if let Some(text) = was.label {
+                b.set_label(&text);
+            }
+            b.set_tooltip_text(was.tooltip.as_deref());
+            b.update_property(&[gtk4::accessible::Property::Label(
+                &was.tooltip.or(b.label().map(|l| l.to_string())).unwrap_or_default(),
+            )]);
+            true
         }
     };
-    // Esc takes the question back first (the Esc ladder's first step):
-    // the face returns, focus stays, and nothing above hears the key.
+
     {
         let keys = gtk4::EventControllerKey::new();
-        let (armed, disarm) = (armed.clone(), disarm.clone());
+        let disarm = disarm.clone();
         keys.connect_key_pressed(move |c, key, _, _| {
-            if key != gtk4::gdk::Key::Escape || !armed.replace(false) {
+            if key != gtk4::gdk::Key::Escape {
                 return glib::Propagation::Proceed;
             }
-            if let Some(b) = c.widget().and_then(|w| w.downcast::<gtk4::Button>().ok()) {
-                disarm(&b);
+            match c.widget().and_then(|w| w.downcast::<gtk4::Button>().ok()) {
+                Some(b) if disarm(&b, false) => glib::Propagation::Stop,
+                _ => glib::Propagation::Proceed,
             }
-            glib::Propagation::Stop
         });
         button.add_controller(keys);
     }
+
     button.connect_clicked(move |b| {
-        if !armed.replace(true) {
-            *face.borrow_mut() = match (b.label(), b.child()) {
-                (Some(text), _) => Was::Label(text.to_string()),
-                (None, Some(child)) => Was::Child(child),
-                (None, None) => Was::Nothing,
-            };
-            b.set_label(&question);
-            set_armed(b, true);
-            let (b, armed, disarm) = (b.clone(), armed.clone(), disarm.clone());
-            glib::timeout_add_local_once(ARMED, move || {
-                if armed.replace(false) {
-                    disarm(&b);
-                }
-            });
+        if disarm(b, false) {
+            act(b);
             return;
         }
-        armed.set(false);
-        disarm(b);
-        act(b);
+        // A label face says the question; a glyph keeps its glyph.
+        let label = b.label().map(|l| l.to_string());
+        let was = Was {
+            label: label.clone(),
+            tooltip: b.tooltip_text().map(|t| t.to_string()),
+        };
+        if label.is_some() {
+            b.set_label(&question);
+        }
+        b.set_tooltip_text(Some(&question));
+        b.update_property(&[gtk4::accessible::Property::Label(&question)]);
+        set_armed(b, true);
+        let lapse = {
+            let (b, disarm) = (b.clone(), disarm.clone());
+            glib::timeout_add_local_once(ARMED, move || {
+                disarm(&b, true);
+            })
+        };
+        *armed.borrow_mut() = Some((was, lapse));
     });
 }
 

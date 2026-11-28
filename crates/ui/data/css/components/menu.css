@@ -40,3 +40,15 @@ button.ui-menu-item.danger {
     font-size: var(--type-caption);
     color: var(--fg-faint);
 }
+
+/* An item that asks before it acts (`ui::arm`): armed, as an armed button
+   is (button.css), the danger fill with its 2px drain along the foot. */
+button.ui-menu-item.armed {
+    background-color: var(--danger-bg);
+    background-image: linear-gradient(var(--on-status), var(--on-status));
+    background-repeat: no-repeat;
+    background-position: left bottom;
+    background-size: 0 2px;
+    color: var(--on-status);
+    animation: ui-armed-drain 3s linear 1 forwards;
+}

@@ -127,8 +127,8 @@ struct Sections {
     backup: BackupSection,
     /// Quick-strip toggle tiles (Night Light, Caffeine, etc.)
     tiles: RefCell<Vec<TileEntry>>,
-    /// A typed restart or shut down waiting for its second Enter, and
-    /// until when (`CONFIRM_FOR`).
+    /// A typed log out, restart or shut down waiting for its second Enter,
+    /// and until when (`ui::ARMED`).
     armed: std::cell::Cell<Option<(&'static str, std::time::Instant)>>,
     /// The DND tile and the store it shows, for its status on open.
     dnd: RefCell<Option<(ui::SplitTile, Rc<RefCell<NotificationStore>>)>>,
@@ -1285,7 +1285,7 @@ fn deck_actions(sections: &Sections) -> Vec<swaypplet_launcher::Action> {
         Action::new(
             "session:logout",
             "Log out",
-            "End the session now",
+            confirm_line(sections, "session:logout", "log out"),
             &["logout", "sign out", "exit"],
         )
         .whole_words(),
@@ -1307,10 +1307,6 @@ fn deck_actions(sections: &Sections) -> Vec<swaypplet_launcher::Action> {
     out
 }
 
-/// How long a typed restart or shut down waits for its second Enter, as
-/// the rail's buttons wait for their second click (`power::wire_confirm`).
-const CONFIRM_FOR: std::time::Duration = std::time::Duration::from_secs(3);
-
 /// Whether `id` waits for its second Enter now.
 fn is_armed(sections: &Sections, id: &str) -> bool {
     sections
@@ -1322,8 +1318,14 @@ fn is_armed(sections: &Sections, id: &str) -> bool {
 /// The row's line for a confirmed action: what the first Enter does, or,
 /// once armed, what the second will.
 fn confirm_line(sections: &Sections, id: &str, verb: &str) -> &'static str {
-    match (is_armed(sections, id), verb) {
+    confirm_text(is_armed(sections, id), verb)
+}
+
+/// `confirm_line`'s words, from whether the row is armed.
+fn confirm_text(armed: bool, verb: &str) -> &'static str {
+    match (armed, verb) {
         (true, "restart") => "Press Enter again to restart now",
+        (true, "log out") => "Press Enter again to log out",
         (true, _) => "Press Enter again to shut down now",
         (false, _) => "Enter, then Enter again to confirm",
     }
@@ -1367,7 +1369,8 @@ fn run_deck_action(
         shot(window, store, kind);
         Ran::Away
     };
-    // Restart and shut down act on the second Enter within `CONFIRM_FOR`;
+    // Log out, restart and shut down act on the second Enter within
+    // `ui::ARMED`, the window every confirm in the shell has;
     // the first arms the row, which says so, and the arm lapses by itself.
     let confirmed = |id: &'static str, session: Session| {
         if is_armed(sections, id) {
@@ -1377,9 +1380,9 @@ fn run_deck_action(
         }
         sections
             .armed
-            .set(Some((id, std::time::Instant::now() + CONFIRM_FOR)));
+            .set(Some((id, std::time::Instant::now() + ui::ARMED)));
         let entry = launcher.entry().clone();
-        glib::timeout_add_local_once(CONFIRM_FOR, move || {
+        glib::timeout_add_local_once(ui::ARMED, move || {
             entry.emit_by_name::<()>("search-changed", &[]);
         });
         Ran::Stay
@@ -1403,10 +1406,7 @@ fn run_deck_action(
             Session::Suspend.run();
             Ran::Hide
         }
-        "session:logout" => {
-            Session::Logout.run();
-            Ran::Hide
-        }
+        "session:logout" => confirmed("session:logout", Session::Logout),
         "session:reboot" => confirmed("session:reboot", Session::Reboot),
         "session:poweroff" => confirmed("session:poweroff", Session::Poweroff),
         _ => {
@@ -1685,6 +1685,17 @@ fn typed_char(key: gtk4::gdk::Key, mods: gtk4::gdk::ModifierType) -> Option<char
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn a_session_ender_asks_for_a_second_enter() {
+        // H-D3: the first Enter arms; the row then says what the second does.
+        assert_eq!(confirm_text(false, "log out"), "Enter, then Enter again to confirm");
+        assert_eq!(confirm_text(true, "log out"), "Press Enter again to log out");
+        assert_eq!(confirm_text(true, "restart"), "Press Enter again to restart now");
+        assert_eq!(confirm_text(true, "shut down"), "Press Enter again to shut down now");
+        // One window for every confirm in the shell (R3-7).
+        assert_eq!(ui::ARMED, std::time::Duration::from_secs(3));
+    }
 
     #[test]
     fn escape_takes_the_nearest_thing_first() {
