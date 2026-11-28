@@ -104,8 +104,6 @@ pub fn subtitle(d: &Device, group: Group, op: Option<&Op>) -> (String, ui::Tone)
 enum Secondary {
     Hidden,
     Send(&'static str, Command),
-    /// Forget, which asks first.
-    AskForget,
     /// Back out of the forget question.
     CancelForget,
 }
@@ -114,7 +112,11 @@ struct DeviceRow {
     row: ui::Row,
     primary: gtk4::Button,
     secondary: gtk4::Button,
-    rename: gtk4::Button,
+    /// The row's `⋯`: Rename and Forget, so a row shows one or two
+    /// actions instead of four.
+    more: gtk4::Button,
+    rename_item: gtk4::Button,
+    forget_item: gtk4::Button,
     action: Rc<RefCell<Option<Command>>>,
     second: Rc<RefCell<Secondary>>,
     /// Forget was pressed once; the row asks before doing it.
@@ -146,12 +148,58 @@ impl DeviceRow {
                 },
             )
         };
+        // The rename button only carries the inline editor; the menu's
+        // Rename… presses it.
+        rename.set_visible(false);
         row.end.append(&rename);
         row.end.append(&primary);
         row.end.append(&secondary);
         let action: Rc<RefCell<Option<Command>>> = Rc::default();
         let second = Rc::new(RefCell::new(Secondary::Hidden));
         let asking = Rc::new(Cell::new(false));
+
+        let list = ui::menu();
+        ui::card::adopt(&list, ui::Card::Solid);
+        let popover = ui::popover(&list, gtk4::PositionType::Bottom);
+        let item = |label: &str, danger: bool| {
+            let b = ui::menu_item(label, "", danger);
+            b.set_halign(gtk4::Align::Fill);
+            list.append(&b);
+            b
+        };
+        let rename_item = item("Rename…", false);
+        let forget_item = item("Forget…", true);
+        {
+            let (pop, rename) = (popover.clone(), rename.clone());
+            rename_item.connect_clicked(move |_| {
+                pop.popdown();
+                rename.emit_clicked();
+            });
+        }
+        {
+            let (pop, asking, redraw) = (popover.clone(), asking.clone(), redraw.clone());
+            forget_item.connect_clicked(move |_| {
+                pop.popdown();
+                asking.set(true);
+                redraw();
+            });
+        }
+        let more = ui::button_with(
+            ui::Face::Glyph {
+                glyph: "⋯",
+                tooltip: "Rename, forget",
+            },
+            ui::Kind::Flat,
+            ui::Size::Small,
+        );
+        popover.set_parent(&more);
+        {
+            // A popover's parent does not own it: unparent with the button.
+            let pop = popover.clone();
+            more.connect_destroy(move |_| pop.unparent());
+        }
+        more.connect_clicked(move |_| popover.popup());
+        row.end.append(&more);
         {
             let (service, action) = (service.clone(), action.clone());
             primary.connect_clicked(move |_| {
@@ -172,10 +220,6 @@ impl DeviceRow {
                 match what {
                     Secondary::Hidden => {}
                     Secondary::Send(_, c) => service.send(c),
-                    Secondary::AskForget => {
-                        asking.set(true);
-                        redraw();
-                    }
                     Secondary::CancelForget => {
                         asking.set(false);
                         redraw();
@@ -187,7 +231,9 @@ impl DeviceRow {
             row,
             primary,
             secondary,
-            rename,
+            more,
+            rename_item,
+            forget_item,
             action,
             second,
             asking,
@@ -199,7 +245,10 @@ impl DeviceRow {
         // The address stays findable behind an alias.
         self.row.title.set_tooltip_text(Some(&d.mac));
         // A nearby device is a passing object; a paired one keeps its alias.
-        self.rename.set_visible(d.paired);
+        let (can_rename, can_forget) = (d.paired, group != Group::Nearby);
+        self.rename_item.set_visible(can_rename);
+        // A device you do not own has nothing to forget.
+        self.forget_item.set_visible(can_forget);
         self.row.icon.set_label(device_icon(d.icon_hint.as_deref()));
         ui::set_selected(&self.row.root, group == Group::Connected);
         ui::set_busy(&self.row.root, op.is_some_and(Op::busy));
@@ -265,13 +314,8 @@ impl DeviceRow {
                         Group::Mine => ("Connect", Command::Connect(mac)),
                         Group::Nearby => ("Pair", Command::Pair(mac)),
                     };
-                    // A device you do not own has nothing to forget.
-                    let second = if group == Group::Nearby {
-                        Secondary::Hidden
-                    } else {
-                        Secondary::AskForget
-                    };
-                    (Some((label, command, ui::Kind::Secondary)), second)
+                    // Forget lives in the row's menu.
+                    (Some((label, command, ui::Kind::Secondary)), Secondary::Hidden)
                 }
             }
         };
@@ -291,10 +335,13 @@ impl DeviceRow {
         let label = match &second {
             Secondary::Hidden => None,
             Secondary::Send(label, _) => Some(*label),
-            Secondary::AskForget => Some("Forget"),
             Secondary::CancelForget => Some("Cancel"),
         };
         self.secondary.set_visible(label.is_some());
+        // The menu steps aside while the row asks a question of its own.
+        let quiet = self.asking.get() || matches!(op, Some(Op::Confirm(_) | Op::Failed(_)));
+        // Not `is_visible()`: that asks the closed popover too.
+        self.more.set_visible(!quiet && (can_rename || can_forget));
         if let Some(label) = label {
             self.secondary.set_label(label);
         }

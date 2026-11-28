@@ -441,7 +441,7 @@ impl DisplaySection {
         let arrange = ui::row(
             icons::DISPLAY,
             "Arrange displays…",
-            "Layout, scale, profiles and night warmth, in settings",
+            "Layout, scale, profiles and night warmth",
         );
         let open = ui::button_with(
             ui::Face::Label("Open"),

@@ -1066,8 +1066,12 @@ fn build_flight_deck(
     dnd.root.add_css_class("deck-tile-btn");
     add_switch(&dnd.root);
 
-    // The one-click actions, as one group on the deck's second row.
-    let actions = ui::hbox(3);
+    // The one-click actions, as one quiet group on the deck's second row:
+    // a row tall rather than a tile tall, flat buttons on the group's fill,
+    // so the search and the switches above lead.
+    let actions = ui::group(0);
+    actions.set_orientation(gtk4::Orientation::Horizontal);
+    actions.set_valign(gtk4::Align::Center);
     *dnd_tile = Some(dnd);
 
     // Screenshot Region
@@ -1154,7 +1158,7 @@ fn build_flight_deck(
     column
 }
 
-/// A deck button: a glyph at title size on a component button.
+/// A deck button: a glyph at title size, flat on its group's fill.
 fn deck_button(icon: &str, tooltip: &str) -> gtk4::Button {
     let glyph = gtk4::Label::new(Some(icon));
     ui::glyph::adopt(&glyph, Text::Title, Tone::Fg);
@@ -1163,7 +1167,7 @@ fn deck_button(icon: &str, tooltip: &str) -> gtk4::Button {
             child: glyph.upcast_ref(),
             tooltip,
         },
-        Kind::Secondary,
+        Kind::Flat,
         ui::Size::Normal,
     );
     btn.add_css_class("deck-btn");

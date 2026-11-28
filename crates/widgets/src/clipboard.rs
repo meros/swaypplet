@@ -39,7 +39,10 @@ impl ClipboardSection {
         let entry_list = ui::vbox(1);
         detail_box.append(&entry_list);
 
-        let clear_btn = ui::button("Clear History", ui::Kind::Flat);
+        // Clearing ends the list, at its trailing edge, not floating in the
+        // middle of it.
+        let clear_btn = ui::button("Clear history", ui::Kind::Flat);
+        clear_btn.set_halign(gtk4::Align::End);
         detail_box.append(&clear_btn);
 
         let widgets = Rc::new(Widgets {
@@ -119,7 +122,7 @@ impl ClipboardSection {
     }
 
     fn build_entry_row(entry: &EntryView, w: Rc<Widgets>) -> gtk4::Button {
-        let (btn, _) = ui::row_button("", &entry.preview, "");
+        let (btn, _) = ui::row_button(icons::CLIPBOARD, &entry.preview, "");
 
         // Clicking puts the entry back on the selection and collapses the
         // list. The set is a Wayland request, not a subprocess, so there is

@@ -153,6 +153,7 @@ impl VolumeRow {
             pct_text(state.volume)
         });
         ui::set_over_range(&self.scale, state.volume > 1.0);
+        ui::set_muted(&self.scale, state.muted);
     }
 }
 
@@ -361,6 +362,7 @@ impl AppRow {
             pct_text(stream.volume.volume)
         });
         ui::set_over_range(&self.scale, stream.volume.volume > 1.0);
+        ui::set_muted(&self.scale, stream.volume.muted);
     }
 }
 

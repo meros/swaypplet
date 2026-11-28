@@ -350,7 +350,9 @@ pub(crate) fn hide_panel_for_widget(widget: &gtk4::Widget) {
 
 /// Horizontal flight deck session cluster: Lock, Suspend, Logout, Reboot, Shutdown.
 pub fn build_session_row() -> gtk4::Box {
-    let row = ui::hbox(3);
+    // One quiet group, like the deck's actions beside it (panel.rs).
+    let row = ui::group(0);
+    row.set_orientation(gtk4::Orientation::Horizontal);
     row.add_css_class("deck-session");
 
     let lock = rail_btn("󰌾", "Lock", false);
@@ -401,7 +403,7 @@ fn rail_btn(icon: &str, tooltip: &str, danger: bool) -> gtk4::Button {
             child: lbl.upcast_ref(),
             tooltip,
         },
-        ui::Kind::Secondary,
+        ui::Kind::Flat,
         ui::Size::Normal,
     );
     btn.add_css_class("deck-btn");

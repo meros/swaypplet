@@ -48,7 +48,7 @@ const MAX_FRECENT_ROWS: usize = 6;
 /// How tall the results list stands on a screen with room for it, in a host
 /// that gives it a fixed height (the panel). The standalone launcher drops
 /// this floor and lets the list follow its rows (`LAUNCHER_CARD_SIZE`).
-const RESULTS_HEIGHT: i32 = 360;
+const RESULTS_HEIGHT: i32 = 300;
 
 /// Slack left above and below the selected row when the list scrolls to it,
 /// so the neighbour in the direction of travel peeks into view and the
