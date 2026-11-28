@@ -75,7 +75,7 @@ pub use slider::{Density, check, set_muted, set_over_range, slider_row, switch, 
 pub use surface::{canvas, window};
 pub use text::{
     Text, Tone, Weight, glyph, heading, live_caption, on_shade, on_wallpaper, overline, set_mono,
-    set_numeric, set_text_style, set_tone, set_weight, text,
+    set_changed, set_numeric, set_text_style, set_tone, set_weight, text,
 };
 pub use tile::{SplitTile, set_loading, set_tile_status, tile_split, tile_toggle};
 

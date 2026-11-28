@@ -80,6 +80,9 @@ pub struct SystemPane {
 
 fn value() -> gtk4::Label {
     let l = ui::text("", Text::Body, Tone::Fg);
+    // Values end on the control column's right edge, like every other
+    // control: a short hash and a long status line share one rail.
+    l.set_xalign(1.0);
     l.set_ellipsize(gtk4::pango::EllipsizeMode::End);
     l.set_selectable(true);
     l
