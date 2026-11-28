@@ -64,18 +64,17 @@
     outline: none;
 }
 
-/* One height for everything on the deck: the tiles stand at the tile
-   height (their component's), and the glyph buttons and the session
-   cluster (widgets/power.rs builds its buttons the same way) take the same
-   height and are square, so the deck reads as one grid whichever layout
-   it is in (panel.rs HELM_LAYOUT). */
+/* The switches stand at the tile height (their component's). The second
+   row's glyph buttons and the session cluster (widgets/power.rs builds its
+   buttons the same way) step down to a row's height, square, in two quiet
+   groups, so the search and the switches lead (panel.rs HELM_LAYOUT). */
 .deck-tile-btn {
     padding: 0 var(--space-3);
 }
 
 button.ui-btn.deck-btn {
-    min-width: var(--tile-height);
-    min-height: var(--tile-height);
+    min-width: var(--row-height);
+    min-height: var(--row-height);
 }
 
 .deck-session {
@@ -93,7 +92,7 @@ button.ui-btn.deck-btn {
 
 /* ── Narrow-output fallback ──
    crates/launcher/src/lib.rs adds .card-compact to a card whose minimum height does not
-   fit the output it opened on. The lists that make it too tall, 360px of
+   fit the output it opened on. The lists that make it too tall, 300px of
    results plus 340px of sub-sheet against a laptop panel that has less than
    that left once the bar is taken, are shrunk from panel.rs instead: the fit
    measures the card the instant it asks for less, and a class added here does
