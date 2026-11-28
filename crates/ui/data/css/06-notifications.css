@@ -21,6 +21,15 @@
     padding: var(--space-3) var(--space-4);
 }
 
+/* A card collapsed behind the stack (stack.rs reflow, .recessed) shows
+   glass only: a collapsed card taller than the one in front of it would
+   otherwise show a strip of its own text below that card's edge. CSS
+   opacity, so it multiplies with the fade anim::Reveal drives on the
+   content rather than fighting it. */
+.notification-popup-content.recessed > * {
+    opacity: 0;
+}
+
 .notification-picture {
     margin-top: var(--space-2);
 }

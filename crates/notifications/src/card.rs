@@ -93,6 +93,45 @@ fn image_widget(src: &ImageSource, px: i32) -> Option<gtk4::Widget> {
     Some(image.upcast())
 }
 
+/// The tallest a wide picture stands on a card.
+const WIDE_MAX_HEIGHT: f64 = 140.0;
+
+/// A wide picture at its own aspect, as tall as the card's width makes it
+/// (at most [`WIDE_MAX_HEIGHT`]), covering its frame: no square box around
+/// a 16:9 screenshot with the frame's fill showing above and below it.
+fn wide_picture(src: &ImageSource, width: i32) -> Option<gtk4::Widget> {
+    let (picture, w, h) = match src {
+        ImageSource::Data(d) => {
+            let bytes = gtk4::glib::Bytes::from(&d.data);
+            let pixbuf = gtk4::gdk_pixbuf::Pixbuf::from_bytes(
+                &bytes,
+                gtk4::gdk_pixbuf::Colorspace::Rgb,
+                d.has_alpha,
+                d.bits_per_sample,
+                d.width,
+                d.height,
+                d.rowstride,
+            );
+            let texture = gtk4::gdk::Texture::for_pixbuf(&pixbuf);
+            (gtk4::Picture::for_paintable(&texture), d.width, d.height)
+        }
+        ImageSource::Path(path) => {
+            let (_, w, h) = gtk4::gdk_pixbuf::Pixbuf::file_info(path)?;
+            (gtk4::Picture::for_filename(path), w, h)
+        }
+        ImageSource::Named(_) => return None,
+    };
+    if w <= 0 || h <= 0 {
+        return None;
+    }
+    let height = (f64::from(width) * f64::from(h) / f64::from(w)).min(WIDE_MAX_HEIGHT);
+    picture.set_content_fit(gtk4::ContentFit::Cover);
+    picture.set_can_shrink(true);
+    picture.set_hexpand(true);
+    picture.set_size_request(-1, height.round() as i32);
+    Some(picture.upcast())
+}
+
 /// Whether a picture should be laid out as a wide banner. Only the geometry
 /// decides, and for files it is read from the header rather than by decoding
 /// the whole image.
@@ -237,7 +276,9 @@ pub(super) fn populate_card(
 
     body_text(&vbox, notif, st);
 
-    if let Some(widget) = wide.and_then(|src| image_widget(src, CARD_WIDTH)) {
+    // The content column's width: the card less its padding either side.
+    let column = CARD_WIDTH - 2 * swaypplet_tokens::space(4);
+    if let Some(widget) = wide.and_then(|src| wide_picture(src, column)) {
         let frame = swaypplet_ui::ui::thumb();
         frame.append(&widget);
         frame.add_css_class("notification-picture");
