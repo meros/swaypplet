@@ -10,6 +10,7 @@
 # Usage:
 #   dev/render.sh [--bin PATH] [--res WxH] [--out FILE] [--mode panel|launcher|polkit|preview:NAME] [--css FILE]
 #   SWPP_SEED_CLIPBOARD=1 dev/render.sh --mode preview:clipboard   # rows to draw
+#   SWPP_SEED_CLIPBOARD=1 SWAYPPLET_PANEL_QUERY=:clip dev/render.sh # the Helm's Clipboard page
 #   dev/render.sh --mode keybinds --res 1600x1000                  # the held-Super sheet
 #   dev/render.sh --mode jump --res 1280x800                       # the Super+Tab card, live
 #   SWPP_SHOTS=3 dev/render.sh --mode jump --res 1280x800          # a series, and the diff
@@ -494,6 +495,14 @@ for _ in $(seq 1 60); do
   sleep 0.1
 done
 if [ "$MODE" = "panel" ] || [ "$MODE" = "launcher" ]; then
+  # SWPP_SEED_CLIPBOARD=1 here too, for the Helm's Clipboard page
+  # (SWAYPPLET_PANEL_QUERY=:clip): the app is up (the bar mapped), so its
+  # watcher sees the copies before the Helm opens.
+  if [ -n "${SWPP_SEED_CLIPBOARD:-}" ]; then
+    for t in "first copied line" "andra raden med åäö" "third one"; do
+      printf '%s' "$t" | wl-copy && sleep 0.5
+    done
+  fi
   p="$(cat "$RUNTIME/swaypplet.pid" 2>/dev/null || true)"
   [ -n "$p" ] && kill -USR1 "$p" 2>/dev/null || true
   for _ in $(seq 1 40); do

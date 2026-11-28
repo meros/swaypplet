@@ -120,6 +120,12 @@ impl Section {
         self.revealer.set_transition_duration(duration);
         self.root.add_css_class("page");
     }
+
+    /// Shown as a page (`show_as_page`): it has no header to close it
+    /// with, so it stays open.
+    pub fn is_page(&self) -> bool {
+        self.root.has_css_class("page")
+    }
 }
 
 /// A disclosure inside a section: a quiet line that opens a body under
