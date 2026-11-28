@@ -15,6 +15,14 @@
 //! only one in the shell that must *not* be frosted — the whole point is
 //! seeing the screen — so `swaypplet-screenshot` is deliberately absent from
 //! the compositor's `layer_effects` list rather than disabled at map.
+//!
+//! Opened for a shot (`shot`), the selector also records: a switch at the
+//! top of every output, and Tab (or R), turns the next drag into a recording
+//! of that region instead of a picture of it. A screenshot is still what it
+//! opens on; a recording is one key away, never a different tool.
+//!
+//! One selector at a time (`super::claim`): asked again while one is up, or
+//! while its capture is still in flight, it does nothing.
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -41,6 +49,9 @@ pub struct Selection {
     /// width, height); `None` for the whole output or a picked colour. What
     /// a region pin needs to find the window under it.
     pub area: Option<(f64, f64, f64, f64)>,
+    /// What the selector was in when it answered: `Record` when the owner
+    /// switched a shot to a recording on the way.
+    pub mode: Mode,
 }
 
 /// A drag in progress: the two corners, in widget coordinates.
@@ -56,6 +67,19 @@ pub enum Mode {
     Region,
     /// One click reports the colour under the pointer instead of a crop.
     Pick,
+    /// Drag out the rectangle to record; a click records the whole output.
+    Record,
+}
+
+impl Mode {
+    /// The other side of the Screenshot / Record switch.
+    fn flipped(self) -> Mode {
+        match self {
+            Mode::Region => Mode::Record,
+            Mode::Record => Mode::Region,
+            Mode::Pick => Mode::Pick,
+        }
+    }
 }
 
 /// The frozen screen of one output, with the surface showing it.
@@ -96,6 +120,12 @@ impl Sheet {
 /// Everything the selector needs to answer once and then get out of the way.
 struct Session {
     sheets: Vec<Sheet>,
+    /// Shared with every sheet's draw function and keys: Tab on one output
+    /// flips the switch on all of them.
+    mode: Rc<std::cell::Cell<Mode>>,
+    /// Shows the Screenshot / Record switch. Off for the callers that want a
+    /// region and nothing else (a pin, a report).
+    switchable: bool,
     /// Dropped after it fires, so a second Escape cannot answer twice.
     done: RefCell<Option<Done>>,
 }
@@ -103,9 +133,36 @@ struct Session {
 /// Freeze every output and let the owner drag a region on one of them.
 ///
 /// `done` runs exactly once: with the crop, or with `None` if the selection
-/// was cancelled or ended up empty. Captures happen on worker threads, so the
-/// call returns immediately and the surfaces appear when the pixels land.
+/// was cancelled or ended up empty, or another selector is already up.
+/// Captures happen on worker threads, so the call returns immediately and the
+/// surfaces appear when the pixels land.
 pub fn region(app: &gtk4::Application, mode: Mode, done: impl FnOnce(Option<Selection>) + 'static) {
+    open(app, mode, false, done);
+}
+
+/// The selector for a shot: `region`, with the Screenshot / Record switch.
+/// `Selection::mode` says which one the owner ended on.
+pub fn shot(app: &gtk4::Application, mode: Mode, done: impl FnOnce(Option<Selection>) + 'static) {
+    open(app, mode, mode != Mode::Pick, done);
+}
+
+fn open(
+    app: &gtk4::Application,
+    mode: Mode,
+    switchable: bool,
+    done: impl FnOnce(Option<Selection>) + 'static,
+) {
+    let Some(claim) = super::claim() else {
+        log::debug!("screenshot: a selector is already up");
+        done(None);
+        return;
+    };
+    // Every path answers `done` exactly once, so the slot goes back there,
+    // before the answer: what the answer opens may want a selector itself.
+    let done = move |selection| {
+        drop(claim);
+        done(selection);
+    };
     let monitors = monitors();
     if monitors.is_empty() {
         done(None);
@@ -156,7 +213,7 @@ pub fn region(app: &gtk4::Application, mode: Mode, done: impl FnOnce(Option<Sele
                     done(None);
                     return;
                 }
-                present(&app, mode, captured, done, asked);
+                present(&app, mode, switchable, captured, done, asked);
             },
         );
     }
@@ -182,6 +239,7 @@ fn monitors() -> Vec<String> {
 fn present(
     app: &gtk4::Application,
     mode: Mode,
+    switchable: bool,
     captured: Vec<(String, Image)>,
     done: Done,
     asked: std::time::Instant,
@@ -237,11 +295,13 @@ fn present(
 
     let session = Rc::new(Session {
         sheets,
+        mode: Rc::new(std::cell::Cell::new(seed_mode(mode, switchable))),
+        switchable,
         done: RefCell::new(Some(done)),
     });
 
     for index in 0..session.sheets.len() {
-        wire(&session, index, mode);
+        wire(&session, index);
     }
     for sheet in &session.sheets {
         seed_rect(sheet);
@@ -288,6 +348,15 @@ fn seed_rect(sheet: &Sheet) {
     if let [x, y, w, h] = parts[..] {
         *sheet.rect.borrow_mut() = Some((x, y, x + w, y + h));
         sheet.area.queue_draw();
+    }
+}
+
+/// Dev hook: `SWPP_SELECT_MODE=record` opens a switchable selector on the
+/// Record side, for the headless harness, which has no Tab key to press.
+fn seed_mode(mode: Mode, switchable: bool) -> Mode {
+    match std::env::var("SWPP_SELECT_MODE").as_deref() {
+        Ok("record") if switchable => Mode::Record,
+        _ => mode,
     }
 }
 
@@ -366,8 +435,9 @@ fn text_at(
 }
 
 /// Hook up drawing, dragging, motion tracking, and the keys that end the session.
-fn wire(session: &Rc<Session>, index: usize, mode: Mode) {
+fn wire(session: &Rc<Session>, index: usize) {
     let sheet = &session.sheets[index];
+    let switchable = session.switchable;
 
     // ── Motion Tracking (for loupe in Pick mode) ──
     let pointer = sheet.pointer.clone();
@@ -392,7 +462,9 @@ fn wire(session: &Rc<Session>, index: usize, mode: Mode) {
     let context = sheet.area.pango_context();
     // The token colours, in the mode the selector opened in.
     let paint = swaypplet_ui::theme::paint();
+    let mode_now = session.mode.clone();
     sheet.area.set_draw_func(move |snapshot, w, h| {
+        let mode = mode_now.get();
         let (w, h) = (f64::from(w), f64::from(h));
         let whole = bounds(0.0, 0.0, w, h);
         // The frozen screen, stretched to the surface as `ContentFit::Fill`
@@ -400,6 +472,18 @@ fn wire(session: &Rc<Session>, index: usize, mode: Mode) {
         // is not a surface.
         snapshot.append_texture(&texture, &whole);
         snapshot.append_color(&rgba(Rgb::BLACK, 0.42), &whole);
+
+        // A recording is drawn in the danger colour from the first moment:
+        // what is about to happen is not a picture but a capture that runs.
+        let tone = if mode == Mode::Record {
+            paint.status.danger
+        } else {
+            paint.accent
+        };
+        let dragging = rect.borrow().is_some();
+        if switchable {
+            draw_switch(snapshot, &context, &paint, mode, w, dragging);
+        }
 
         if mode == Mode::Pick {
             if let Some((px, py)) = *pointer.borrow() {
@@ -427,13 +511,16 @@ fn wire(session: &Rc<Session>, index: usize, mode: Mode) {
         snapshot.push_clip(&selected);
         snapshot.append_texture(&texture, &whole);
         snapshot.pop();
-        // The shell's accent — "this is the thing you are acting on".
-        outline(snapshot, selected, 0.0, 1.0, rgba(paint.accent, 1.0));
+        // The shell's accent — "this is the thing you are acting on" — or
+        // the danger red, twice as heavy, for "this is what will be filmed".
+        let line = if mode == Mode::Record { 2.0 } else { 1.0 };
+        outline(snapshot, selected, 0.0, line, rgba(tone, 1.0));
 
         draw_size_chip(
             snapshot,
             &context,
             &paint,
+            mode,
             ratio(buffer, w, h),
             x,
             y,
@@ -446,11 +533,25 @@ fn wire(session: &Rc<Session>, index: usize, mode: Mode) {
     // ── Dragging / Clicking ──
     let drag = gtk4::GestureDrag::new();
     let start = Rc::new(std::cell::Cell::new((0.0, 0.0)));
+    // The press landed on the Screenshot / Record switch: it is a click on a
+    // control, not the corner of a rectangle.
+    let on_switch = Rc::new(std::cell::Cell::new(false));
 
     let rect = sheet.rect.clone();
     let area = sheet.area.clone();
     let start_c = start.clone();
+    let on_switch_c = on_switch.clone();
+    let session_c = session.clone();
     drag.connect_drag_begin(move |_, x, y| {
+        if session_c.switchable {
+            let width = f64::from(area.width());
+            if let Some(side) = switch_hit(&area.pango_context(), width, x, y) {
+                on_switch_c.set(true);
+                session_c.set_mode(side);
+                return;
+            }
+        }
+        on_switch_c.set(false);
         start_c.set((x, y));
         *rect.borrow_mut() = Some((x, y, x, y));
         area.queue_draw();
@@ -459,7 +560,11 @@ fn wire(session: &Rc<Session>, index: usize, mode: Mode) {
     let rect = sheet.rect.clone();
     let area = sheet.area.clone();
     let start_c = start.clone();
+    let on_switch_c = on_switch.clone();
     drag.connect_drag_update(move |_, dx, dy| {
+        if on_switch_c.get() {
+            return;
+        }
         let (sx, sy) = start_c.get();
         *rect.borrow_mut() = Some((sx, sy, sx + dx, sy + dy));
         area.queue_draw();
@@ -468,8 +573,11 @@ fn wire(session: &Rc<Session>, index: usize, mode: Mode) {
     let session_c = session.clone();
     let start_c = start.clone();
     drag.connect_drag_end(move |_, dx, dy| {
+        if on_switch.get() {
+            return;
+        }
         let (sx, sy) = start_c.get();
-        session_c.finish(index, mode, (sx, sy), (sx + dx, sy + dy));
+        session_c.finish(index, (sx, sy), (sx + dx, sy + dy));
     });
     sheet.area.add_controller(drag.clone());
     sheet
@@ -482,13 +590,24 @@ fn wire(session: &Rc<Session>, index: usize, mode: Mode) {
     let session_c = session.clone();
     let pointer = sheet.pointer.clone();
     keys.connect_key_pressed(move |_, key, _, _| {
+        let mode = session_c.mode.get();
         match key {
             gdk::Key::Escape => session_c.cancel(),
             // 'c' or 'C' in pick mode immediately copies the color under the pointer
             gdk::Key::c | gdk::Key::C if mode == Mode::Pick => {
                 if let Some(pos) = *pointer.borrow() {
-                    session_c.finish(index, mode, pos, pos);
+                    session_c.finish(index, pos, pos);
                 }
+            }
+            // The switch, from the keyboard: Tab flips it, R and S name a side.
+            gdk::Key::Tab | gdk::Key::ISO_Left_Tab if session_c.switchable => {
+                session_c.set_mode(mode.flipped());
+            }
+            gdk::Key::r | gdk::Key::R if session_c.switchable => {
+                session_c.set_mode(Mode::Record);
+            }
+            gdk::Key::s | gdk::Key::S if session_c.switchable => {
+                session_c.set_mode(Mode::Region);
             }
             // Enter with nothing dragged takes the whole output, which is the
             // fastest path to "the screen as it is".
@@ -663,6 +782,7 @@ fn draw_size_chip(
     snapshot: &gtk4::Snapshot,
     context: &pango::Context,
     paint: &swaypplet_ui::theme::Paint,
+    mode: Mode,
     (sx, sy): (f64, f64),
     x: f64,
     y: f64,
@@ -670,7 +790,12 @@ fn draw_size_chip(
     h: f64,
     max_h: f64,
 ) {
-    let text = format!("{} × {}", (w * sx) as i64, (h * sy) as i64);
+    let size = format!("{} × {}", (w * sx) as i64, (h * sy) as i64);
+    let text = if mode == Mode::Record {
+        format!("● REC  {size}")
+    } else {
+        size
+    };
     let layout = readout(context, &text, false);
     let (tw, _) = layout.pixel_size();
 
@@ -687,7 +812,127 @@ fn draw_size_chip(
     };
 
     snapshot.append_color(&rgba(paint.ground, 0.92), &bounds(cx, cy, cw, ch));
-    text_at(snapshot, &layout, cx + pad, cy, ch, rgba(paint.fg, 1.0));
+    let ink = if mode == Mode::Record {
+        paint.status.danger
+    } else {
+        paint.fg
+    };
+    text_at(snapshot, &layout, cx + pad, cy, ch, rgba(ink, 1.0));
+}
+
+/// The switch's two labels, Screenshot first: it is what the selector is for.
+const SWITCH: [(Mode, &str); 2] = [(Mode::Region, "󰄀  Screenshot"), (Mode::Record, "󰑋  Record")];
+/// The switch's top edge, its height, and the padding inside a segment.
+const SWITCH_TOP: f64 = 24.0;
+const SWITCH_H: f64 = 32.0;
+const SWITCH_PAD: f64 = 14.0;
+
+/// The switch's segments in widget coordinates, centred at the top of an
+/// output `width` wide: what is drawn and what a click is tested against,
+/// from one place, so the two cannot disagree.
+fn switch_layout(context: &pango::Context, width: f64) -> [(Mode, Rect, pango::Layout); 2] {
+    let layouts = SWITCH.map(|(mode, text)| (mode, switch_label(context, text)));
+    let widths = layouts
+        .each_ref()
+        .map(|(_, l)| f64::from(l.pixel_size().0) + SWITCH_PAD * 2.0);
+    let total: f64 = widths.iter().sum();
+    let mut x = ((width - total) / 2.0).max(0.0);
+    let mut i = 0;
+    layouts.map(|(mode, layout)| {
+        let rect = (x, SWITCH_TOP, widths[i], SWITCH_H);
+        x += widths[i];
+        i += 1;
+        (mode, rect, layout)
+    })
+}
+
+fn switch_label(context: &pango::Context, text: &str) -> pango::Layout {
+    let layout = pango::Layout::new(context);
+    let mut font = pango::FontDescription::new();
+    font.set_absolute_size(13.0 * f64::from(pango::SCALE));
+    font.set_weight(pango::Weight::Semibold);
+    layout.set_font_description(Some(&font));
+    layout.set_text(text);
+    layout
+}
+
+/// Which side of the switch `(x, y)` is on, if it is on the switch.
+fn switch_hit(context: &pango::Context, width: f64, x: f64, y: f64) -> Option<Mode> {
+    switch_layout(context, width)
+        .into_iter()
+        .find(|(_, (sx, sy, sw, sh), _)| x >= *sx && x < sx + sw && y >= *sy && y < sy + sh)
+        .map(|(mode, _, _)| mode)
+}
+
+/// The Screenshot / Record switch, and under it the keys that drive it.
+///
+/// Drawn on the frozen screen, never in a capture: the crop is taken from the
+/// pixels underneath, and a recording starts after the selector has gone.
+/// Faded while a drag is on, so it does not compete with the rectangle.
+fn draw_switch(
+    snapshot: &gtk4::Snapshot,
+    context: &pango::Context,
+    paint: &swaypplet_ui::theme::Paint,
+    mode: Mode,
+    width: f64,
+    dragging: bool,
+) {
+    let segments = switch_layout(context, width);
+    let (x0, y0, _, h) = segments[0].1;
+    let (x1, _, w1, _) = segments[1].1;
+    let pill = bounds(x0, y0, x1 + w1 - x0, h);
+    let radius = (h / 2.0) as f32;
+
+    if dragging {
+        snapshot.push_opacity(0.35);
+    }
+    snapshot.push_rounded_clip(&gsk::RoundedRect::from_rect(pill, radius));
+    snapshot.append_color(&rgba(paint.ground, 0.92), &pill);
+    for (side, (sx, sy, sw, sh), layout) in &segments {
+        let on = *side == mode;
+        if on {
+            let fill = if *side == Mode::Record {
+                paint.status.danger
+            } else {
+                paint.accent
+            };
+            let inset = bounds(sx + 3.0, sy + 3.0, sw - 6.0, sh - 6.0);
+            snapshot.push_rounded_clip(&gsk::RoundedRect::from_rect(inset, radius - 3.0));
+            snapshot.append_color(&rgba(fill, 1.0), &inset);
+            snapshot.pop();
+        }
+        // On the filled side the ground colour reads as the label; off it,
+        // the foreground at a quieter alpha.
+        let ink = if on {
+            rgba(paint.ground, 1.0)
+        } else {
+            rgba(paint.fg, 0.72)
+        };
+        text_at(snapshot, layout, sx + SWITCH_PAD, *sy, *sh, ink);
+    }
+    snapshot.pop();
+    outline(snapshot, pill, radius, 1.0, rgba(paint.fg, 0.18));
+
+    // The keys, once, under the switch.
+    let hint = match mode {
+        Mode::Record => {
+            "Drag to record a region  ·  Enter: whole screen  ·  Tab: screenshot  ·  Esc"
+        }
+        _ => "Drag or Enter  ·  Tab: record video  ·  Esc",
+    };
+    let layout = readout(context, hint, false);
+    let (tw, _) = layout.pixel_size();
+    let hw = f64::from(tw) + 16.0;
+    let hx = ((width - hw) / 2.0).max(0.0);
+    let hy = y0 + h + 8.0;
+    let chip = bounds(hx, hy, hw, 20.0);
+    snapshot.push_rounded_clip(&gsk::RoundedRect::from_rect(chip, 10.0));
+    snapshot.append_color(&rgba(paint.ground, 0.8), &chip);
+    snapshot.pop();
+    text_at(snapshot, &layout, hx + 8.0, hy, 20.0, rgba(paint.fg, 0.8));
+    if dragging {
+        snapshot.pop();
+    }
 }
 
 impl Session {
@@ -745,6 +990,16 @@ impl Session {
         self.answer(None);
     }
 
+    /// Flip the switch, on every output at once.
+    fn set_mode(&self, mode: Mode) {
+        if !self.switchable || self.mode.replace(mode) == mode {
+            return;
+        }
+        for sheet in &self.sheets {
+            sheet.area.queue_draw();
+        }
+    }
+
     /// The whole output, uncropped.
     fn whole(&self, index: usize) {
         let sheet = &self.sheets[index];
@@ -752,6 +1007,7 @@ impl Session {
             output: sheet.output.clone(),
             image: Image::clone(&sheet.image),
             area: None,
+            mode: self.mode.get(),
         }));
     }
 
@@ -760,8 +1016,9 @@ impl Session {
     /// A click that never moved is not an empty selection but a request for
     /// the whole output — the same gesture slurp treats as a cancel, which is
     /// the wrong default for a button labelled "screenshot".
-    fn finish(&self, index: usize, mode: Mode, from: (f64, f64), to: (f64, f64)) {
+    fn finish(&self, index: usize, from: (f64, f64), to: (f64, f64)) {
         let sheet = &self.sheets[index];
+        let mode = self.mode.get();
 
         if mode == Mode::Pick {
             // A one-pixel crop carries the colour, so the picker and the
@@ -772,6 +1029,7 @@ impl Session {
                 output: sheet.output.clone(),
                 image,
                 area: None,
+                mode,
             }));
             return;
         }
@@ -798,6 +1056,7 @@ impl Session {
                         output: sheet.output.clone(),
                         image,
                         area: Some((x, y, rw, rh)),
+                        mode,
                     }));
                 }
             }
@@ -835,6 +1094,13 @@ fn ratio((bw, bh): (f64, f64), w: f64, h: f64) -> (f64, f64) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_switch_flips_between_a_shot_and_a_recording_only() {
+        assert!(Mode::Region.flipped() == Mode::Record);
+        assert!(Mode::Record.flipped() == Mode::Region);
+        assert!(Mode::Pick.flipped() == Mode::Pick);
+    }
 
     #[test]
     fn a_drag_normalizes_whichever_way_it_was_drawn() {
