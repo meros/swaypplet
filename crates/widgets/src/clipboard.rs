@@ -94,8 +94,12 @@ impl ClipboardSection {
             notice.add_css_class("section-empty");
             w.entry_list.append(&notice);
             w.section.summary.set_label("Unavailable");
-            w.section.set_open(false);
-            w.section.revealer.set_sensitive(false);
+            // As a page there is no header to say it: the notice is the
+            // page, so it stays open and readable.
+            if !w.section.is_page() {
+                w.section.set_open(false);
+                w.section.revealer.set_sensitive(false);
+            }
             return;
         };
 
@@ -125,14 +129,17 @@ impl ClipboardSection {
         let (btn, _) = ui::row_button(icons::CLIPBOARD, &entry.preview, "");
 
         // Clicking puts the entry back on the selection and collapses the
-        // list. The set is a Wayland request, not a subprocess, so there is
+        // list; on a page, which has no header to open it again, the rows
+        // stay. The set is a Wayland request, not a subprocess, so there is
         // nothing to wait for and nothing to spawn.
         let id = entry.id;
         btn.connect_clicked(move |_| {
             if let Some(svc) = swaypplet_system::clipboard::service() {
                 svc.restore(id);
             }
-            w.section.set_open(false);
+            if !w.section.is_page() {
+                w.section.set_open(false);
+            }
         });
 
         btn
