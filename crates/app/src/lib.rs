@@ -39,6 +39,7 @@ pub(crate) fn panel_surface(app: &gtk4::Application) -> Surface {
         .keyboard(gtk4_layer_shell::KeyboardMode::Exclusive)
         .card(swaypplet_ui::ui::Card::Floating)
         .slide(gtk4::Orientation::Vertical, swaypplet_ui::anim::SLIDE_PX)
+        .scatter()
         .build()
 }
 

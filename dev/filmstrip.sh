@@ -16,6 +16,7 @@
 # Usage:
 #   dev/filmstrip.sh [--bin PATH] [--sway PATH] [--scale N] [--surface notification|panel|launcher|osd|dmenu]
 #                    [--out DIR] [--res WxH]
+#   SWPP_GLASS=real dev/filmstrip.sh --sway PATH ...   # the live session's liquid glass
 #
 # --sway lets a patched compositor be checked without restarting the session,
 # which is the whole reason the nested harness exists.
@@ -81,9 +82,27 @@ ffmpeg -loglevel error -y -f lavfi \
   # sway's parser wants the block across lines: a one-liner is read as an
   # unmatched '}' and the whole rule is dropped, which renders every surface
   # here unfrosted while looking like it worked.
-  for ns in swaypplet swaypplet-launcher swaypplet-osd swaypplet-notification swaypplet-polkit; do
-    printf 'layer_effects "%s" {\n    blur enable\n    blur_ignore_transparent enable\n}\n' "$ns"
-  done
+  # SWPP_GLASS=real: the live session's liquid glass (every layer_effects
+  # block of SWPP_GLASS_FROM, default ~/.config/sway/config), as
+  # dev/render.sh takes it, for judging a transition against the real
+  # material rather than a stand-in blur. Needs a sway with the glass patch
+  # (--sway).
+  GLASS_FROM="${SWPP_GLASS_FROM:-$HOME/.config/sway/config}"
+  if [ "${SWPP_GLASS:-}" = real ]; then
+    # Asked for the real glass and not finding it is an error, not a quiet
+    # stand-in: a film judged against the wrong material is worse than none.
+    grep -q 'liquid_glass enable' "$GLASS_FROM" 2>/dev/null \
+      || { echo "SWPP_GLASS=real: no liquid_glass in $GLASS_FROM (set SWPP_GLASS_FROM)" >&2; exit 1; }
+    # A block ends at its closing brace whatever follows it on the line, and
+    # a block that never closes stops the copy rather than pouring the rest
+    # of the live config (exec, bindsym, output) into the nested sway.
+    awk '/^[[:space:]]*layer_effects "/{on=1} on{print} on && /^[[:space:]]*}/{on=0} END{exit on}' "$GLASS_FROM" \
+      || { echo "SWPP_GLASS=real: a layer_effects block in $GLASS_FROM never closes" >&2; exit 1; }
+  else
+    for ns in swaypplet swaypplet-launcher swaypplet-osd swaypplet-notification swaypplet-polkit; do
+      printf 'layer_effects "%s" {\n    blur enable\n    blur_ignore_transparent enable\n}\n' "$ns"
+    done
+  fi
 } > "$CFG"
 
 cleanup() {
