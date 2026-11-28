@@ -138,3 +138,9 @@ button.ui-btn.deck-btn {
 .startmenu-tile {
     padding: 0;
 }
+
+/* The field stands above the stage (crates/panel/src/lib.rs): the gap the
+   launcher view gave it inside, kept outside. */
+.helm-field {
+    margin-bottom: var(--space-3);
+}

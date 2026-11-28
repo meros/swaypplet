@@ -467,6 +467,11 @@ surface itself when it crosses the screen. Attention loops (a pulse, a
 shake, breathing) are the only animations that name their own period, and
 only inside `@keyframes` that repeat.
 
+A page inside a card switches in one frame and its content settles 8 px:
+from below on `enter` (decelerate) going forward, from above on `exit`
+(accelerate) going back (`SlideBin::slide_to_with`). It never crossfades,
+because a crossfade fades the fills of everything on both pages.
+
 ### 3.9 Component tokens
 
 Only these, because no semantic token gives their value:
