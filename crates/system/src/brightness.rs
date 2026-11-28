@@ -9,8 +9,12 @@ use std::process::Command;
 /// The backlight as a percentage, or `None` when `brightnessctl` fails or
 /// says something this does not read.
 pub fn read() -> Option<u32> {
+    // Harness hook: a shot of a desktop without one, on a laptop.
+    if std::env::var_os("SWAYPPLET_NO_BACKLIGHT").is_some() {
+        return None;
+    }
     let out = Command::new("brightnessctl")
-        .arg("-m")
+        .args(["--class=backlight", "-m"])
         .output()
         .ok()
         .filter(|o| o.status.success())?;
@@ -30,7 +34,7 @@ pub fn parse(machine: &str) -> Option<u32> {
 /// of these per step of a drag.
 pub fn set(pct: u32) {
     let _ = Command::new("brightnessctl")
-        .args(["set", &format!("{pct}%")])
+        .args(["--class=backlight", "set", &format!("{pct}%")])
         .spawn();
 }
 
@@ -39,7 +43,7 @@ pub fn set(pct: u32) {
 pub fn adjust(step: u32, up: bool) {
     let sign = if up { '+' } else { '-' };
     let _ = Command::new("brightnessctl")
-        .args(["set", &format!("{step}%{sign}")])
+        .args(["--class=backlight", "set", &format!("{step}%{sign}")])
         .output();
 }
 

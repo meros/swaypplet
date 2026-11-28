@@ -13,6 +13,9 @@ pub struct Snapshot {
     pub available: bool,
     pub has_wifi: bool,
     pub wifi_enabled: bool,
+    /// The radio is off at a hardware switch (NetworkManager's
+    /// `WirelessHardwareEnabled` false): no switch here turns it on.
+    pub wifi_blocked: bool,
     /// Mobile broadband, for airplane mode: `None` with no modem.
     pub wwan_enabled: Option<bool>,
     /// The Bluetooth adapter's power, for airplane mode: `None` with none.

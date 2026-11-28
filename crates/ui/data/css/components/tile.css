@@ -40,8 +40,7 @@
     outline: 0 solid transparent;
     transition: background-color var(--motion-state),
                 background-image var(--motion-state),
-                color var(--motion-state),
-                opacity var(--motion-state);
+                color var(--motion-state);
 }
 
 button.ui-tile-toggle:hover {
@@ -71,9 +70,21 @@ button.ui-tile-toggle.on:disabled {
     opacity: 0.5;
 }
 
-/* Waiting on the tool the tile drives. */
+/* Waiting on the tool the tile drives: a ring in the accent, swapped in
+   and out in one frame. Never a fade: nothing fades a fill (spec §8). */
 .ui-tile-toggle.loading {
-    opacity: 0.6;
+    box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+/* Unavailable here (no hardware, not on this screen): the quiet fill, the
+   name muted, the status line saying why. Still focusable, so the reason
+   is read; a press does nothing (spec §9.2). */
+.ui-tile.unavailable {
+    background-color: var(--fill-1);
+}
+
+.ui-tile.unavailable .ui-tile-title {
+    color: var(--fg-muted);
 }
 
 /* ── Split tile ──────────

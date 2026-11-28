@@ -23,6 +23,8 @@ pub struct NotificationsSection {
     title: gtk4::Label,
     store: Rc<RefCell<NotificationStore>>,
     on_activate: OnActivate,
+    /// Clear all: insensitive while there is nothing to clear.
+    clear_btn: gtk4::Button,
 }
 
 impl NotificationsSection {
@@ -75,6 +77,7 @@ impl NotificationsSection {
         section.body.append(&scroll);
 
         let notifications = Self {
+            clear_btn: clear_btn.clone(),
             section,
             list_box,
             empty_label,
@@ -89,6 +92,7 @@ impl NotificationsSection {
         let section_c = notifications.section.clone();
         let store_change = store.clone();
         let on_activate_c = notifications.on_activate.clone();
+        let clear_c = clear_btn.clone();
         store.borrow_mut().connect_change(move || {
             let has_notifications = rebuild_list(
                 &list_box_c,
@@ -97,6 +101,8 @@ impl NotificationsSection {
                 &store_change,
                 &on_activate_c,
             );
+            // Nothing to clear: Clear all says so (R2-19).
+            clear_c.set_sensitive(has_notifications);
             // Auto-expand when new notifications arrive
             if has_notifications && !section_c.revealer.reveals_child() {
                 section_c.set_open(true);
@@ -131,13 +137,14 @@ impl NotificationsSection {
     }
 
     fn rebuild(&self) {
-        rebuild_list(
+        let any = rebuild_list(
             &self.list_box,
             &self.empty_label,
             &self.section.summary,
             &self.store,
             &self.on_activate,
         );
+        self.clear_btn.set_sensitive(any);
     }
 }
 

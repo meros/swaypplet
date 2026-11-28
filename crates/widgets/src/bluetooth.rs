@@ -292,7 +292,10 @@ impl DeviceRow {
                         Group::Nearby => ("Pair", Command::Pair(mac)),
                     };
                     // Forget lives in the row's menu.
-                    (Some((label, command, ui::Kind::Secondary)), Secondary::Hidden)
+                    (
+                        Some((label, command, ui::Kind::Secondary)),
+                        Secondary::Hidden,
+                    )
                 }
             }
         };
@@ -328,7 +331,18 @@ impl DeviceRow {
 struct Widgets {
     section: ui::Section,
     power: gtk4::Switch,
+    /// The power switch's row: gone while there is nothing to switch.
+    power_row: gtk4::Box,
     off_note: gtk4::Label,
+    /// No adapter, or no Bluetooth service: said in place of everything.
+    unavailable: gtk4::Box,
+    /// A search that found no one new, with a way to look again.
+    nothing: gtk4::Box,
+    /// When this look for new devices began: on show, and on Look again.
+    look_from: Cell<Option<std::time::Instant>>,
+    /// The one wake-up that says "nothing found" once a look has run long
+    /// enough; it lives only while the page is on screen.
+    look_timer: RefCell<Option<glib::SourceId>>,
     lists: Vec<(Group, gtk4::Box, gtk4::Label)>,
     rows: RefCell<HashMap<String, DeviceRow>>,
     /// Who is in each group, in order, as last drawn.
@@ -336,6 +350,11 @@ struct Widgets {
     /// Set while this code moves the switch, so it is not read as a click.
     updating: Cell<bool>,
 }
+
+/// How long a look for new devices runs before it says it found nothing.
+/// Its one wake-up (`BluetoothSection::look`) lives only while the page is
+/// on screen.
+const LOOK_FOR: std::time::Duration = std::time::Duration::from_secs(12);
 
 pub struct BluetoothSection {
     widgets: Rc<Widgets>,
@@ -358,6 +377,22 @@ impl BluetoothSection {
         off_note.set_xalign(0.0);
         section.body.append(&off_note);
 
+        let unavailable = ui::vbox(1);
+        let un_title = ui::text("Bluetooth is unavailable", ui::Text::Body, ui::Tone::Fg);
+        ui::set_weight(&un_title, ui::Weight::Strong);
+        un_title.set_xalign(0.0);
+        let un_why = ui::text(
+            "There is no adapter, or the Bluetooth service isn't running.",
+            ui::Text::Label,
+            ui::Tone::Muted,
+        );
+        un_why.set_wrap(true);
+        un_why.set_xalign(0.0);
+        unavailable.append(&un_title);
+        unavailable.append(&un_why);
+        unavailable.set_visible(false);
+        section.body.append(&unavailable);
+
         let mut lists = Vec::new();
         for (group, title) in [
             (Group::Connected, "Connected"),
@@ -372,6 +407,27 @@ impl BluetoothSection {
             lists.push((group, list, head));
         }
 
+        // Nobody new turned up: say what to do, and offer to look again.
+        let nothing = ui::hbox(3);
+        let nothing_text = ui::text(
+            "Nothing new nearby. Put the device in pairing mode, then look again.",
+            ui::Text::Label,
+            ui::Tone::Muted,
+        );
+        nothing_text.set_wrap(true);
+        nothing_text.set_xalign(0.0);
+        nothing_text.set_hexpand(true);
+        let look_again = ui::button_with(
+            ui::Face::Label("Look again"),
+            ui::Kind::Secondary,
+            ui::Size::Small,
+        );
+        look_again.set_valign(gtk4::Align::Center);
+        nothing.append(&nothing_text);
+        nothing.append(&look_again);
+        nothing.set_visible(false);
+        section.body.append(&nothing);
+
         // A full manager when one is installed, for what the panel does not
         // do (renaming, device classes). Hidden when there is none.
         let manager = ui::button("Bluetooth manager…", ui::Kind::Secondary);
@@ -385,7 +441,12 @@ impl BluetoothSection {
         let widgets = Rc::new(Widgets {
             section,
             power,
+            power_row: power_row.root.clone(),
             off_note,
+            unavailable,
+            nothing,
+            look_from: Cell::new(None),
+            look_timer: RefCell::default(),
             lists,
             rows: RefCell::default(),
             members: RefCell::default(),
@@ -400,26 +461,37 @@ impl BluetoothSection {
                 }
             });
         }
+        let this = Rc::new(BluetoothSection { widgets, service });
         // Scan while on screen, and only then.
         {
-            let service = service.clone();
-            widgets
-                .section
-                .root
-                .connect_map(move |_| service.send(Command::Discover(true)));
+            let weak = Rc::downgrade(&this);
+            this.widgets.section.root.connect_map(move |_| {
+                if let Some(this) = weak.upgrade() {
+                    this.look();
+                }
+            });
         }
         {
-            let service = service.clone();
-            widgets
-                .section
-                .root
-                .connect_unmap(move |_| service.send(Command::Discover(false)));
+            let weak = Rc::downgrade(&this);
+            this.widgets.section.root.connect_unmap(move |_| {
+                if let Some(this) = weak.upgrade() {
+                    this.service.send(Command::Discover(false));
+                    if let Some(t) = this.widgets.look_timer.borrow_mut().take() {
+                        t.remove();
+                    }
+                    this.widgets.look_from.set(None);
+                }
+            });
         }
-
-        let this = Rc::new(BluetoothSection {
-            widgets,
-            service,
-        });
+        {
+            let weak = Rc::downgrade(&this);
+            look_again.connect_clicked(move |_| {
+                if let Some(this) = weak.upgrade() {
+                    this.service.send(Command::Discover(false));
+                    this.look();
+                }
+            });
+        }
         let redraw: Rc<dyn Fn()> = {
             let weak = Rc::downgrade(&this);
             Rc::new(move || {
@@ -433,6 +505,25 @@ impl BluetoothSection {
         this
     }
 
+    /// Start a look for new devices, and wake once it has run long
+    /// enough to say it found nothing.
+    fn look(self: &Rc<Self>) {
+        self.service.send(Command::Discover(true));
+        self.widgets.look_from.set(Some(std::time::Instant::now()));
+        if let Some(t) = self.widgets.look_timer.borrow_mut().take() {
+            t.remove();
+        }
+        let weak = Rc::downgrade(self);
+        let timer = glib::timeout_add_local_once(LOOK_FOR, move || {
+            if let Some(this) = weak.upgrade() {
+                this.widgets.look_timer.borrow_mut().take();
+                this.draw();
+            }
+        });
+        *self.widgets.look_timer.borrow_mut() = Some(timer);
+        self.draw();
+    }
+
     fn draw(&self) {
         let state = self.service.state();
         let w = &self.widgets;
@@ -443,6 +534,9 @@ impl BluetoothSection {
         w.power.set_sensitive(snap.available);
         w.updating.set(false);
 
+        // Unavailable: no switch to offer, and the reason in its place.
+        w.power_row.set_visible(snap.available);
+        w.unavailable.set_visible(!snap.available);
         let on = snap.available && snap.powered;
         w.off_note.set_visible(snap.available && !snap.powered);
         let groups = if on { grouped(&state) } else { Vec::new() };
@@ -475,6 +569,9 @@ impl BluetoothSection {
         w.section.icon.set_label(icon);
         w.section.summary.set_label(&summary);
 
+        // A look that has run its time with nobody new is a look that
+        // found nothing.
+        let looked_long = w.look_from.get().is_some_and(|t| t.elapsed() >= LOOK_FOR);
         for (group, list, head) in &w.lists {
             let members: Vec<&Device> = groups
                 .iter()
@@ -482,7 +579,7 @@ impl BluetoothSection {
                 .map(|(_, d)| *d)
                 .collect();
             let macs: Vec<String> = members.iter().map(|d| d.mac.clone()).collect();
-            let searching = *group == Group::Nearby && on && snap.discovering;
+            let searching = *group == Group::Nearby && on && snap.discovering && !looked_long;
             head.set_visible(!macs.is_empty() || searching);
             if *group == Group::Nearby {
                 // An overline is upper case (`ui::overline`); a relabel
@@ -517,6 +614,10 @@ impl BluetoothSection {
             }
             w.members.borrow_mut().insert(*group, macs);
         }
+        let nearby = groups.iter().any(|(g, _)| *g == Group::Nearby);
+        w.nothing.set_visible(
+            on && !nearby && (looked_long || !snap.discovering && w.look_from.get().is_some()),
+        );
         let listed: HashSet<&String> = groups.iter().map(|(_, d)| &d.mac).collect();
         w.rows.borrow_mut().retain(|mac, _| listed.contains(mac));
     }

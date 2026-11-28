@@ -34,9 +34,40 @@ pub fn tile_toggle(icon: &str, title: &str) -> gtk4::ToggleButton {
     b
 }
 
-/// Waiting on the tool the tile drives: the tile dims until it answers.
+/// Waiting on the tool the tile drives: a tone swap on the tile until it
+/// answers, never a fade (spec §8).
 pub fn set_loading(w: &impl IsA<gtk4::Widget>, loading: bool) {
     toggle(w, "loading", loading);
+}
+
+/// The tile can do nothing here (no hardware, not on this screen): quieter,
+/// still focusable so its reason is read, and the reason on its status line
+/// when it has one (spec §9.2). A split tile's whole box goes quiet with its
+/// body. `None` makes it available again; its status is then its owner's.
+pub fn set_unavailable(body: &impl IsA<gtk4::Widget>, reason: Option<&str>) {
+    toggle(body, "unavailable", reason.is_some());
+    if let Some(root) = body.parent().filter(|p| p.has_css_class("ui-tile-split")) {
+        toggle(&root, "unavailable", reason.is_some());
+    }
+    let Some(reason) = reason else { return };
+    body.set_tooltip_text(Some(reason));
+    let status = body
+        .first_child()
+        .and_then(|line| line.last_child())
+        .and_then(|texts| texts.last_child())
+        .and_downcast::<gtk4::Label>()
+        .filter(|l| l.has_css_class("ui-tile-status"));
+    if let Some(status) = status {
+        status.set_label(reason);
+        status.set_visible(true);
+    }
+}
+
+/// Whether `w` sits in a tile that is unavailable here (`set_unavailable`):
+/// its status line is the reason, not its source's.
+pub fn in_unavailable_tile(w: &impl IsA<gtk4::Widget>) -> bool {
+    w.ancestor(gtk4::ToggleButton::static_type())
+        .is_some_and(|b| b.has_css_class("unavailable"))
 }
 
 /// A split tile's parts.
