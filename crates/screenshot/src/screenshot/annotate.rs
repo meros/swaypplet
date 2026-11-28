@@ -84,6 +84,8 @@ struct Editor {
     /// The strokes' layer, over the capture's picture.
     area: gtk4::DrawingArea,
     window: gtk4::Window,
+    /// Undo, insensitive while there is nothing to take back.
+    undo_btn: RefCell<Option<gtk4::Button>>,
 }
 
 /// Open the editor on a capture. `done` gets the annotated image when the
@@ -119,11 +121,14 @@ pub fn open(app: &gtk4::Application, image: Image, done: impl Fn(Image) + 'stati
         palette: palette(),
         area: area.clone(),
         window: window.clone(),
+        undo_btn: RefCell::new(None),
     });
 
     let root = swaypplet_ui::ui::vbox(0);
     swaypplet_ui::ui::window::adopt(&root);
     root.append(&toolbar(&editor, done));
+    // The toolbar ends where the picture begins.
+    root.append(&swaypplet_ui::ui::separator(gtk4::Orientation::Horizontal));
     root.append(&canvas);
     window.set_child(Some(&root));
 
@@ -214,6 +219,8 @@ fn toolbar(editor: &Rc<Editor>, done: impl Fn(Image) + 'static) -> gtk4::Box {
     let undo = swaypplet_ui::ui::button("Undo", swaypplet_ui::ui::Kind::Secondary);
     let editor_c = editor.clone();
     undo.connect_clicked(move |_| editor_c.undo());
+    undo.set_sensitive(false);
+    *editor.undo_btn.borrow_mut() = Some(undo.clone());
     bar.append(&undo);
 
     // The right-hand pair: the toolbar's left half changes the drawing, its
@@ -221,6 +228,12 @@ fn toolbar(editor: &Rc<Editor>, done: impl Fn(Image) + 'static) -> gtk4::Box {
     let spacer = swaypplet_ui::ui::hbox(0);
     spacer.set_hexpand(true);
     bar.append(&spacer);
+
+    // Leave first, the primary last: the order polkit and the report use.
+    let discard = swaypplet_ui::ui::button("Discard edits", swaypplet_ui::ui::Kind::Secondary);
+    let editor_c = editor.clone();
+    discard.connect_clicked(move |_| editor_c.window.close());
+    bar.append(&discard);
 
     // The one primary action on the bar (§1.2).
     let keep = swaypplet_ui::ui::button("Copy & save", swaypplet_ui::ui::Kind::Primary);
@@ -231,10 +244,6 @@ fn toolbar(editor: &Rc<Editor>, done: impl Fn(Image) + 'static) -> gtk4::Box {
     });
     bar.append(&keep);
 
-    let discard = swaypplet_ui::ui::button("Discard edits", swaypplet_ui::ui::Kind::Secondary);
-    let editor_c = editor.clone();
-    discard.connect_clicked(move |_| editor_c.window.close());
-    bar.append(&discard);
 
     bar
 }
@@ -291,6 +300,7 @@ impl Editor {
             // rather than making Undo the price of a misclick.
             if let Some(stroke) = finished.filter(|s| s.points.len() > 1) {
                 this.strokes.borrow_mut().push(stroke);
+                this.sync_undo();
             }
             this.area.queue_draw();
         });
@@ -337,7 +347,14 @@ impl Editor {
 
     fn undo(&self) {
         self.strokes.borrow_mut().pop();
+        self.sync_undo();
         self.area.queue_draw();
+    }
+
+    fn sync_undo(&self) {
+        if let Some(b) = &*self.undo_btn.borrow() {
+            b.set_sensitive(!self.strokes.borrow().is_empty());
+        }
     }
 
     /// Pixels-per-image-pixel the canvas is currently showing.
