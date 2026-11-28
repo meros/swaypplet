@@ -201,6 +201,8 @@ pub enum Open {
     Pane(&'static str),
     /// A row of the search index, by its identifier (`swaypplet_settings_kit::search::Target::id`).
     Row(String),
+    /// The search, with this typed into it.
+    Search(String),
 }
 
 type OnPage = std::rc::Rc<std::cell::RefCell<Option<Box<dyn Fn(&str)>>>>;
@@ -677,6 +679,11 @@ impl SettingsSection {
             Open::Pane(name) => self.show(name),
             Open::Row(id) => {
                 self.reveal(id);
+            }
+            Open::Search(text) => {
+                self.search.set_text(text);
+                self.search.grab_focus();
+                self.search.set_position(-1);
             }
         }
     }

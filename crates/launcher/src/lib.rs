@@ -79,6 +79,9 @@ struct Hooks {
     /// Offered the typed text on Enter before the selected row is: true
     /// when the host took it (`set_on_enter`).
     enter: Option<TakeEnter>,
+    /// The view's state, for a row that changes what is asked (a way
+    /// forward).
+    state: std::rc::Weak<RefCell<LauncherState>>,
 }
 
 type OpenSetting = Box<dyn Fn(&str)>;
@@ -119,9 +122,19 @@ struct LauncherState {
     /// The windows `stream` captures, sorted, so a rebuild that shows the
     /// same windows keeps the capture it has.
     stream_ids: RefCell<Vec<String>>,
-    /// A quiet line above the list, while elephant does not answer: what
-    /// still shows comes from here (requirements §5.5).
+    /// A quiet line above the list: elephant does not answer, or nothing
+    /// matches (requirements §5.5).
     notice: gtk4::Label,
+    /// The text the rows are for.
+    query: String,
+    /// Elephant did not answer the last query it was asked.
+    down: bool,
+    /// Nothing at all answered the last query: the list offers the ways
+    /// forward instead (`sources::ways_forward`).
+    no_match: bool,
+    /// One provider asked alone, for this text (a way forward: "Search
+    /// files"); any other text asks them all again.
+    only: Option<(&'static str, String)>,
 }
 
 /// The provider of the rows this launcher adds itself: a window of the app
@@ -224,11 +237,16 @@ impl LauncherView {
                 stream: RefCell::default(),
                 stream_ids: RefCell::default(),
                 notice,
+                query: String::new(),
+                down: false,
+                no_match: false,
+                only: None,
             })),
             on_activate: Rc::default(),
             intercept: Rc::default(),
         };
 
+        view.on_activate.borrow_mut().state = Rc::downgrade(&view.state);
         frecency::load();
         view.wire_search();
         // Whatever hosts the view, a launcher off screen captures nothing.
@@ -696,6 +714,10 @@ fn activate(item: &SearchResult, entry: &gtk4::SearchEntry, on_activate: &OnActi
         }
         return;
     }
+    if item.provider == sources::FORWARD {
+        way_forward(item, entry, on_activate);
+        return;
+    }
     if item.provider == sources::SETTING {
         // The host opens it and stays open on it; nothing is remembered,
         // as for a page.
@@ -716,6 +738,56 @@ fn activate(item: &SearchResult, entry: &gtk4::SearchEntry, on_activate: &OnActi
     );
     if let Some(cb) = on_activate.borrow().done.as_ref() {
         cb();
+    }
+}
+
+/// A way forward when nothing matched (`sources::ways_forward`): narrow to
+/// one kind of answer, then act on it.
+fn way_forward(item: &SearchResult, entry: &gtk4::SearchEntry, on_activate: &OnActivate) {
+    let text = sources::parse(&entry.text()).text().to_string();
+    match item.identifier.as_str() {
+        // The command row for it: Enter runs it.
+        sources::FORWARD_RUN => {
+            entry.set_text(&format!(">{text}"));
+            entry.set_position(-1);
+        }
+        // Settings, searching for it.
+        sources::FORWARD_SETTINGS => {
+            if let Some(open) = on_activate.borrow().setting.as_ref() {
+                open(&format!("?{text}"));
+            }
+        }
+        // The web search elephant is set up with, opened at once.
+        sources::FORWARD_WEB => {
+            std::thread::spawn(move || {
+                match elephant::query(&text, &["websearch"], 1) {
+                    Ok(rows) => match rows.into_iter().next() {
+                        Some(r) => {
+                            let action = default_action(&r);
+                            if let Err(e) = elephant::activate(&r.provider, &r.identifier, &action, &text) {
+                                log::warn!("launcher: web search failed: {e}");
+                            }
+                        }
+                        None => log::warn!("launcher: no web search is set up"),
+                    },
+                    Err(e) => log::warn!("launcher: web search failed: {e}"),
+                }
+            });
+            if let Some(done) = on_activate.borrow().done.as_ref() {
+                done();
+            }
+        }
+        // Elephant's files for it, in the list.
+        sources::FORWARD_FILES => {
+            if let Some(state) = on_activate.borrow().state.upgrade() {
+                let mut s = state.borrow_mut();
+                s.only = Some(("files", entry.text().to_string()));
+                // Not yet answered: no "no file names match" before it is.
+                s.no_match = false;
+            }
+            entry.emit_by_name::<()>("search-changed", &[]);
+        }
+        other => log::warn!("launcher: no way forward {other}"),
     }
 }
 
@@ -754,6 +826,36 @@ fn compose(state: &Rc<RefCell<LauncherState>>) {
     let mut results = s.local.clone();
     results.extend(s.remote.iter().cloned());
     results.extend(s.tail.iter().cloned());
+    // Nothing answered: offer the ways forward rather than an empty list.
+    let plain = match sources::parse(&s.query) {
+        Query::Plain(text) => Some(text.to_string()),
+        _ => None,
+    };
+    // Only the web answered, or nothing did: nothing on this computer.
+    let off_computer = results.iter().all(|r| r.provider == "websearch");
+    let forward = off_computer && s.no_match && s.only.is_none() && plain.is_some();
+    if let (true, Some(text)) = (forward, &plain) {
+        results = sources::ways_forward(text, s.settings_host);
+    }
+    let notice = if s.down {
+        Some("Live results aren't answering. Showing apps, settings and actions.".to_string())
+    } else if s.only.is_some() && results.is_empty() && s.no_match {
+        Some(format!(
+            "No file names match \u{201c}{}\u{201d}.",
+            sources::parse(&s.query).text()
+        ))
+    } else if forward {
+        Some(format!(
+            "Nothing on this computer matches \u{201c}{}\u{201d}. Try one of these:",
+            sources::parse(&s.query).text()
+        ))
+    } else {
+        None
+    };
+    s.notice.set_visible(notice.is_some());
+    if let Some(text) = notice {
+        s.notice.set_label(&text);
+    }
     s.results = results;
     s.selected = 0;
 }
@@ -767,6 +869,10 @@ fn local_pass(state: &Rc<RefCell<LauncherState>>, text: &str) {
     {
         let mut s = state.borrow_mut();
         s.tabbed = false;
+        s.query = text.to_string();
+        if s.only.as_ref().is_some_and(|(_, for_text)| for_text != text) {
+            s.only = None;
+        }
         let actions = s.actions.clone().map(|f| f()).unwrap_or_default();
         let local = sources::local(&l, q, &actions, &s.pages, &user_shell());
         let settings = s.settings_host.then(|| sources::settings(&l, q));
@@ -930,7 +1036,10 @@ fn run_search(
 ) {
     let l = launcher_settings();
     let q = sources::parse(&query);
-    let providers = sources::providers(&l, q);
+    let providers = match &state.borrow().only {
+        Some((only, for_text)) if *for_text == query => vec![*only],
+        _ => sources::providers(&l, q),
+    };
     let asked = q.text().to_string();
     let plain = matches!(q, Query::Plain(_));
     let windows = l.windows && plain;
@@ -977,7 +1086,7 @@ fn run_search(
             }
             // Whether elephant answered, when it was asked.
             if let Some(down) = down {
-                state.borrow().notice.set_visible(down);
+                state.borrow_mut().down = down;
             }
             let l = launcher_settings();
             let now = frecency::now();
@@ -1010,6 +1119,10 @@ fn run_search(
             running.extend(remote);
             {
                 let mut s = state.borrow_mut();
+                // A web search row is not a match on this computer.
+                s.no_match = running.iter().all(|r| r.provider == "websearch")
+                    && s.local.is_empty()
+                    && s.tail.is_empty();
                 s.remote = running;
                 s.tabbed = false;
             }
@@ -1156,7 +1269,7 @@ fn build_result_row(
         (true, Some((place, name))) => (name, Some(place)),
         _ => (result.text.as_str(), None),
     };
-    let r = swaypplet_ui::ui::row(provider_icon(&result.provider), title, &result.subtext);
+    let r = swaypplet_ui::ui::row(row_icon(result), title, &result.subtext);
     let row = r.root.clone();
     result_row_style(&row, selected);
     swaypplet_ui::ui::glyph::adopt(
@@ -1282,6 +1395,20 @@ fn default_action(result: &SearchResult) -> String {
         .unwrap_or_else(|| "start".to_string())
 }
 
+/// A row's glyph: its provider's, or for a way forward, the kind of
+/// answer it narrows to.
+fn row_icon(result: &SearchResult) -> &'static str {
+    if result.provider != sources::FORWARD {
+        return provider_icon(&result.provider);
+    }
+    match result.identifier.as_str() {
+        sources::FORWARD_WEB => provider_icon("websearch"),
+        sources::FORWARD_RUN => provider_icon(sources::RUN),
+        sources::FORWARD_SETTINGS => provider_icon(sources::SETTING),
+        _ => provider_icon("files"),
+    }
+}
+
 /// The badge a row of `provider` carries.
 fn provider_label(provider: &str) -> &str {
     match provider {
@@ -1290,6 +1417,7 @@ fn provider_label(provider: &str) -> &str {
         sources::PAGE => "open",
         sources::ACTION => "do",
         sources::SETTING => "setting",
+        sources::FORWARD => "",
         other => other,
     }
 }

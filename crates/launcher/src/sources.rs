@@ -20,6 +20,12 @@ pub const RUN: &str = "swaypplet-run";
 pub const PAGE: &str = "swaypplet-page";
 pub const SETTING: &str = "swaypplet-setting";
 pub const ACTION: &str = "swaypplet-action";
+/// A way forward when nothing matched (`ways_forward`).
+pub const FORWARD: &str = "swaypplet-forward";
+pub const FORWARD_WEB: &str = "web";
+pub const FORWARD_RUN: &str = "run";
+pub const FORWARD_SETTINGS: &str = "settings";
+pub const FORWARD_FILES: &str = "files";
 
 /// What was typed, read by its prefix.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -427,6 +433,30 @@ fn settings_in(
     )
 }
 
+/// What to try when nothing on the computer matched `text` (R1-18): the
+/// web, the shell, settings (only in a host that opens them) and files.
+pub fn ways_forward(text: &str, settings: bool) -> Vec<SearchResult> {
+    let mut out = vec![
+        row(FORWARD, FORWARD_WEB.into(), "Search the web".into(), format!("For \u{201c}{text}\u{201d}")),
+        row(FORWARD, FORWARD_RUN.into(), "Run as a command".into(), format!(">{text}")),
+    ];
+    if settings {
+        out.push(row(
+            FORWARD,
+            FORWARD_SETTINGS.into(),
+            "Look in settings".into(),
+            "Search every setting".into(),
+        ));
+    }
+    out.push(row(
+        FORWARD,
+        FORWARD_FILES.into(),
+        "Search files".into(),
+        "File names on this computer".into(),
+    ));
+    out
+}
+
 /// `r` with a subtitle that is words (R1-21). Elephant puts an app's `Exec`
 /// line, its keyword list or a file's location there when the app has no
 /// comment; none of those says anything a person reads, so it goes: a path
@@ -482,6 +512,18 @@ pub fn exec_line(shell: &str, cmd: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn nothing_matched_offers_four_ways_forward() {
+        let ids = |settings| -> Vec<String> {
+            ways_forward("qwzx", settings).into_iter().map(|r| r.identifier).collect()
+        };
+        assert_eq!(ids(true), [FORWARD_WEB, FORWARD_RUN, FORWARD_SETTINGS, FORWARD_FILES]);
+        // A host that cannot open settings does not offer them.
+        assert_eq!(ids(false), [FORWARD_WEB, FORWARD_RUN, FORWARD_FILES]);
+        let run = &ways_forward("qwzx", true)[1];
+        assert_eq!((run.text.as_str(), run.subtext.as_str()), ("Run as a command", ">qwzx"));
+    }
 
     #[test]
     fn a_subtitle_that_is_a_path_goes() {
