@@ -42,7 +42,7 @@
 }
 
 button.jump-view-action {
-    opacity: 0.45;
+    opacity: 0.65;
     transition: opacity var(--motion-state);
 }
 
