@@ -1104,7 +1104,6 @@ fn build_levels(
 ) -> gtk4::Box {
     let row = ui::hbox(3);
     row.set_homogeneous(true);
-    row.add_css_class("helm-levels");
 
     // ── Volume ──
     let speaker = gtk4::Label::new(Some(icons::SPEAKER_HIGH));
