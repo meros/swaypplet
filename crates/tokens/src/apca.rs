@@ -83,6 +83,46 @@ mod tests {
         );
     }
 
+    /// The search field's placeholder (field-large, 18/400): faint text on
+    /// the field's fill (`--fill-1`, the text colour at 6 %), through the
+    /// material, over every backdrop (spec A9, R2-7). Held to the faint
+    /// target less 1 Lc: the fill takes about 0.4 Lc off it in light mode
+    /// over black (26.6 against 27, Gruvbox and Slate), and the owner chose
+    /// to keep the spec's faint rather than lift the placeholder or every
+    /// faint text in the shell (2026-11-28). The slack is for the fill
+    /// alone; anything that costs more fails here.
+    /// What the field's own fill may take off faint text (see below).
+    const FIELD_FILL_SLACK: f64 = 1.0;
+
+    #[test]
+    fn the_field_placeholder_reads_through_the_glass() {
+        let mut failures = Vec::new();
+        for inputs in every::input() {
+            let s = scales(inputs);
+            let lv = levels(inputs.mode, inputs.contrast);
+            let m = material(inputs);
+            let t = crate::material::targets(inputs.mode, inputs.contrast);
+            let fg = s.neutral[11];
+            for behind in BEHIND {
+                let field = fg.over(0.06, glass_body(behind, &m));
+                let slack = match (behind == Rgb::WHITE, inputs.contrast) {
+                    (false, _) => 0.0,
+                    (true, Contrast::Standard) => 15.0,
+                    (true, Contrast::High) => 5.0,
+                } + FIELD_FILL_SLACK;
+                let lc = apca(fg.over(lv.faint, field), field).abs();
+                if lc < t.faint - slack {
+                    failures.push(format!(
+                        "{inputs:?} placeholder over {} behind: Lc {lc:.0} < {}",
+                        behind.css(),
+                        t.faint - slack
+                    ));
+                }
+            }
+        }
+        assert!(failures.is_empty(), "{}", failures.join("\n"));
+    }
+
     #[test]
     fn on_colours_meet_their_contrast() {
         let mut failures = Vec::new();

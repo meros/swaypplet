@@ -366,10 +366,17 @@ and a light one for the hero.
 | `--type-display` | 36 | 700 | the OSD icon, a big number on a card |
 | `--type-display-sm` | 28 | 700 | a greeting, a big number on a card |
 | `--type-title` | 18 | 600 | a card's title (polkit, a notification's summary) |
-| `--type-title-sm` | 15 | 600 | a section's name, a tile's name |
+| `--type-title-sm` | 15 | 600 | a section's name |
 | `--type-body` | 13 | 400 | rows, fields, running text |
 | `--type-label` | 12 | 400 / 600 | state lines, buttons in dense places, chips |
 | `--type-caption` | 11 | 400 | metadata, timestamps, footnotes |
+
+Text styles that pair a size with another weight:
+
+| Style | Size | Weight | Use |
+|---|---|---|---|
+| field-large | `--type-title` 18 | `--w-regular` 400 | the query of the Helm and the launcher (`ui::entry::adopt(.., FieldSize::Large)`) |
+| tile name | `--type-body` 13 | `--w-strong` 600 | a tile's name; its state under it at `--type-caption` 11 |
 
 Weights: `--w-regular` 400, `--w-strong` 600, `--w-heavy` 700, and
 `--w-light` 300 for the hero size only: at 136 px a heavy face shouts.
