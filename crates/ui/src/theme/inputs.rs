@@ -250,9 +250,20 @@ fn resolve() -> Inputs {
             ThemeMode::Auto => auto_mode(sun_mode(), chosen_now),
         });
     // One read of the one-line cache for both of the wallpaper's inputs.
+    // While battery-dark holds the wallpaper at solid black, text standing on
+    // bare wallpaper (the lock screen's switch-user button) sits on black
+    // rather than on the cached image behind it.
     let (sample, backdrop) = match super::wallpaper::read() {
         Some((sample, backdrop)) => (sample, Some(backdrop)),
         None => (None, None),
+    };
+    let backdrop = if battery_dark.is_some() {
+        Some(Backdrop {
+            luminance: 0,
+            spread: 0,
+        })
+    } else {
+        backdrop
     };
     let tint = tint(look.tint, sample.as_ref(), look.tint_colour);
     SHOWN.with(|s| s.set(mode));
@@ -292,6 +303,15 @@ mod tests {
         assert!(set_battery_dark(true));
         assert!(!set_battery_dark(true), "no change, no resolve");
         assert!(BATTERY_DARK.with(Cell::get));
+        let resolved = resolve();
+        assert_eq!(resolved.mode, Mode::Dark);
+        assert_eq!(
+            resolved.backdrop,
+            Some(Backdrop {
+                luminance: 0,
+                spread: 0,
+            })
+        );
         assert!(set_battery_dark(false));
         // The next resolution reads as a fresh choice of the setting.
         assert_eq!(SETTING.with(Cell::get), None);

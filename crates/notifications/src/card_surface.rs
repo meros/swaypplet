@@ -40,10 +40,42 @@ struct Inner {
     surface: Surface,
     /// Vertical placement within the column, plus the collapsed scale.
     place: SlideBin,
+    /// Configured column width, used before GTK has allocated the window.
+    window_width: i32,
     /// Where the card currently sits, so the input region can follow it
     /// without measuring the widget tree again.
     offset: Cell<f64>,
     scale: Cell<f64>,
+    /// True once `hide` has started: the surface stops taking clicks right
+    /// away so the window underneath is reachable during the fade-out.
+    exiting: Cell<bool>,
+    /// The last non-empty input rectangle applied to `GdkSurface`, to avoid
+    /// redundant Wayland `set_input_region` requests.
+    last_input: Cell<Option<(i32, i32, i32, i32)>>,
+}
+
+/// The card's drawn integer bounding box inside its column surface, matching
+/// [`SlideBin::drawn_rect`] (which pivots scaling at `(window_width, 0)` and
+/// translates vertically by `offset_y`).
+fn input_rect(
+    window_width: i32,
+    card_x: f64,
+    card_y: f64,
+    card_w: f64,
+    card_h: f64,
+    offset_y: f64,
+    scale: f64,
+) -> (i32, i32, i32, i32) {
+    let px = f64::from(window_width);
+    let x = px + scale * (card_x - px);
+    let y = offset_y + scale * card_y;
+    let w = scale * card_w;
+    let h = scale * card_h;
+    let x0 = x.floor().max(0.0) as i32;
+    let y0 = y.floor().max(0.0) as i32;
+    let x1 = (x + w).ceil().max(f64::from(x0)) as i32;
+    let y1 = (y + h).ceil().max(f64::from(y0)) as i32;
+    (x0, y0, x1 - x0, y1 - y0)
 }
 
 impl CardSurface {
@@ -82,14 +114,28 @@ impl CardSurface {
                 }
             })
             .build();
-        CardSurface {
-            inner: Rc::new(Inner {
-                surface,
-                place,
-                offset: Cell::new(0.0),
-                scale: Cell::new(1.0),
-            }),
-        }
+        let inner = Rc::new(Inner {
+            surface,
+            place,
+            window_width: width,
+            offset: Cell::new(0.0),
+            scale: Cell::new(1.0),
+            exiting: Cell::new(false),
+            last_input: Cell::new(None),
+        });
+        // `reflow` runs before `show` so a new card fades in at its slot; at
+        // that point the window is not realized yet and `window.surface()` is
+        // `None`, so `clip_input_to_card` had nothing to clip and the whole
+        // column surface mapped accepting clicks. Clipping on `map` ensures
+        // even the very first committed frame carries the card's input region.
+        let weak = Rc::downgrade(&inner);
+        inner.surface.window().connect_map(move |_| {
+            if let Some(inner) = weak.upgrade() {
+                inner.last_input.set(None);
+                CardSurface { inner }.clip_input_to_card();
+            }
+        });
+        CardSurface { inner }
     }
 
     /// The card (`.ui-card`).
@@ -135,12 +181,19 @@ impl CardSurface {
 
     /// Map and fade in.
     pub fn show(&self) {
+        self.inner.exiting.set(false);
         self.inner.surface.show();
+        self.clip_input_to_card();
     }
 
     /// Fade out and unmap. The surface is gone for good once `connect_hidden`
     /// fires, which is the only safe moment to drop the card that owns it.
     pub fn hide(&self) {
+        self.inner.exiting.set(true);
+        self.inner.last_input.set(None);
+        if let Some(surface) = self.inner.surface.window().surface() {
+            surface.set_input_region(Some(&cairo::Region::create()));
+        }
         self.inner.surface.hide();
     }
 
@@ -176,22 +229,51 @@ impl CardSurface {
         let Some(surface) = window.surface() else {
             return;
         };
-        let (width, height) = self.natural_size();
-        let scale = self.inner.scale.get();
-        let w = (width as f64 * scale).ceil() as i32;
-        let h = (height as f64 * scale).ceil() as i32;
-        // A card hugs one side of its column; the region hugs the same one.
-        let pane = self.pane();
-        let x = if pane.halign() == gtk4::Align::Start {
-            pane.margin_start()
-        } else {
-            window.width() - w
+        if self.inner.exiting.get() {
+            self.inner.last_input.set(None);
+            surface.set_input_region(Some(&cairo::Region::create()));
+            return;
+        }
+        let window_width = match window.width() {
+            w if w > 0 => w,
+            _ => self.inner.window_width,
         };
+        let pane = self.pane();
+        let (card_x, card_y, card_w, card_h) = match pane
+            .compute_bounds(window)
+            .filter(|b| b.width() > 0.0 && b.height() > 0.0)
+        {
+            Some(bounds) => (
+                f64::from(bounds.x()),
+                f64::from(bounds.y()),
+                f64::from(bounds.width()),
+                f64::from(bounds.height()),
+            ),
+            None => {
+                let (width, height) = self.natural_size();
+                let x = if pane.halign() == gtk4::Align::Start {
+                    f64::from(pane.margin_start())
+                } else {
+                    f64::from(window_width - pane.margin_end() - width)
+                };
+                (x, f64::from(pane.margin_top()), f64::from(width), f64::from(height))
+            }
+        };
+        let rect = input_rect(
+            window_width,
+            card_x,
+            card_y,
+            card_w,
+            card_h,
+            self.inner.offset.get(),
+            self.inner.scale.get(),
+        );
+        if self.inner.last_input.get() == Some(rect) {
+            return;
+        }
+        self.inner.last_input.set(Some(rect));
         let region = cairo::Region::create_rectangle(&cairo::RectangleInt::new(
-            x.max(0),
-            self.inner.offset.get().floor() as i32,
-            w,
-            h,
+            rect.0, rect.1, rect.2, rect.3,
         ));
         surface.set_input_region(Some(&region));
     }
@@ -226,5 +308,41 @@ impl CardSurface {
         let (_, width, _, _) = pane.measure(gtk4::Orientation::Horizontal, -1);
         let (_, height, _, _) = pane.measure(gtk4::Orientation::Vertical, width);
         (width, height)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn full_size_card_keeps_its_edge_margin() {
+        // 360px card with 16px margin inside a 392px column.
+        assert_eq!(
+            input_rect(392, 16.0, 0.0, 360.0, 100.0, 16.0, 1.0),
+            (16, 16, 360, 100)
+        );
+        // Bottom-anchored slot sits near the bottom of the 720px column.
+        assert_eq!(
+            input_rect(392, 16.0, 0.0, 360.0, 100.0, 604.0, 1.0),
+            (16, 604, 360, 100)
+        );
+    }
+
+    #[test]
+    fn collapsed_card_scales_around_the_trailing_edge() {
+        // SlideBin scales around (window_width, 0): a 360px card at x=16 in a
+        // 392px column scaled to 0.95 spans [34.8, 376.8] x [200, 295].
+        let (x, y, w, h) = input_rect(392, 16.0, 0.0, 360.0, 100.0, 200.0, 0.95);
+        assert_eq!(x, 34);
+        assert_eq!(y, 200);
+        assert_eq!(w, 343);
+        assert_eq!(h, 95);
+    }
+
+    #[test]
+    fn negative_offsets_clamp_to_the_surface_origin() {
+        let (x, y, w, h) = input_rect(392, -10.0, 0.0, 360.0, 80.0, -4.0, 1.0);
+        assert_eq!((x, y, w, h), (0, 0, 350, 76));
     }
 }

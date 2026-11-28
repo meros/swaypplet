@@ -134,6 +134,12 @@ pub fn run() -> ! {
     swaypplet_ui::theme::load_css();
     swaypplet_ui::glass::apply_greeter(swaypplet_ui::theme::shown());
     swaypplet_ui::theme::watch(swaypplet_ui::glass::apply_greeter);
+    swaypplet_ui::theme::wallpaper::follow_settings();
+    swaypplet_ui::effect_shape::preload();
+    // Apply the system display profiles (/etc/swaypplet/settings.json) and
+    // DPI-based fallback scaling so HiDPI screens don't render the login
+    // screen at scale 1.0.
+    swaypplet_displays::start(|_, _| {});
 
     // Start from the cheap SWAYPPLET_GREET_USERS name list so the window can
     // present without blocking on the session query (a logind round trip per

@@ -7869,6 +7869,10 @@ rec {
             packageId = "swaypplet-base";
           }
           {
+            name = "swaypplet-displays";
+            packageId = "swaypplet-displays";
+          }
+          {
             name = "swaypplet-fp";
             packageId = "swaypplet-fp";
           }

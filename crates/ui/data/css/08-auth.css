@@ -25,19 +25,21 @@
 
 /* What stands under the card. The card is the same on the lock and on the
    greeter (the field and the caption); the lock puts its switch-user button
-   below it and the greeter its row of users, in the same slot, a group away
-   from the caption so it reads as its own register rather than as a third
-   item in one loose list. */
+   below it and the greeter its frosted capsule of users, in the same slot, a
+   group away from the caption so it reads as its own register rather than as
+   a third item in one loose list. */
 .lock-switch-user,
 .lock-user-row     { margin-top: var(--space-5); }
 
-/* The greeter's users: flat buttons on the wallpaper, like switch-user. The
-   one the card is for stands at full ink; the others step back, which is the
-   whole of the selection, since a fill on the wallpaper would read as a
-   second card. The avatar's presence dot marks who is signed in. */
-button.lock-user                 { opacity: 0.6; }
-button.lock-user:hover,
-button.lock-user.selected        { opacity: 1; }
+/* Thin glass capsule holding the greeter's segmented user track: 4 px inset
+   makes the inner --radius-tile (10 px) concentric with --radius-thin (14 px). */
+.lock-user-row {
+    padding: var(--space-1);
+}
+
+button.lock-user {
+    padding: var(--space-2) var(--space-4) var(--space-2) var(--space-3);
+}
 
 /* ── The caption ──
    Two reserved lines that are never empty. Top-aligned so a one-line message
@@ -67,7 +69,8 @@ button.lock-user.selected        { opacity: 1; }
     transition: opacity var(--motion-exit);
 }
 
-.lock-card.lock-handoff {
+.lock-card.lock-handoff,
+.lock-user-row.lock-handoff {
     transition: opacity var(--motion-exit);
     opacity: 0;
 }
@@ -81,7 +84,8 @@ button.lock-user.selected        { opacity: 1; }
 }
 
 .lock-stamp,
-.lock-card:not(.ui-shake) {
+.lock-card:not(.ui-shake),
+.lock-user-row {
     animation: auth-card-enter var(--motion-enter);
 }
 
@@ -91,7 +95,8 @@ button.lock-user.selected        { opacity: 1; }
    A shake still plays: it is the component's (`.ui-shake`), and this rule
    stands aside for it by selector rather than by coming first. */
 .lock-crossfade .lock-stamp,
-.lock-crossfade .lock-card:not(.ui-shake) {
+.lock-crossfade .lock-card:not(.ui-shake),
+.lock-crossfade .lock-user-row {
     animation: none;
 }
 
