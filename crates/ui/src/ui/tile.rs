@@ -184,6 +184,9 @@ mod tests {
     fn a_body_says_what_it_is_its_state_and_why() {
         assert_eq!(body_name("Wi-Fi", true, "Home-5G"), "Wi-Fi, on, Home-5G");
         assert_eq!(body_name("No Sleep", false, ""), "No Sleep, off");
-        assert_eq!(body_name("Quiet", true, " Until 07:00 "), "Quiet, on, Until 07:00");
+        assert_eq!(
+            body_name("Quiet", true, " Until 07:00 "),
+            "Quiet, on, Until 07:00"
+        );
     }
 }

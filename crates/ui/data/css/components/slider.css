@@ -4,7 +4,7 @@
    Controls that hold a value: the slider (normal and dense, its marks and
    its over-range fill), the switch and the check.
 
-   owns: ui-slider ui-slider-row ui-slider-icon ui-slider-value ui-switch ui-check
+   owns: ui-slider ui-slider-row ui-slider-icon ui-slider-value ui-switch ui-check ui-level ui-level-value
    ══════════════════════════════════════════════════════════════════════ */
 
 scale.ui-slider {
@@ -205,4 +205,19 @@ checkbutton.ui-check:disabled {
 
 checkbutton.ui-check:disabled check {
     background-image: none;
+}
+
+/* ── Level ──
+   One value on one line of a card's band (`ui::level`): a row tall, the
+   quietest fill, the control radius; 8px between the value and its
+   chevron (the Helm's volume and brightness, spec §3.5). */
+.ui-level {
+    min-height: var(--row-height);
+    padding: 0 var(--space-2) 0 var(--space-2);
+    border-radius: var(--radius-control);
+    background-color: var(--fill-1);
+}
+
+.ui-level-value {
+    margin-right: var(--space-3);
 }
