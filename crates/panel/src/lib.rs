@@ -211,11 +211,11 @@ pub struct Panel {
     surface: Surface,
     sections: Rc<Sections>,
     launcher: Rc<LauncherView>,
-    deck_stack: gtk4::Stack,
     on_settings: OnSettings,
     /// When the surface last began to open: a page switch inside its
     /// entrance gets no settle of its own.
     opened: Rc<std::cell::Cell<Option<std::time::Instant>>>,
+    pager: Rc<Pager>,
 }
 
 /// How far a page's content settles from (spec §8).
@@ -312,15 +312,20 @@ impl Panel {
         let field = launcher.detach_entry();
         field.add_css_class("helm-field");
 
-        // Helper for returning from sub-sheets to search
+        // Every door into a page, and every way back, goes through here.
+        let pager = Rc::new(Pager {
+            stack: deck_stack.clone(),
+            entry: field.clone(),
+            door: std::cell::Cell::new(Door::Typed),
+            quiet: std::cell::Cell::new(false),
+            marked: RefCell::default(),
+            defaults: RefCell::default(),
+            backs: RefCell::default(),
+        });
+        PAGER.with(|p| *p.borrow_mut() = Some(pager.clone()));
         let return_to_search = {
-            let deck_stack_c = deck_stack.clone();
-            let launcher_c = launcher.clone();
-            Rc::new(move || {
-                deck_stack_c.set_visible_child_name("launcher");
-                launcher_c.entry().set_text("");
-                launcher_c.focus_entry();
-            })
+            let pager = pager.clone();
+            Rc::new(move || pager.back())
         };
 
         // The pages, from the one registry.
@@ -342,7 +347,8 @@ impl Panel {
                 _ => prefix_list.clone().upcast(),
             };
             let ret = return_to_search.clone();
-            let sheet = build_page(page.title, &content, move || ret());
+            let (sheet, back) = build_page(page.title, &content, move || ret());
+            pager.backs.borrow_mut().push((page.name, back));
             deck_stack.add_named(&sheet, Some(page.name));
         }
 
@@ -450,22 +456,30 @@ impl Panel {
         {
             let deck_stack_c = deck_stack.clone();
             let network_c = network.clone();
+            let pager = pager.clone();
             launcher.entry().connect_search_changed(move |entry| {
+                // The field changed by this code (a door clearing it) is
+                // not typing; anything else makes the door Typed (R3-12).
+                if pager.quiet.get() {
+                    return;
+                }
                 match resolve(&entry.text()) {
-                    Route::Prefixes => deck_stack_c.set_visible_child_name("prefixes"),
+                    Route::Prefixes => pager.show("prefixes", Door::Typed),
                     Route::Deck(page) => {
-                        if deck_stack_c.visible_child_name().as_deref() == Some(page) {
+                        if deck_stack_c.visible_child_name().as_deref() == Some(page)
+                            && pager.door.get() == Door::Typed
+                        {
                             return;
                         }
                         if page == "wifi" {
                             network_c.trigger_scan();
                         }
-                        deck_stack_c.set_visible_child_name(page);
+                        pager.show(page, Door::Typed);
                     }
                     Route::Query(_)
                         if deck_stack_c.visible_child_name().as_deref() != Some("launcher") =>
                     {
-                        deck_stack_c.set_visible_child_name("launcher");
+                        pager.to_search();
                     }
                     // A settings prefix waits for Enter; an unknown one
                     // leaves the page as it is.
@@ -537,12 +551,35 @@ impl Panel {
         install_keys(
             &window,
             &launcher,
-            &deck_stack,
+            &pager,
             &sections,
             &fold,
             hide_menu.clone(),
-            return_to_search.clone(),
         );
+
+        // Each page's default control (spec §4.1).
+        {
+            let s = Rc::downgrade(&sections);
+            let prefix_list = prefix_list.clone();
+            *pager.defaults.borrow_mut() = Some(Rc::new(move |page: &str| {
+                let s = s.upgrade()?;
+                match page {
+                    "wifi" => s.network.first_network(),
+                    "bluetooth" => s.bluetooth.first_device(),
+                    "clipboard" => s.clipboard.first_entry(),
+                    "media" => s.media.play_pause(),
+                    // No mode to choose: focus stays in the field.
+                    "power" => s.power.mode_choice().map(|w| (w, None)),
+                    "prefixes" => first_focusable(prefix_list.upcast_ref()).map(|w| (w, None)),
+                    "displays" => s.display.extra_screen_first().map(|w| (w, None)),
+                    "audio" => first_focusable(s.audio.widget().upcast_ref()).map(|w| (w, None)),
+                    "notifications" => {
+                        first_focusable(s.notifications.widget().upcast_ref()).map(|w| (w, None))
+                    }
+                    _ => None,
+                }
+            }));
+        }
 
         // ── What the deck does, by name: "no sleep", "dnd", "lock" ───────────
         {
@@ -567,9 +604,9 @@ impl Panel {
             surface,
             sections,
             launcher,
-            deck_stack,
             on_settings,
             opened,
+            pager,
         }
     }
 
@@ -582,8 +619,8 @@ impl Panel {
             self.surface.hide();
         } else {
             self.opened.set(Some(std::time::Instant::now()));
+            self.pager.to_search();
             self.launcher.reset();
-            self.deck_stack.set_visible_child_name("launcher");
             // Pinned where it opens, so an output coming or going (an extra
             // screen for a cast) cannot move it (`Surface::show_on_focused_output`).
             self.surface.show_on_focused_output();
@@ -591,6 +628,23 @@ impl Panel {
             // Harness hook: the nested session in dev/render.sh has no
             // keyboard, so `SWAYPPLET_PANEL_QUERY` types an omnibox prefix
             // (":wifi") on open, for a shot of that sub-sheet.
+            // `SWAYPPLET_PANEL_DOOR=outside::disp` (or `pointer::wifi`)
+            // opens on that page through that door instead, the way the
+            // bar's glyph or a chevron would.
+            if let Ok(spec) = std::env::var("SWAYPPLET_PANEL_DOOR")
+                && let Some((door, prefix)) = spec.split_once(':')
+                && let Route::Deck(page) = resolve(prefix)
+            {
+                let door = if door == "pointer" {
+                    Door::Pointer
+                } else {
+                    Door::Outside
+                };
+                let pager = self.pager.clone();
+                glib::timeout_add_local_once(std::time::Duration::from_millis(300), move || {
+                    pager.show(page, door)
+                });
+            }
             if let Ok(query) = std::env::var("SWAYPPLET_PANEL_QUERY")
                 && !query.is_empty()
             {
@@ -622,11 +676,15 @@ impl Panel {
             // frame clock, and the elephant rebuild collides with them. Run
             // them once the enter transition is over.
             let sections = self.sections.clone();
+            let pager = self.pager.clone();
             glib::timeout_add_local_once(
                 std::time::Duration::from_millis(
                     (anim::ms(swaypplet_tokens::motion::ENTER) + 60.0) as u64,
                 ),
-                move || sections.refresh(),
+                move || {
+                    sections.refresh();
+                    pager.remark();
+                },
             );
         }
     }
@@ -637,7 +695,9 @@ impl Panel {
         if !(self.surface.is_shown() && self.surface.window().is_visible()) {
             self.toggle();
         }
-        self.deck_stack.set_visible_child_name("notifications");
+        // An outside door: the page as it is, the field empty with the
+        // ghost, and Esc closing the Helm (R2-13).
+        self.pager.show("notifications", Door::Outside);
     }
 
     /// Open what a launcher result names (`swaypplet_settings_kit::search`):
@@ -655,9 +715,16 @@ impl Panel {
         if !self.is_shown() {
             self.toggle();
         }
-        let entry = self.launcher.entry();
-        entry.set_text(prefix);
-        entry.set_position(-1);
+        // An outside door: no text typed (R2-13).
+        match resolve(prefix) {
+            Route::Deck(page) => self.pager.show(page, Door::Outside),
+            Route::Prefixes => self.pager.show("prefixes", Door::Outside),
+            _ => {
+                let entry = self.launcher.entry();
+                entry.set_text(prefix);
+                entry.set_position(-1);
+            }
+        }
     }
 
     pub fn is_shown(&self) -> bool {
@@ -751,7 +818,7 @@ fn build_page(
     title: &str,
     content: &impl IsA<gtk4::Widget>,
     on_back: impl Fn() + 'static,
-) -> gtk4::Box {
+) -> (gtk4::Box, gtk4::Button) {
     let container = ui::vbox(3);
     container.add_css_class("helm-subsheet");
 
@@ -785,7 +852,7 @@ fn build_page(
         .build();
     container.append(&scroller);
 
-    container
+    (container, back_btn)
 }
 
 /// Flip the deck between `page` and the launcher, and say whether it is now
@@ -816,13 +883,16 @@ fn push_tile(
     tile_pairs.push((tile.toggle, spec, Some(tile.status)));
 }
 
-fn flip(stack: &gtk4::Stack, page: &str) -> bool {
-    if stack.visible_child_name().as_deref() == Some(page) {
-        stack.set_visible_child_name("launcher");
-        false
-    } else {
+/// A pointer door: show `page`, or, pressed again, go back to search.
+fn flip(stack: &gtk4::Stack, page: &str) {
+    let shown = PAGER.with(|p| {
+        p.borrow()
+            .as_ref()
+            .map(|pager| pager.show(page, Door::Pointer))
+            .is_some()
+    });
+    if !shown {
         stack.set_visible_child_name(page);
-        true
     }
 }
 
@@ -1425,17 +1495,194 @@ fn shot(
 // ── Keys ──────────────────────────────────────────────────────────────────────
 
 /// How a page was reached, which decides where Esc goes from it
-/// (spec §6.4). Every door is `Typed` until the doors are told apart.
+/// (spec §6.4).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Door {
     /// A prefix typed in the field.
     Typed,
     /// A chevron, a level, an action.
-    #[allow(dead_code)]
     Pointer,
     /// From outside the Helm: the bar, the quiet card, settings search.
-    #[allow(dead_code)]
     Outside,
+}
+
+/// A page's default control (spec §4.1) and what Enter does there, if it
+/// acts on Enter at all.
+type PageDefault = (gtk4::Widget, Option<Rc<dyn Fn()>>);
+
+/// The Helm's placeholder when no ghost stands in it.
+const FIELD_PLACEHOLDER: &str = "Search";
+
+/// Where the stage is and how it got there (spec §4.1, §6.4). Every door
+/// comes through [`Pager::show`]: a typed prefix, a chevron or a ribbon
+/// pill, and the doors from outside (the bar, the quiet card, settings).
+struct Pager {
+    stack: gtk4::Stack,
+    entry: gtk4::SearchEntry,
+    door: std::cell::Cell<Door>,
+    /// Set while this code changes the field, which is not typing.
+    quiet: std::cell::Cell<bool>,
+    /// The default a typed door marked with the selection fill.
+    marked: RefCell<Option<gtk4::Widget>>,
+    /// Each page's default, read when the page shows.
+    defaults: RefCell<Option<Rc<dyn Fn(&str) -> Option<PageDefault>>>>,
+    /// Each page's Back, which reads Close on a page reached from outside.
+    backs: RefCell<Vec<(&'static str, gtk4::Button)>>,
+}
+
+thread_local! {
+    /// The one Helm's pager, for the doors built far from it (`flip`).
+    static PAGER: RefCell<Option<Rc<Pager>>> = const { RefCell::new(None) };
+}
+
+impl Pager {
+    fn page(&self) -> Option<String> {
+        self.stack
+            .visible_child_name()
+            .map(|n| n.to_string())
+            .filter(|n| n != "launcher")
+    }
+
+    fn default(&self) -> Option<PageDefault> {
+        let page = self.page()?;
+        let f = self.defaults.borrow().clone()?;
+        f(&page)
+    }
+
+    fn unmark(&self) {
+        if let Some(w) = self.marked.borrow_mut().take() {
+            ui::set_pick(&w, false);
+        }
+    }
+
+    /// Set the field's text without it counting as typing.
+    fn set_text(&self, text: &str) {
+        self.quiet.set(true);
+        self.entry.set_text(text);
+        self.entry.set_position(-1);
+        self.quiet.set(false);
+    }
+
+    /// Show page `name`, reached through `door`.
+    fn show(&self, name: &str, door: Door) {
+        if name == "launcher" {
+            self.back();
+            return;
+        }
+        // A door pressed again behaves like Esc: there is no flip back
+        // that keeps what was typed (requirements §4.3).
+        if door != Door::Typed && self.page().as_deref() == Some(name) {
+            self.back();
+            return;
+        }
+        self.unmark();
+        self.door.set(door);
+        for (page, back) in self.backs.borrow().iter() {
+            if *page == name {
+                back.set_label(if door == Door::Outside {
+                    "Close (Esc)"
+                } else {
+                    "← Back (Esc)"
+                });
+            }
+        }
+        self.stack.set_visible_child_name(name);
+        match door {
+            // The field keeps focus, its caret and its ring; the default
+            // takes the selection fill, and Enter or ↓ go to it.
+            Door::Typed => {
+                swaypplet_ui::ui::entry::set_ghost(&self.entry, None, FIELD_PLACEHOLDER);
+                self.remark();
+            }
+            // Real focus on the default, its ring waiting for the first
+            // key; the empty field shows the prefix that would have typed
+            // this door.
+            Door::Pointer | Door::Outside => {
+                self.set_text("");
+                let ghost = PAGES
+                    .iter()
+                    .find(|p| p.name == name)
+                    .and_then(|p| p.prefixes.first().copied());
+                swaypplet_ui::ui::entry::set_ghost(&self.entry, ghost, FIELD_PLACEHOLDER);
+                match self.default() {
+                    Some((w, _)) => {
+                        w.grab_focus();
+                    }
+                    None => {
+                        self.entry.grab_focus();
+                    }
+                }
+                if let Some(win) = self
+                    .entry
+                    .root()
+                    .and_then(|r| r.downcast::<gtk4::Window>().ok())
+                {
+                    win.set_focus_visible(false);
+                }
+            }
+        }
+    }
+
+    /// Mark a typed page's default again, once the page has its rows: a
+    /// page typed before the sections' first read had none to mark.
+    fn remark(&self) {
+        if self.door.get() != Door::Typed || self.marked.borrow().is_some() {
+            return;
+        }
+        let d = self.default();
+        log::debug!(
+            "helm: default for {:?}: {:?}",
+            self.page(),
+            d.as_ref()
+                .map(|(w, a)| (w.type_(), w.css_classes(), a.is_some()))
+        );
+        if let Some((w, _)) = d {
+            ui::set_pick(&w, true);
+            *self.marked.borrow_mut() = Some(w);
+        }
+    }
+
+    /// Back to search, the field cleared and focused.
+    fn back(&self) {
+        self.to_search();
+        self.set_text("");
+        self.entry.grab_focus();
+    }
+
+    /// Search again, keeping what was typed (plain text on a page returns
+    /// to search, H-N13).
+    fn to_search(&self) {
+        self.unmark();
+        self.door.set(Door::Typed);
+        swaypplet_ui::ui::entry::set_ghost(&self.entry, None, FIELD_PLACEHOLDER);
+        self.stack.set_visible_child_name("launcher");
+    }
+
+    /// The field's Enter or ↓ on a page: act on the default when the page
+    /// was typed and its default acts on Enter and `enter` is the key; else
+    /// move real focus to it (or into the page).
+    fn into_page(&self, enter: bool) {
+        let default = self.default();
+        if enter
+            && self.door.get() == Door::Typed
+            && let Some((_, Some(act))) = &default
+        {
+            act();
+            return;
+        }
+        self.unmark();
+        show_ring(&self.entry);
+        match default {
+            Some((w, _)) => {
+                w.grab_focus();
+            }
+            None => {
+                if let Some(page) = self.stack.visible_child() {
+                    page.child_focus(gtk4::DirectionType::TabForward);
+                }
+            }
+        }
+    }
 }
 
 /// What one press of Esc does.
@@ -1474,12 +1721,12 @@ fn escape_step(armed: bool, in_fold: bool, page: bool, door: Door) -> Step {
 fn install_keys(
     window: &gtk4::Window,
     launcher: &Rc<LauncherView>,
-    deck_stack: &gtk4::Stack,
+    pager: &Rc<Pager>,
     sections: &Rc<Sections>,
     fold: &Rc<tiles::DurationFold>,
     hide: Rc<dyn Fn()>,
-    back_to_search: Rc<dyn Fn()>,
 ) {
+    let deck_stack = &pager.stack;
     use gtk4::gdk::{Key, ModifierType};
     use gtk4::glib::Propagation;
 
@@ -1492,6 +1739,7 @@ fn install_keys(
 
     let ladder: Rc<dyn Fn()> = {
         let (stack, sections, fold) = (deck_stack.clone(), sections.clone(), fold.clone());
+        let pager = pager.clone();
         let entry = launcher.entry().clone();
         Rc::new(move || {
             let armed = sections
@@ -1499,14 +1747,14 @@ fn install_keys(
                 .get()
                 .is_some_and(|(_, until)| std::time::Instant::now() < until);
             let page = page_of(&stack).is_some();
-            match escape_step(armed, fold.is_open(), page, Door::Typed) {
+            match escape_step(armed, fold.is_open(), page, pager.door.get()) {
                 Step::Disarm => {
                     sections.armed.set(None);
                     // The row reads its line again: the question goes.
                     entry.emit_by_name::<()>("search-changed", &[]);
                 }
                 Step::CloseFold => fold.close_to_anchor(),
-                Step::BackToSearch => back_to_search(),
+                Step::BackToSearch => pager.back(),
                 Step::Close => hide(),
             }
         })
@@ -1520,6 +1768,7 @@ fn install_keys(
     {
         let (stack, sections) = (deck_stack.clone(), Rc::downgrade(sections));
         let entry = launcher.entry().clone();
+        let pager = pager.clone();
         launcher.set_key_intercept(move |key, mods| {
             // The field routes 150 ms after the last key (GtkSearchEntry's
             // delay); a key that came sooner still means the page typed.
@@ -1532,13 +1781,16 @@ fn install_keys(
             let into_controls =
                 key == Key::F6 || (key == Key::Down && mods.contains(ModifierType::CONTROL_MASK));
             match page_of(&stack) {
-                Some(page) => match key {
-                    _ if into_controls
-                        || matches!(key, Key::Down | Key::Tab | Key::Return | Key::KP_Enter) =>
-                    {
-                        // A key moved it, so the ring shows where it went.
-                        show_ring(&page);
-                        page.child_focus(gtk4::DirectionType::TabForward);
+                Some(_) => match key {
+                    // Enter acts on the default when it acts on Enter (a
+                    // typed door only); else it, ↓, Tab, Ctrl ↓ and F6 move
+                    // into the page, at its default (spec §4.1, §6.2).
+                    Key::Return | Key::KP_Enter => {
+                        pager.into_page(true);
+                        Propagation::Stop
+                    }
+                    _ if into_controls || matches!(key, Key::Down | Key::Tab) => {
+                        pager.into_page(false);
                         Propagation::Stop
                     }
                     // Nothing above the field to go to, and no search
@@ -1633,6 +1885,23 @@ fn install_keys(
             name.unwrap_or_default()
         );
     });
+}
+
+/// The first control under `w` that can hold focus, depth first.
+fn first_focusable(w: &gtk4::Widget) -> Option<gtk4::Widget> {
+    let mut c = w.first_child();
+    while let Some(child) = c {
+        if child.is_visible() && child.is_sensitive() {
+            if child.is_focusable() && child.can_focus() {
+                return Some(child);
+            }
+            if let Some(found) = first_focusable(&child) {
+                return Some(found);
+            }
+        }
+        c = child.next_sibling();
+    }
+    None
 }
 
 /// Focus moved by a key: the window shows its ring (GTK turns it on for
