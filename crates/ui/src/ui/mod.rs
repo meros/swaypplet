@@ -83,8 +83,8 @@ pub use text::{
     set_changed, set_mono, set_numeric, set_text_style, set_tone, set_weight, text,
 };
 pub use tile::{
-    SplitTile, body_name, in_unavailable_tile, name_detail, set_loading, set_tile_status,
-    set_unavailable, tile_split, tile_toggle,
+    Detail, SplitTile, body_name, in_unavailable_tile, name_detail, set_detail, set_loading,
+    set_tile_status, set_unavailable, tile_split, tile_toggle,
 };
 
 // ── Cairo ───────────────────────────────────────────────────────────────

@@ -96,7 +96,9 @@ pub fn deck_specs() -> Vec<TileSpec> {
     specs
 }
 
-fn wifi_spec() -> TileSpec {
+/// Wi-Fi: the body switches the radio; its status line is the network
+/// section's (`NetworkSection::connect_tile_status`).
+pub fn wifi_spec() -> TileSpec {
     TileSpec {
         icon: "󰤨",
         label: "Wi-Fi",
@@ -114,7 +116,9 @@ fn wifi_spec() -> TileSpec {
     }
 }
 
-fn bluetooth_spec() -> TileSpec {
+/// Bluetooth: the body powers the adapter; its status line is the Bluetooth
+/// section's (`BluetoothSection::connect_tile_status`).
+pub fn bluetooth_spec() -> TileSpec {
     TileSpec {
         icon: "󰂯",
         label: "Bluetooth",
@@ -463,7 +467,7 @@ pub fn build_dnd_split(
     store: Rc<RefCell<NotificationStore>>,
     on_detail: impl Fn(&gtk4::Button) + 'static,
 ) -> swaypplet_ui::ui::SplitTile {
-    let tile = swaypplet_ui::ui::tile_split("󰍷", "DND");
+    let tile = swaypplet_ui::ui::tile_split("󰍷", "Quiet");
     tile.root.set_hexpand(true);
     let (active, text) = dnd_view(&store.borrow());
     tile.toggle.set_active(active);
@@ -602,6 +606,11 @@ fn inhibitor_status(which: Inhibitor) -> String {
 fn night_status() -> String {
     use swaypplet_model::{store, store::NightSchedule};
     let n = store::current().night_light();
+    // The tile means enabled: off, nothing happens at sunset, so it never
+    // reads a schedule while off (R3-9).
+    if !n.enabled {
+        return "Off".to_string();
+    }
     let when = match n.schedule {
         NightSchedule::Sun => "Sun",
         NightSchedule::Always => "All day",
@@ -621,9 +630,9 @@ pub fn dnd_status(on: bool) -> String {
         alerts.quiet,
         alerts.quiet && alerts.in_quiet_hours(hour),
     ) {
-        (true, _, true) => format!("Quiet until {:02}:00", alerts.quiet_to_h),
+        (true, _, true) => format!("Until {:02}:00", alerts.quiet_to_h),
         (true, _, false) => "Until turned off".to_string(),
-        (false, true, false) => format!("Quiet from {:02}:00", alerts.quiet_from_h),
-        _ => String::new(),
+        (false, true, false) => format!("Off · from {:02}:00", alerts.quiet_from_h),
+        _ => "Off".to_string(),
     }
 }

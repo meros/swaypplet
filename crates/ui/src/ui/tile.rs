@@ -159,6 +159,37 @@ pub fn body_name(title: &str, on: bool, status: &str) -> String {
     }
 }
 
+/// What a split tile's chevron does, which its glyph and name say
+/// (spec §3.4): opens a page of the card (›), folds out a choice under the
+/// tiles (⌄), or leaves the card for settings (↗).
+#[derive(Clone, Copy, Debug)]
+pub enum Detail<'a> {
+    Page(&'a str),
+    Fold,
+    Leave(&'a str),
+}
+
+/// Give `tile`'s chevron the glyph and name of what it does.
+pub fn set_detail(tile: &SplitTile, detail: Detail) {
+    let (child, name): (gtk4::Widget, String) = match detail {
+        Detail::Page(page) => (
+            gtk4::Image::from_icon_name("pan-end-symbolic").upcast(),
+            format!("Open {page}"),
+        ),
+        Detail::Fold => (
+            gtk4::Image::from_icon_name("pan-down-symbolic").upcast(),
+            "Choose how long".to_string(),
+        ),
+        Detail::Leave(what) => {
+            let l = gtk4::Label::new(Some("↗"));
+            glyph::adopt(&l, Text::Body, Tone::Fg);
+            (l.upcast(), format!("Open {what} settings"))
+        }
+    };
+    tile.detail.set_child(Some(&child));
+    name_detail(&tile.detail, &name);
+}
+
 /// Name a tile's chevron by what it opens ("Open Wi-Fi & network",
 /// "Choose how long"): its tooltip and its accessible name.
 pub fn name_detail(detail: &gtk4::Button, what: &str) {
