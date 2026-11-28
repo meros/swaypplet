@@ -27,6 +27,7 @@ pub mod capture;
 pub mod deliver;
 pub mod record;
 pub mod select;
+mod veil;
 pub mod window;
 
 use std::cell::RefCell;
@@ -108,7 +109,7 @@ pub fn install(app: &gtk4::Application, store: &StoreRef) {
                     // the old one: the original file stays where it is,
                     // which is the only behaviour that cannot lose work.
                     annotate::open(&app, image, move |edited| {
-                        keep(&store, &edited);
+                        keep(&store, edited);
                     });
                 }
                 Err(e) => log::warn!("screenshot: {e}"),
@@ -130,12 +131,14 @@ pub fn take(app: &gtk4::Application, store: &StoreRef, shot: Shot) {
     if shot == Shot::Window {
         window::pick(app, move |image| {
             let Some(image) = image else { return };
-            keep(&store, &image);
             if swaypplet_model::store::current().capture().annotate {
+                keep(&store, image.clone());
                 let store = store.clone();
                 annotate::open(&app_for_editor, image, move |edited| {
-                    keep(&store, &edited);
+                    keep(&store, edited);
                 });
+            } else {
+                keep(&store, image);
             }
         });
         return;
@@ -155,15 +158,17 @@ pub fn take(app: &gtk4::Application, store: &StoreRef, shot: Shot) {
         match shot {
             Shot::Pick => pick(&store, &selection),
             _ => {
-                keep(&store, &selection.image);
                 // The Capture group's "annotate every shot": the editor
                 // opens on the shot just kept, and what it produces is a
                 // second shot. Kept first, so a closed editor loses nothing.
                 if swaypplet_model::store::current().capture().annotate {
+                    keep(&store, selection.image.clone());
                     let store = store.clone();
-                    annotate::open(&app_for_editor, selection.image.clone(), move |edited| {
-                        keep(&store, &edited);
+                    annotate::open(&app_for_editor, selection.image, move |edited| {
+                        keep(&store, edited);
                     });
+                } else {
+                    keep(&store, selection.image);
                 }
             }
         }
@@ -171,11 +176,12 @@ pub fn take(app: &gtk4::Application, store: &StoreRef, shot: Shot) {
 }
 
 /// Save, copy, and post the card — remembering which file the card is for.
-fn keep(store: &StoreRef, image: &capture::Image) {
-    let (id, path) = deliver::finish(store, image);
-    if let Some(path) = path {
-        CARDS.with(|c| c.borrow_mut().remember(id, path));
-    }
+fn keep(store: &StoreRef, image: capture::Image) {
+    deliver::finish(store, image, |id, path| {
+        if let Some(path) = path {
+            CARDS.with(|c| c.borrow_mut().remember(id, path));
+        }
+    });
 }
 
 /// A picked colour goes to the clipboard as `#rrggbb` and says so.
