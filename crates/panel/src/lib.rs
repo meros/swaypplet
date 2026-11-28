@@ -117,7 +117,6 @@ fn settings_open(route: Route<'_>) -> Option<Open> {
 /// Opens settings' own surface; the app hides the Helm first.
 pub type OnSettings = Rc<dyn Fn(Open)>;
 
-
 // ── Sections bundle ───────────────────────────────────────────────────────────
 
 struct Sections {
@@ -647,7 +646,6 @@ impl Panel {
 }
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
-
 
 /// A launcher result that opens something: a settings pane or row, in
 /// settings; a Helm page by its prefix, which the omnibox routes like a
