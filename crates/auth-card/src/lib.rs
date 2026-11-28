@@ -166,11 +166,12 @@ struct Surface {
     face_wrap: gtk4::Box,
     window: gtk4::Window,
     card: gtk4::Box,
-    /// The greeter's user row, kept so `set_user_chips` can refill it once
-    /// the async session/enrollment query resolves. `None` in lock mode,
-    /// which has no picker at all.
+    /// The greeter's user capsule and its segmented track, kept so
+    /// `set_user_chips` can refill the track once the async session/enrollment
+    /// query resolves. `None` in lock mode, which has no picker at all.
     chip_row: Option<gtk4::Box>,
-    user_chips: Vec<(String, gtk4::Button)>,
+    chip_track: Option<gtk4::Box>,
+    user_chips: Vec<(String, gtk4::Button, gtk4::Widget)>,
     entry: gtk4::PasswordEntry,
     /// The password field, chrome and marks included. See
     /// [`swaypplet_ui::auth_field`] and docs/AUTH_CARD.md: everything the card used
@@ -473,34 +474,39 @@ impl SurfaceSet {
         // The user picker, greeter only, and outside the card: the card is
         // the lock's, field and caption and nothing else, on both surfaces.
         // A greeter is asked "who are you", so every account it knows is a
-        // button under the card, standing on the wallpaper in the slot the
-        // lock gives its "Switch user" button, and built the same way. A lock
-        // screen gets no row: the session behind it belongs to one person.
+        // segment inside a thin glass capsule under the card, using the same
+        // segmented track and glass material as the bar. A lock screen gets
+        // no row: the session behind it belongs to one person.
         //
         // The row is created whenever it *could* be filled, so the async
         // refill (`set_user_chips`) never has to invent one that isn't
         // there. It stays hidden until there is more than one face to pick.
         let users = self.users.borrow().clone();
-        let mut user_chips: Vec<(String, gtk4::Button)> = Vec::new();
-        let stand: Rc<dyn Fn(&gtk4::Widget)> = Rc::new(ui::on_wallpaper::adopt);
-        let chip_row = greet_mode.then(|| {
-            let row = ui::hbox(3);
-            row.set_halign(gtk4::Align::Center);
-            row.add_css_class("lock-user-row");
+        let mut user_chips: Vec<(String, gtk4::Button, gtk4::Widget)> = Vec::new();
+        let (chip_row, chip_track) = if greet_mode {
+            let capsule = ui::hbox(0);
+            capsule.set_halign(gtk4::Align::Center);
+            ui::card::adopt(&capsule, ui::Card::Thin);
+            capsule.add_css_class("lock-user-row");
+            let track = ui::segmented();
             let active = self.active_user.borrow().clone();
-            user_chips = fill_chip_row(&row, &users, &active, &self.on_user_select, &stand);
+            user_chips = fill_chip_row(&track, &users, &active, &self.on_user_select);
+            capsule.append(&track);
             // One face is no choice at all. Only a real picker earns the
             // vertical space, and this is the only moment that judgement may
             // be made: from here on the column's height is fixed.
-            row.set_visible(users.len() > 1);
-            row
-        });
+            capsule.set_visible(users.len() > 1);
+            (Some(capsule), Some(track))
+        } else {
+            (None, None)
+        };
 
         // The lock's whole switching affordance: one button to a greeter,
         // which does the picking. Shown or not shown for the life of the card,
         // like everything else in it — and it needs nothing asynchronous to
         // decide, since `available()` is a file on disk rather than a session
         // query.
+        let stand: Rc<dyn Fn(&gtk4::Widget)> = Rc::new(ui::on_wallpaper::adopt);
         let lock_switch = (!greet_mode && switch_user::available())
             .then(|| build_switch_button(self, stand.as_ref()));
 
@@ -640,6 +646,7 @@ impl SurfaceSet {
             window: window.clone(),
             card,
             chip_row,
+            chip_track,
             user_chips,
             entry,
             field,
@@ -769,11 +776,10 @@ impl SurfaceSet {
         *self.users.borrow_mut() = users.to_vec();
         let active = self.active_user.borrow().clone();
         for s in self.inner.borrow_mut().iter_mut() {
-            let Some(row) = s.chip_row.clone() else {
+            let Some(track) = s.chip_track.clone() else {
                 continue;
             };
-            let stand: Rc<dyn Fn(&gtk4::Widget)> = Rc::new(ui::on_wallpaper::adopt);
-            s.user_chips = fill_chip_row(&row, users, &active, &self.on_user_select, &stand);
+            s.user_chips = fill_chip_row(&track, users, &active, &self.on_user_select);
         }
     }
 
@@ -785,8 +791,17 @@ impl SurfaceSet {
         let hint = placeholder(self.greeter.get(), user);
         for s in self.inner.borrow().iter() {
             s.entry.set_placeholder_text(Some(&hint));
-            for (name, chip) in &s.user_chips {
-                ui::set_selected(chip, name == user);
+            for (name, chip, avatar) in &s.user_chips {
+                let active = name == user;
+                ui::set_selection(
+                    chip,
+                    if active {
+                        ui::Selection::Focused
+                    } else {
+                        ui::Selection::Idle
+                    },
+                );
+                ui::set_avatar_active(avatar, active);
             }
             s.entry.grab_focus();
         }
@@ -867,7 +882,10 @@ impl SurfaceSet {
             // threshold the material goes with it, and the wallpaper is bare
             // when the VT cut lands.
             s.card.add_css_class("lock-handoff");
-            for (name, chip) in &s.user_chips {
+            if let Some(row) = &s.chip_row {
+                row.add_css_class("lock-handoff");
+            }
+            for (name, chip, _) in &s.user_chips {
                 ui::set_handoff(
                     chip,
                     Some(if Some(name.as_str()) == picked {
@@ -894,7 +912,10 @@ impl SurfaceSet {
     pub fn end_handoff(&self) {
         for s in self.inner.borrow().iter() {
             s.card.remove_css_class("lock-handoff");
-            for (_, chip) in &s.user_chips {
+            if let Some(row) = &s.chip_row {
+                row.remove_css_class("lock-handoff");
+            }
+            for (_, chip, _) in &s.user_chips {
                 ui::set_handoff(chip, None);
             }
             s.entry.set_sensitive(true);
@@ -1017,18 +1038,17 @@ fn placeholder(greeter: bool, user: &str) -> String {
 /// Whether the row is on screen is decided once, by `build_content`, and is
 /// deliberately not this function's business — see `set_user_chips`.
 fn fill_chip_row(
-    row: &gtk4::Box,
+    track: &gtk4::Box,
     users: &[UserChip],
     active: &str,
     on_select: &OnUserSelect,
-    stand: &Rc<dyn Fn(&gtk4::Widget)>,
-) -> Vec<(String, gtk4::Button)> {
-    while let Some(child) = row.first_child() {
-        row.remove(&child);
+) -> Vec<(String, gtk4::Button, gtk4::Widget)> {
+    while let Some(child) = track.first_child() {
+        track.remove(&child);
     }
     let mut chips = Vec::with_capacity(users.len());
     for u in users {
-        let chip = user_button(u, u.user == active, stand.as_ref());
+        let (chip, avatar) = user_button(u, u.user == active);
         let cb = on_select.clone();
         let name = u.user.clone();
         chip.connect_clicked(move |_| {
@@ -1036,38 +1056,37 @@ fn fill_chip_row(
                 cb(name.clone());
             }
         });
-        row.append(&chip);
-        chips.push((u.user.clone(), chip));
+        track.append(&chip);
+        chips.push((u.user.clone(), chip, avatar));
     }
     chips
 }
 
-/// One user under the greeter's card: a flat button with the avatar and the
-/// name, built like the lock's "Switch user" and standing on the wallpaper
-/// the same way. The avatar's presence dot says the user is signed in, so
-/// the card will resume that session rather than start one.
-fn user_button(u: &UserChip, active: bool, stand: &dyn Fn(&gtk4::Widget)) -> gtk4::Button {
+/// One user segment inside the greeter's glass capsule: avatar (with active
+/// ring and presence dot) and username. Uses the bar's segmented control so
+/// selection reads as a quiet glass fill rather than a solid accent block.
+fn user_button(u: &UserChip, active: bool) -> (gtk4::Button, gtk4::Widget) {
     let content = ui::hbox(2);
     content.set_valign(gtk4::Align::Center);
-    content.append(&ui::avatar(
-        &u.user,
-        u.icon.as_deref(),
-        CHIP_AVATAR_SIZE,
-        u.logged_in,
-    ));
+    let avatar = ui::avatar(&u.user, u.icon.as_deref(), CHIP_AVATAR_SIZE, u.logged_in);
+    ui::set_avatar_active(&avatar, active);
+    content.append(&avatar);
     content.append(&gtk4::Label::new(Some(&u.user)));
-    let btn = ui::button_with(
-        ui::Face::Child(content.upcast_ref()),
-        ui::Kind::Flat,
-        ui::Size::Normal,
-    );
-    stand(btn.upcast_ref());
+    let btn = gtk4::Button::builder().child(&content).build();
+    ui::segment::adopt(&btn, true);
     btn.add_css_class("lock-user");
     if u.logged_in {
         btn.set_tooltip_text(Some("Signed in: resumes the running session"));
     }
-    ui::set_selected(&btn, active);
-    btn
+    ui::set_selection(
+        &btn,
+        if active {
+            ui::Selection::Focused
+        } else {
+            ui::Selection::Idle
+        },
+    );
+    (btn, avatar)
 }
 
 /// Lock-mode "Switch user" button — jumps to a greeter instead of offering
