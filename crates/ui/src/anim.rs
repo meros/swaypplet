@@ -984,27 +984,34 @@ mod imp {
     }
 
     impl WidgetImpl for SlideBin {
-        fn snapshot(&self, snapshot: &gtk4::Snapshot) {
+        // The offset and the scale are the child's allocation transform, not
+        // a paint-time translate: GTK picks a pointer's target through the
+        // same transforms it draws with, so the card takes clicks where it
+        // is drawn. A paint-only move left it hit-tested at its layout
+        // position while the input region followed the pixels, and a
+        // notification slotted below the top of its column took no click.
+        fn size_allocate(&self, width: i32, height: i32, baseline: i32) {
             let d = self.d.get() as f32;
             let offset = if self.horizontal.get() {
                 graphene::Point::new(d, 0.0)
             } else {
                 graphene::Point::new(0.0, d)
             };
-            snapshot.translate(&offset);
-            let scale = self.scale.get();
+            let mut transform = gtk4::gsk::Transform::new().translate(&offset);
+            let scale = self.scale.get() as f32;
             if scale != 1.0 {
                 // Shrink toward the top edge of the trailing side, which is
                 // where a right-anchored card is pinned.
-                let w = self.obj().width() as f32;
-                snapshot.translate(&graphene::Point::new(w, 0.0));
-                snapshot.scale(scale as f32, scale as f32);
-                snapshot.translate(&graphene::Point::new(-w, 0.0));
+                let w = width as f32;
+                transform = transform
+                    .translate(&graphene::Point::new(w, 0.0))
+                    .scale(scale, scale)
+                    .translate(&graphene::Point::new(-w, 0.0));
             }
             let widget = self.obj();
             let mut child = widget.first_child();
             while let Some(c) = child {
-                widget.snapshot_child(&c, snapshot);
+                c.allocate(width, height, baseline, Some(transform.clone()));
                 child = c.next_sibling();
             }
         }
@@ -1012,9 +1019,11 @@ mod imp {
 }
 
 glib::wrapper! {
-    /// Bin that renders its child offset by an animatable distance, and
-    /// optionally scaled, without touching layout — measure and allocation
-    /// pass through unchanged, only the render nodes move. Anything
+    /// Bin that places its child offset by an animatable distance, and
+    /// optionally scaled, without touching layout: measure and the child's
+    /// size pass through unchanged, and the move is the child's allocation
+    /// transform, so drawing, picking and `compute_bounds` all see it and
+    /// the surface never resizes. Anything
     /// translated past the surface edge is clipped by the fixed-size layer
     /// surface, so the child can start off its resting position and settle
     /// into place.
@@ -1056,49 +1065,19 @@ impl SlideBin {
             id.remove();
         }
         self.imp().d.set(dy);
-        self.queue_draw();
+        self.queue_allocate();
         crate::effect_shape::moved(self);
     }
 
-    /// Render at `scale`, pinned to the trailing edge. Layout is untouched,
-    /// so this costs nothing and cannot move the surface.
+    /// Render at `scale`, pinned to the trailing edge. Only the child's
+    /// transform changes, so this cannot resize anything or move the surface.
     pub fn set_scale(&self, scale: f64) {
         if self.imp().scale.get() == scale {
             return;
         }
         self.imp().scale.set(scale);
-        self.queue_draw();
+        self.queue_allocate();
         crate::effect_shape::moved(self);
-    }
-
-    /// Where `rect` is drawn, given where layout put it: both in the same
-    /// coordinates, in which this bin's own origin is `origin`: the offset
-    /// and scale `snapshot` applies and layout never sees. The scale comes
-    /// back too, for a radius. For `crate::effect_shape`.
-    pub fn drawn_rect(
-        &self,
-        rect: &graphene::Rect,
-        origin: &graphene::Point,
-    ) -> (graphene::Rect, f64) {
-        let imp = self.imp();
-        let d = imp.d.get() as f32;
-        let (dx, dy) = if imp.horizontal.get() {
-            (d, 0.0)
-        } else {
-            (0.0, d)
-        };
-        let s = imp.scale.get();
-        // The scale's pivot: the bin's top right, in the caller's coordinates.
-        let px = origin.x() + self.width() as f32;
-        let py = origin.y();
-        let sf = s as f32;
-        let rect = graphene::Rect::new(
-            dx + px + sf * (rect.x() - px),
-            dy + py + sf * (rect.y() - py),
-            sf * rect.width(),
-            sf * rect.height(),
-        );
-        (rect, s)
     }
 
     /// Animate the offset to `target` over `ms` on [`standard`], the curve
@@ -1120,7 +1099,7 @@ impl SlideBin {
         let id = self.add_tick_callback(move |bin, _| {
             let t = (((glib::monotonic_time() - start) as f64 / 1000.0) / ms).clamp(0.0, 1.0);
             bin.imp().d.set(from + (target - from) * standard(t));
-            bin.queue_draw();
+            bin.queue_allocate();
             crate::effect_shape::moved(bin);
             if t >= 1.0 {
                 bin.imp().tick.take();
@@ -1226,5 +1205,43 @@ mod tests {
         assert_eq!(tween_at(0.2, 0.6, 0.0), 0.2);
         assert_eq!(tween_at(0.2, 0.6, 1.0), 0.6);
         assert!(close(tween_at(1.0, 0.0, 0.5), 1.0 - standard(0.5)));
+    }
+
+    /// A slid child is hit where it is drawn, not where layout put it: a
+    /// notification slotted down its column took no clicks while the bin
+    /// only moved the pixels. Needs a display; without one it passes.
+    #[test]
+    fn a_slid_child_is_picked_where_it_is_drawn() {
+        crate::gtk_test::run("SlideBin picking", a_slid_child_is_picked);
+    }
+
+    fn a_slid_child_is_picked() {
+        let bin = SlideBin::new();
+        let card = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+        card.set_size_request(100, 50);
+        card.set_valign(gtk4::Align::Start);
+        card.set_halign(gtk4::Align::End);
+        bin.set_child(&card);
+        bin.jump_to(300.0);
+        bin.allocate(400, 700, -1, None);
+        // What `pick` does on the way down: the point through the child's
+        // transform, then the child's own hit test (`pick` itself needs a
+        // mapped window).
+        let hit = |x: f32, y: f32| {
+            bin.compute_point(&card, &graphene::Point::new(x, y))
+                .is_some_and(|p| card.contains(f64::from(p.x()), f64::from(p.y())))
+        };
+        assert!(hit(350.0, 320.0));
+        assert!(!hit(350.0, 20.0));
+        let b = card.compute_bounds(&bin).expect("allocated");
+        assert_eq!((b.x(), b.y(), b.width(), b.height()), (300.0, 300.0, 100.0, 50.0));
+
+        // Collapsed: scaled toward the top right, and picked there too.
+        bin.set_scale(0.5);
+        bin.allocate(400, 700, -1, None);
+        let b = card.compute_bounds(&bin).expect("allocated");
+        assert_eq!((b.x(), b.y(), b.width(), b.height()), (350.0, 300.0, 50.0, 25.0));
+        assert!(hit(390.0, 310.0));
+        assert!(!hit(320.0, 310.0));
     }
 }

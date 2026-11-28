@@ -82,10 +82,10 @@ mod tests {
     /// build a widget on, and the test says so and passes.
     #[test]
     fn every_child_goes_whatever_the_container() {
-        if gtk4::init().is_err() {
-            eprintln!("no display: clear_children not exercised");
-            return;
-        }
+        crate::gtk_test::run("clear_children", every_child_goes);
+    }
+
+    fn every_child_goes() {
         let check = |parent: &gtk4::Widget, add: &dyn Fn(i32, &gtk4::Label)| {
             for i in 0..3 {
                 add(i, &gtk4::Label::new(None));
