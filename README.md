@@ -87,7 +87,7 @@ The lock screen shows the wallpaper as it is. The clock stands on the wallpaper 
 
 ### Screenshots and recording
 
-Region, window, screen, a colour picker and screen recording, from one selector. The annotation editor crops, draws arrows, boxes and highlights, and pixelates what should not be shared, before you save or copy.
+Region, window, screen, a colour picker and screen recording, from one selector. The selector opens on Screenshot; Tab (or the switch at its top) turns the same drag into a recording of that region, and the screenshot key pressed again — or the red glyph in the bar — stops it. Pressing the key while a selector is already up does nothing, so selectors never stack. The annotation editor crops, draws arrows, boxes and highlights, and pixelates what should not be shared, before you save or copy.
 
 ### Settings, inside the shell
 

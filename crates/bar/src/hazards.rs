@@ -123,10 +123,26 @@ pub fn build(
     network::blocked::start();
 
     let (rec, rec_glyph) = hazard("󰑋");
-    rec_glyph.set_tooltip_text(Some("Screen recording in progress"));
     // Recording is the one hazard in red: it is capturing now, and the
-    // owner may want to stop it now.
+    // owner may want to stop it now — so it is also the stop button.
     ui::glyph::adopt(&rec_glyph, ui::Text::Body, ui::Tone::Danger);
+    {
+        use swaypplet_screenshot::screenshot::record;
+        let click = gtk4::GestureClick::new();
+        click.connect_released(|_, _, _, _| record::stop());
+        rec_glyph.add_controller(click);
+        rec_glyph.set_cursor_from_name(Some("pointer"));
+        // The tooltip is the recording's clock, asked for when it is shown,
+        // so the bar keeps no timer of its own.
+        rec_glyph.set_has_tooltip(true);
+        rec_glyph.connect_query_tooltip(|_, _, _, _, tip| {
+            let length = record::elapsed().map(record::clock).unwrap_or_default();
+            tip.set_text(Some(&format!(
+                "Recording {length} — click, or press the screenshot key, to stop"
+            )));
+            true
+        });
+    }
     lane.append(&rec);
 
     swaypplet_screenshot::screenshot::record::RECORDING_OBSERVED.with(|r| {
