@@ -361,7 +361,7 @@ impl Panel {
         // when the menu opens.
         let mut tile_pairs: Vec<TileEntry> = Vec::new();
         let mut dnd_tile = None;
-        let flight_deck = build_flight_deck(
+        let (flight_deck, fold) = build_flight_deck(
             &window,
             &store,
             &mut tile_pairs,
@@ -419,6 +419,9 @@ impl Panel {
                 match resolve(&entry.text()) {
                     Route::Prefixes => deck_stack_c.set_visible_child_name("prefixes"),
                     Route::Deck(page) => {
+                        if deck_stack_c.visible_child_name().as_deref() == Some(page) {
+                            return;
+                        }
                         if page == "wifi" {
                             network_c.trigger_scan();
                         }
@@ -468,20 +471,6 @@ impl Panel {
             let hide = hide_menu.clone();
             launcher.set_on_activate(move || hide());
         }
-        {
-            let hide = hide_menu.clone();
-            let deck_stack_c = deck_stack.clone();
-            let launcher_c = launcher.clone();
-            launcher.install_key_controller(&window, move || {
-                if deck_stack_c.visible_child_name().as_deref() != Some("launcher") {
-                    deck_stack_c.set_visible_child_name("launcher");
-                    launcher_c.entry().set_text("");
-                    launcher_c.focus_entry();
-                } else {
-                    hide();
-                }
-            });
-        }
 
         // ── Backdrop click → dismiss ─────────────────────────────────────────
         // A hit test rather than a claiming gesture on the card, which can
@@ -508,6 +497,17 @@ impl Panel {
             armed: std::cell::Cell::new(None),
             dnd: RefCell::new(dnd_tile.map(|t| (t, store.clone()))),
         });
+
+        // ── Keys ─────────────────────────────────────────────────────────────
+        install_keys(
+            &window,
+            &launcher,
+            &deck_stack,
+            &sections,
+            &fold,
+            hide_menu.clone(),
+            return_to_search.clone(),
+        );
 
         // ── What the deck does, by name: "no sleep", "dnd", "lock" ───────────
         {
@@ -904,7 +904,7 @@ fn ribbon_slider(
     pill.append(&btn);
 
     let scale = gtk4::Scale::new(gtk4::Orientation::Horizontal, Some(adjustment));
-    ui::slider::adopt(&scale, ui::Density::Normal);
+    ui::slider::adopt(&scale, ui::Density::Normal, ui::Arrows::Sideways);
     scale.set_draw_value(false);
     scale.set_hexpand(true);
     scale.set_valign(gtk4::Align::Center);
@@ -974,7 +974,7 @@ fn build_flight_deck(
     dnd_tile: &mut Option<ui::SplitTile>,
     deck_stack: &gtk4::Stack,
     on_settings: &OnSettings,
-) -> gtk4::Box {
+) -> (gtk4::Box, Rc<tiles::DurationFold>) {
     // The switches: one line of the grid, at equal widths; the actions and
     // the session take the next.
     let switches = ui::hbox(3);
@@ -1155,7 +1155,7 @@ fn build_flight_deck(
     column.set_hexpand(true);
     column.append(&deck);
     column.append(&fold.root);
-    column
+    (column, fold)
 }
 
 /// A deck button: a glyph at title size, flat on its group's fill.
@@ -1440,8 +1440,282 @@ fn shot(
 
 // ── Footer action implementations ─────────────────────────────────────────────
 
+// ── Keys ──────────────────────────────────────────────────────────────────────
+
+/// How a page was reached, which decides where Esc goes from it
+/// (spec §6.4). Every door is `Typed` until the doors are told apart.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Door {
+    /// A prefix typed in the field.
+    Typed,
+    /// A chevron, a level, an action.
+    #[allow(dead_code)]
+    Pointer,
+    /// From outside the Helm: the bar, the quiet card, settings search.
+    #[allow(dead_code)]
+    Outside,
+}
+
+/// What one press of Esc does.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Step {
+    /// Take back an armed question; focus stays.
+    Disarm,
+    /// Fold away the open fold and focus its anchor.
+    CloseFold,
+    /// Leave the page for search, with the field cleared and focused.
+    BackToSearch,
+    /// Close the Helm.
+    Close,
+}
+
+/// The Esc ladder (spec §6.3): the nearest thing open goes first.
+fn escape_step(armed: bool, in_fold: bool, page: bool, door: Door) -> Step {
+    match (armed, in_fold, page, door) {
+        (true, ..) => Step::Disarm,
+        (_, true, ..) => Step::CloseFold,
+        (_, _, true, Door::Typed | Door::Pointer) => Step::BackToSearch,
+        _ => Step::Close,
+    }
+}
+
+/// The Helm's keys (spec §6). The omnibox keys stay on the field, where
+/// the launcher takes them, so a page's controls keep GTK's own focus
+/// movement and activation. Around them:
+/// - in the field, on a page, ↓ Tab and Enter move into the page (Enter
+///   never runs the search row hidden behind it); Ctrl ↓ or F6 go into
+///   the controls: the page, or on search the first tile;
+/// - anywhere, Esc takes the ladder (`escape_step`) once nothing inside
+///   took it (an armed button, a rename field), F6 goes back to the field,
+///   and a printable key that no control took goes to the field.
+#[allow(clippy::too_many_arguments)]
+fn install_keys(
+    window: &gtk4::Window,
+    launcher: &Rc<LauncherView>,
+    deck_stack: &gtk4::Stack,
+    sections: &Rc<Sections>,
+    fold: &Rc<tiles::DurationFold>,
+    hide: Rc<dyn Fn()>,
+    back_to_search: Rc<dyn Fn()>,
+) {
+    use gtk4::gdk::{Key, ModifierType};
+    use gtk4::glib::Propagation;
+
+    // The page on show, if search is not.
+    let page_of = |stack: &gtk4::Stack| {
+        (stack.visible_child_name().as_deref() != Some("launcher"))
+            .then(|| stack.visible_child())
+            .flatten()
+    };
+
+    let ladder: Rc<dyn Fn()> = {
+        let (stack, sections, fold) = (deck_stack.clone(), sections.clone(), fold.clone());
+        let entry = launcher.entry().clone();
+        Rc::new(move || {
+            let armed = sections
+                .armed
+                .get()
+                .is_some_and(|(_, until)| std::time::Instant::now() < until);
+            let page = page_of(&stack).is_some();
+            match escape_step(armed, fold.is_open(), page, Door::Typed) {
+                Step::Disarm => {
+                    sections.armed.set(None);
+                    // The row reads its line again: the question goes.
+                    entry.emit_by_name::<()>("search-changed", &[]);
+                }
+                Step::CloseFold => fold.close_to_anchor(),
+                Step::BackToSearch => back_to_search(),
+                Step::Close => hide(),
+            }
+        })
+    };
+
+    // In the field.
+    {
+        let ladder = ladder.clone();
+        launcher.install_key_controller(move || ladder());
+    }
+    {
+        let (stack, sections) = (deck_stack.clone(), Rc::downgrade(sections));
+        let entry = launcher.entry().clone();
+        launcher.set_key_intercept(move |key, mods| {
+            // The field routes 150 ms after the last key (GtkSearchEntry's
+            // delay); a key that came sooner still means the page typed.
+            let text = entry.text();
+            if let Some(want) = routed_page(&text)
+                && stack.visible_child_name().as_deref() != Some(want)
+            {
+                entry.emit_by_name::<()>("search-changed", &[]);
+            }
+            let into_controls = key == Key::F6
+                || (key == Key::Down && mods.contains(ModifierType::CONTROL_MASK));
+            match page_of(&stack) {
+                Some(page) => match key {
+                    _ if into_controls
+                        || matches!(key, Key::Down | Key::Tab | Key::Return | Key::KP_Enter) =>
+                    {
+                        // A key moved it, so the ring shows where it went.
+                        show_ring(&page);
+                        page.child_focus(gtk4::DirectionType::TabForward);
+                        Propagation::Stop
+                    }
+                    // Nothing above the field to go to, and no search
+                    // row to move on a page.
+                    Key::Up | Key::ISO_Left_Tab => Propagation::Stop,
+                    _ => Propagation::Proceed,
+                },
+                None if into_controls => {
+                    // The first tile body that can hold focus (one whose
+                    // service is missing is insensitive).
+                    if let Some(s) = sections.upgrade() {
+                        let tiles = s.tiles.borrow();
+                        if let Some((body, ..)) = tiles.first() {
+                            show_ring(body);
+                        }
+                        let _ = tiles.iter().any(|(body, ..)| body.grab_focus());
+                    }
+                    Propagation::Stop
+                }
+                None => Propagation::Proceed,
+            }
+        });
+    }
+
+    // Anywhere else, once the focused control has had the key.
+    let keys = gtk4::EventControllerKey::new();
+    let (stack, launcher) = (deck_stack.clone(), Rc::downgrade(launcher));
+    keys.connect_key_pressed(move |_, key, _, mods| {
+        let Some(launcher) = launcher.upgrade() else {
+            return Propagation::Proceed;
+        };
+        let entry = launcher.entry();
+        match key {
+            Key::Escape => {
+                ladder();
+                Propagation::Stop
+            }
+            Key::F6 if page_of(&stack).is_none() => {
+                show_ring(entry);
+                launcher.focus_entry();
+                Propagation::Stop
+            }
+            _ => {
+                let Some(c) = typed_char(key, mods) else {
+                    return Propagation::Proceed;
+                };
+                // Typing goes on in the field: a prefix may keep the page,
+                // plain text returns to search (H-N13).
+                let mut text = entry.text().to_string();
+                text.push(c);
+                entry.set_text(&text);
+                if page_of(&stack).is_none() {
+                    entry.grab_focus();
+                }
+                entry.set_position(-1);
+                Propagation::Stop
+            }
+        }
+    });
+    window.add_controller(keys);
+
+    // Where focus went, for the render harness (`dev/render.sh` turns this
+    // target on): a nested session shows no ring, so a keyboard check reads
+    // the focus from here. Only on a change, so nothing runs at rest.
+    window.connect_focus_widget_notify(|w| {
+        if !log::log_enabled!(target: "swaypplet::focus", log::Level::Debug) {
+            return;
+        }
+        let Some(f) = gtk4::prelude::GtkWindowExt::focus(w) else {
+            log::debug!(target: "swaypplet::focus", "Helm: focus → none");
+            return;
+        };
+        // The nearest name a person would read: a label, a tooltip.
+        let mut name = None;
+        let mut up = Some(f.clone());
+        while let Some(x) = up.take() {
+            name = x
+                .downcast_ref::<gtk4::Button>()
+                .and_then(|b| b.label())
+                .map(|l| l.to_string())
+                .or_else(|| x.tooltip_text().map(|t| t.to_string()));
+            if name.is_some() {
+                break;
+            }
+            up = x.parent();
+        }
+        log::debug!(
+            target: "swaypplet::focus",
+            "Helm: focus → {} {:?} {}",
+            f.type_(),
+            f.css_classes(),
+            name.unwrap_or_default()
+        );
+    });
+}
+
+/// Focus moved by a key: the window shows its ring (GTK turns it on for
+/// Tab and the arrows, not for a grab).
+fn show_ring(w: &impl IsA<gtk4::Widget>) {
+    if let Some(win) = w.root().and_then(|r| r.downcast::<gtk4::Window>().ok()) {
+        win.set_focus_visible(true);
+    }
+}
+
+/// The page a field's text shows, where it decides one: search for a
+/// query, a deck page for its prefix.
+fn routed_page(text: &str) -> Option<&'static str> {
+    match resolve(text) {
+        Route::Prefixes => Some("prefixes"),
+        Route::Deck(page) => Some(page),
+        Route::Query(_) => Some("launcher"),
+        _ => None,
+    }
+}
+
+/// The character a key types, if it types one the field should get:
+/// no modifier but Shift, and not Space, which activates the control it
+/// is on.
+fn typed_char(key: gtk4::gdk::Key, mods: gtk4::gdk::ModifierType) -> Option<char> {
+    use gtk4::gdk::ModifierType as M;
+    if mods.intersects(M::CONTROL_MASK | M::ALT_MASK | M::SUPER_MASK | M::META_MASK) {
+        return None;
+    }
+    key.to_unicode().filter(|c| !c.is_control() && *c != ' ')
+}
+
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn escape_takes_the_nearest_thing_first() {
+        use Door::*;
+        // An armed question goes before a fold, a page or the Helm.
+        for door in [Typed, Pointer, Outside] {
+            assert_eq!(escape_step(true, true, true, door), Step::Disarm);
+            assert_eq!(escape_step(true, false, false, door), Step::Disarm);
+            assert_eq!(escape_step(false, true, true, door), Step::CloseFold);
+            assert_eq!(escape_step(false, true, false, door), Step::CloseFold);
+            // On search, wherever focus is, Esc closes.
+            assert_eq!(escape_step(false, false, false, door), Step::Close);
+        }
+        // A page reached from inside goes back to search; from outside,
+        // Esc closes the Helm.
+        assert_eq!(escape_step(false, false, true, Typed), Step::BackToSearch);
+        assert_eq!(escape_step(false, false, true, Pointer), Step::BackToSearch);
+        assert_eq!(escape_step(false, false, true, Outside), Step::Close);
+    }
+
+    #[test]
+    fn only_plain_characters_go_to_the_field() {
+        use gtk4::gdk::{Key, ModifierType as M};
+        assert_eq!(typed_char(Key::a, M::empty()), Some('a'));
+        assert_eq!(typed_char(Key::colon, M::SHIFT_MASK), Some(':'));
+        assert_eq!(typed_char(Key::space, M::empty()), None);
+        assert_eq!(typed_char(Key::Return, M::empty()), None);
+        assert_eq!(typed_char(Key::Escape, M::empty()), None);
+        assert_eq!(typed_char(Key::a, M::CONTROL_MASK), None);
+        assert_eq!(typed_char(Key::Down, M::empty()), None);
+    }
     use super::*;
 
     #[test]

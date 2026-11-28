@@ -156,6 +156,22 @@ pub fn arm(button: &gtk4::Button, question: &str, act: impl Fn(&gtk4::Button) + 
             }
         }
     };
+    // Esc takes the question back first (the Esc ladder's first step):
+    // the face returns, focus stays, and nothing above hears the key.
+    {
+        let keys = gtk4::EventControllerKey::new();
+        let (armed, disarm) = (armed.clone(), disarm.clone());
+        keys.connect_key_pressed(move |c, key, _, _| {
+            if key != gtk4::gdk::Key::Escape || !armed.replace(false) {
+                return glib::Propagation::Proceed;
+            }
+            if let Some(b) = c.widget().and_then(|w| w.downcast::<gtk4::Button>().ok()) {
+                disarm(&b);
+            }
+            glib::Propagation::Stop
+        });
+        button.add_controller(keys);
+    }
     button.connect_clicked(move |b| {
         if !armed.replace(true) {
             *face.borrow_mut() = match (b.label(), b.child()) {

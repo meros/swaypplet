@@ -1,6 +1,6 @@
 //! Slider, switch and check: controls that hold a value.
 //!
-//! `ui::slider_row(..)`, `ui::slider::adopt(&scale, Density)`,
+//! `ui::slider_row(..)`, `ui::slider::adopt(&scale, Density, Arrows)`,
 //! `ui::switch()`, `ui::switch_row(..)`, `ui::check(label)`;
 //! `ui::set_over_range` at runtime.
 
@@ -19,12 +19,49 @@ pub enum Density {
     Dense,
 }
 
+/// Which arrow keys a slider takes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Arrows {
+    /// All four change the value (GTK's own): a slider in a form.
+    All,
+    /// Only ← and → change the value; ↑ and ↓ move focus, as they do
+    /// around it. A slider in a grid of controls (the Helm), where ↑ ↓
+    /// must walk the grid.
+    Sideways,
+}
+
 /// Style a scale the caller built as the component slider.
-pub fn adopt(s: &gtk4::Scale, density: Density) {
+pub fn adopt(s: &gtk4::Scale, density: Density, arrows: Arrows) {
     s.add_css_class("ui-slider");
     if density == Density::Dense {
         s.add_css_class("dense");
     }
+    if arrows == Arrows::Sideways {
+        pass_up_down(s);
+    }
+}
+
+/// ↑ and ↓ move focus off the slider instead of its value. Taken in the
+/// capture phase, before the range's own key bindings.
+fn pass_up_down(s: &gtk4::Scale) {
+    let keys = gtk4::EventControllerKey::new();
+    keys.set_propagation_phase(gtk4::PropagationPhase::Capture);
+    let weak = s.downgrade();
+    keys.connect_key_pressed(move |_, key, _, mods| {
+        let dir = match key {
+            gtk4::gdk::Key::Up | gtk4::gdk::Key::KP_Up => gtk4::DirectionType::Up,
+            gtk4::gdk::Key::Down | gtk4::gdk::Key::KP_Down => gtk4::DirectionType::Down,
+            _ => return gtk4::glib::Propagation::Proceed,
+        };
+        if !mods.is_empty() {
+            return gtk4::glib::Propagation::Proceed;
+        }
+        if let Some(root) = weak.upgrade().and_then(|s| s.root()) {
+            root.upcast_ref::<gtk4::Widget>().child_focus(dir);
+        }
+        gtk4::glib::Propagation::Stop
+    });
+    s.add_controller(keys);
 }
 
 /// Past the normal range (volume over 100 %): the fill turns warning.
@@ -52,7 +89,7 @@ pub fn slider_row(icon: &str, min: f64, max: f64, step: f64) -> SliderRow {
     let icon_l = gtk4::Label::new(Some(icon));
     icon_l.add_css_class("ui-slider-icon");
     let scale = gtk4::Scale::with_range(Orientation::Horizontal, min, max, step);
-    adopt(&scale, Density::Normal);
+    adopt(&scale, Density::Normal, Arrows::Sideways);
     scale.set_hexpand(true);
     scale.set_draw_value(false);
     let value = gtk4::Label::new(None);
