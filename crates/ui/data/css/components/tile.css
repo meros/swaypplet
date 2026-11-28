@@ -125,12 +125,11 @@ button.ui-tile-toggle.on:disabled {
     border-left-color: var(--border-subtle);
 }
 
-/* The chevron whose detail is folded out: it turns to point at it. */
-.ui-tile-split > .ui-tile-detail image {
-    transition: -gtk-icon-transform var(--motion-state);
-}
-.ui-tile-split > .ui-tile-detail.open image {
-    -gtk-icon-transform: rotate(90deg);
+/* The chevron whose detail is folded out: it takes the next fill, swapped
+   in one frame. It does not turn (its glyph already says ⌄) and draws no
+   outline (spec §3.4, R2-6). */
+.ui-tile-split > .ui-tile-detail.open {
+    background-color: var(--fill-3);
 }
 
 .ui-tile-status {

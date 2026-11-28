@@ -1126,24 +1126,23 @@ fn build_flight_deck(
     let spacer = ui::hbox(0);
     spacer.set_hexpand(true);
 
-    // Two rows: the switches, then the actions left and the session right.
+    // The tiles, then the band: the levels, then the actions left and the
+    // session right. The durations fold slides over the band, not under
+    // the deck, so the card keeps its height (spec §3.8).
     let deck = ui::vbox(3);
     deck.append(&switches);
-    deck.append(levels);
+    let band = ui::vbox(3);
+    band.append(levels);
     let second = ui::hbox(3);
     second.append(&actions);
     second.append(&spacer);
     second.append(&session);
-    deck.append(&second);
+    band.append(&second);
+    fold.set_band(&band);
+    deck.append(&fold.root);
     deck.set_hexpand(true);
     deck.add_css_class("helm-action-deck");
-
-    // The deck and, under it, the fold its timed switches open.
-    let column = ui::vbox(2);
-    column.set_hexpand(true);
-    column.append(&deck);
-    column.append(&fold.root);
-    (column, fold)
+    (deck, fold)
 }
 
 /// The band's levels (spec §3.5): volume (its glyph mutes, its chevron
