@@ -355,6 +355,17 @@ impl MediaSection {
         Self::apply_state(&self.root, &self.widgets, &self.mpris, &self.progress_timer);
     }
 
+    /// The page's default: Play/Pause, which Enter presses; none with no
+    /// player.
+    pub fn play_pause(&self) -> Option<(gtk4::Widget, Option<Rc<dyn Fn()>>)> {
+        if !self.widgets.player.is_visible() {
+            return None;
+        }
+        let b = self.widgets.play_pause_btn.clone();
+        let p = b.clone();
+        Some((b.upcast(), Some(Rc::new(move || p.emit_clicked()))))
+    }
+
     pub fn widget(&self) -> &gtk4::Box {
         &self.root
     }

@@ -4,7 +4,7 @@
    One form for device, list and settings rows: the row and its parts, the
    pressable row, the list that holds rows, and the row's states.
 
-   owns: ui-row ui-row-icon ui-row-title ui-row-subtitle ui-row-end ui-list
+   owns: ui-row ui-row-icon ui-row-title ui-row-subtitle ui-row-end ui-list ui-pick
    ══════════════════════════════════════════════════════════════════════ */
 
 /* ── Row: one form for device, list and settings rows ───────────────── */
@@ -129,4 +129,15 @@ list.ui-list > row:selected > .ui-row .ui-row-icon {
    launcher's selection moves this way. */
 .ui-row.instant {
     transition: none;
+}
+
+/* ── Pick ──
+   The control Enter would reach while focus stays elsewhere (the Helm's
+   typed page: its default, while the field keeps focus and its ring).
+   The selection fill, swapped in one frame; a fill is not a ring (§3.3). */
+.ui-pick,
+list > row.ui-pick {
+    background-color: var(--fill-2);
+    background-image: none;
+    border-radius: var(--radius-control);
 }

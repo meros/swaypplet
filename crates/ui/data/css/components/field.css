@@ -230,3 +230,11 @@ dropdown.ui-dropdown popover listview > row:hover {
 dropdown.ui-dropdown popover listview > row:selected {
     background-color: var(--fill-2);
 }
+
+/* The ghost (`ui::entry::set_ghost`): an empty field on a page reached
+   without typing shows that page's prefix, in the mono keys are set in,
+   at the placeholder's faint, so typing it is learnt by seeing it. */
+searchentry.ui-entry.ghost text placeholder {
+    font-family: var(--mono);
+    color: var(--fg-faint);
+}
