@@ -51,15 +51,28 @@ pub fn set_unavailable(body: &impl IsA<gtk4::Widget>, reason: Option<&str>) {
     }
     let Some(reason) = reason else { return };
     body.set_tooltip_text(Some(reason));
-    let status = body
-        .first_child()
+    if let Some(status) = tile_status_of(body) {
+        status.set_label(reason);
+        status.set_visible(true);
+    }
+}
+
+/// A split tile body's status line, if it has one.
+pub fn tile_status_of(body: &impl IsA<gtk4::Widget>) -> Option<gtk4::Label> {
+    body.first_child()
         .and_then(|line| line.last_child())
         .and_then(|texts| texts.last_child())
         .and_downcast::<gtk4::Label>()
-        .filter(|l| l.has_css_class("ui-tile-status"));
-    if let Some(status) = status {
-        status.set_label(reason);
-        status.set_visible(true);
+        .filter(|l| l.has_css_class("ui-tile-status"))
+}
+
+/// The tool the tile drives said no (spec §9.2): a danger ring and the
+/// status in the danger tone, for the moment before the tile reverts. The
+/// chevron still opens.
+pub fn set_failed(body: &impl IsA<gtk4::Widget>, failed: bool) {
+    toggle(body, "failed", failed);
+    if let Some(root) = body.parent().filter(|p| p.has_css_class("ui-tile-split")) {
+        toggle(&root, "failed", failed);
     }
 }
 
