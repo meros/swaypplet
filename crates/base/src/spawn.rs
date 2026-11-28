@@ -1,26 +1,35 @@
 use std::cell::Cell;
 use std::rc::Rc;
-use std::sync::mpsc::Receiver;
 use std::time::Duration;
 
 /// Spawn `work` on a background thread. When it finishes, call `on_done` on
-/// the GTK main thread via `glib::idle_add_local_once`.
+/// the GTK main thread.
 ///
 /// `on_done` may capture `!Send` GTK objects — it runs only on the main thread.
+///
+/// The result wakes the main loop as it lands, through an async channel the
+/// main context awaits. It used to be polled every 30 ms,
+/// which made every job up to 30 ms late on top of its own time: the
+/// screenshot selector waited two polls (60 ms) for a 34 ms capture.
 pub fn spawn_work<T, W, D>(work: W, on_done: D)
 where
     T: Send + 'static,
     W: FnOnce() -> T + Send + 'static,
     D: FnOnce(T) + 'static,
 {
-    let (tx, rx) = std::sync::mpsc::channel::<T>();
+    let (tx, rx) = async_channel::bounded::<T>(1);
 
     std::thread::spawn(move || {
         let result = work();
-        let _ = tx.send(result);
+        let _ = tx.send_blocking(result);
     });
 
-    glib::idle_add_local_once(move || poll_channel(rx, on_done));
+    glib::spawn_future_local(async move {
+        // A job that panicked dropped its sender: nothing to answer.
+        if let Ok(value) = rx.recv().await {
+            on_done(value);
+        }
+    });
 }
 
 /// Spawn a dedicated named thread running `body`: a service's worker, which
@@ -51,21 +60,6 @@ pub fn spawn_tokio_thread(name: &str, fut: impl std::future::Future<Output = ()>
             Err(e) => log::error!("{log_name}: failed to build tokio runtime: {e}"),
         },
     );
-}
-
-/// Poll a channel on the GTK main thread until a value arrives, then call `on_done`.
-pub fn poll_channel<T: 'static>(rx: Receiver<T>, on_done: impl FnOnce(T) + 'static) {
-    match rx.try_recv() {
-        Ok(value) => on_done(value),
-        Err(std::sync::mpsc::TryRecvError::Empty) => {
-            // Re-arm on a timeout, not an idle source — idle sources have a
-            // 0ms timeout and busy-spin a core for the job's whole lifetime.
-            glib::timeout_add_local_once(std::time::Duration::from_millis(30), move || {
-                poll_channel(rx, on_done)
-            });
-        }
-        Err(_) => {} // sender dropped
-    }
 }
 
 /// Remove a glib source, tolerating one that has already ended itself.

@@ -14,11 +14,11 @@
 
 use std::path::{Path, PathBuf};
 
-use gtk4::gdk;
 use gtk4::prelude::*;
+use gtk4::{gdk, gdk_pixbuf};
 
 use swaypplet_notifyd::store::{StoreRef, store_add};
-use swaypplet_notifyd::{ImageSource, Notification, Urgency};
+use swaypplet_notifyd::{ImageData, ImageSource, Notification, Urgency};
 
 use super::capture::Image;
 
@@ -37,23 +37,26 @@ fn directory() -> PathBuf {
     }
 }
 
-/// `screenshot-20260811-140632.png` — sortable, and readable as a time.
+/// `screenshot-20260811-140632.png` — sortable, and readable as a time,
+/// created empty so the name is taken.
 ///
 /// Seconds resolution is enough for a person taking screenshots and wrong for
 /// a script taking them in a loop, so a collision gets a counter rather than
-/// silently overwriting.
-fn unique_path(dir: &Path, stamp: &str) -> PathBuf {
-    let first = dir.join(format!("screenshot-{stamp}.png"));
-    if !first.exists() {
-        return first;
-    }
-    for n in 2..1000 {
-        let candidate = dir.join(format!("screenshot-{stamp}-{n}.png"));
-        if !candidate.exists() {
-            return candidate;
+/// silently overwriting. The name is claimed with `create_new`, which is
+/// atomic: shots are written on worker threads, and two in the same second
+/// would otherwise both see the first name free and both write to it.
+fn reserve(dir: &Path, stamp: &str) -> Result<(PathBuf, std::fs::File), String> {
+    let names = std::iter::once(format!("screenshot-{stamp}.png"))
+        .chain((2..1000).map(|n| format!("screenshot-{stamp}-{n}.png")));
+    for name in names {
+        let path = dir.join(name);
+        match std::fs::File::create_new(&path) {
+            Ok(file) => return Ok((path, file)),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(e) => return Err(format!("{}: {e}", path.display())),
         }
     }
-    first
+    Err(format!("{}: no free name for {stamp}", dir.display()))
 }
 
 fn stamp() -> String {
@@ -77,15 +80,90 @@ pub fn texture(image: &Image) -> gdk::MemoryTexture {
     )
 }
 
-/// Write the capture to `~/Pictures/Screenshots`, returning where it went.
-pub fn save(image: &Image) -> Result<PathBuf, String> {
-    let dir = directory();
-    std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-    let path = unique_path(&dir, &stamp());
-    texture(image)
-        .save_to_png(&path)
-        .map_err(|e| format!("{}: {e}", path.display()))?;
-    Ok(path)
+/// zlib level for the saved PNG.
+///
+/// GDK's own encoder (`Texture::save_to_png`) has no knob and spent 0.9 s on
+/// a 2880×1440 crop of a photo wallpaper in a test, and 1.9 s inside the
+/// running shell, all of it on the main thread. Level 1 writes the same
+/// crop in 0.3 s for a file 6 % larger; screen content (flat fills, text)
+/// compresses well at any level, so the size cost is smaller still there.
+const PNG_COMPRESSION: &str = "1";
+
+/// The longest side of the card's picture, in pixels.
+///
+/// The card shows a shot at most a few hundred logical pixels wide (and
+/// 140 tall); 720 covers that at scale 2. Handing the card the file instead
+/// made it decode the whole PNG on the main thread to draw a thumbnail.
+const THUMBNAIL_PX: i32 = 720;
+
+/// A capture as a pixbuf, sharing nothing with the main thread.
+fn pixbuf(image: Image) -> gdk_pixbuf::Pixbuf {
+    let stride = (image.width * 4) as i32;
+    gdk_pixbuf::Pixbuf::from_bytes(
+        &glib::Bytes::from_owned(image.pixels),
+        gdk_pixbuf::Colorspace::Rgb,
+        true,
+        8,
+        image.width as i32,
+        image.height as i32,
+        stride,
+    )
+}
+
+/// A shot written to disk: where it went, and a small copy for the card.
+struct Saved {
+    path: PathBuf,
+    thumbnail: ImageData,
+}
+
+/// Write the capture into `dir` and scale the card's thumbnail.
+///
+/// Blocking, and slow for a big shot (PNG encoding is most of it): run it
+/// off the main thread.
+fn save(dir: &Path, stamp: &str, image: Image) -> Result<Saved, String> {
+    use std::io::Write;
+
+    std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let (path, mut file) = reserve(dir, stamp)?;
+    let pixbuf = pixbuf(image);
+    let written = pixbuf
+        .save_to_bufferv("png", &[("compression", PNG_COMPRESSION)])
+        .map_err(|e| e.to_string())
+        .and_then(|png| file.write_all(&png).map_err(|e| e.to_string()));
+    if let Err(e) = written {
+        // An empty file named like a screenshot would be a lie in the folder.
+        let _ = std::fs::remove_file(&path);
+        return Err(format!("{}: {e}", path.display()));
+    }
+    Ok(Saved {
+        path,
+        thumbnail: thumbnail(&pixbuf),
+    })
+}
+
+/// The shot scaled to fit [`THUMBNAIL_PX`], never enlarged, as notification
+/// image data.
+fn thumbnail(full: &gdk_pixbuf::Pixbuf) -> ImageData {
+    let (w, h) = (full.width(), full.height());
+    let fit = (f64::from(THUMBNAIL_PX) / f64::from(w.max(h).max(1))).min(1.0);
+    let (tw, th) = (
+        ((f64::from(w) * fit).round() as i32).max(1),
+        ((f64::from(h) * fit).round() as i32).max(1),
+    );
+    let small = if (tw, th) == (w, h) {
+        full.clone()
+    } else {
+        full.scale_simple(tw, th, gdk_pixbuf::InterpType::Bilinear)
+            .unwrap_or_else(|| full.clone())
+    };
+    ImageData {
+        width: small.width(),
+        height: small.height(),
+        rowstride: small.rowstride(),
+        has_alpha: small.has_alpha(),
+        bits_per_sample: small.bits_per_sample(),
+        data: small.read_pixel_bytes().to_vec(),
+    }
 }
 
 /// Put the capture on the clipboard as an image.
@@ -103,32 +181,61 @@ pub fn copy(image: &Image) {
 
 /// Save, copy, and post the card that says so.
 ///
-/// Returns the card's id and where the file went, so the caller can tie the
-/// card's buttons back to it.
+/// `then` gets the card's id and where the file went, so the caller can tie
+/// the card's buttons back to it.
 ///
 /// One gesture producing both a file and a clipboard entry is the default:
 /// the two are never in tension. The Capture group can drop either half
 /// for the owner who knows which they want.
-pub fn finish(store: &StoreRef, image: &Image) -> (u32, Option<PathBuf>) {
+///
+/// The clipboard is filled at once; the file is encoded and written on a
+/// worker thread, and the card follows when it is on disk. Encoding on the
+/// main thread froze the shell for one to two seconds on a large shot, with
+/// the dismissed selector still on screen because nothing could repaint.
+pub fn finish(store: &StoreRef, image: Image, then: impl FnOnce(u32, Option<PathBuf>) + 'static) {
+    let started = std::time::Instant::now();
     let after = swaypplet_model::store::current().capture().after;
     if after.copies() {
-        copy(image);
+        copy(&image);
+    }
+    log::debug!(
+        "screenshot: main thread done with the shot in {:.1} ms",
+        started.elapsed().as_secs_f64() * 1e3
+    );
+    let (width, height) = (image.width, image.height);
+
+    if !after.saves() {
+        then(post(store, width, height, None, false), None);
+        return;
     }
 
-    let saved = if after.saves() {
-        match save(image) {
-            Ok(path) => Some(path),
-            Err(e) => {
-                log::error!("screenshot: {e}");
-                None
-            }
-        }
-    } else {
-        None
-    };
+    let dir = directory();
+    let stamp = stamp();
+    let store = store.clone();
+    swaypplet_base::spawn::spawn_work(
+        move || save(&dir, &stamp, image),
+        move |saved| {
+            let saved = saved.inspect_err(|e| log::error!("screenshot: {e}")).ok();
+            let path = saved.as_ref().map(|s| s.path.clone());
+            then(post(&store, width, height, saved, true), path);
+            log::debug!(
+                "screenshot: saved and carded in {:.1} ms",
+                started.elapsed().as_secs_f64() * 1e3
+            );
+        },
+    );
+}
 
-    let (body, actions, picture) = match &saved {
-        Some(path) => (
+/// Post the card for a finished shot, returning its id.
+fn post(
+    store: &StoreRef,
+    width: u32,
+    height: u32,
+    saved: Option<Saved>,
+    tried_to_save: bool,
+) -> u32 {
+    let (body, actions, picture) = match saved {
+        Some(Saved { path, thumbnail }) => (
             // The directory is the same every time; the file name is the part
             // worth reading, and it is the timestamp.
             path.file_name()
@@ -139,11 +246,11 @@ pub fn finish(store: &StoreRef, image: &Image) -> (u32, Option<PathBuf>) {
                 ("open".to_string(), "Open".to_string()),
                 ("delete".to_string(), "Delete".to_string()),
             ],
-            Some(ImageSource::Path(path.clone())),
+            Some(ImageSource::Data(thumbnail)),
         ),
         // Copied but not saved: the clipboard still has it, and offering
         // Open or Delete on a file that does not exist would be a lie.
-        None if after.saves() => (
+        None if tried_to_save => (
             "Copied — could not write to disk".to_string(),
             Vec::new(),
             None,
@@ -151,13 +258,13 @@ pub fn finish(store: &StoreRef, image: &Image) -> (u32, Option<PathBuf>) {
         None => ("Copied".to_string(), Vec::new(), None),
     };
 
-    let id = store_add(
+    store_add(
         store,
         Notification {
             app_name: "Screenshot".into(),
             // The default is the epoch, which the card shows as its age.
             timestamp: std::time::SystemTime::now(),
-            summary: format!("{} × {} copied", image.width, image.height),
+            summary: format!("{width} × {height} copied"),
             body,
             actions,
             image: picture,
@@ -170,9 +277,7 @@ pub fn finish(store: &StoreRef, image: &Image) -> (u32, Option<PathBuf>) {
             resident: true,
             ..Default::default()
         },
-    );
-
-    (id, saved)
+    )
 }
 
 /// Read a saved shot back, for a second pass through the editor.
@@ -232,20 +337,59 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("swpp-shot-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
 
-        let first = unique_path(&dir, "20260811-140632");
-        std::fs::write(&first, b"").unwrap();
-        let second = unique_path(&dir, "20260811-140632");
+        let (first, _) = reserve(&dir, "20260811-140632").unwrap();
+        let (second, _) = reserve(&dir, "20260811-140632").unwrap();
 
         assert_ne!(first, second);
         assert!(second.to_string_lossy().ends_with("140632-2.png"));
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
+    fn opaque(width: u32, height: u32) -> Image {
+        let pixels = (0..width * height)
+            .flat_map(|i| [(i * 7) as u8, (i * 13) as u8, (i * 31) as u8, 255])
+            .collect();
+        Image {
+            width,
+            height,
+            pixels,
+        }
+    }
+
+    #[test]
+    fn a_saved_shot_reads_back_as_the_same_pixels() {
+        let dir = std::env::temp_dir().join(format!("swpp-shot-save-{}", std::process::id()));
+        let image = opaque(37, 11);
+        let saved = save(&dir, "20260811-140632", image.clone()).unwrap();
+        let back = load_png(&saved.path).unwrap();
+        assert_eq!((back.width, back.height), (37, 11));
+        assert_eq!(back.pixels, image.pixels);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn the_card_gets_a_small_copy_of_a_big_shot_in_its_shape() {
+        let thumb = thumbnail(&pixbuf(opaque(1440, 720)));
+        assert_eq!(
+            (thumb.width, thumb.height),
+            (THUMBNAIL_PX, THUMBNAIL_PX / 2)
+        );
+        assert!(
+            thumb.data.len() >= (thumb.rowstride * (thumb.height - 1) + thumb.width * 4) as usize
+        );
+    }
+
+    #[test]
+    fn a_small_shot_is_not_enlarged_for_the_card() {
+        let thumb = thumbnail(&pixbuf(opaque(300, 100)));
+        assert_eq!((thumb.width, thumb.height), (300, 100));
+    }
+
     #[test]
     fn the_first_shot_of_a_second_is_unsuffixed() {
         let dir = std::env::temp_dir().join(format!("swpp-shot-fresh-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let path = unique_path(&dir, "20260811-140632");
+        let (path, _) = reserve(&dir, "20260811-140632").unwrap();
         assert!(
             path.to_string_lossy()
                 .ends_with("screenshot-20260811-140632.png")
