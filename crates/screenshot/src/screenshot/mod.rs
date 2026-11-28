@@ -21,6 +21,13 @@
 //!                                 ──[Open]────→ default PNG handler
 //!                                 ──[Delete]──→ unlink
 //! ```
+//!
+//! One selector at a time (`claim`): the shortcut pressed again while a
+//! selector is up, or while its capture is still in flight, does nothing,
+//! instead of freezing the dimmed selector into a second one. And the
+//! selector is also the recorder's front door: Tab (or the switch at the top)
+//! turns the drag into a recording of that region, and the same shortcut
+//! pressed during a recording stops it.
 
 pub mod annotate;
 pub mod capture;
@@ -89,6 +96,25 @@ impl Cards {
 
 thread_local! {
     static CARDS: RefCell<Cards> = RefCell::new(Cards::default());
+    /// A selector or window picker is on screen, or its capture is in flight.
+    static BUSY: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// The one selector slot, held from the request until the answer.
+///
+/// Released on drop, so every path out of a selector (an answer, a cancel,
+/// a capture that failed) gives it back without having to remember to.
+pub struct Claim(());
+
+impl Drop for Claim {
+    fn drop(&mut self) {
+        BUSY.with(|b| b.set(false));
+    }
+}
+
+/// Take the selector slot, or `None` when a selector already has it.
+pub fn claim() -> Option<Claim> {
+    BUSY.with(|b| (!b.replace(true)).then_some(Claim(())))
 }
 
 /// Wire the card buttons up. Called once, at startup, alongside the store.
@@ -120,9 +146,13 @@ pub fn install(app: &gtk4::Application, store: &StoreRef) {
 }
 
 /// Take a shot or start a recording.
+///
+/// During a recording every request stops it instead. A selector opened then
+/// would be recorded into the video, and "press it again to stop" is the
+/// shortest way out of a recording there is.
 pub fn take(app: &gtk4::Application, store: &StoreRef, shot: Shot) {
-    if shot == Shot::Record {
-        record::toggle(app, store);
+    if record::is_recording() {
+        record::stop();
         return;
     }
 
@@ -145,19 +175,23 @@ pub fn take(app: &gtk4::Application, store: &StoreRef, shot: Shot) {
     }
     let mode = match shot {
         Shot::Pick => select::Mode::Pick,
+        Shot::Record => select::Mode::Record,
         _ => select::Mode::Region,
     };
 
     // `Screen` still goes through the selector: it is what holds the frozen
     // image, and Enter on it is one keystroke. Skipping it would mean a
     // second capture path that could disagree with the first.
-    select::region(app, mode, move |selection| {
+    select::shot(app, mode, move |selection| {
         let Some(selection) = selection else {
             return;
         };
-        match shot {
-            Shot::Pick => pick(&store, &selection),
-            _ => {
+        // The mode the selector ended in, not the one it opened in: Tab
+        // switches between a shot and a recording on the way.
+        match selection.mode {
+            select::Mode::Pick => pick(&store, &selection),
+            select::Mode::Record => record::start(&store, &selection),
+            select::Mode::Region => {
                 // The Capture group's "annotate every shot": the editor
                 // opens on the shot just kept, and what it produces is a
                 // second shot. Kept first, so a closed editor loses nothing.
@@ -228,6 +262,15 @@ mod tests {
         assert!(Shot::parse(Some("output")) == Shot::Screen);
         assert!(Shot::parse(Some("pick")) == Shot::Pick);
         assert!(Shot::parse(Some("colour")) == Shot::Pick);
+    }
+
+    #[test]
+    fn a_second_selector_cannot_open_over_the_first() {
+        let first = claim();
+        assert!(first.is_some());
+        assert!(claim().is_none(), "nested selector refused");
+        drop(first);
+        assert!(claim().is_some(), "free again once the first answered");
     }
 
     #[test]

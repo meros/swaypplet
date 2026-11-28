@@ -44,7 +44,20 @@ struct Picker {
 
 /// Open the picker. `done` runs with the shot, or not at all when the
 /// picker is left without one.
+///
+/// Not at all, either, when a selector or another picker is already up: a
+/// second press of the shortcut is not a second picker (`super::claim`).
 pub fn pick(app: &gtk4::Application, done: impl FnOnce(Option<Image>) + 'static) {
+    let Some(claim) = super::claim() else {
+        return;
+    };
+    // Every way out (a pick, Escape, nothing to pick) answers `done` exactly
+    // once, so this is where the slot is given back, before the answer: an
+    // editor opened by it may itself want to take a shot.
+    let done = move |image| {
+        drop(claim);
+        done(image);
+    };
     let app = app.clone();
     swaypplet_base::spawn::spawn_work(
         || {
