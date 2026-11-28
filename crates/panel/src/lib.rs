@@ -386,7 +386,14 @@ impl Panel {
                 let entering = opened.get().is_some_and(|t| {
                     t.elapsed().as_secs_f64() * 1000.0 < anim::ms(swaypplet_tokens::motion::ENTER)
                 });
-                log::debug!("helm: page {before:?} → {now:?}{}", if entering { " (entering: no settle)" } else { "" });
+                log::debug!(
+                    "helm: page {before:?} → {now:?}{}",
+                    if entering {
+                        " (entering: no settle)"
+                    } else {
+                        ""
+                    }
+                );
                 if entering {
                     settle.jump_to(0.0);
                     return;

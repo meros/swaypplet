@@ -1404,13 +1404,19 @@ mod tests {
         assert!(hit(350.0, 320.0));
         assert!(!hit(350.0, 20.0));
         let b = card.compute_bounds(&bin).expect("allocated");
-        assert_eq!((b.x(), b.y(), b.width(), b.height()), (300.0, 300.0, 100.0, 50.0));
+        assert_eq!(
+            (b.x(), b.y(), b.width(), b.height()),
+            (300.0, 300.0, 100.0, 50.0)
+        );
 
         // Collapsed: scaled toward the top right, and picked there too.
         bin.set_scale(0.5);
         bin.allocate(400, 700, -1, None);
         let b = card.compute_bounds(&bin).expect("allocated");
-        assert_eq!((b.x(), b.y(), b.width(), b.height()), (350.0, 300.0, 50.0, 25.0));
+        assert_eq!(
+            (b.x(), b.y(), b.width(), b.height()),
+            (350.0, 300.0, 50.0, 25.0)
+        );
         assert!(hit(390.0, 310.0));
         assert!(!hit(320.0, 310.0));
     }
