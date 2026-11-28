@@ -692,7 +692,7 @@ fn lists(root: &gtk4::Box) {
         let s = gtk4::Scale::with_range(gtk4::Orientation::Horizontal, 0.0, 100.0, 1.0);
         s.set_value(64.0);
         s.set_size_request(120, -1);
-        ui::slider::adopt(&s, ui::Density::Dense);
+        ui::slider::adopt(&s, ui::Density::Dense, ui::Arrows::All);
         g.append(&s);
         specimen(&g, "pill group")
     };

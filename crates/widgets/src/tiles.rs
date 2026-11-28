@@ -328,6 +328,20 @@ impl DurationFold {
         self.mark(None);
     }
 
+    /// Whether it is out (for Esc, which folds it before anything else).
+    pub fn is_open(&self) -> bool {
+        self.root.reveals_child()
+    }
+
+    /// Fold away and give focus back to the chevron that opened it.
+    pub fn close_to_anchor(&self) {
+        let anchor = self.anchor.borrow().clone();
+        self.close();
+        if let Some(a) = anchor {
+            a.grab_focus();
+        }
+    }
+
     /// Mark the chevron that owns the open fold, and unmark the last one.
     fn mark(&self, anchor: Option<&gtk4::Button>) {
         if let Some(old) = self.anchor.borrow_mut().take() {
