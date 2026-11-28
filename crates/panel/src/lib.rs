@@ -1023,6 +1023,7 @@ fn build_flight_deck(
                     })
                 };
                 *entry.borrow_mut() = Some((tile.toggle.clone(), tile.status.clone()));
+                ui::name_detail(&tile.detail, "Choose how long");
                 // Harness hook: `SWAYPPLET_PANEL_FOLD=no-sleep` opens that
                 // switch's durations once the panel is up, for a shot of the
                 // fold (the nested session has no pointer).
@@ -1068,6 +1069,7 @@ fn build_flight_deck(
         })
     };
     dnd.root.add_css_class("deck-tile-btn");
+    ui::name_detail(&dnd.detail, "Open Notifications");
     add_switch(&dnd.root);
 
     // The one-click actions, as one quiet group on the deck's second row:

@@ -87,18 +87,52 @@ pub fn tile_split(icon: &str, title: &str) -> SplitTile {
     detail.add_css_class("ui-tile-toggle");
     detail.add_css_class("ui-tile-detail");
     detail.set_child(Some(&gtk4::Image::from_icon_name("pan-end-symbolic")));
-    detail.set_tooltip_text(Some(&format!("{title} settings")));
+    name_detail(&detail, &format!("Open {title} settings"));
 
     root.append(&toggle);
     root.append(&detail);
     let r = root.clone();
     toggle.connect_toggled(move |b| toggle_class(&r, b.is_active()));
+
+    // The body's name says what it is, whether it is on, and why: "Wi-Fi,
+    // on, Home-5G" (H-K7). Kept in step with the toggle and the status.
+    {
+        let (title, status_c) = (title.to_string(), status.clone());
+        let name = move |b: &gtk4::ToggleButton| {
+            b.update_property(&[gtk4::accessible::Property::Label(&body_name(
+                &title,
+                b.is_active(),
+                &status_c.label(),
+            ))]);
+        };
+        name(&toggle);
+        let n = name.clone();
+        toggle.connect_toggled(move |b| n(b));
+        let b = toggle.clone();
+        status.connect_label_notify(move |_| name(&b));
+    }
     SplitTile {
         root,
         toggle,
         detail,
         status,
     }
+}
+
+/// A tile body's accessible name: its title, on or off, and its status.
+pub fn body_name(title: &str, on: bool, status: &str) -> String {
+    let state = if on { "on" } else { "off" };
+    match status.trim() {
+        "" => format!("{title}, {state}"),
+        s => format!("{title}, {state}, {s}"),
+    }
+}
+
+/// Name a tile's chevron by what it opens ("Open Wi-Fi & network",
+/// "Choose how long"): its tooltip and its accessible name.
+pub fn name_detail(detail: &gtk4::Button, what: &str) {
+    detail.set_tooltip_text(Some(what));
+    detail.update_property(&[gtk4::accessible::Property::Label(what)]);
 }
 
 fn toggle_class(root: &gtk4::Box, on: bool) {
@@ -109,4 +143,16 @@ fn toggle_class(root: &gtk4::Box, on: bool) {
 pub fn set_tile_status(tile: &SplitTile, text: &str) {
     tile.status.set_label(text);
     tile.status.set_visible(!text.is_empty());
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_body_says_what_it_is_its_state_and_why() {
+        assert_eq!(body_name("Wi-Fi", true, "Home-5G"), "Wi-Fi, on, Home-5G");
+        assert_eq!(body_name("No Sleep", false, ""), "No Sleep, off");
+        assert_eq!(body_name("Quiet", true, " Until 07:00 "), "Quiet, on, Until 07:00");
+    }
 }
