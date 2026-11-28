@@ -71,7 +71,7 @@ pub use popover::popover;
 pub use progress::{progress, set_progress_status};
 pub use row::{Row, list, list_row, row, row_button, set_busy, set_instant, set_selected};
 #[allow(unused_imports)]
-pub use slider::{Density, check, set_muted, set_over_range, slider_row, switch, switch_row};
+pub use slider::{Arrows, Density, check, set_muted, set_over_range, slider_row, switch, switch_row};
 pub use surface::{canvas, window};
 pub use text::{
     Text, Tone, Weight, glyph, heading, live_caption, on_shade, on_wallpaper, overline, set_mono,

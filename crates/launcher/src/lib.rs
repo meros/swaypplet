@@ -144,7 +144,15 @@ pub struct LauncherView {
     scroller: gtk4::ScrolledWindow,
     state: Rc<RefCell<LauncherState>>,
     on_activate: OnActivate,
+    /// The host's first look at the field's keys (`set_key_intercept`).
+    intercept: KeyIntercept,
 }
+
+type KeyIntercept = Rc<
+    RefCell<
+        Option<Rc<dyn Fn(gtk4::gdk::Key, gtk4::gdk::ModifierType) -> glib::Propagation>>,
+    >,
+>;
 
 impl LauncherView {
     pub fn new() -> Self {
@@ -196,6 +204,7 @@ impl LauncherView {
                 stream_ids: RefCell::default(),
             })),
             on_activate: Rc::default(),
+            intercept: Rc::default(),
         };
 
         frecency::load();
@@ -314,14 +323,17 @@ impl LauncherView {
         self.entry.grab_focus();
     }
 
-    /// Attach a Capture-phase key controller to `widget` so Enter/Escape/arrows
-    /// reach the launcher before the SearchEntry consumes them. `on_escape` is
-    /// called when Escape is pressed (e.g. to hide the host popup).
-    pub fn install_key_controller<E: Fn() + 'static>(
-        &self,
-        widget: &impl IsA<gtk4::Widget>,
-        on_escape: E,
-    ) {
+    /// The omnibox keys (↑ ↓ Enter Tab Esc), on the field in the capture
+    /// phase, so they reach the launcher before the SearchEntry consumes
+    /// them, and only while the field has focus: a page's own controls
+    /// keep GTK's focus movement and activation (Tab moves the ring, a
+    /// password field submits on Return). `on_escape` is called when Escape
+    /// is pressed in the field (e.g. to hide the host popup).
+    ///
+    /// A host's `set_key_intercept` sees each key first, so a host can give
+    /// the keys another meaning while the field stands for something else
+    /// (the Helm, on a page).
+    pub fn install_key_controller<E: Fn() + 'static>(&self, on_escape: E) {
         let key_controller = gtk4::EventControllerKey::new();
         key_controller.set_propagation_phase(gtk4::PropagationPhase::Capture);
 
@@ -330,31 +342,49 @@ impl LauncherView {
         let scroller = self.scroller.clone();
         let entry = self.entry.clone();
         let on_activate = self.on_activate.clone();
+        let intercept = self.intercept.clone();
 
-        key_controller.connect_key_pressed(move |_, key, _, _| match key {
-            gtk4::gdk::Key::Tab | gtk4::gdk::Key::ISO_Left_Tab => {
-                toggle_windows_of(&view_state, &results_box, &scroller, &entry, &on_activate);
-                glib::Propagation::Stop
+        key_controller.connect_key_pressed(move |_, key, _, mods| {
+            let first = intercept.borrow().clone();
+            if let Some(first) = first
+                && first(key, mods) == glib::Propagation::Stop
+            {
+                return glib::Propagation::Stop;
             }
-            gtk4::gdk::Key::Escape => {
-                on_escape();
-                glib::Propagation::Stop
+            match key {
+                gtk4::gdk::Key::Tab | gtk4::gdk::Key::ISO_Left_Tab => {
+                    toggle_windows_of(&view_state, &results_box, &scroller, &entry, &on_activate);
+                    glib::Propagation::Stop
+                }
+                gtk4::gdk::Key::Escape => {
+                    on_escape();
+                    glib::Propagation::Stop
+                }
+                gtk4::gdk::Key::Down => {
+                    move_selection_state(&view_state, &results_box, &scroller, 1);
+                    glib::Propagation::Stop
+                }
+                gtk4::gdk::Key::Up => {
+                    move_selection_state(&view_state, &results_box, &scroller, -1);
+                    glib::Propagation::Stop
+                }
+                gtk4::gdk::Key::Return | gtk4::gdk::Key::KP_Enter => {
+                    press_enter(&view_state, &results_box, &entry, &on_activate);
+                    glib::Propagation::Stop
+                }
+                _ => glib::Propagation::Proceed,
             }
-            gtk4::gdk::Key::Down => {
-                move_selection_state(&view_state, &results_box, &scroller, 1);
-                glib::Propagation::Stop
-            }
-            gtk4::gdk::Key::Up => {
-                move_selection_state(&view_state, &results_box, &scroller, -1);
-                glib::Propagation::Stop
-            }
-            gtk4::gdk::Key::Return | gtk4::gdk::Key::KP_Enter => {
-                press_enter(&view_state, &results_box, &entry, &on_activate);
-                glib::Propagation::Stop
-            }
-            _ => glib::Propagation::Proceed,
         });
-        widget.add_controller(key_controller);
+        self.entry.add_controller(key_controller);
+    }
+
+    /// See each key the field's controller takes before it does; `Stop`
+    /// keeps it from the launcher.
+    pub fn set_key_intercept(
+        &self,
+        f: impl Fn(gtk4::gdk::Key, gtk4::gdk::ModifierType) -> glib::Propagation + 'static,
+    ) {
+        *self.intercept.borrow_mut() = Some(Rc::new(f));
     }
 
     fn wire_search(&self) {
@@ -465,10 +495,24 @@ impl Launcher {
             view.set_on_activate(move || reveal_c.hide());
         }
 
-        // Esc / arrows / Enter handled on the window in capture phase.
+        // Esc / arrows / Enter, on the field in the capture phase.
         {
             let reveal_c = reveal.clone();
-            view.install_key_controller(&window, move || reveal_c.hide());
+            view.install_key_controller(move || reveal_c.hide());
+        }
+        // And Esc wherever else focus went (a result clicked): the window
+        // hears it once nothing inside took it.
+        {
+            let reveal_c = reveal.clone();
+            let keys = gtk4::EventControllerKey::new();
+            keys.connect_key_pressed(move |_, key, _, _| {
+                if key == gtk4::gdk::Key::Escape {
+                    reveal_c.hide();
+                    return glib::Propagation::Stop;
+                }
+                glib::Propagation::Proceed
+            });
+            window.add_controller(keys);
         }
 
         // Backdrop click → dismiss.

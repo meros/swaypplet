@@ -138,7 +138,7 @@ pub fn scale(min: f64, max: f64, step: f64) -> gtk4::Scale {
     let scale = gtk4::Scale::with_range(gtk4::Orientation::Horizontal, min, max, step);
     scale.set_draw_value(false);
     scale.set_hexpand(true);
-    ui::slider::adopt(&scale, ui::Density::Dense);
+    ui::slider::adopt(&scale, ui::Density::Dense, ui::Arrows::All);
     scale
 }
 
