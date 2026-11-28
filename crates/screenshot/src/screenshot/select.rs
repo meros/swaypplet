@@ -18,14 +18,17 @@
 
 use std::cell::RefCell;
 use std::rc::Rc;
+use std::sync::Arc;
 
-use gtk4::gdk;
 use gtk4::prelude::*;
+use gtk4::{gdk, graphene, gsk, pango};
 use gtk4_layer_shell::KeyboardMode;
 
+use swaypplet_tokens::Rgb;
 use swaypplet_ui::shell::{Namespace, Surface};
 
 use super::capture::Image;
+use super::veil::Veil;
 
 /// A chosen rectangle, in the buffer pixels of the output it was drawn on.
 pub struct Selection {
@@ -58,10 +61,15 @@ pub enum Mode {
 /// The frozen screen of one output, with the surface showing it.
 struct Sheet {
     output: String,
-    image: Image,
+    /// The one copy of the frozen pixels: the texture on screen and the
+    /// loupe's draw function share it rather than holding copies of their
+    /// own, which was another 33 MB to copy, per 4K output, before the
+    /// selector could appear.
+    image: Arc<Image>,
     /// Destroyed with the session, once `answer` has broken its cycles.
     surface: Surface,
-    area: gtk4::DrawingArea,
+    /// The frozen screen and everything drawn over it, as render nodes.
+    area: Veil,
     /// Drag rectangle in widget (logical) coordinates, `None` until a drag
     /// starts. Shared with the draw function.
     rect: Rc<RefCell<Option<Rect>>>,
@@ -111,6 +119,9 @@ pub fn region(app: &gtk4::Application, mode: Mode, done: impl FnOnce(Option<Sele
     let remaining = Rc::new(std::cell::Cell::new(monitors.len()));
     let done = Rc::new(RefCell::new(Some(Box::new(done) as Box<dyn FnOnce(_)>)));
 
+    // The request's moment, for the debug log's "how long until the selector
+    // was on screen" (dev/screenshot-bench.sh reads it).
+    let asked = std::time::Instant::now();
     for name in monitors {
         let pending = pending.clone();
         let remaining = remaining.clone();
@@ -119,7 +130,15 @@ pub fn region(app: &gtk4::Application, mode: Mode, done: impl FnOnce(Option<Sele
         let for_thread = name.clone();
 
         swaypplet_base::spawn::spawn_work(
-            move || super::capture::output(&for_thread),
+            move || {
+                let started = std::time::Instant::now();
+                let image = super::capture::output(&for_thread);
+                log::debug!(
+                    "screenshot: captured {for_thread} in {:.1} ms",
+                    started.elapsed().as_secs_f64() * 1e3
+                );
+                image
+            },
             move |result| {
                 match result {
                     Ok(image) => pending.borrow_mut().push((name, image)),
@@ -137,7 +156,7 @@ pub fn region(app: &gtk4::Application, mode: Mode, done: impl FnOnce(Option<Sele
                     done(None);
                     return;
                 }
-                present(&app, mode, captured, done);
+                present(&app, mode, captured, done, asked);
             },
         );
     }
@@ -160,7 +179,13 @@ fn monitors() -> Vec<String> {
         .collect()
 }
 
-fn present(app: &gtk4::Application, mode: Mode, captured: Vec<(String, Image)>, done: Done) {
+fn present(
+    app: &gtk4::Application,
+    mode: Mode,
+    captured: Vec<(String, Image)>,
+    done: Done,
+    asked: std::time::Instant,
+) {
     let display = gdk::Display::default();
     let mut sheets = Vec::new();
 
@@ -191,29 +216,17 @@ fn present(app: &gtk4::Application, mode: Mode, captured: Vec<(String, Image)>, 
             .no_card()
             .build();
 
-        let texture = texture_for(&image);
-        let picture = gtk4::Picture::for_paintable(&texture);
-        picture.set_content_fit(gtk4::ContentFit::Fill);
-
-        // Both expands: an overlay child is given its natural size, and a
-        // DrawingArea's natural size is nothing at all — which is a dimming
-        // layer that silently covers zero pixels.
-        let area = gtk4::DrawingArea::builder()
-            .hexpand(true)
-            .vexpand(true)
-            .build();
+        // Both expands: a bare widget's natural size is nothing at all,
+        // which is a selector that silently covers zero pixels.
+        let area = Veil::default();
+        area.set_hexpand(true);
+        area.set_vexpand(true);
         area.set_cursor(gdk::Cursor::from_name("crosshair", None).as_ref());
-
-        let overlay = gtk4::Overlay::new();
-        overlay.set_child(Some(&picture));
-        overlay.add_overlay(&area);
-        overlay.set_hexpand(true);
-        overlay.set_vexpand(true);
-        surface.root().append(&overlay);
+        surface.root().append(&area);
 
         sheets.push(Sheet {
             output,
-            image,
+            image: Arc::new(image),
             surface,
             area,
             rect: Rc::new(RefCell::new(None)),
@@ -233,7 +246,31 @@ fn present(app: &gtk4::Application, mode: Mode, captured: Vec<(String, Image)>, 
     for sheet in &session.sheets {
         seed_rect(sheet);
         sheet.surface.window().present();
+        log_first_frame(sheet.surface.window(), asked);
     }
+}
+
+/// Log, once, when `window` has painted its first frame: the time from the
+/// request to a selector on screen, which is the wait the owner feels.
+fn log_first_frame(window: &gtk4::Window, asked: std::time::Instant) {
+    if !log::log_enabled!(log::Level::Debug) {
+        return;
+    }
+    let Some(clock) = window.frame_clock() else {
+        return;
+    };
+    let handler: Rc<RefCell<Option<glib::SignalHandlerId>>> = Rc::default();
+    let slot = handler.clone();
+    let id = clock.connect_after_paint(move |clock| {
+        log::debug!(
+            "screenshot: selector painted {:.1} ms after the request",
+            asked.elapsed().as_secs_f64() * 1e3
+        );
+        if let Some(id) = slot.borrow_mut().take() {
+            clock.disconnect(id);
+        }
+    });
+    *handler.borrow_mut() = Some(id);
 }
 
 /// Dev hook: `SWPP_SELECT_RECT=x,y,w,h` starts the selector with a rectangle
@@ -254,14 +291,78 @@ fn seed_rect(sheet: &Sheet) {
     }
 }
 
-fn texture_for(image: &Image) -> gdk::MemoryTexture {
+/// The capture as a texture over the same memory, not a copy of it.
+fn texture_for(image: &Arc<Image>) -> gdk::MemoryTexture {
+    /// The pixels of a shared capture, for `glib::Bytes` to hold.
+    struct Pixels(Arc<Image>);
+    impl AsRef<[u8]> for Pixels {
+        fn as_ref(&self) -> &[u8] {
+            &self.0.pixels
+        }
+    }
     gdk::MemoryTexture::new(
         image.width as i32,
         image.height as i32,
         gdk::MemoryFormat::R8g8b8a8,
-        &glib::Bytes::from(&image.pixels),
+        &glib::Bytes::from_owned(Pixels(image.clone())),
         (image.width * 4) as usize,
     )
+}
+
+/// A token colour at `alpha`, for a render node.
+fn rgba(c: Rgb, alpha: f64) -> gdk::RGBA {
+    gdk::RGBA::new(c.0 as f32, c.1 as f32, c.2 as f32, alpha as f32)
+}
+
+fn bounds(x: f64, y: f64, w: f64, h: f64) -> graphene::Rect {
+    graphene::Rect::new(x as f32, y as f32, w as f32, h as f32)
+}
+
+/// A `width`-wide line just inside `rect`, as one border node.
+fn outline(
+    snapshot: &gtk4::Snapshot,
+    rect: graphene::Rect,
+    radius: f32,
+    width: f32,
+    colour: gdk::RGBA,
+) {
+    snapshot.append_border(
+        &gsk::RoundedRect::from_rect(rect, radius),
+        &[width; 4],
+        &[colour; 4],
+    );
+}
+
+/// The readouts' monospace at 12 px, as the Cairo toy font drew it.
+fn readout(context: &pango::Context, text: &str, bold: bool) -> pango::Layout {
+    let layout = pango::Layout::new(context);
+    let mut font = pango::FontDescription::from_string("monospace");
+    font.set_absolute_size(12.0 * f64::from(pango::SCALE));
+    if bold {
+        font.set_weight(pango::Weight::Bold);
+    }
+    layout.set_font_description(Some(&font));
+    layout.set_text(text);
+    layout
+}
+
+/// `layout` with its left edge at `x`, centred on a band from `y` of height `h`.
+fn text_at(
+    snapshot: &gtk4::Snapshot,
+    layout: &pango::Layout,
+    x: f64,
+    y: f64,
+    h: f64,
+    colour: gdk::RGBA,
+) {
+    let (_, th) = layout.pixel_size();
+    snapshot.save();
+    snapshot.translate(&graphene::Point::new(
+        x as f32,
+        (y + (h - f64::from(th)) / 2.0) as f32,
+    ));
+    snapshot.append_layout(layout, &colour);
+    snapshot.restore();
 }
 
 /// Hook up drawing, dragging, motion tracking, and the keys that end the session.
@@ -286,20 +387,33 @@ fn wire(session: &Rc<Session>, index: usize, mode: Mode) {
     let rect = sheet.rect.clone();
     let pointer = sheet.pointer.clone();
     let image = sheet.image.clone();
+    let texture = texture_for(&sheet.image);
     let buffer = (f64::from(sheet.image.width), f64::from(sheet.image.height));
+    let context = sheet.area.pango_context();
     // The token colours, in the mode the selector opened in.
     let paint = swaypplet_ui::theme::paint();
-    sheet.area.set_draw_func(move |_, cr, w, h| {
+    sheet.area.set_draw_func(move |snapshot, w, h| {
         let (w, h) = (f64::from(w), f64::from(h));
-        // Dim everything, then clear the selection back to fully transparent
-        // so the frozen screen below shows through at full brightness. Black
-        // in either mode: this dims a picture, it is not a surface.
-        swaypplet_ui::ui::set_source(cr, swaypplet_tokens::Rgb::BLACK, 0.42);
-        let _ = cr.paint();
+        let whole = bounds(0.0, 0.0, w, h);
+        // The frozen screen, stretched to the surface as `ContentFit::Fill`
+        // did, then dimmed. Black in either mode: this dims a picture, it
+        // is not a surface.
+        snapshot.append_texture(&texture, &whole);
+        snapshot.append_color(&rgba(Rgb::BLACK, 0.42), &whole);
 
         if mode == Mode::Pick {
             if let Some((px, py)) = *pointer.borrow() {
-                draw_color_loupe(cr, &paint, &image, ratio(buffer, w, h), px, py, w, h);
+                draw_color_loupe(
+                    snapshot,
+                    &context,
+                    &paint,
+                    &image,
+                    ratio(buffer, w, h),
+                    px,
+                    py,
+                    w,
+                    h,
+                );
             }
             return;
         }
@@ -307,18 +421,26 @@ fn wire(session: &Rc<Session>, index: usize, mode: Mode) {
         let Some((x, y, rw, rh)) = normalized(&rect.borrow(), w, h) else {
             return;
         };
-        cr.set_operator(cairo::Operator::Clear);
-        cr.rectangle(x, y, rw, rh);
-        let _ = cr.fill();
-
-        cr.set_operator(cairo::Operator::Over);
+        // The selection at full brightness: the same texture again, clipped
+        // to it, rather than four dimming strips that could leave a seam.
+        let selected = bounds(x, y, rw, rh);
+        snapshot.push_clip(&selected);
+        snapshot.append_texture(&texture, &whole);
+        snapshot.pop();
         // The shell's accent — "this is the thing you are acting on".
-        swaypplet_ui::ui::set_source(cr, paint.accent, 1.0);
-        cr.set_line_width(1.0);
-        cr.rectangle(x + 0.5, y + 0.5, rw - 1.0, rh - 1.0);
-        let _ = cr.stroke();
+        outline(snapshot, selected, 0.0, 1.0, rgba(paint.accent, 1.0));
 
-        draw_size_chip(cr, &paint, ratio(buffer, w, h), x, y, rw, rh, h);
+        draw_size_chip(
+            snapshot,
+            &context,
+            &paint,
+            ratio(buffer, w, h),
+            x,
+            y,
+            rw,
+            rh,
+            h,
+        );
     });
 
     // ── Dragging / Clicking ──
@@ -385,7 +507,8 @@ fn wire(session: &Rc<Session>, index: usize, mode: Mode) {
 /// Draw a magnified pixel loupe with live RGB/Hex readout for color picking.
 #[allow(clippy::too_many_arguments)]
 fn draw_color_loupe(
-    cr: &cairo::Context,
+    snapshot: &gtk4::Snapshot,
+    context: &pango::Context,
     paint: &swaypplet_ui::theme::Paint,
     image: &Image,
     (sx, sy): (f64, f64),
@@ -412,12 +535,11 @@ fn draw_color_loupe(
     let lx = (px + offset_x).clamp(radius + 10.0, max_w - radius - 10.0);
     let ly = (py + offset_y).clamp(radius + 10.0, max_h - radius - 40.0);
 
-    // 1. Draw outer circle shadow / backdrop
-    cr.save().unwrap();
-    cr.arc(lx, ly, radius, 0.0, std::f64::consts::TAU);
-    cr.clip();
+    // 1. Clip to the loupe's circle
+    let circle = bounds(lx - radius, ly - radius, radius * 2.0, radius * 2.0);
+    snapshot.push_rounded_clip(&gsk::RoundedRect::from_rect(circle, radius as f32));
 
-    // 2. Render magnified 15x15 pixel grid
+    // 2. Render magnified 11x11 pixel grid
     let grid_dim = 11; // 11x11 grid
     let cell_size = (radius * 2.0) / grid_dim as f64;
     let half_grid = grid_dim / 2;
@@ -430,44 +552,70 @@ fn draw_color_loupe(
                 .clamp(0, image.height.saturating_sub(1) as i32) as u32;
             let (r, g, b) = image.pixel(sample_x, sample_y).unwrap_or((0, 0, 0));
 
-            cr.set_source_rgb(r as f64 / 255.0, g as f64 / 255.0, b as f64 / 255.0);
-            cr.rectangle(
-                lx - radius + (gx as f64 * cell_size),
-                ly - radius + (gy as f64 * cell_size),
-                cell_size + 0.5,
-                cell_size + 0.5,
+            snapshot.append_color(
+                &gdk::RGBA::new(
+                    f32::from(r) / 255.0,
+                    f32::from(g) / 255.0,
+                    f32::from(b) / 255.0,
+                    1.0,
+                ),
+                &bounds(
+                    lx - radius + (gx as f64 * cell_size),
+                    ly - radius + (gy as f64 * cell_size),
+                    cell_size + 0.5,
+                    cell_size + 0.5,
+                ),
             );
-            let _ = cr.fill();
         }
     }
 
     // Grid lines inside loupe: a shade of the pixels, whatever they are.
-    swaypplet_ui::ui::set_source(cr, swaypplet_tokens::Rgb::BLACK, 0.25);
-    cr.set_line_width(0.5);
+    let line = rgba(Rgb::BLACK, 0.25);
     for i in 0..=grid_dim {
         let pos = -radius + (i as f64 * cell_size);
-        cr.move_to(lx + pos, ly - radius);
-        cr.line_to(lx + pos, ly + radius);
-        cr.move_to(lx - radius, ly + pos);
-        cr.line_to(lx + radius, ly + pos);
+        snapshot.append_color(
+            &line,
+            &bounds(lx + pos - 0.25, ly - radius, 0.5, radius * 2.0),
+        );
+        snapshot.append_color(
+            &line,
+            &bounds(lx - radius, ly + pos - 0.25, radius * 2.0, 0.5),
+        );
     }
-    let _ = cr.stroke();
 
-    // 3. Highlight center targeted pixel
+    // 3. Highlight center targeted pixel: a 1.5 px line centred on the
+    // cell's edge, as the stroke it replaces was.
     let center_cell_x = lx - (cell_size / 2.0);
     let center_cell_y = ly - (cell_size / 2.0);
-    swaypplet_ui::ui::set_source(cr, swaypplet_tokens::Rgb::WHITE, 1.0);
-    cr.set_line_width(1.5);
-    cr.rectangle(center_cell_x, center_cell_y, cell_size, cell_size);
-    let _ = cr.stroke();
+    outline(
+        snapshot,
+        bounds(
+            center_cell_x - 0.75,
+            center_cell_y - 0.75,
+            cell_size + 1.5,
+            cell_size + 1.5,
+        ),
+        0.0,
+        1.5,
+        rgba(Rgb::WHITE, 1.0),
+    );
 
-    cr.restore().unwrap();
+    snapshot.pop();
 
-    // 4. Outer chrome rim (Liquid glass bevel outline)
-    swaypplet_ui::ui::set_source(cr, paint.fg, 0.85);
-    cr.set_line_width(2.5);
-    cr.arc(lx, ly, radius, 0.0, std::f64::consts::TAU);
-    let _ = cr.stroke();
+    // 4. Outer chrome rim (Liquid glass bevel outline), centred on the circle.
+    let rim = 2.5;
+    outline(
+        snapshot,
+        bounds(
+            lx - radius - rim / 2.0,
+            ly - radius - rim / 2.0,
+            radius * 2.0 + rim,
+            radius * 2.0 + rim,
+        ),
+        (radius + rim / 2.0) as f32,
+        rim as f32,
+        rgba(paint.fg, 0.85),
+    );
 
     // 5. Hex badge beneath loupe
     let hex_text = format!(
@@ -476,33 +624,25 @@ fn draw_color_loupe(
         g = center_color.1,
         b = center_color.2
     );
-    cr.select_font_face(
-        "monospace",
-        cairo::FontSlant::Normal,
-        cairo::FontWeight::Bold,
-    );
-    cr.set_font_size(12.0);
-    let Ok(extents) = cr.text_extents(&hex_text) else {
-        return;
-    };
+    let layout = readout(context, &hex_text, true);
+    let (tw, _) = layout.pixel_size();
 
-    let bw = extents.width() + 16.0;
+    let bw = f64::from(tw) + 16.0;
     let bh = 22.0;
     let bx_pos = lx - (bw / 2.0);
     let by_pos = ly + radius + 8.0;
 
-    swaypplet_ui::ui::set_source(cr, paint.ground, 0.95);
-    cr.rectangle(bx_pos, by_pos, bw, bh);
-    let _ = cr.fill();
-
-    swaypplet_ui::ui::set_source(cr, paint.accent, 1.0);
-    cr.set_line_width(1.0);
-    cr.rectangle(bx_pos, by_pos, bw, bh);
-    let _ = cr.stroke();
-
-    swaypplet_ui::ui::set_source(cr, paint.fg, 1.0);
-    cr.move_to(bx_pos + 8.0, by_pos + bh - 6.0);
-    let _ = cr.show_text(&hex_text);
+    let badge = bounds(bx_pos, by_pos, bw, bh);
+    snapshot.append_color(&rgba(paint.ground, 0.95), &badge);
+    outline(snapshot, badge, 0.0, 1.0, rgba(paint.accent, 1.0));
+    text_at(
+        snapshot,
+        &layout,
+        bx_pos + 8.0,
+        by_pos,
+        bh,
+        rgba(paint.fg, 1.0),
+    );
 }
 
 /// A drag rectangle as origin + size, dropped if it is too small to mean a
@@ -520,7 +660,8 @@ fn normalized(rect: &Option<Rect>, max_w: f64, max_h: f64) -> Option<Rect> {
 /// thing being measured — and inside it when the rectangle is at the top edge.
 #[allow(clippy::too_many_arguments)]
 fn draw_size_chip(
-    cr: &cairo::Context,
+    snapshot: &gtk4::Snapshot,
+    context: &pango::Context,
     paint: &swaypplet_ui::theme::Paint,
     (sx, sy): (f64, f64),
     x: f64,
@@ -530,18 +671,11 @@ fn draw_size_chip(
     max_h: f64,
 ) {
     let text = format!("{} × {}", (w * sx) as i64, (h * sy) as i64);
-    cr.select_font_face(
-        "monospace",
-        cairo::FontSlant::Normal,
-        cairo::FontWeight::Normal,
-    );
-    cr.set_font_size(12.0);
-    let Ok(extents) = cr.text_extents(&text) else {
-        return;
-    };
+    let layout = readout(context, &text, false);
+    let (tw, _) = layout.pixel_size();
 
     let pad = 5.0;
-    let cw = extents.width() + pad * 2.0;
+    let cw = f64::from(tw) + pad * 2.0;
     let ch = 20.0;
     let cx = x;
     let cy = if y >= ch + 4.0 {
@@ -552,12 +686,8 @@ fn draw_size_chip(
         y + 4.0
     };
 
-    swaypplet_ui::ui::set_source(cr, paint.ground, 0.92);
-    cr.rectangle(cx, cy, cw, ch);
-    let _ = cr.fill();
-    swaypplet_ui::ui::set_source(cr, paint.fg, 1.0);
-    cr.move_to(cx + pad, cy + ch - 6.0);
-    let _ = cr.show_text(&text);
+    snapshot.append_color(&rgba(paint.ground, 0.92), &bounds(cx, cy, cw, ch));
+    text_at(snapshot, &layout, cx + pad, cy, ch, rgba(paint.fg, 1.0));
 }
 
 impl Session {
@@ -569,10 +699,10 @@ impl Session {
         };
         for sheet in &self.sheets {
             sheet.surface.window().set_visible(false);
-            // Closing the window is not enough to free the pixels, and there
-            // are three full copies of every output per selector: the `Image`
-            // in the sheet, the clone captured by the draw closure, and the
-            // `MemoryTexture` inside the `Picture`. On a 3840x2160 plus a
+            // Closing the window is not enough to free the pixels. They are
+            // one shared copy per output now (`Sheet::image`), held by the
+            // sheet, the draw closure and the texture it draws; it used to
+            // be three copies, and on a 3840x2160 plus a
             // 2880x1800 that is ~152 MB, and it stayed for the life of the
             // process: the controllers wired in `wire` hold strong
             // `Rc<Session>` clones, so Session -> Sheet -> area -> controller
@@ -580,10 +710,10 @@ impl Session {
             // break. Measured before this teardown: 152 MB retained per
             // screenshot, 5.99 GiB of swap after 49 h of ordinary use.
             //
-            // Order matters. Replace the draw func first (it owns the Image
-            // clone), then drop the controllers (they own the Rc<Session>),
-            // then unparent the child tree (it owns the texture).
-            sheet.area.set_draw_func(|_, _, _, _| {});
+            // Order matters. Drop the draw func first (it owns the texture
+            // and an Arc of the image), then the controllers (they own the
+            // Rc<Session>), then unparent the child tree.
+            sheet.area.clear_draw_func();
             // Both widgets carry controllers that captured `Rc<Session>`:
             // the drag and motion controllers on the area, and the key
             // controller on the window (Escape / Enter). Missing either one
@@ -620,7 +750,7 @@ impl Session {
         let sheet = &self.sheets[index];
         self.answer(Some(Selection {
             output: sheet.output.clone(),
-            image: sheet.image.clone(),
+            image: Image::clone(&sheet.image),
             area: None,
         }));
     }
