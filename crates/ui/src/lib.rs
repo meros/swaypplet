@@ -4,6 +4,8 @@ pub mod auth_field;
 pub mod design_lint;
 pub mod effect_shape;
 pub mod glass;
+#[cfg(test)]
+pub(crate) mod gtk_test;
 pub mod glass_fade;
 pub mod preset;
 pub mod shell;

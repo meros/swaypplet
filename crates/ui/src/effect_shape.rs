@@ -26,9 +26,9 @@
 //! After the `layout` phase of the window's frame clock: the allocations and
 //! the tick-driven animations of the frame are final there, and GDK paints
 //! and commits in the next phase of the same frame, so the shapes land with
-//! the pixels they describe. [`crate::anim::SlideBin`] moves its child at
-//! paint time only, so it asks for a layout phase itself when it moves
-//! ([`moved`]) and its offset is applied here ([`crate::anim::SlideBin::drawn_rect`]).
+//! the pixels they describe. [`crate::anim::SlideBin`] moves its child by
+//! the child's allocation transform, which `compute_bounds` already sees,
+//! and asks for a layout phase itself when it moves ([`moved`]).
 //!
 //! # What the states mean to the compositor
 //!
@@ -47,7 +47,7 @@ use std::rc::{Rc, Weak};
 
 use gdk4_wayland::prelude::*;
 use gtk4::prelude::*;
-use gtk4::{gdk, glib, graphene};
+use gtk4::{gdk, glib};
 use wayland_client::protocol::wl_registry;
 use wayland_client::protocol::wl_surface::WlSurface;
 use wayland_client::{Connection, Dispatch, Proxy, QueueHandle, delegate_noop};
@@ -317,8 +317,8 @@ pub fn follow(card: &gtk4::Widget) {
     });
 }
 
-/// `widget` moved at paint time, where the layout phase does not see it
-/// (a [`crate::anim::SlideBin`]): run that phase anyway, so the shapes follow.
+/// `widget` moved without a size change (a [`crate::anim::SlideBin`]): make
+/// sure the layout phase runs, so the shapes follow.
 pub fn moved(widget: &impl IsA<gtk4::Widget>) {
     if let Some(clock) = widget.frame_clock() {
         clock.request_phase(gdk::FrameClockPhase::LAYOUT);
@@ -468,24 +468,8 @@ fn measure(card: &gtk4::Widget, window: &gtk4::Window) -> Option<Shape> {
     } else {
         1.0
     };
-    let mut rect = bounds;
-    let mut r = radius * scale;
-    // Paint-time moves on the way up, innermost first.
-    let mut w = card.parent();
-    while let Some(widget) = w {
-        if widget == *window.upcast_ref::<gtk4::Widget>() {
-            break;
-        }
-        if let Some(bin) = widget.downcast_ref::<crate::anim::SlideBin>() {
-            let origin = bin
-                .compute_point(window, &graphene::Point::zero())
-                .unwrap_or_else(graphene::Point::zero);
-            let (moved, s) = bin.drawn_rect(&rect, &origin);
-            rect = moved;
-            r *= s;
-        }
-        w = widget.parent();
-    }
+    let rect = bounds;
+    let r = radius * scale;
     Some(Shape {
         x: f64::from(rect.x()),
         y: f64::from(rect.y()),

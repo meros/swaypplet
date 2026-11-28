@@ -54,9 +54,9 @@ struct Inner {
     last_input: Cell<Option<(i32, i32, i32, i32)>>,
 }
 
-/// The card's drawn integer bounding box inside its column surface, matching
-/// [`SlideBin::drawn_rect`] (which pivots scaling at `(window_width, 0)` and
-/// translates vertically by `offset_y`).
+/// The card's drawn integer bounding box inside its column surface: the
+/// layout box through the slot's SlideBin transform, which pivots scaling at
+/// `(window_width, 0)` and translates vertically by `offset_y`.
 fn input_rect(
     window_width: i32,
     card_x: f64,
@@ -238,27 +238,25 @@ impl CardSurface {
             w if w > 0 => w,
             _ => self.inner.window_width,
         };
+        // The card's layout box, at rest in its column. Where it is drawn is
+        // that box through the SlideBin transforms, which follow the slot
+        // with an animation; the region goes to the slot's target at once
+        // (`input_rect`), so it never has to be clipped again mid-move.
         let pane = self.pane();
-        let (card_x, card_y, card_w, card_h) = match pane
-            .compute_bounds(window)
-            .filter(|b| b.width() > 0.0 && b.height() > 0.0)
-        {
-            Some(bounds) => (
-                f64::from(bounds.x()),
-                f64::from(bounds.y()),
-                f64::from(bounds.width()),
-                f64::from(bounds.height()),
-            ),
-            None => {
-                let (width, height) = self.natural_size();
-                let x = if pane.halign() == gtk4::Align::Start {
-                    f64::from(pane.margin_start())
-                } else {
-                    f64::from(window_width - pane.margin_end() - width)
-                };
-                (x, f64::from(pane.margin_top()), f64::from(width), f64::from(height))
-            }
+        let (width, height) = match (pane.width(), pane.height()) {
+            (w, h) if w > 0 && h > 0 => (w, h),
+            _ => self.natural_size(),
         };
+        let card_x = if pane.halign() == gtk4::Align::Start {
+            f64::from(pane.margin_start())
+        } else {
+            f64::from(window_width - pane.margin_end() - width)
+        };
+        let (card_y, card_w, card_h) = (
+            f64::from(pane.margin_top()),
+            f64::from(width),
+            f64::from(height),
+        );
         let rect = input_rect(
             window_width,
             card_x,
