@@ -24,6 +24,19 @@
 # pins it, the way the binding does: the load a live pin puts on the
 # compositor (a full-size capture per window frame) and on the main thread.
 #
+# --steps picks what it measures, in order (default: all of them):
+#   open    open and close the Helm ROUNDS times
+#   pages   the Helm open, a page switch typed: :wifi, Esc, :audio, Esc
+#           (the Helm spec's B0, docs/helm/spec.md §11), ROUNDS times
+#   theme   the Helm open on every page built, the mode flipped and back
+#           (the 500 ms theme fade restyles every widget), twice
+#   notify  pop a notification ROUNDS times
+#   hidden  the Helm closed for 5 s: frames drawn and main-thread wakeups
+#           then, where nothing at rest should poll; reported, not gated
+# Each step prints its own line; the last line, which the gate reads, is
+# every step but the theme fade together (see the end of this file).
+# --scale N runs the output at that scale (the laptop's 2).
+#
 # --gate exits 1 when a limit below is crossed, for .githooks/pre-push. The
 # limits sit above what the 2026-09-26 build measured over six runs (late
 # 6.5-10.4 %, work p95 2.3-5.8 ms, first frame up to 270 ms), so noise does
@@ -41,6 +54,8 @@ BIN="target/release/swaypplet"
 SWAY_BIN="${SWAYPPLET_SWAY:-sway}"
 ROUNDS=6
 RES="1400x900"
+SCALE=1
+STEPS="open,pages,theme,notify,hidden"
 THEME="dark"
 PIN=""
 GATE=""
@@ -49,6 +64,7 @@ while [ $# -gt 0 ]; do
     --bin) BIN="$2"; shift 2;; --sway) SWAY_BIN="$2"; shift 2;;
     --rounds) ROUNDS="$2"; shift 2;; --res) RES="$2"; shift 2;;
     --theme) THEME="$2"; shift 2;;
+    --scale) SCALE="$2"; shift 2;; --steps) STEPS="$2"; shift 2;;
     --pin) PIN=1; shift;;
     --gate) GATE=1; shift;;
     *) echo "unknown arg: $1" >&2; exit 2;;
@@ -62,7 +78,7 @@ APP="$(mktemp /tmp/swpp-bench-XXXX.app)"
 SOCK="$RUNTIME/sway-bench-$$.sock"
 
 {
-  printf 'output HEADLESS-1 resolution %sx%s position 0 0 scale 1\n' "$W" "$H"
+  printf 'output HEADLESS-1 resolution %sx%s position 0 0 scale %s\n' "$W" "$H" "$SCALE"
   printf 'output HEADLESS-1 bg #505860 solid_color\n'
   printf 'default_border none\nxwayland disable\n'
   printf 'blur enable\nblur_passes 1\nblur_radius 5\n'
@@ -78,6 +94,7 @@ cleanup() {
   [ -n "${SWPP_BENCH_KEEP:-}" ] && cp "${STATS:-/dev/null}" "$SWPP_BENCH_KEEP"
   [ -n "${SWPP_BENCH_APPLOG:-}" ] && cp "$APP" "$SWPP_BENCH_APPLOG"
   rm -f "$CFG" "$LOG" "$APP" "${STATS:-}"
+  [ -n "${CONF:-}" ] && rm -rf "$CONF"
   return 0
 }
 trap cleanup EXIT
@@ -99,7 +116,14 @@ done
 export WAYLAND_DISPLAY="$WD"
 
 rm -f "$PIDFILE"
-export GTK_A11Y=none NO_AT_BRIDGE=1 SWAYPPLET_MODE="$THEME"
+# The mode comes from a settings file of the run's own, not SWAYPPLET_MODE,
+# which would pin it: the theme step flips it there, as the Look pane does.
+CONF="$(mktemp -d /tmp/swpp-bench-conf-XXXX)"
+mkdir -p "$CONF/swaypplet"
+SETTINGS="$CONF/swaypplet/settings.json"
+printf '{"look":{"mode":"%s"}}\n' "$THEME" > "$SETTINGS"
+export XDG_CONFIG_HOME="$CONF"
+export GTK_A11Y=none NO_AT_BRIDGE=1
 STATS="$(mktemp /tmp/swpp-bench-XXXX.stats)"
 SWAYPPLET_FRAME_STATS="$STATS" "$BIN" >"$APP" 2>&1 &
 APP_PID=$!
@@ -122,21 +146,73 @@ fi
 # Everything before this line is startup; the summary starts after it.
 start=$(wc -l < "$STATS")
 
-i=0
-while [ "$i" -lt "$ROUNDS" ]; do
+# Keys go through the nested compositor's virtual keyboard (wtype), so they
+# take the path a real key takes. Its wait is inside the one wtype: a
+# second keyboard appearing races the first key (dev/render.sh).
+keys() { "${WTYPE_BIN:-wtype}" "$@" >/dev/null 2>&1 || echo "frame-bench: wtype failed" >&2; }
+flip_mode() {
+  local to="$1"
+  printf '{"look":{"mode":"%s"}}\n' "$to" > "$SETTINGS.new" && mv "$SETTINGS.new" "$SETTINGS"
+}
+# Lines of the stats file each step owns: "name first last".
+SEGMENTS=""
+step_open() {
+  local i=0
+  while [ "$i" -lt "$ROUNDS" ]; do
+    kill -USR1 "$p"; sleep 1.0
+    kill -USR1 "$p"; sleep 1.0
+    i=$((i + 1))
+  done
+}
+step_pages() {
+  local i=0
+  while [ "$i" -lt "$ROUNDS" ]; do
+    kill -USR1 "$p"
+    keys -s 700 ":wifi" -s 700 -k Escape -s 500 ":audio" -s 700 -k Escape -s 500 -k Escape
+    sleep 0.8
+    i=$((i + 1))
+  done
+}
+step_theme() {
+  local other=light
+  [ "$THEME" = light ] && other=dark
+  kill -USR1 "$p"; sleep 1.2
+  for _ in 1 2; do
+    flip_mode "$other"; sleep 1.5
+    flip_mode "$THEME"; sleep 1.5
+  done
   kill -USR1 "$p"; sleep 1.0
-  kill -USR1 "$p"; sleep 1.0
-  i=$((i + 1))
+}
+step_notify() {
+  local i=0
+  while [ "$i" -lt "$ROUNDS" ]; do
+    notify-send -t 1200 "bench $i" "a notification to animate in and out"
+    sleep 2.0
+    i=$((i + 1))
+  done
+}
+# The main thread's wakeups: its voluntary context switches.
+wakeups() { awk '/^voluntary_ctxt_switches/ { print $2 }' "/proc/$p/task/$p/status" 2>/dev/null || echo 0; }
+HIDDEN=""
+step_hidden() {
+  sleep 2
+  local f0 w0 f1 w1
+  f0=$(wc -l < "$STATS"); w0=$(wakeups)
+  sleep 5
+  f1=$(wc -l < "$STATS"); w1=$(wakeups)
+  HIDDEN="hidden 5 s: $((f1 - f0)) frames, $((w1 - w0)) main-thread wakeups"
+}
+IFS=',' read -r -a steps <<< "$STEPS"
+for s in "${steps[@]}"; do
+  from=$(wc -l < "$STATS")
+  "step_$s"
+  sleep 1
+  [ "$s" = hidden ] || SEGMENTS="$SEGMENTS$s $((from + 1)) $(wc -l < "$STATS")
+"
 done
-i=0
-while [ "$i" -lt "$ROUNDS" ]; do
-  notify-send -t 1200 "bench $i" "a notification to animate in and out"
-  sleep 2.0
-  i=$((i + 1))
-done
-sleep 1
 
-tail -n +"$((start + 1))" "$STATS" | awk -v gate="$GATE" '
+summary() {
+  awk -v gate="$1" -v label="$2" '
   function sort(a, n,   i, j, v) { for (i = 2; i <= n; i++) { v = a[i]; j = i - 1; while (j > 0 && a[j] > v) { a[j + 1] = a[j]; j-- } a[j + 1] = v } }
   {
     split($3, iv, "="); split($4, wk, "="); i = iv[2] + 0; w = wk[2] + 0
@@ -144,10 +220,10 @@ tail -n +"$((start + 1))" "$STATS" | awk -v gate="$GATE" '
     n++; work[n] = w; if (i > 25) late++
   }
   END {
-    if (n == 0) { print "no frames"; exit 1 }
+    if (n == 0) { print label "no frames"; exit (gate ? 1 : 0) }
     sort(work, n); sort(first, f)
     lp = 100 * late / n; p95 = work[int(n * 0.95) + 1]; fmax = first[f]
-    printf "frames %d  late %d (%.1f%%)  work p50 %.2f p95 %.2f max %.2f ms  first p50 %.1f max %.1f ms (%d)\n", n, late, lp, work[int(n * 0.5) + 1], p95, work[n], first[int(f * 0.5) + 1], fmax, f
+    printf "%sframes %d  late %d (%.1f%%)  work p50 %.2f p95 %.2f max %.2f ms  first p50 %.1f max %.1f ms (%d)\n", label, n, late, lp, work[int(n * 0.5) + 1], p95, work[n], first[int(f * 0.5) + 1], fmax, f
     if (gate) {
       bad = 0
       if (lp > 15) { print "gate: more than 15 % of frames late"; bad = 1 }
@@ -156,3 +232,19 @@ tail -n +"$((start + 1))" "$STATS" | awk -v gate="$GATE" '
       exit bad
     }
   }'
+}
+
+# One line per step, then the whole run, which the gate reads.
+printf '%s' "$SEGMENTS" | while read -r name a b; do
+  [ -n "$name" ] || continue
+  sed -n "${a},${b}p" "$STATS" | summary "" "$(printf '%-7s' "$name")"
+done
+[ -n "$HIDDEN" ] && echo "$HIDDEN"
+# The gate reads every step but the theme fade: that one restyles every
+# widget at once and already runs past the 8 ms p95 on main (12 ms at
+# 1920x1080, 2026-11-28; the Helm spec's §14 risk, measured in B0). It is
+# printed above so a change that makes it worse shows, and gated once the
+# work it needs is in.
+printf '%s' "$SEGMENTS" | while read -r name a b; do
+  [ -n "$name" ] && [ "$name" != theme ] && sed -n "${a},${b}p" "$STATS"
+done | summary "$GATE" ""
