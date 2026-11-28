@@ -27,3 +27,9 @@
 .dmenu .dmenu-empty {
     padding: var(--space-3) var(--space-4);
 }
+
+/* Elephant is not answering: one quiet line between the field and the
+   list (crates/launcher/src/lib.rs, the notice). */
+.launcher-notice {
+    margin: 0 var(--space-4) var(--space-2);
+}

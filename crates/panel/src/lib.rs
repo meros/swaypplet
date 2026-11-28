@@ -681,7 +681,11 @@ fn elastic_lists(
 /// settings; a Helm page by its prefix, which the omnibox routes like a
 /// typed one.
 fn open_setting(on_settings: &OnSettings, entry: &gtk4::SearchEntry, id: &str) {
-    if let Some(open) = settings_open(resolve(id)) {
+    if let Some(text) = id.strip_prefix('?') {
+        // Settings, searching for `text` (a way forward, when nothing
+        // matched).
+        on_settings(Open::Search(text.to_string()));
+    } else if let Some(open) = settings_open(resolve(id)) {
         on_settings(open);
     } else if id.starts_with(':') {
         entry.set_text(id);

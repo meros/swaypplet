@@ -20,6 +20,12 @@ pub const RUN: &str = "swaypplet-run";
 pub const PAGE: &str = "swaypplet-page";
 pub const SETTING: &str = "swaypplet-setting";
 pub const ACTION: &str = "swaypplet-action";
+/// A way forward when nothing matched (`ways_forward`).
+pub const FORWARD: &str = "swaypplet-forward";
+pub const FORWARD_WEB: &str = "web";
+pub const FORWARD_RUN: &str = "run";
+pub const FORWARD_SETTINGS: &str = "settings";
+pub const FORWARD_FILES: &str = "files";
 
 /// What was typed, read by its prefix.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -427,6 +433,48 @@ fn settings_in(
     )
 }
 
+/// What to try when nothing on the computer matched `text` (R1-18): the
+/// web, the shell, settings (only in a host that opens them) and files.
+pub fn ways_forward(text: &str, settings: bool) -> Vec<SearchResult> {
+    let mut out = vec![
+        row(FORWARD, FORWARD_WEB.into(), "Search the web".into(), format!("For \u{201c}{text}\u{201d}")),
+        row(FORWARD, FORWARD_RUN.into(), "Run as a command".into(), format!(">{text}")),
+    ];
+    if settings {
+        out.push(row(
+            FORWARD,
+            FORWARD_SETTINGS.into(),
+            "Look in settings".into(),
+            "Search every setting".into(),
+        ));
+    }
+    out.push(row(
+        FORWARD,
+        FORWARD_FILES.into(),
+        "Search files".into(),
+        "File names on this computer".into(),
+    ));
+    out
+}
+
+/// `r` with a subtitle that is words (R1-21). Elephant puts an app's `Exec`
+/// line, its keyword list or a file's location there when the app has no
+/// comment; none of those says anything a person reads, so it goes: a path
+/// (it starts with `/`, or names the nix store), a command line (it passes
+/// a `--flag`), and a bare keyword list (`motion,graphics,vfx,`).
+pub fn words_only(mut r: SearchResult) -> SearchResult {
+    if is_not_words(&r.subtext) {
+        r.subtext.clear();
+    }
+    r
+}
+
+fn is_not_words(s: &str) -> bool {
+    let s = s.trim();
+    let keywords = s.contains(',') && !s.contains(' ');
+    s.starts_with('/') || s.contains("/nix/store") || s.contains(" --") || keywords
+}
+
 fn calc_row(expr: &str, v: f64) -> SearchResult {
     let value = calc::format(v);
     row(
@@ -464,6 +512,37 @@ pub fn exec_line(shell: &str, cmd: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn nothing_matched_offers_four_ways_forward() {
+        let ids = |settings| -> Vec<String> {
+            ways_forward("qwzx", settings).into_iter().map(|r| r.identifier).collect()
+        };
+        assert_eq!(ids(true), [FORWARD_WEB, FORWARD_RUN, FORWARD_SETTINGS, FORWARD_FILES]);
+        // A host that cannot open settings does not offer them.
+        assert_eq!(ids(false), [FORWARD_WEB, FORWARD_RUN, FORWARD_FILES]);
+        let run = &ways_forward("qwzx", true)[1];
+        assert_eq!((run.text.as_str(), run.subtext.as_str()), ("Run as a command", ">qwzx"));
+    }
+
+    #[test]
+    fn a_subtitle_that_is_a_path_goes() {
+        let with = |sub: &str| words_only(row("desktopapplications", "x".into(), "X".into(), sub.into())).subtext;
+        assert_eq!(with("/nix/store/abc-ghostty/bin/ghostty"), "");
+        assert_eq!(with("/usr/bin/firefox"), "");
+        assert_eq!(with("  /home/me/notes.txt"), "");
+        assert_eq!(with("env FOO=1 /nix/store/abc/bin/x"), "");
+        assert_eq!(with("Web Browser"), "Web Browser");
+        assert_eq!(with("Slack Client for Linux"), "Slack Client for Linux");
+        assert_eq!(with("AC/DC tribute"), "AC/DC tribute");
+        assert_eq!(
+            with("google-chrome-stable --profile-directory=Default --app-id=abc"),
+            ""
+        );
+        assert_eq!(with("motion,graphics,animation,vfx,"), "");
+        assert_eq!(with("Photos, videos and music"), "Photos, videos and music");
+        assert_eq!(with(""), "");
+    }
     use super::*;
 
     #[test]
