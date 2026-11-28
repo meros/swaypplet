@@ -57,6 +57,12 @@ impl Expander {
         self.revealer.set_reveal_child(open);
         toggle(&self.root, "open", open);
     }
+
+    /// Zero leading horizontal padding on the disclosure trigger so it sits
+    /// flush with an aligned text column (e.g. notification cards, polkit).
+    pub fn set_flush(&self, flush: bool) {
+        toggle(&self.root, "flush", flush);
+    }
 }
 
 /// A collapsible group: a header that says what is inside and its state,

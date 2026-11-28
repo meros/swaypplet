@@ -38,6 +38,9 @@ pub const MEDIA_NEXT: &str = "󰒭";
 // Clipboard
 pub const CLIPBOARD: &str = "󰅍";
 
+// Runner / terminal
+pub const TERMINAL: &str = "󰆍";
+
 // Fingerprint (lock, greeter, polkit, user rows — keep in sync everywhere)
 pub const FINGERPRINT: &str = "\u{f0237}";
 
