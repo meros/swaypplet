@@ -187,6 +187,10 @@ pub fn build_split(
 /// Read a tile's status line again, from its spec's source.
 pub fn refresh_status(label: &gtk4::Label, spec: &TileSpec) {
     let show = |label: &gtk4::Label, text: String| {
+        // An unavailable tile's line is its reason, not its source's.
+        if swaypplet_ui::ui::in_unavailable_tile(label) {
+            return;
+        }
         label.set_visible(!text.is_empty());
         label.set_label(&text);
     };
@@ -361,6 +365,12 @@ fn wire(btn: &gtk4::ToggleButton, spec: &TileSpec) {
     let spec = spec.clone();
     let btn_h = btn.clone();
     btn.connect_clicked(move |_| {
+        // Unavailable: focusable, so its reason is read, but the body does
+        // nothing (spec §9.2).
+        if btn_h.has_css_class("unavailable") {
+            btn_h.set_active(false);
+            return;
+        }
         let target = btn_h.is_active();
         let (label, tooltip_on, tooltip_off) = (spec.label, spec.tooltip_on, spec.tooltip_off);
         set_tooltip(&btn_h, target, tooltip_on, tooltip_off);
@@ -427,10 +437,11 @@ pub fn init_tile_state(btn: &gtk4::ToggleButton, spec: &TileSpec) {
     let read_state = spec.read_state.clone();
     let (tooltip_on, tooltip_off) = (spec.tooltip_on, spec.tooltip_off);
     let on_state = spec.on_state.clone();
+    let label = spec.label;
     spawn::spawn_work(
         move || read_state(),
         move |state| {
-            apply_tile_state(&btn, state);
+            apply_tile_state(&btn, state, unavailable_reason(label));
             if state != TileState::Unavailable {
                 set_tooltip(&btn, state == TileState::Active, tooltip_on, tooltip_off);
                 if let Some(observe) = on_state {
@@ -516,21 +527,22 @@ fn set_tooltip(btn: &gtk4::ToggleButton, active: bool, on: &str, off: &str) {
     btn.set_tooltip_text(Some(if active { on } else { off }));
 }
 
-fn apply_tile_state(btn: &gtk4::ToggleButton, state: TileState) {
-    match state {
-        TileState::Active => {
-            btn.set_sensitive(true);
-            btn.set_active(true);
-        }
-        TileState::Inactive => {
-            btn.set_sensitive(true);
-            btn.set_active(false);
-        }
-        TileState::Unavailable => {
-            btn.set_sensitive(false);
-            btn.set_active(false);
-        }
+/// Why a tile can do nothing here, in words (spec §9.2).
+pub fn unavailable_reason(label: &str) -> &'static str {
+    match label {
+        "Wi-Fi" => "No Wi-Fi hardware",
+        "Bluetooth" => "No adapter",
+        _ => "Not on this screen",
     }
+}
+
+/// A tile's state. Unavailable stays sensitive and focusable, so its
+/// reason has an accessible name; it looks quieter (`.unavailable`), its
+/// status line says why, and a press does nothing (`wire`).
+fn apply_tile_state(btn: &gtk4::ToggleButton, state: TileState, reason: &str) {
+    btn.set_sensitive(true);
+    btn.set_active(state == TileState::Active);
+    swaypplet_ui::ui::set_unavailable(btn, (state == TileState::Unavailable).then_some(reason));
 }
 
 // ── State readers (blocking — always called from a background thread) ─────────

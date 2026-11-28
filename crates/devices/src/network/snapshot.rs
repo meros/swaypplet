@@ -107,6 +107,7 @@ pub fn read() -> Snapshot {
         available: true,
         has_wifi: wifi.is_some(),
         wifi_enabled: manager("WirelessEnabled").unwrap_or(false),
+        wifi_blocked: manager("WirelessHardwareEnabled") == Some(false),
         wwan_enabled: has_modem.then(|| manager("WwanEnabled").unwrap_or(false)),
         bluetooth_powered: {
             let b = crate::bluetooth::blocking::snapshot();
