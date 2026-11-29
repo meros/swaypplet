@@ -220,6 +220,7 @@ pub struct Panel {
     /// entrance gets no settle of its own.
     opened: Rc<std::cell::Cell<Option<std::time::Instant>>>,
     pager: Rc<Pager>,
+    now_playing: Rc<swaypplet_widgets::media::NowPlayingLine>,
 }
 
 /// How far a page's content settles from (spec §8).
@@ -379,6 +380,21 @@ impl Panel {
         );
 
         // The deck belongs to search: a page takes its room too.
+        // The Now-playing line over the tiles, latched per open (spec §3.3);
+        // the stage's height is fixed, so it is taken from the list.
+        let now_playing = {
+            let stack = deck_stack.clone();
+            media.now_playing_line(move || flip(&stack, "media"))
+        };
+        now_playing.root.set_margin_top(swaypplet_tokens::space(2));
+        now_playing
+            .root
+            .set_margin_bottom(swaypplet_tokens::space(3));
+        search_page.append(&now_playing.root);
+        {
+            let np = now_playing.clone();
+            window.connect_unmap(move |_| np.release());
+        }
         search_page.append(&flight_deck);
 
         // The settle: the stage's content arrives 8 px off and comes to
@@ -617,6 +633,7 @@ impl Panel {
             on_settings,
             opened,
             pager,
+            now_playing,
         }
     }
 
@@ -629,6 +646,7 @@ impl Panel {
             self.surface.hide();
         } else {
             self.opened.set(Some(std::time::Instant::now()));
+            self.now_playing.latch();
             self.pager.to_search();
             self.launcher.reset();
             // Pinned where it opens, so an output coming or going (an extra
