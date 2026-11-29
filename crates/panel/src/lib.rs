@@ -352,8 +352,8 @@ impl Panel {
             deck_stack.add_named(&sheet, Some(page.name));
         }
 
-        // ── Top Telemetry Ribbon ─────────────────────────────────────────────
-        let telemetry_ribbon = build_telemetry_ribbon(&deck_stack, &audio, &brightness, &network);
+        // ── Levels: volume and brightness, in the band under the tiles ───────
+        let levels = build_levels(&audio_service, &audio, &brightness, &deck_stack);
 
         // ── Bottom Action Flight Deck ─────────────────────────────────────────
         // Each deck tile is kept beside its spec so `refresh` can re-read it
@@ -367,6 +367,7 @@ impl Panel {
             &mut dnd_tile,
             &deck_stack,
             &on_settings,
+            &levels,
         );
 
         // The deck belongs to search: a page takes its room too.
@@ -416,7 +417,6 @@ impl Panel {
 
         // ── Assemble Content ─────────────────────────────────────────────────
         let content = ui::vbox(0);
-        content.append(&telemetry_ribbon);
         content.append(&field);
         content.append(&settle);
         root.append(&content);
@@ -896,127 +896,6 @@ fn flip(stack: &gtk4::Stack, page: &str) {
     }
 }
 
-/// A ribbon pill: a pill button with a glyph and a word, which flips the
-/// deck to `page`. The glyph is muted, not coloured: colour on the ribbon
-/// would claim a status none of these pills reports.
-fn ribbon_pill(icon: &str, label: &str, stack: &gtk4::Stack, page: &'static str) -> gtk4::Button {
-    let line = ui::hbox(2);
-    let glyph = gtk4::Label::new(Some(icon));
-    ui::glyph::adopt(&glyph, Text::TitleSm, Tone::Muted);
-    line.append(&glyph);
-    line.append(&ui::text(label, Text::Label, Tone::Fg));
-    let pill = ui::button_with(
-        ui::Face::Child(line.upcast_ref()),
-        Kind::Secondary,
-        ui::Size::Normal,
-    );
-    pill.add_css_class("pill");
-    let stack = stack.clone();
-    pill.connect_clicked(move |_| {
-        flip(&stack, page);
-    });
-    pill
-}
-
-/// A ribbon pill holding a slider, and the glyph button in front of it that
-/// flips the deck to the slider's page.
-///
-/// The ribbon's slider is its own, on the section's adjustment, rather than
-/// the section's slider moved up here: that one carries the page's marks
-/// (100 % on the volume rail), which GTK draws under the track, and in a
-/// pill one control tall they pushed the track against the pill's top edge.
-/// Sharing the adjustment keeps the two in step both ways, and the section's
-/// own slider stays on its page.
-fn ribbon_slider(
-    icon: &str,
-    tooltip: &str,
-    adjustment: &gtk4::Adjustment,
-    stack: &gtk4::Stack,
-    page: &'static str,
-) -> gtk4::Box {
-    let pill = ui::pill_group(2);
-    let btn = ui::button_with(
-        ui::Face::Glyph {
-            glyph: icon,
-            tooltip,
-        },
-        Kind::Flat,
-        ui::Size::Normal,
-    );
-    btn.add_css_class("pill");
-    btn.set_valign(gtk4::Align::Center);
-    {
-        let stack = stack.clone();
-        btn.connect_clicked(move |_| {
-            flip(&stack, page);
-        });
-    }
-    pill.append(&btn);
-
-    let scale = gtk4::Scale::new(gtk4::Orientation::Horizontal, Some(adjustment));
-    ui::slider::adopt(&scale, ui::Density::Normal, ui::Arrows::Sideways);
-    scale.set_draw_value(false);
-    scale.set_hexpand(true);
-    scale.set_valign(gtk4::Align::Center);
-    // A floor, not a size: the scale expands to fill the ribbon wherever
-    // there is room, so lowering it only decides how much the ribbon can give
-    // up on a narrow output. A slider is the right thing to squeeze first,
-    // because it stays usable at any width while a label has to be cut.
-    scale.set_width_request(44);
-    pill.append(&scale);
-    pill
-}
-
-/// The ribbon: the two sliders you reach for, and the two radios you
-/// switch. The bar already shows the battery and the notifications, so the
-/// ribbon does not repeat them; the power and notification pages open by
-/// name (`:power`, `:notif`) and from the DND tile's chevron.
-fn build_telemetry_ribbon(
-    deck_stack: &gtk4::Stack,
-    audio: &AudioSection,
-    brightness: &BrightnessSection,
-    network: &NetworkSection,
-) -> gtk4::Box {
-    let ribbon = ui::hbox(2);
-    ribbon.set_hexpand(true);
-    ribbon.add_css_class("helm-telemetry-ribbon");
-
-    // Volume: the glyph opens the devices and the mixer.
-    ribbon.append(&ribbon_slider(
-        icons::SPEAKER_HIGH,
-        "Audio devices and mixer (:audio)",
-        &audio.output_volume_scale().adjustment(),
-        deck_stack,
-        "audio",
-    ));
-
-    // Brightness: the glyph opens the displays page, the one door to it.
-    ribbon.append(&ribbon_slider(
-        icons::BRIGHTNESS,
-        "Displays (:disp)",
-        &brightness.brightness_scale().adjustment(),
-        deck_stack,
-        "displays",
-    ));
-
-    // Wi-Fi: opening the page also starts a scan.
-    let pill_wifi = ribbon_pill("󰤨", "Wi-Fi", deck_stack, "wifi");
-    {
-        let stack_c = deck_stack.clone();
-        let net_c = network.clone();
-        pill_wifi.connect_clicked(move |_| {
-            if stack_c.visible_child_name().as_deref() == Some("wifi") {
-                net_c.trigger_scan();
-            }
-        });
-    }
-    ribbon.append(&pill_wifi);
-
-    ribbon.append(&ribbon_pill("󰂯", "Bluetooth", deck_stack, "bluetooth"));
-
-    ribbon
-}
-
 fn build_flight_deck(
     window: &gtk4::Window,
     store: &Rc<RefCell<NotificationStore>>,
@@ -1024,6 +903,7 @@ fn build_flight_deck(
     dnd_tile: &mut Option<ui::SplitTile>,
     deck_stack: &gtk4::Stack,
     on_settings: &OnSettings,
+    levels: &gtk4::Box,
 ) -> (gtk4::Box, Rc<tiles::DurationFold>) {
     // The switches: one line of the grid, at equal widths; the actions and
     // the session take the next.
@@ -1194,6 +1074,7 @@ fn build_flight_deck(
     // Two rows: the switches, then the actions left and the session right.
     let deck = ui::vbox(3);
     deck.append(&switches);
+    deck.append(levels);
     let second = ui::hbox(3);
     second.append(&actions);
     second.append(&spacer);
@@ -1208,6 +1089,112 @@ fn build_flight_deck(
     column.append(&deck);
     column.append(&fold.root);
     (column, fold)
+}
+
+/// The band's levels (spec §3.5): volume (its glyph mutes, its chevron
+/// opens Sound) and brightness (an inert sun, its chevron opens Displays),
+/// side by side at equal widths, each on its page's adjustment so the page
+/// sliders and the OSD keys move them too. Without a backlight the
+/// brightness slider gives way to "No backlight"; its chevron stays.
+fn build_levels(
+    service: &Rc<swaypplet_audio::AudioService>,
+    audio: &AudioSection,
+    brightness: &BrightnessSection,
+    stack: &gtk4::Stack,
+) -> gtk4::Box {
+    let row = ui::hbox(3);
+    row.set_homogeneous(true);
+
+    // ── Volume ──
+    let speaker = gtk4::Label::new(Some(icons::SPEAKER_HIGH));
+    ui::glyph::adopt(&speaker, Text::Title, Tone::Fg);
+    let mute = ui::button_with(
+        ui::Face::Icon {
+            child: speaker.upcast_ref(),
+            tooltip: "Mute",
+        },
+        Kind::Flat,
+        ui::Size::Small,
+    );
+    mute.set_valign(gtk4::Align::Center);
+    let adj = audio.output_volume_scale().adjustment();
+    let volume = ui::level(&mute, &adj, "Open Sound");
+    {
+        let service = service.clone();
+        mute.connect_clicked(move |_| service.toggle_mute());
+    }
+    let show_volume = {
+        let (value, scale, mute, speaker, service) = (
+            volume.value.clone(),
+            volume.scale.clone(),
+            mute.clone(),
+            speaker.clone(),
+            service.clone(),
+        );
+        move |adj: &gtk4::Adjustment| {
+            // The adjustment is in percent, 0–150 with boost.
+            let pct = adj.value().round();
+            value.set_label(&format!("{pct} %"));
+            ui::set_over_range(&scale, pct > 100.0);
+            let muted = service.output_muted().unwrap_or(false);
+            ui::set_muted(&scale, muted);
+            speaker.set_label(if muted {
+                icons::SPEAKER_MUTED
+            } else {
+                icons::SPEAKER_HIGH
+            });
+            mute.set_tooltip_text(Some(if muted { "Unmute" } else { "Mute" }));
+        }
+    };
+    show_volume(&adj);
+    {
+        let show = show_volume.clone();
+        adj.connect_value_changed(move |a| show(a));
+    }
+    {
+        let (show, adj) = (show_volume, adj.clone());
+        service.connect_change(move || show(&adj));
+    }
+    {
+        let stack = stack.clone();
+        volume.open.connect_clicked(move |_| flip(&stack, "audio"));
+    }
+    row.append(&volume.root);
+
+    // ── Brightness ──
+    let sun = gtk4::Label::new(Some(icons::BRIGHTNESS));
+    ui::glyph::adopt(&sun, Text::Title, Tone::Faint);
+    sun.set_margin_start(swaypplet_tokens::space(2));
+    sun.set_margin_end(swaypplet_tokens::space(2));
+    let badj = brightness.brightness_scale().adjustment();
+    let bright = ui::level(&sun, &badj, "Open Displays");
+    {
+        let value = bright.value.clone();
+        let show = move |a: &gtk4::Adjustment| value.set_label(&format!("{} %", a.value().round()));
+        show(&badj);
+        badj.connect_value_changed(move |a| show(a));
+    }
+    let none = ui::text("No backlight", Text::Label, Tone::Muted);
+    none.set_hexpand(true);
+    none.set_xalign(0.0);
+    none.set_visible(false);
+    bright.root.insert_child_after(&none, Some(&sun));
+    {
+        let (scale, value, none) = (bright.scale.clone(), bright.value.clone(), none.clone());
+        brightness.connect_backlight(move |present| {
+            scale.set_visible(present);
+            value.set_visible(present);
+            none.set_visible(!present);
+        });
+    }
+    {
+        let stack = stack.clone();
+        bright
+            .open
+            .connect_clicked(move |_| flip(&stack, "displays"));
+    }
+    row.append(&bright.root);
+    row
 }
 
 /// A deck button: a glyph at title size, flat on its group's fill.

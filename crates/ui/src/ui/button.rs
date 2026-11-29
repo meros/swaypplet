@@ -104,7 +104,10 @@ pub fn button(label: &str, kind: Kind) -> gtk4::Button {
 
 /// A wordless face's tooltip, as its tooltip and its accessible name.
 fn name_by(b: &gtk4::Button, tooltip: &str) {
-    debug_assert!(!tooltip.trim().is_empty(), "a glyph or icon button needs a name");
+    debug_assert!(
+        !tooltip.trim().is_empty(),
+        "a glyph or icon button needs a name"
+    );
     b.set_tooltip_text(Some(tooltip));
     b.update_property(&[gtk4::accessible::Property::Label(tooltip)]);
 }
@@ -246,7 +249,9 @@ mod names {
         let mut bad = Vec::new();
         let mut stack = vec![root];
         while let Some(dir) = stack.pop() {
-            let Ok(entries) = std::fs::read_dir(&dir) else { continue };
+            let Ok(entries) = std::fs::read_dir(&dir) else {
+                continue;
+            };
             for e in entries.flatten() {
                 let p = e.path();
                 if p.is_dir() {
