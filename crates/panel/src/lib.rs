@@ -455,6 +455,45 @@ impl Panel {
         // output, and every list on it scrolls inside that from a small
         // minimum, so no page can make the card grow.
         launcher.scroller().set_min_content_height(0);
+        // Compact (spec §2.4, R2-5): the foot and the Now-playing line go;
+        // at rest every control stays on screen, and while a query is typed
+        // the band (levels and actions) gives its room to the results,
+        // closing the durations fold first. Set as widget properties, from
+        // inside the fit's measurement (`StageFit`).
+        let is_compact = Rc::new(std::cell::Cell::new(false));
+        let band_for_query: Rc<dyn Fn()> = {
+            let (is_compact, fold, entry) = (is_compact.clone(), fold.clone(), field.clone());
+            let typed = Rc::new(std::cell::Cell::new(false));
+            Rc::new(move || {
+                let now = is_compact.get() && !entry.text().is_empty();
+                // Only on empty ↔ non-empty: one change per query, not per key.
+                if typed.replace(now) == now && fold.root.is_visible() != now {
+                    return;
+                }
+                if now {
+                    fold.close();
+                }
+                fold.root.set_visible(!now);
+            })
+        };
+        {
+            let b = band_for_query.clone();
+            field.connect_changed(move |_| b());
+        }
+        let compact = {
+            let (is_compact, foot, np, band) = (
+                is_compact.clone(),
+                foot.clone(),
+                now_playing.clone(),
+                band_for_query.clone(),
+            );
+            move |c: bool| {
+                is_compact.set(c);
+                foot.root.set_visible(!c);
+                np.set_allowed(!c);
+                band();
+            }
+        };
         deck_stack.set_vexpand(false);
         swaypplet_ui::shell::fit::install_monitor_fit(
             &window,
@@ -462,7 +501,8 @@ impl Panel {
             &root,
             HELM_CARD_SIZE,
             Some(Rc::new(move |fit: swaypplet_ui::shell::fit::StageFit| {
-                narrow(fit.narrow)
+                narrow(fit.narrow);
+                compact(fit.compact);
             })),
             swaypplet_ui::shell::fit::Part::Stage(deck_stack.upcast_ref()),
         );
