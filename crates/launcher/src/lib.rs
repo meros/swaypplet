@@ -135,6 +135,11 @@ struct LauncherState {
     /// One provider asked alone, for this text (a way forward: "Search
     /// files"); any other text asks them all again.
     only: Option<(&'static str, String)>,
+    /// Where the pointer last was over the list, and whether it has moved
+    /// since the rows were last rebuilt: a resting pointer never steals
+    /// the selection while typing (R1-15).
+    pointer: Option<(f64, f64)>,
+    pointer_live: bool,
 }
 
 /// The provider of the rows this launcher adds itself: a window of the app
@@ -238,12 +243,27 @@ impl LauncherView {
                 down: false,
                 no_match: false,
                 only: None,
+                pointer: None,
+                pointer_live: false,
             })),
             on_activate: Rc::default(),
             intercept: Rc::default(),
         };
 
         view.on_activate.borrow_mut().state = Rc::downgrade(&view.state);
+        // The pointer picks the row under it, once it has really moved.
+        {
+            let motion = gtk4::EventControllerMotion::new();
+            let (state, results_box) = (view.state.clone(), view.results_box.clone());
+            motion.connect_motion(move |_, x, y| pointer_moved(&state, &results_box, x, y));
+            let state = view.state.clone();
+            motion.connect_leave(move |_| {
+                let mut s = state.borrow_mut();
+                s.pointer = None;
+                s.pointer_live = false;
+            });
+            view.results_box.add_controller(motion);
+        }
         frecency::load();
         view.wire_search();
         // Whatever hosts the view, a launcher off screen captures nothing.
@@ -618,6 +638,56 @@ fn bump_generation(state: &Rc<RefCell<LauncherState>>) -> u64 {
     let mut s = state.borrow_mut();
     s.query_generation += 1;
     s.query_generation
+}
+
+/// Real pointer motion over the list selects the row under it. Motion GTK
+/// reports when the rows change under a still pointer, or a wobble under
+/// [`POINTER_SLOP`] px since the last rebuild, does not (R1-15).
+fn pointer_moved(state: &Rc<RefCell<LauncherState>>, results_box: &gtk4::Box, x: f64, y: f64) {
+    let mut s = state.borrow_mut();
+    let Some((px, py)) = s.pointer.replace((x, y)) else {
+        return;
+    };
+    if !s.pointer_live {
+        if !moved_enough((px, py), (x, y)) {
+            // Keep the baseline where it was.
+            s.pointer = Some((px, py));
+            return;
+        }
+        s.pointer_live = true;
+    }
+    let Some(index) = row_at(results_box, y) else {
+        return;
+    };
+    let old = s.selected;
+    if index != old && index < s.results.len() {
+        s.selected = index;
+        drop(s);
+        update_selection(results_box, old, index);
+    }
+}
+
+/// How far the pointer must move before it selects (px).
+const POINTER_SLOP: f64 = 2.0;
+
+fn moved_enough(from: (f64, f64), to: (f64, f64)) -> bool {
+    let (dx, dy) = (to.0 - from.0, to.1 - from.1);
+    dx * dx + dy * dy > POINTER_SLOP * POINTER_SLOP
+}
+
+/// The index of the row at `y` in the list's own coordinates.
+fn row_at(results_box: &gtk4::Box, y: f64) -> Option<usize> {
+    let mut child = results_box.first_child();
+    let mut i = 0;
+    while let Some(w) = child {
+        let b = w.compute_bounds(results_box)?;
+        if f64::from(b.y()) <= y && y < f64::from(b.y() + b.height()) {
+            return Some(i);
+        }
+        child = w.next_sibling();
+        i += 1;
+    }
+    None
 }
 
 fn move_selection_state(
@@ -1156,6 +1226,9 @@ fn rebuild_results_ui(
     on_activate: &OnActivate,
     entry: &gtk4::SearchEntry,
 ) {
+    // The rows change under the pointer: it selects again only once it
+    // moves (R1-15).
+    state.borrow_mut().pointer_live = false;
     clear_results_box(results_box);
 
     let s = state.borrow();
@@ -1209,9 +1282,11 @@ fn start_live(state: &Rc<RefCell<LauncherState>>) {
         )));
 }
 
-/// A running-window row's picture, at most this box.
-const WINDOW_THUMB_W: i32 = 112;
-const WINDOW_THUMB_H: i32 = 70;
+/// A running-window row's picture, at most this box, trailing (R1-14).
+const WINDOW_THUMB_W: i32 = 80;
+const WINDOW_THUMB_H: i32 = 50;
+/// A running-window row stands this tall, for its picture (spec §5.3).
+const WINDOW_ROW_H: i32 = 64;
 
 /// A running-window row: the window live where the icon would be, "Go to"
 /// its title, and where it is open.
@@ -1221,18 +1296,24 @@ fn window_row(
     live: &mut swaypplet_jump::jump::card::Live,
     on_activate: &OnActivate,
 ) -> gtk4::Box {
-    let r = swaypplet_ui::ui::row("", &result.text, &result.subtext);
+    let r = swaypplet_ui::ui::row(provider_icon("windows"), &result.text, &result.subtext);
     let row = r.root;
     result_row_style(&row, selected);
+    row.set_size_request(-1, WINDOW_ROW_H);
+    swaypplet_ui::ui::glyph::adopt(
+        &r.icon,
+        swaypplet_ui::ui::Text::Title,
+        swaypplet_ui::ui::Tone::Muted,
+    );
     let picture = swaypplet_jump::jump::card::LivePicture::new();
     picture.set_size_request(WINDOW_THUMB_W, WINDOW_THUMB_H);
+    picture.set_valign(gtk4::Align::Center);
     swaypplet_ui::ui::thumb::adopt(&picture);
     if let Some(id) = result.identifier.split_whitespace().nth(1) {
         live.add(id.to_string(), picture.clone());
     }
-    // The window live where the icon would be.
-    r.icon.set_visible(false);
-    row.prepend(&picture);
+    // The window live at the row's end; the glyph keeps the icon rail.
+    r.end.append(&picture);
 
     let gesture = gtk4::GestureClick::new();
     let identifier = result.identifier.clone();
@@ -1443,6 +1524,13 @@ fn provider_icon(provider: &str) -> &'static str {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn a_resting_pointer_does_not_select() {
+        assert!(!moved_enough((10.0, 10.0), (10.0, 10.0)));
+        assert!(!moved_enough((10.0, 10.0), (11.0, 11.0)));
+        assert!(moved_enough((10.0, 10.0), (10.0, 13.0)));
+    }
     use super::*;
 
     #[test]
