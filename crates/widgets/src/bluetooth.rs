@@ -107,11 +107,13 @@ enum Secondary {
 }
 
 struct DeviceRow {
+    /// The row and, under it, its fold.
+    root: gtk4::Box,
     row: ui::Row,
     primary: gtk4::Button,
     secondary: gtk4::Button,
-    /// The row's `⋯`: Rename and Forget, so a row shows one or two
-    /// actions instead of four.
+    /// The row's ⌄: folds out Rename and Forget under the row, so a row
+    /// shows one or two actions instead of four (R1-20).
     more: gtk4::Button,
     rename_item: gtk4::Button,
     forget_item: gtk4::Button,
@@ -153,57 +155,85 @@ impl DeviceRow {
         let action: Rc<RefCell<Option<Command>>> = Rc::default();
         let second = Rc::new(RefCell::new(Secondary::Hidden));
 
-        let list = ui::menu();
-        ui::card::adopt(&list, ui::Card::Solid);
-        let popover = ui::popover(&list, gtk4::PositionType::Bottom);
-        let item = |label: &str, danger: bool| {
-            let b = ui::menu_item(label, "", danger);
-            b.set_halign(gtk4::Align::Fill);
-            list.append(&b);
-            b
-        };
-        let rename_item = item("Rename…", false);
-        // Forget asks on its own face (`ui::arm`, 3 s): a plain label, so
-        // the question can take its place.
-        let forget_item = item("Forget", true);
-        forget_item.set_label("Forget");
-        if let Some(l) = forget_item.child().and_downcast::<gtk4::Label>() {
-            l.set_xalign(0.0);
-        }
-        {
-            let (pop, rename) = (popover.clone(), rename.clone());
-            rename_item.connect_clicked(move |_| {
-                pop.popdown();
-                rename.emit_clicked();
-            });
-        }
-        {
-            let (pop, service, mac) = (popover.clone(), service.clone(), d.mac.clone());
-            ui::arm(
-                &forget_item,
-                "Forget? It needs pairing again · Press again",
-                move |_| {
-                    pop.popdown();
-                    service.send(Command::Forget(mac.clone()));
-                },
-            );
-        }
+        // The fold: Rename and Forget under the row, inline on the page's
+        // glass (the `⋯` popover was a separate surface).
+        let fold_line = ui::hbox(2);
+        fold_line.add_css_class("deck-fold");
+        let rename_item =
+            ui::button_with(ui::Face::Label("Rename"), ui::Kind::Flat, ui::Size::Small);
+        // Forget asks on its own face (`ui::arm`, 3 s).
+        let forget_item = ui::button_with(
+            ui::Face::Label("Forget"),
+            ui::Kind::Destructive,
+            ui::Size::Small,
+        );
+        fold_line.append(&rename_item);
+        fold_line.append(&forget_item);
+        let fold = ui::revealer(
+            gtk4::RevealerTransitionType::SlideDown,
+            swaypplet_tokens::motion::EXPAND,
+        );
+        fold.set_child(Some(&fold_line));
         let more = ui::button_with(
-            ui::Face::Glyph {
-                glyph: "⋯",
-                tooltip: "Rename, forget",
+            ui::Face::Icon {
+                child: gtk4::Image::from_icon_name("pan-down-symbolic").upcast_ref(),
+                tooltip: "Rename or forget",
             },
             ui::Kind::Flat,
             ui::Size::Small,
         );
-        popover.set_parent(&more);
+        let set_open = {
+            let (fold, more) = (fold.clone(), more.clone());
+            Rc::new(move |open: bool| {
+                fold.set_reveal_child(open);
+                if open {
+                    more.add_css_class("open");
+                } else {
+                    more.remove_css_class("open");
+                }
+            })
+        };
         {
-            // A popover's parent does not own it: unparent with the button.
-            let pop = popover.clone();
-            more.connect_destroy(move |_| pop.unparent());
+            let (set_open, fold) = (set_open.clone(), fold.clone());
+            more.connect_clicked(move |_| set_open(!fold.reveals_child()));
         }
-        more.connect_clicked(move |_| popover.popup());
+        {
+            let (set_open, rename) = (set_open.clone(), rename.clone());
+            rename_item.connect_clicked(move |_| {
+                set_open(false);
+                rename.emit_clicked();
+            });
+        }
+        {
+            let (set_open, service, mac) = (set_open.clone(), service.clone(), d.mac.clone());
+            ui::arm(
+                &forget_item,
+                "Forget? It needs pairing again · Press again",
+                move |_| {
+                    set_open(false);
+                    service.send(Command::Forget(mac.clone()));
+                },
+            );
+        }
+        // Esc in the fold folds it and puts focus back on its ⌄ (the Esc
+        // ladder's second step); an armed Forget takes Esc first.
+        {
+            let keys = gtk4::EventControllerKey::new();
+            let (set_open, more) = (set_open.clone(), more.clone());
+            keys.connect_key_pressed(move |_, key, _, _| {
+                if key != gtk4::gdk::Key::Escape {
+                    return glib::Propagation::Proceed;
+                }
+                set_open(false);
+                more.grab_focus();
+                glib::Propagation::Stop
+            });
+            fold_line.add_controller(keys);
+        }
         row.end.append(&more);
+        let root = ui::vbox(0);
+        root.append(&row.root);
+        root.append(&fold);
         {
             let (service, action) = (service.clone(), action.clone());
             primary.connect_clicked(move |_| {
@@ -223,6 +253,7 @@ impl DeviceRow {
             });
         }
         DeviceRow {
+            root,
             row,
             primary,
             secondary,
@@ -621,7 +652,7 @@ impl BluetoothSection {
                     .entry(d.mac.clone())
                     .or_insert_with(|| DeviceRow::new(&self.service, d));
                 if changed {
-                    list.append(&row.row.root);
+                    list.append(&row.root);
                 }
                 row.update(d, *group, state.ops.get(&d.mac));
             }
