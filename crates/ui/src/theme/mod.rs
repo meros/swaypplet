@@ -21,6 +21,7 @@
 //! |---|---|
 //! | `mod.rs` | the stylesheet, [`reload`], [`observe`], [`watch`], [`follow`] |
 //! | `fade.rs` | the colours fading from one set of inputs to the next |
+//! | `crossfade.rs` | [`ThemeWindow`]: the same fade as a picture, where every window can draw one |
 //! | `inputs.rs` | [`inputs`] and [`shown`]: the one `Inputs` builder, and the published file |
 //! | `sun.rs` | the sun's elevation, for `auto` (§2.1) |
 //! | `wallpaper.rs` | the wallpaper's hue, for the tint (§2.2) |
@@ -201,6 +202,7 @@ fn rules() -> String {
 }
 
 mod apps;
+mod crossfade;
 mod fade;
 mod inputs;
 mod locked;
@@ -209,6 +211,7 @@ pub mod sun;
 mod sway;
 pub mod wallpaper;
 
+pub use crossfade::ThemeWindow;
 pub use inputs::{inputs, own_mode, theme_file};
 
 /// Force dark mode over the Look setting while `on`, or let go of it; the
