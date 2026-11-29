@@ -118,7 +118,7 @@ fn window_result(
     SearchResult {
         identifier: format!("{} {}", w.con_id, w.id.clone().unwrap_or_default()),
         text: format!("Go to {}", if title.is_empty() { &w.app } else { title }),
-        subtext: format!("{app_name} \u{00b7} open on {ws}"),
+        subtext: format!("{app_name} \u{00b7} open on workspace {ws}"),
         icon: String::new(),
         provider: WINDOW_PROVIDER.to_string(),
         score: 0,
