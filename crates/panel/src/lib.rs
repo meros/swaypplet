@@ -396,6 +396,8 @@ impl Panel {
             window.connect_unmap(move |_| np.release());
         }
         search_page.append(&flight_deck);
+        let foot = Rc::new(Foot::new());
+        search_page.append(&foot.root);
 
         // The settle: the stage's content arrives 8 px off and comes to
         // rest, forward from below on `enter`, back from above on `exit`
@@ -582,6 +584,34 @@ impl Panel {
             &fold,
             hide_menu.clone(),
         );
+
+        // The foot's hints follow focus, the selected row and the page.
+        {
+            let update: Rc<dyn Fn()> = {
+                let (foot, pager) = (foot.clone(), pager.clone());
+                let window = window.clone();
+                let selected = Rc::new(std::cell::Cell::new(None::<swaypplet_launcher::Selected>));
+                let sel = selected.clone();
+                let update = Rc::new(move || {
+                    let focus = gtk4::prelude::GtkWindowExt::focus(&window);
+                    foot.show(spot(&pager, focus.as_ref(), sel.get()));
+                });
+                {
+                    let update = update.clone();
+                    launcher.set_on_selection(move |s| {
+                        selected.set(s);
+                        update();
+                    });
+                }
+                update
+            };
+            let u = update.clone();
+            window.connect_focus_widget_notify(move |_| u());
+            let u = update.clone();
+            deck_stack.connect_visible_child_name_notify(move |_| u());
+            let u = update.clone();
+            launcher.entry().connect_changed(move |_| u());
+        }
 
         // Each page's default control (spec §4.1).
         {
@@ -1174,6 +1204,135 @@ fn build_flight_deck(
         });
     });
     (deck, fold, narrow)
+}
+
+/// Where focus is, for the foot's hints (spec §3.7).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Spot {
+    /// The field, empty, on search.
+    Rest,
+    /// The field with a query; the selected row's offer.
+    Results { windows: bool },
+    /// The field, on a page it typed.
+    PageTyped,
+    /// A control on a page; reached from outside or not.
+    Page { outside: bool },
+    /// The tiles, the levels or the actions.
+    Controls,
+}
+
+/// The foot's hints for `spot`: at most four key and word pairs. At rest
+/// only two, `:` pages and `Ctrl ↓` controls (R2-2); Tab only where it does
+/// something, an app with a window open (R3-14).
+fn foot_hints(spot: Spot) -> Vec<(&'static str, &'static str)> {
+    match spot {
+        Spot::Rest => vec![(":", "pages"), ("Ctrl ↓", "controls")],
+        Spot::Results { windows } => {
+            let mut h = vec![("↵", "open")];
+            if windows {
+                h.push(("Tab", "windows"));
+            }
+            h.push(("Ctrl ↓", "controls"));
+            h.push(("Esc", "close"));
+            h
+        }
+        Spot::PageTyped => vec![("↓", "into the page"), ("Esc", "back")],
+        Spot::Page { outside } => vec![
+            ("Tab", "next"),
+            ("Esc", if outside { "close" } else { "back" }),
+        ],
+        Spot::Controls => vec![("↵", "toggle"), ("F6", "search"), ("Esc", "close")],
+    }
+}
+
+/// Where `focus` is, from what the pager and the field say.
+fn spot(
+    pager: &Pager,
+    focus: Option<&gtk4::Widget>,
+    selected: Option<swaypplet_launcher::Selected>,
+) -> Spot {
+    let in_field = focus.is_some_and(|f| {
+        f.is_ancestor(&pager.entry) || f == pager.entry.upcast_ref::<gtk4::Widget>()
+    });
+    match (pager.page(), in_field) {
+        (Some(_), true) => Spot::PageTyped,
+        (Some(_), false) => Spot::Page {
+            outside: pager.door.get() == Door::Outside,
+        },
+        (None, true) if pager.entry.text().is_empty() => Spot::Rest,
+        (None, true) => Spot::Results {
+            windows: selected.is_some_and(|s| s.windows),
+        },
+        (None, false) => Spot::Controls,
+    }
+}
+
+/// The foot (spec §3.7): one quiet status line on the left, and up to four
+/// hints on the right from a fixed pool of caps that only change label.
+struct Foot {
+    root: gtk4::Box,
+    status: gtk4::Label,
+    slots: Vec<(gtk4::Box, gtk4::Label, gtk4::Label)>,
+    shown: std::cell::Cell<Option<Spot>>,
+}
+
+impl Foot {
+    fn new() -> Self {
+        let root = ui::hbox(3);
+        root.set_margin_top(swaypplet_tokens::space(3));
+        let status = ui::text("", Text::Label, Tone::Muted);
+        status.set_hexpand(true);
+        status.set_xalign(0.0);
+        status.set_ellipsize(gtk4::pango::EllipsizeMode::End);
+        root.append(&status);
+        let slots = (0..4)
+            .map(|_| {
+                let slot = ui::hbox(2);
+                let cap = ui::key("");
+                let word = ui::text("", Text::Label, Tone::Muted);
+                slot.append(&cap);
+                slot.append(&word);
+                root.append(&slot);
+                (slot, cap, word)
+            })
+            .collect();
+        let foot = Foot {
+            root,
+            status,
+            slots,
+            shown: std::cell::Cell::new(None),
+        };
+        foot.show(Spot::Rest);
+        foot
+    }
+
+    /// The hints for `spot`, touching only what changed.
+    fn show(&self, spot: Spot) {
+        if self.shown.replace(Some(spot)) == Some(spot) {
+            return;
+        }
+        let hints = foot_hints(spot);
+        for (i, (slot, cap, word)) in self.slots.iter().enumerate() {
+            match hints.get(i) {
+                Some((k, w)) => {
+                    if cap.label() != *k {
+                        cap.set_label(k);
+                    }
+                    if word.label() != *w {
+                        word.set_label(w);
+                    }
+                    slot.set_visible(true);
+                }
+                None => slot.set_visible(false),
+            }
+        }
+    }
+
+    /// The quiet line on the left: empty hides nothing but the words.
+    #[allow(dead_code)]
+    fn set_status(&self, text: &str) {
+        self.status.set_label(text);
+    }
 }
 
 /// A quiet verb on the actions line (spec §3.6): a muted glyph and its
@@ -2028,6 +2187,32 @@ fn typed_char(key: gtk4::gdk::Key, mods: gtk4::gdk::ModifierType) -> Option<char
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn the_foot_hints_what_the_keys_do_there() {
+        assert_eq!(
+            foot_hints(Spot::Rest),
+            [(":", "pages"), ("Ctrl ↓", "controls")]
+        );
+        // Tab only where it lists windows (R3-14).
+        assert!(
+            !foot_hints(Spot::Results { windows: false })
+                .iter()
+                .any(|(k, _)| *k == "Tab")
+        );
+        assert!(foot_hints(Spot::Results { windows: true }).contains(&("Tab", "windows")));
+        assert!(foot_hints(Spot::Page { outside: true }).contains(&("Esc", "close")));
+        assert!(foot_hints(Spot::Page { outside: false }).contains(&("Esc", "back")));
+        for spot in [
+            Spot::Rest,
+            Spot::Results { windows: true },
+            Spot::PageTyped,
+            Spot::Page { outside: false },
+            Spot::Controls,
+        ] {
+            assert!(foot_hints(spot).len() <= 4, "{spot:?}");
+        }
+    }
 
     #[test]
     fn a_session_ender_asks_for_a_second_enter() {

@@ -89,6 +89,28 @@ fn same_app(name: &str, app_id: &str) -> bool {
     id == name || tail(&id) == tail(name)
 }
 
+/// The app ids of every window open now, read once per open on a worker
+/// (spec §11): what the foot's Tab hint is decided from, without a count.
+pub(super) fn open_app_ids() -> Vec<String> {
+    let Some(tree) = swaypplet_base::sway::ipc::connect()
+        .ok()
+        .and_then(|mut c| c.get_tree().ok())
+    else {
+        return Vec::new();
+    };
+    swaypplet_jump::jump::scene::all_windows(&tree)
+        .into_iter()
+        .filter(|(w, _, _)| w.id.is_some())
+        .map(|(w, _, _)| w.app)
+        .collect()
+}
+
+/// Whether `app` has a window among `open` (an [`open_app_ids`] read).
+pub(super) fn has_windows(app: &SearchResult, open: &[String]) -> bool {
+    let names = app_names(app);
+    !names.is_empty() && open.iter().any(|id| names.iter().any(|n| same_app(n, id)))
+}
+
 /// Every window of the app `app` is a result for, for Tab on its row. Empty
 /// when none is open.
 pub(super) fn windows_of_app(app: &SearchResult) -> Vec<SearchResult> {
