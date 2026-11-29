@@ -82,6 +82,9 @@ struct Hooks {
     /// The view's state, for a row that changes what is asked (a way
     /// forward).
     state: std::rc::Weak<RefCell<LauncherState>>,
+    /// Told what the selected row offers, whenever it changes (the
+    /// Helm's foot).
+    selection: Option<Rc<dyn Fn(Option<Selected>)>>,
 }
 
 type OpenSetting = Box<dyn Fn(&str)>;
@@ -92,6 +95,13 @@ type TakeEnter = Box<dyn Fn(&str) -> bool>;
 type Actions = Rc<dyn Fn() -> Vec<sources::Action>>;
 
 type OnActivate = Rc<RefCell<Hooks>>;
+
+/// What the selected row offers, for a host's hints.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Selected {
+    /// Tab lists its windows: an app with a window open.
+    pub windows: bool,
+}
 
 struct LauncherState {
     /// What is on screen: `local`, `remote`, then `tail`.
@@ -140,6 +150,8 @@ struct LauncherState {
     /// the selection while typing (R1-15).
     pointer: Option<(f64, f64)>,
     pointer_live: bool,
+    /// The app ids with a window open, read once per open (`reset`).
+    open_apps: Vec<String>,
 }
 
 /// The provider of the rows this launcher adds itself: a window of the app
@@ -245,6 +257,7 @@ impl LauncherView {
                 only: None,
                 pointer: None,
                 pointer_live: false,
+                open_apps: Vec::new(),
             })),
             on_activate: Rc::default(),
             intercept: Rc::default(),
@@ -297,6 +310,11 @@ impl LauncherView {
     pub fn detach_entry(&self) -> gtk4::SearchEntry {
         self.root.remove(&self.entry);
         self.entry.clone()
+    }
+
+    /// Be told what the selected row offers, whenever it changes.
+    pub fn set_on_selection(&self, f: impl Fn(Option<Selected>) + 'static) {
+        self.on_activate.borrow_mut().selection = Some(Rc::new(f));
     }
 
     pub fn entry(&self) -> &gtk4::SearchEntry {
@@ -355,6 +373,15 @@ impl LauncherView {
 
     /// Reset to the empty-query state (cleared input + default app list).
     pub fn reset(&self) {
+        // Which apps have windows, once per open, off the main thread.
+        {
+            let weak = Rc::downgrade(&self.state);
+            swaypplet_base::spawn::spawn_work(windows::open_app_ids, move |ids| {
+                if let Some(state) = weak.upgrade() {
+                    state.borrow_mut().open_apps = ids;
+                }
+            });
+        }
         self.entry.set_text("");
         {
             let mut s = self.state.borrow_mut();
@@ -427,10 +454,12 @@ impl LauncherView {
                 }
                 gtk4::gdk::Key::Down => {
                     move_selection_state(&view_state, &results_box, &scroller, 1);
+                    tell_selection(&view_state, &on_activate);
                     glib::Propagation::Stop
                 }
                 gtk4::gdk::Key::Up => {
                     move_selection_state(&view_state, &results_box, &scroller, -1);
+                    tell_selection(&view_state, &on_activate);
                     glib::Propagation::Stop
                 }
                 gtk4::gdk::Key::Return | gtk4::gdk::Key::KP_Enter => {
@@ -696,6 +725,20 @@ fn row_at(results_box: &gtk4::Box, y: f64) -> Option<usize> {
         i += 1;
     }
     None
+}
+
+/// Tell the host what the selected row now offers.
+fn tell_selection(state: &Rc<RefCell<LauncherState>>, on_activate: &OnActivate) {
+    let Some(f) = on_activate.borrow().selection.clone() else {
+        return;
+    };
+    let selected = {
+        let s = state.borrow();
+        s.results.get(s.selected).map(|r| Selected {
+            windows: r.provider == "desktopapplications" && windows::has_windows(r, &s.open_apps),
+        })
+    };
+    f(selected);
 }
 
 fn move_selection_state(
@@ -1253,6 +1296,7 @@ fn rebuild_results_ui(
     }
     drop(s);
     start_live(state);
+    tell_selection(state, on_activate);
 }
 
 /// Capture the windows the running-window rows show, or stop capturing
