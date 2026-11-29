@@ -627,6 +627,33 @@ impl BluetoothSection {
         self.draw();
     }
 
+    /// The page's default (spec §4.2): the first device row's verb, which
+    /// Enter presses only when it is Connect: Disconnect never acts on Enter.
+    pub fn first_device(&self) -> Option<(gtk4::Widget, Option<Rc<dyn Fn()>>)> {
+        let w = &self.widgets;
+        let members = w.members.borrow();
+        let rows = w.rows.borrow();
+        for (group, _, _) in &w.lists {
+            let Some(mac) = members.get(group).and_then(|m| m.first()) else {
+                continue;
+            };
+            let row = rows.get(mac)?;
+            let primary = row.primary.clone();
+            let connect = primary.is_visible() && primary.label().as_deref() == Some("Connect");
+            let act = connect.then(|| {
+                let p = primary.clone();
+                Rc::new(move || p.emit_clicked()) as Rc<dyn Fn()>
+            });
+            let at: gtk4::Widget = if primary.is_visible() {
+                primary.upcast()
+            } else {
+                row.row.root.clone().upcast()
+            };
+            return Some((at, act));
+        }
+        None
+    }
+
     pub fn expand_for_page(&self) {
         self.widgets.section.show_as_page();
     }

@@ -70,7 +70,7 @@ pub use menu::{menu, menu_item};
 pub use motion::{clear_shake, highlight, page_stack, revealer, set_breathing, shake};
 pub use popover::popover;
 pub use progress::{progress, set_progress_status};
-pub use row::{Row, list, list_row, row, row_button, set_busy, set_instant, set_selected};
+pub use row::{Row, list, list_row, row, row_button, set_busy, set_instant, set_pick, set_selected};
 #[allow(unused_imports)]
 pub use slider::{
     Arrows, Density, check, set_muted, set_over_range, slider_row, switch, switch_row,

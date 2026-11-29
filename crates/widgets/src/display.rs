@@ -389,9 +389,33 @@ pub struct DisplaySection {
     /// What "Arrange displays…" opens: the Displays settings pane, set by
     /// the Helm (`set_on_arrange`).
     on_arrange: OnArrange,
+    /// "Extra screen", whose first row is the page's default.
+    extra: Box,
 }
 
 impl DisplaySection {
+    /// The page's default (spec §4.2): the extra screen's first control,
+    /// Stop when one is on, else the first target's Start. Never acts on
+    /// Enter.
+    pub fn extra_screen_first(&self) -> Option<gtk4::Widget> {
+        fn first(w: &gtk4::Widget) -> Option<gtk4::Widget> {
+            let mut c = w.first_child();
+            while let Some(child) = c {
+                if child.is_visible() && child.is_sensitive() {
+                    if child.is_focusable() && child.can_focus() {
+                        return Some(child);
+                    }
+                    if let Some(found) = first(&child) {
+                        return Some(found);
+                    }
+                }
+                c = child.next_sibling();
+            }
+            None
+        }
+        first(self.extra.upcast_ref())
+    }
+
     pub fn new() -> Self {
         let section = ui::section(icons::DISPLAY, "Displays", "");
         ui::glyph::adopt(&section.icon, ui::Text::Title, ui::Tone::Fg);
@@ -462,7 +486,8 @@ impl DisplaySection {
         detail_box.append(&on_row.root);
         detail_box.append(&profiles);
         detail_box.append(&outputs);
-        detail_box.append(&extra_screen_group());
+        let extra = extra_screen_group();
+        detail_box.append(&extra);
         detail_box.append(&arrange.root);
         section.body.append(&detail_box);
 
@@ -470,6 +495,7 @@ impl DisplaySection {
             section,
             output_list,
             on_arrange,
+            extra,
         };
 
         {

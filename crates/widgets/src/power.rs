@@ -239,6 +239,24 @@ impl PowerSection {
         self.section.show_as_page();
     }
 
+    /// The page's default (spec §4.2): the power-mode choice, if the
+    /// daemon lets it be set; else nothing, and focus stays in the field.
+    /// A mode never changes on Enter.
+    pub fn mode_choice(&self) -> Option<gtk4::Widget> {
+        let choices = &self.profile.choices;
+        if !choices.is_visible() {
+            return None;
+        }
+        let mut c = choices.first_child();
+        while let Some(w) = c {
+            if w.is_visible() && w.is_focusable() && w.is_sensitive() {
+                return Some(w);
+            }
+            c = w.next_sibling();
+        }
+        None
+    }
+
     pub fn widget(&self) -> &gtk4::Box {
         &self.section.root
     }
@@ -371,11 +389,15 @@ pub fn build_session_row() -> gtk4::Box {
 
     // The three that end the session ask first (`ui::arm`, spec §7.1).
     let logout = rail_btn("󰍃", "Log out", false);
-    ui::arm(&logout, "Log out now? · Press again", |_| Session::Logout.run());
+    ui::arm(&logout, "Log out now? · Press again", |_| {
+        Session::Logout.run()
+    });
     row.append(&logout);
 
     let reboot = rail_btn("󰜉", "Restart", true);
-    ui::arm(&reboot, "Restart now? · Press again", |_| Session::Reboot.run());
+    ui::arm(&reboot, "Restart now? · Press again", |_| {
+        Session::Reboot.run()
+    });
     row.append(&reboot);
 
     let shutdown = rail_btn("󰐥", "Shut down", true);
@@ -412,4 +434,3 @@ fn rail_btn(icon: &str, tooltip: &str, danger: bool) -> gtk4::Button {
     btn.add_css_class("deck-btn");
     btn
 }
-

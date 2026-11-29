@@ -1064,6 +1064,32 @@ impl NetworkSection {
         i.section.summary.set_label(&text);
     }
 
+    /// The page's default (spec §4.2): the first network row shown, and
+    /// what Enter does there, which is something only when its verb is Join.
+    pub fn first_network(&self) -> Option<(gtk4::Widget, Option<Rc<dyn Fn()>>)> {
+        let i = &self.0;
+        let order = i.order.borrow();
+        let rows = i.rows.borrow();
+        let ssid = order
+            .iter()
+            .find(|s| rows.get(*s).is_some_and(|r| r.list_row.is_visible()))?;
+        let row = &rows[ssid];
+        let act = row.joins().then(|| {
+            let weak = Rc::downgrade(&self.0);
+            let ssid = ssid.clone();
+            Rc::new(move || {
+                // Out of the borrow first: the join redraws the rows.
+                let act = weak
+                    .upgrade()
+                    .and_then(|i| i.rows.borrow().get(&ssid).map(|r| r.activator()));
+                if let Some(act) = act {
+                    act();
+                }
+            }) as Rc<dyn Fn()>
+        });
+        Some((row.list_row.clone().upcast(), act))
+    }
+
     pub fn expand_for_page(&self) {
         self.0.section.show_as_page();
         self.trigger_scan();
