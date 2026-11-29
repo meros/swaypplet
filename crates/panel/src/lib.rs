@@ -334,6 +334,8 @@ impl Panel {
 
         // The pages, from the one registry.
         let power_container = ui::vbox(4);
+        // The session's enders first: what the page is for (R1-7).
+        power_container.append(&power::build_session_enders());
         power_container.append(power.widget());
         power_container.append(users.widget());
         power_container.append(backup.widget());
@@ -364,7 +366,7 @@ impl Panel {
         // when the menu opens.
         let mut tile_pairs: Vec<TileEntry> = Vec::new();
         let mut dnd_tile = None;
-        let (flight_deck, fold) = build_flight_deck(
+        let (flight_deck, fold, narrow) = build_flight_deck(
             &window,
             &store,
             &mut tile_pairs,
@@ -441,7 +443,9 @@ impl Panel {
             &top_spacer,
             &root,
             HELM_CARD_SIZE,
-            None,
+            Some(Rc::new(move |fit: swaypplet_ui::shell::fit::StageFit| {
+                narrow(fit.narrow)
+            })),
             swaypplet_ui::shell::fit::Part::Stage(deck_stack.upcast_ref()),
         );
 
@@ -914,7 +918,7 @@ fn build_flight_deck(
     levels: &gtk4::Box,
     network: &NetworkSection,
     bluetooth: &Rc<BluetoothSection>,
-) -> (gtk4::Box, Rc<tiles::DurationFold>) {
+) -> (gtk4::Box, Rc<tiles::DurationFold>, Rc<dyn Fn(bool)>) {
     // The switches: one line of the grid, at equal widths; the actions and
     // the session take the next.
     // Six split tiles, 3 × 2 at equal widths (spec §3.4): Wi-Fi,
@@ -1053,75 +1057,69 @@ fn build_flight_deck(
     ui::set_detail(&dnd, ui::Detail::Page("Notifications"));
     add_switch(&dnd.root);
 
-    // The one-click actions, as one quiet group on the deck's second row:
-    // a row tall rather than a tile tall, flat buttons on the group's fill,
-    // so the search and the switches above lead.
-    let actions = ui::group(0);
-    actions.set_orientation(gtk4::Orientation::Horizontal);
-    actions.set_valign(gtk4::Align::Center);
     *dnd_tile = Some(dnd);
 
-    // Screenshot Region
-    actions.append(&rail_action("󰄀", "Screenshot region", window, {
+    // The actions line (spec §3.6): quiet verbs, no fill strip. Left: the
+    // three shots and Clipboard ›; right: Settings ↗, Lock and Power ›.
+    // The shots and Lock hide the Helm in one frame (§7.4); the session's
+    // enders live on the Power page (R1-7).
+    let actions = ui::hbox(1);
+    actions.set_valign(gtk4::Align::Center);
+    let shot_verb = |glyph: &str, label: &str, kind| {
         let window = window.clone();
         let store = store.clone();
-        move || {
-            shot(
-                &window,
-                &store,
-                swaypplet_screenshot::screenshot::Shot::Region,
-            )
-        }
-    }));
-
-    // Color Picker Loupe
-    actions.append(&rail_action("󰏘", "Color picker loupe", window, {
-        let window = window.clone();
-        let store = store.clone();
-        move || {
-            shot(
-                &window,
-                &store,
-                swaypplet_screenshot::screenshot::Shot::Pick,
-            )
-        }
-    }));
-
-    // Record Screen
-    actions.append(&rail_action("󰑋", "Record screen", window, {
-        let window = window.clone();
-        let store = store.clone();
-        move || {
-            shot(
-                &window,
-                &store,
-                swaypplet_screenshot::screenshot::Shot::Record,
-            )
-        }
-    }));
-
-    // Clipboard Drawer
-    let clip_btn = deck_button("󰅍", "Clipboard history");
+        let b = verb_button(glyph, label, None);
+        b.connect_clicked(move |_| {
+            window.set_visible(false);
+            shot(&window, &store, kind);
+        });
+        b
+    };
+    actions.append(&shot_verb(
+        "󰄀",
+        "Screenshot",
+        swaypplet_screenshot::screenshot::Shot::Region,
+    ));
+    actions.append(&shot_verb(
+        "󰏘",
+        "Pick colour",
+        swaypplet_screenshot::screenshot::Shot::Pick,
+    ));
+    actions.append(&shot_verb(
+        "󰑋",
+        "Record",
+        swaypplet_screenshot::screenshot::Shot::Record,
+    ));
+    let clip = verb_button("󰅍", "Clipboard", Some("›"));
     {
         let stack_c = deck_stack.clone();
-        clip_btn.connect_clicked(move |_| {
-            flip(&stack_c, "clipboard");
-        });
+        clip.connect_clicked(move |_| flip(&stack_c, "clipboard"));
     }
-    actions.append(&clip_btn);
+    actions.append(&clip);
 
-    // Settings
-    let settings_btn = deck_button("󰒓", "Settings (:set)");
+    let session = ui::hbox(1);
+    session.set_valign(gtk4::Align::Center);
+    let settings_btn = verb_button("󰒓", "Settings", Some("↗"));
     {
         let on_settings = on_settings.clone();
         settings_btn.connect_clicked(move |_| on_settings(Open::Last));
     }
-    actions.append(&settings_btn);
-
-    // Session cluster, at the second row's far end. Centred rather than
-    // filling, so the buttons keep their own height.
-    let session = power::build_session_row();
-    session.set_valign(gtk4::Align::Center);
+    session.append(&settings_btn);
+    let lock = verb_button("󰌾", "Lock", None);
+    {
+        let window = window.clone();
+        lock.connect_clicked(move |_| {
+            window.set_visible(false);
+            swaypplet_system::session::Session::Lock.run();
+        });
+    }
+    session.append(&lock);
+    let power_btn = verb_button("󰐥", "Power", Some("›"));
+    {
+        let stack_c = deck_stack.clone();
+        power_btn.connect_clicked(move |_| flip(&stack_c, "power"));
+    }
+    session.append(&power_btn);
 
     let spacer = ui::hbox(0);
     spacer.set_hexpand(true);
@@ -1142,7 +1140,40 @@ fn build_flight_deck(
     deck.append(&fold.root);
     deck.set_hexpand(true);
     deck.add_css_class("helm-action-deck");
-    (deck, fold)
+    // Under 720 the actions take two lines, the left group then the right;
+    // nothing becomes an icon (R2-15). The fit says when (`StageFit`).
+    let narrow: Rc<dyn Fn(bool)> = Rc::new(move |narrow| {
+        second.set_orientation(if narrow {
+            gtk4::Orientation::Vertical
+        } else {
+            gtk4::Orientation::Horizontal
+        });
+        spacer.set_visible(!narrow);
+        session.set_halign(if narrow {
+            gtk4::Align::End
+        } else {
+            gtk4::Align::Fill
+        });
+    });
+    (deck, fold, narrow)
+}
+
+/// A quiet verb on the actions line (spec §3.6): a muted glyph and its
+/// word at label size, and `trail` (› a page, ↗ leaves the card) after.
+fn verb_button(glyph: &str, label: &str, trail: Option<&str>) -> gtk4::Button {
+    let line = ui::hbox(2);
+    let g = gtk4::Label::new(Some(glyph));
+    ui::glyph::adopt(&g, Text::TitleSm, Tone::Muted);
+    line.append(&g);
+    line.append(&ui::text(label, Text::Label, Tone::Fg));
+    if let Some(t) = trail {
+        line.append(&ui::text(t, Text::Label, Tone::Muted));
+    }
+    ui::button_with(
+        ui::Face::Child(line.upcast_ref()),
+        Kind::Flat,
+        ui::Size::Small,
+    )
 }
 
 /// The band's levels (spec §3.5): volume (its glyph mutes, its chevron
@@ -1283,40 +1314,6 @@ fn tile_follow(
     }
     status.set_label(text);
     status.set_visible(!text.is_empty());
-}
-
-/// A deck button: a glyph at title size, flat on its group's fill.
-fn deck_button(icon: &str, tooltip: &str) -> gtk4::Button {
-    let glyph = gtk4::Label::new(Some(icon));
-    ui::glyph::adopt(&glyph, Text::Title, Tone::Fg);
-    let btn = ui::button_with(
-        ui::Face::Icon {
-            child: glyph.upcast_ref(),
-            tooltip,
-        },
-        Kind::Flat,
-        ui::Size::Normal,
-    );
-    btn.add_css_class("deck-btn");
-    btn
-}
-
-/// A rail icon button that hides the menu instantly (no exit wipe — the
-/// action may capture the screen), then runs `action`. The stale reveal
-/// state this leaves behind is healed by `Panel::toggle`.
-fn rail_action(
-    icon: &str,
-    tooltip: &str,
-    window: &gtk4::Window,
-    action: impl Fn() + 'static,
-) -> gtk4::Button {
-    let btn = deck_button(icon, tooltip);
-    let window_c = window.clone();
-    btn.connect_clicked(move |_| {
-        window_c.set_visible(false);
-        action();
-    });
-    btn
 }
 
 /// Words a deck switch also answers to, beyond its name.
