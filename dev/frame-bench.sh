@@ -34,7 +34,7 @@
 #   hidden  the Helm closed for 5 s: frames drawn and main-thread wakeups
 #           then, where nothing at rest should poll; reported, not gated
 # Each step prints its own line; the last line, which the gate reads, is
-# every step but the theme fade together (see the end of this file).
+# every step together.
 # --scale N runs the output at that scale (the laptop's 2).
 #
 # --gate exits 1 when a limit below is crossed, for .githooks/pre-push. The
@@ -235,16 +235,21 @@ summary() {
 }
 
 # One line per step, then the whole run, which the gate reads.
-printf '%s' "$SEGMENTS" | while read -r name a b; do
+# The theme fade is gated on its own line as well: its four fades are a
+# few dozen of the run's frames, and the whole run's p95 would hide them.
+STEP_BAD=0
+while read -r name a b; do
   [ -n "$name" ] || continue
-  sed -n "${a},${b}p" "$STATS" | summary "" "$(printf '%-7s' "$name")"
-done
+  step_gate=""
+  [ "$name" = theme ] && step_gate="$GATE"
+  sed -n "${a},${b}p" "$STATS" | summary "$step_gate" "$(printf '%-7s' "$name")" || STEP_BAD=1
+done <<< "$SEGMENTS"
 [ -n "$HIDDEN" ] && echo "$HIDDEN"
-# The gate reads every step but the theme fade: that one restyles every
-# widget at once and already runs past the 8 ms p95 on main (12 ms at
-# 1920x1080, 2026-11-28; the Helm spec's §14 risk, measured in B0). It is
-# printed above so a change that makes it worse shows, and gated once the
-# work it needs is in.
+# The gate reads every step, the theme fade among them: it restyles once
+# and cross-fades a picture (crates/ui/src/theme/crossfade.rs), where it
+# used to restyle every widget on every frame (12-26 ms p95 with the Helm
+# open, the Helm spec's §14 risk, measured in B0).
 printf '%s' "$SEGMENTS" | while read -r name a b; do
-  [ -n "$name" ] && [ "$name" != theme ] && sed -n "${a},${b}p" "$STATS"
-done | summary "$GATE" ""
+  [ -n "$name" ] && sed -n "${a},${b}p" "$STATS"
+done | summary "$GATE" "" || exit 1
+exit "$STEP_BAD"

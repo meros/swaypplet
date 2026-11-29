@@ -28,16 +28,16 @@ pub(super) fn create_layer_window_on(
     config: &LayerShellConfig,
     monitor: Option<&gdk::Monitor>,
 ) -> gtk4::Window {
-    let mut builder = gtk4::Window::builder().application(app);
-
+    // A ThemeWindow, so a theme change cross-fades it rather than
+    // restyling every widget on every frame (`theme::crossfade`).
+    let window: gtk4::Window = crate::theme::ThemeWindow::new(app).upcast();
     if let Some(w) = config.default_width {
-        builder = builder.default_width(w);
+        window.set_default_width(w);
     }
     if let Some(h) = config.default_height {
-        builder = builder.default_height(h);
+        window.set_default_height(h);
     }
 
-    let window = builder.build();
     make_layer_window(&window, config, monitor);
     window
 }

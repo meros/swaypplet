@@ -1,6 +1,11 @@
 //! The stylesheet fading from one set of inputs to the next (docs/design-system.md
 //! §2.3), over the `page` motion token.
 //!
+//! Where every window on screen is a `ThemeWindow`, which is every layer
+//! surface, the fade is a cross-fade of pictures instead (`crossfade.rs`),
+//! which restyles once rather than on every frame; this one remains for a
+//! process with another window up (the polkit card, the annotator).
+//!
 //! A mode switch, a new tint or a new wallpaper used to replace every colour
 //! in one frame. Reparsing the whole document on every frame of a fade would
 //! cost a full parse per frame, so the fade is split in two:
@@ -223,8 +228,17 @@ pub(super) fn start(from: &str, to: &str) {
         .unwrap_or_default();
     finish();
     let ms = crate::anim::ms(swaypplet_tokens::motion::PAGE);
+    if ms <= 1.0 {
+        super::crossfade::finish();
+        return;
+    }
+    // The cheap way first: one restyle and a picture fading (`crossfade`).
+    if super::crossfade::start(ms) {
+        return;
+    }
+    super::crossfade::finish();
     let lanes = lanes(from, to, &current);
-    if lanes.is_empty() || ms <= 1.0 {
+    if lanes.is_empty() {
         return;
     }
     let Some(provider) = overlay_provider() else {
