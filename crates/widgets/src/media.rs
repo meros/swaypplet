@@ -22,19 +22,30 @@ pub struct NowPlayingLine {
     play: gtk4::Button,
     mpris: Rc<MprisService>,
     latched: std::cell::Cell<bool>,
+    /// False on a compact card, which has no room for it (spec §2.4).
+    allowed: std::cell::Cell<bool>,
 }
 
 impl NowPlayingLine {
     /// The Helm opened: show the line if something plays right now.
     pub fn latch(&self) {
-        let playing = self
-            .mpris
-            .snapshot()
-            .is_some_and(|ms| ms.status == PlaybackStatus::Playing);
+        let playing = self.allowed.get()
+            && self
+                .mpris
+                .snapshot()
+                .is_some_and(|ms| ms.status == PlaybackStatus::Playing);
         self.latched.set(playing);
         self.root.set_visible(playing);
         if playing {
             self.update();
+        }
+    }
+
+    /// Whether the card has room for the line (not on a compact card).
+    pub fn set_allowed(&self, allowed: bool) {
+        self.allowed.set(allowed);
+        if !allowed {
+            self.release();
         }
     }
 
@@ -468,6 +479,7 @@ impl MediaSection {
             play,
             mpris: self.mpris.clone(),
             latched: std::cell::Cell::new(false),
+            allowed: std::cell::Cell::new(true),
         });
         {
             let weak = Rc::downgrade(&line);
