@@ -190,6 +190,10 @@ impl Sections {
         self.users.refresh();
         self.backup.refresh();
         for (btn, spec, status) in self.tiles.borrow().iter() {
+            // Wi-Fi and Bluetooth follow their sections, which push.
+            if follows_section(spec) {
+                continue;
+            }
             tiles::init_tile_state(btn, spec);
             if let Some(status) = status {
                 tiles::refresh_status(status, spec);
@@ -368,6 +372,8 @@ impl Panel {
             &deck_stack,
             &on_settings,
             &levels,
+            &network,
+            &bluetooth,
         );
 
         // The deck belongs to search: a page takes its room too.
@@ -876,8 +882,10 @@ fn push_tile(
     tile_pairs: &mut Vec<TileEntry>,
     add: &dyn Fn(&gtk4::Box),
 ) {
-    tiles::init_tile_state(&tile.toggle, &spec);
-    tiles::refresh_status(&tile.status, &spec);
+    if !follows_section(&spec) {
+        tiles::init_tile_state(&tile.toggle, &spec);
+        tiles::refresh_status(&tile.status, &spec);
+    }
     tile.root.add_css_class("deck-tile-btn");
     add(&tile.root);
     tile_pairs.push((tile.toggle, spec, Some(tile.status)));
@@ -904,17 +912,55 @@ fn build_flight_deck(
     deck_stack: &gtk4::Stack,
     on_settings: &OnSettings,
     levels: &gtk4::Box,
+    network: &NetworkSection,
+    bluetooth: &Rc<BluetoothSection>,
 ) -> (gtk4::Box, Rc<tiles::DurationFold>) {
     // The switches: one line of the grid, at equal widths; the actions and
     // the session take the next.
-    let switches = ui::hbox(3);
-    switches.set_homogeneous(true);
+    // Six split tiles, 3 × 2 at equal widths (spec §3.4): Wi-Fi,
+    // Bluetooth, Night Light; No Sleep, No Lock, Quiet.
+    let switches = gtk4::Grid::new();
+    switches.set_column_homogeneous(true);
+    switches.set_row_spacing(swaypplet_tokens::space(3) as u32);
+    switches.set_column_spacing(swaypplet_tokens::space(3) as u32);
     switches.set_hexpand(true);
     switches.add_css_class("deck-switches");
     let add_switch: Box<dyn Fn(&gtk4::Box)> = {
         let switches = switches.clone();
-        Box::new(move |w| switches.append(w))
+        let next = std::cell::Cell::new(0);
+        Box::new(move |w| {
+            let n = next.get();
+            switches.attach(w, n % 3, n / 3, 1, 1);
+            next.set(n + 1);
+        })
     };
+
+    // Wi-Fi and Bluetooth: the body switches the radio, the chevron opens
+    // the page, the status line comes from the section (always live for
+    // Bluetooth; for Wi-Fi while the Helm is shown, R3-11).
+    {
+        let spec = tiles::wifi_spec();
+        let (stack, net) = (deck_stack.clone(), network.clone());
+        let tile = tiles::build_split(&spec, move |_| {
+            net.trigger_scan();
+            flip(&stack, "wifi");
+        });
+        ui::set_detail(&tile, ui::Detail::Page("Wi-Fi & network"));
+        let (status, body) = (tile.status.clone(), tile.toggle.clone());
+        network.connect_tile_status(move |text, on| tile_follow("Wi-Fi", &body, &status, text, on));
+        push_tile(tile, spec, tile_pairs, &add_switch);
+    }
+    {
+        let spec = tiles::bluetooth_spec();
+        let stack = deck_stack.clone();
+        let tile = tiles::build_split(&spec, move |_| flip(&stack, "bluetooth"));
+        ui::set_detail(&tile, ui::Detail::Page("Bluetooth"));
+        let (status, body) = (tile.status.clone(), tile.toggle.clone());
+        bluetooth.connect_tile_status(move |text, on| {
+            tile_follow("Bluetooth", &body, &status, text, on)
+        });
+        push_tile(tile, spec, tile_pairs, &add_switch);
+    }
 
     // The durations for the timed switches fold out under the deck; one
     // fold, shared by both (`tiles::DurationFold`).
@@ -923,6 +969,14 @@ fn build_flight_deck(
         // Folded away whenever the panel closes, so it never reopens stale.
         let fold = fold.clone();
         window.connect_unmap(move |_| fold.close());
+    }
+    {
+        // The Wi-Fi tile's status needs the network watch while the Helm is
+        // up, and nothing at rest (R3-11).
+        let n = network.clone();
+        window.connect_map(move |_| n.set_helm_shown(true));
+        let n = network.clone();
+        window.connect_unmap(move |_| n.set_helm_shown(false));
     }
 
     // Night Light + the session inhibitors, in the order tiles.rs gives
@@ -949,7 +1003,7 @@ fn build_flight_deck(
                     })
                 };
                 *entry.borrow_mut() = Some((tile.toggle.clone(), tile.status.clone()));
-                ui::name_detail(&tile.detail, "Choose how long");
+                ui::set_detail(&tile, ui::Detail::Fold);
                 // Harness hook: `SWAYPPLET_PANEL_FOLD=no-sleep` opens that
                 // switch's durations once the panel is up, for a shot of the
                 // fold (the nested session has no pointer).
@@ -984,6 +1038,7 @@ fn build_flight_deck(
             }
         };
         let tile = tiles::build_split(&spec, detail);
+        ui::set_detail(&tile, ui::Detail::Leave("Night Light"));
         push_tile(tile, spec, tile_pairs, &add_switch);
     }
 
@@ -995,7 +1050,7 @@ fn build_flight_deck(
         })
     };
     dnd.root.add_css_class("deck-tile-btn");
-    ui::name_detail(&dnd.detail, "Open Notifications");
+    ui::set_detail(&dnd, ui::Detail::Page("Notifications"));
     add_switch(&dnd.root);
 
     // The one-click actions, as one quiet group on the deck's second row:
@@ -1197,6 +1252,40 @@ fn build_levels(
     row
 }
 
+/// Wi-Fi and Bluetooth: their state and status come from their sections'
+/// pushes, not from a read of their own.
+fn follows_section(spec: &tiles::TileSpec) -> bool {
+    matches!(spec.label, "Wi-Fi" | "Bluetooth")
+}
+
+/// A tile that follows its section: the state the section read (unless a
+/// toggle of the tile's own is in flight) and its status line, empty
+/// hiding it. An unavailable tile keeps its reason.
+fn tile_follow(
+    label: &str,
+    body: &gtk4::ToggleButton,
+    status: &gtk4::Label,
+    text: &str,
+    on: Option<bool>,
+) {
+    match on {
+        // Nothing to switch: unavailable, the reason on its line.
+        None => {
+            body.set_active(false);
+            ui::set_unavailable(body, Some(tiles::unavailable_reason(label)));
+            return;
+        }
+        Some(on) => {
+            ui::set_unavailable(body, None);
+            if !body.has_css_class("loading") && body.is_active() != on {
+                body.set_active(on);
+            }
+        }
+    }
+    status.set_label(text);
+    status.set_visible(!text.is_empty());
+}
+
 /// A deck button: a glyph at title size, flat on its group's fill.
 fn deck_button(icon: &str, tooltip: &str) -> gtk4::Button {
     let glyph = gtk4::Label::new(Some(icon));
@@ -1245,6 +1334,8 @@ fn synonyms(label: &str) -> &'static [&'static str] {
 fn state_line(on: bool, status: Option<&gtk4::Label>) -> String {
     let state = if on { "On" } else { "Off" };
     match status.map(|l| l.text()).filter(|t| !t.is_empty()) {
+        // A status that says the state already ("Off · from 22:00").
+        Some(why) if why.starts_with(state) => why.to_string(),
         Some(why) => format!("{state} · {why}"),
         None => state.to_string(),
     }
@@ -1279,9 +1370,9 @@ fn deck_actions(sections: &Sections) -> Vec<swaypplet_launcher::Action> {
     if let Some((dnd, _)) = sections.dnd.borrow().as_ref() {
         out.push(Action::new(
             "dnd",
-            "Do not disturb",
+            "Quiet",
             &state_line(dnd.toggle.is_active(), Some(&dnd.status)),
-            &["dnd", "quiet", "silence", "notifications"],
+            &["dnd", "do not disturb", "silence", "notifications"],
         ));
     }
     out.extend([

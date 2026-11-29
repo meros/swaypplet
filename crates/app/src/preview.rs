@@ -412,7 +412,7 @@ pub fn run(component: &str) {
                 let dnd = tiles::build_dnd_split(store.clone(), |_| {});
                 if fixture {
                     dnd.toggle.set_active(true);
-                    swaypplet_ui::ui::set_tile_status(&dnd, "Quiet until 07:00");
+                    swaypplet_ui::ui::set_tile_status(&dnd, "Until 07:00");
                 }
                 place(dnd.root.upcast_ref());
                 host.append(&grid);

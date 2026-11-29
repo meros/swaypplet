@@ -359,6 +359,8 @@ const LOOK_FOR: std::time::Duration = std::time::Duration::from_secs(12);
 pub struct BluetoothSection {
     widgets: Rc<Widgets>,
     service: Rc<BluetoothService>,
+    /// The Helm's Bluetooth tile's status line, told on every draw.
+    tile_status: RefCell<Option<Box<dyn Fn(&str, Option<bool>)>>>,
 }
 
 impl BluetoothSection {
@@ -461,7 +463,11 @@ impl BluetoothSection {
                 }
             });
         }
-        let this = Rc::new(BluetoothSection { widgets, service });
+        let this = Rc::new(BluetoothSection {
+            widgets,
+            service,
+            tile_status: RefCell::default(),
+        });
         // Scan while on screen, and only then.
         {
             let weak = Rc::downgrade(&this);
@@ -568,6 +574,13 @@ impl BluetoothSection {
         };
         w.section.icon.set_label(icon);
         w.section.summary.set_label(&summary);
+        if let Some(f) = self.tile_status.borrow().as_ref() {
+            let names: Vec<&str> = connected.iter().map(|d| d.name.as_str()).collect();
+            f(
+                &bt_tile_status(snap.available, snap.powered, &names),
+                snap.available.then_some(snap.powered),
+            );
+        }
 
         // A look that has run its time with nobody new is a look that
         // found nothing.
@@ -622,6 +635,14 @@ impl BluetoothSection {
         w.rows.borrow_mut().retain(|mac, _| listed.contains(mac));
     }
 
+    /// Tell `f` the Bluetooth tile's status line (spec §9.1) on every draw:
+    /// the service pushes, so it is always live.
+    /// `f` also hears whether the adapter is powered (`None` without one).
+    pub fn connect_tile_status(&self, f: impl Fn(&str, Option<bool>) + 'static) {
+        *self.tile_status.borrow_mut() = Some(Box::new(f));
+        self.draw();
+    }
+
     /// Kept for the panel's open hook; the state is already current.
     pub fn refresh(&self) {
         self.draw();
@@ -663,9 +684,30 @@ impl BluetoothSection {
     }
 }
 
+/// The Bluetooth tile's status line (spec §9.1): the device connected, how
+/// many, "On" with none, "Off"; empty when unavailable (the tile says why).
+pub fn bt_tile_status(available: bool, powered: bool, connected: &[&str]) -> String {
+    match (available, powered, connected) {
+        (false, ..) => String::new(),
+        (true, false, _) => "Off".to_string(),
+        (true, true, []) => "On".to_string(),
+        (true, true, [one]) => (*one).to_string(),
+        (true, true, many) => format!("{} devices", many.len()),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_tile_says_what_is_connected() {
+        assert_eq!(bt_tile_status(true, true, &["WH-1000XM6"]), "WH-1000XM6");
+        assert_eq!(bt_tile_status(true, true, &["A", "B"]), "2 devices");
+        assert_eq!(bt_tile_status(true, true, &[]), "On");
+        assert_eq!(bt_tile_status(true, false, &[]), "Off");
+        assert_eq!(bt_tile_status(false, false, &[]), "");
+    }
     use swaypplet_devices::bluetooth::blocking::Snapshot;
 
     fn dev(mac: &str, name: &str, connected: bool, paired: bool, rssi: Option<i16>) -> Device {
