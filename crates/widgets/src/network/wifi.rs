@@ -42,9 +42,29 @@ pub struct WifiRow {
     /// The saved networks as `(id, ssid)`, for the click: a saved network
     /// joins by its stored connection, whose name need not be its SSID.
     saved: Rc<RefCell<Vec<(String, String)>>>,
+    /// What a click on the row does; the Helm's Enter does the same when
+    /// the row is a page's default and joins (`joins`).
+    activate: Rc<dyn Fn()>,
 }
 
 impl WifiRow {
+    /// What a click does (join a saved or open network, or open the
+    /// password field of a secured stranger), to call after any borrow of
+    /// the row has ended: the join redraws this very row.
+    pub fn activator(&self) -> Rc<dyn Fn()> {
+        self.activate.clone()
+    }
+
+    /// Whether this row's verb is Join: a network not in use that joins at
+    /// once (saved, or open). A secured stranger's verb opens a field, and
+    /// the network in use has nothing to do (spec §4.2: only Join acts on
+    /// Enter).
+    pub fn joins(&self) -> bool {
+        let n = self.net.borrow();
+        let saved = self.saved.borrow().iter().any(|(_, s)| *s == n.ssid);
+        !n.in_use && (saved || n.security.is_empty())
+    }
+
     pub fn new(net: &WifiNetwork, snap: &Snapshot, ask: Rc<dyn Fn(Ask)>) -> WifiRow {
         let body = ui::vbox(1);
         let row = ui::row("", &net.ssid, "");
@@ -79,7 +99,7 @@ impl WifiRow {
         body.append(&pw);
 
         let list_row = ListBoxRow::builder().child(&body).build();
-        let this = WifiRow {
+        let mut this = WifiRow {
             list_row,
             row,
             spinner,
@@ -88,6 +108,7 @@ impl WifiRow {
             pw_note,
             net: Rc::new(RefCell::new(net.clone())),
             saved: Rc::default(),
+            activate: Rc::new(|| {}),
         };
 
         // Join from the field: the button and Enter.
@@ -110,8 +131,7 @@ impl WifiRow {
         {
             let (net, pw, entry) = (this.net.clone(), this.pw.clone(), this.pw_entry.clone());
             let saved_c = this.saved.clone();
-            let click = gtk4::GestureClick::new();
-            click.connect_released(move |_, _, _, _| {
+            let activate: Rc<dyn Fn()> = Rc::new(move || {
                 // Copies, not borrows: the ask redraws this very row.
                 let n = net.borrow().clone();
                 if n.in_use {
@@ -134,7 +154,13 @@ impl WifiRow {
                     }
                 }
             });
+            let click = gtk4::GestureClick::new();
+            {
+                let activate = activate.clone();
+                click.connect_released(move |_, _, _, _| activate());
+            }
             this.row.root.add_controller(click);
+            this.activate = activate;
         }
 
         this.update(net, snap, None, None);

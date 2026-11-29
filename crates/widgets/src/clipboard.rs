@@ -160,6 +160,18 @@ impl ClipboardSection {
         self.widgets.section.show_as_page();
     }
 
+    /// The page's default: the newest entry; Enter copies it again.
+    pub fn first_entry(&self) -> Option<(gtk4::Widget, Option<Rc<dyn Fn()>>)> {
+        let first = self
+            .widgets
+            .entry_list
+            .first_child()?
+            .downcast::<gtk4::Button>()
+            .ok()?;
+        let b = first.clone();
+        Some((first.upcast(), Some(Rc::new(move || b.emit_clicked()))))
+    }
+
     pub fn widget(&self) -> &gtk4::Box {
         &self.widgets.section.root
     }

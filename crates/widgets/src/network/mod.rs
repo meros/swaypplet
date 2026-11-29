@@ -58,6 +58,32 @@ const FIRST_ROWS: usize = 8;
 
 /// A signal is only coloured when it is a problem: weak is a warning, none
 /// is danger, and anything usable stays in the icon's own tone.
+/// The Wi-Fi tile's status line (spec §9.1): the network in use, joining,
+/// not connected; off, or off while a cable carries the traffic; airplane
+/// mode. Empty when there is nothing to say (the service down: the tile
+/// is unavailable and says why itself).
+pub fn wifi_tile_status(s: &Snapshot) -> String {
+    if !s.available || !s.has_wifi {
+        return String::new();
+    }
+    if model::airplane(s) {
+        return "Airplane mode".to_string();
+    }
+    if !s.wifi_enabled {
+        return match s.active {
+            ActiveConnection::Ethernet { .. } => "Off · on Ethernet".to_string(),
+            _ => "Off".to_string(),
+        };
+    }
+    if let Some(a) = &s.activating {
+        return format!("Joining {}…", a.ssid);
+    }
+    match &s.active {
+        ActiveConnection::Wifi { ssid, .. } => ssid.clone(),
+        _ => "Not connected".to_string(),
+    }
+}
+
 /// What the page says in place of the networks, if it has none to show.
 fn off_note(s: &Snapshot) -> Option<(&'static str, &'static str)> {
     if !s.available {
@@ -109,6 +135,13 @@ struct Current {
 }
 
 struct Inner {
+    /// The Helm's Wi-Fi tile's status line, told on every draw.
+    tile_status: RefCell<Option<Box<dyn Fn(&str, Option<bool>)>>>,
+    /// The Helm is shown: the watch runs (R3-11), for the tile's status;
+    /// the page's rows and scan still wait for the page.
+    helm_shown: Cell<bool>,
+    /// The page is on screen.
+    page_shown: Cell<bool>,
     section: ui::Section,
     fixture: Option<String>,
     snap: RefCell<Snapshot>,
@@ -313,6 +346,9 @@ impl NetworkSection {
                 }
             }));
             Inner {
+                tile_status: RefCell::default(),
+                helm_shown: Cell::new(false),
+                page_shown: Cell::new(false),
                 section,
                 fixture: fixture::requested(),
                 snap: RefCell::default(),
@@ -499,12 +535,44 @@ impl NetworkSection {
     /// while it is not.
     fn on_screen(&self, shown: bool) {
         let i = &self.0;
+        i.page_shown.set(shown);
         if !shown {
-            i.watch.borrow_mut().take();
+            // The Helm still shown keeps the watch, for the tile.
+            if !i.helm_shown.get() {
+                i.watch.borrow_mut().take();
+            }
             // A fresh open ranks by signal again (`model::settle`).
             i.order.borrow_mut().clear();
             return;
         }
+        self.watch();
+        self.refresh();
+        self.read_tailscale();
+    }
+
+    /// The Helm opened or closed: the watch follows it, so the Wi-Fi tile
+    /// says what is true while the card is up, and nothing runs at rest.
+    pub fn set_helm_shown(&self, shown: bool) {
+        let i = &self.0;
+        i.helm_shown.set(shown);
+        if shown {
+            self.watch();
+            self.refresh();
+        } else if !i.page_shown.get() {
+            i.watch.borrow_mut().take();
+        }
+    }
+
+    /// Tell `f` the Wi-Fi tile's status line (spec §9.1) and whether the
+    /// radio is on (`None` when there is no radio to switch), on every draw.
+    pub fn connect_tile_status(&self, f: impl Fn(&str, Option<bool>) + 'static) {
+        *self.0.tile_status.borrow_mut() = Some(Box::new(f));
+        let snap = self.0.snap.borrow().clone();
+        self.draw_summary(&snap);
+    }
+
+    fn watch(&self) {
+        let i = &self.0;
         if i.fixture.is_none() && i.watch.borrow().is_none() {
             let (tx, rx) = async_channel::bounded::<()>(1);
             *i.watch.borrow_mut() = Some(watch::start(tx));
@@ -516,8 +584,6 @@ impl NetworkSection {
                 }
             });
         }
-        self.refresh();
-        self.read_tailscale();
     }
 
     /// A change signal: reread once the burst is over.
@@ -1026,6 +1092,10 @@ impl NetworkSection {
 
     fn draw_summary(&self, s: &Snapshot) {
         let i = &self.0;
+        if let Some(f) = i.tile_status.borrow().as_ref() {
+            let on = (s.available && s.has_wifi).then_some(s.wifi_enabled);
+            f(&wifi_tile_status(s), on);
+        }
         let (icon, text) = if !s.available {
             (ICON_DISCONNECTED, "Unavailable".to_string())
         } else if model::airplane(s) {
@@ -1064,6 +1134,32 @@ impl NetworkSection {
         i.section.summary.set_label(&text);
     }
 
+    /// The page's default (spec §4.2): the first network row shown, and
+    /// what Enter does there, which is something only when its verb is Join.
+    pub fn first_network(&self) -> Option<(gtk4::Widget, Option<Rc<dyn Fn()>>)> {
+        let i = &self.0;
+        let order = i.order.borrow();
+        let rows = i.rows.borrow();
+        let ssid = order
+            .iter()
+            .find(|s| rows.get(*s).is_some_and(|r| r.list_row.is_visible()))?;
+        let row = &rows[ssid];
+        let act = row.joins().then(|| {
+            let weak = Rc::downgrade(&self.0);
+            let ssid = ssid.clone();
+            Rc::new(move || {
+                // Out of the borrow first: the join redraws the rows.
+                let act = weak
+                    .upgrade()
+                    .and_then(|i| i.rows.borrow().get(&ssid).map(|r| r.activator()));
+                if let Some(act) = act {
+                    act();
+                }
+            }) as Rc<dyn Fn()>
+        });
+        Some((row.list_row.clone().upcast(), act))
+    }
+
     pub fn expand_for_page(&self) {
         self.0.section.show_as_page();
         self.trigger_scan();
@@ -1077,6 +1173,24 @@ impl NetworkSection {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_tile_says_why_wifi_is_in_its_state() {
+        let st =
+            |name: &str| wifi_tile_status(&swaypplet_devices::network::fixture::snapshot(name));
+        assert_eq!(st(""), "Björkhagen 5G");
+        assert_eq!(st("connecting"), "Joining Björkhagen 5G…");
+        assert_eq!(st("airplane"), "Airplane mode");
+        assert_eq!(st("service-down"), "");
+        let mut off = swaypplet_devices::network::fixture::snapshot("");
+        off.wifi_enabled = false;
+        off.active = ActiveConnection::Ethernet {
+            device: "enp0s31f6".into(),
+        };
+        assert_eq!(wifi_tile_status(&off), "Off · on Ethernet");
+        off.active = ActiveConnection::Disconnected;
+        assert_eq!(wifi_tile_status(&off), "Off");
+    }
 
     #[test]
     fn the_page_says_why_it_shows_no_networks() {

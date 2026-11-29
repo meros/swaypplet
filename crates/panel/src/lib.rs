@@ -33,26 +33,45 @@ use swaypplet_widgets::{
 /// across it (macOS Control Center, Raycast). One strip of every control
 /// on a card about 1300 px wide was the other answer the 2026-09
 /// alternatives zoo rendered (docs/alternatives-zoo.html); the owner chose
-/// this one. No height: the sections decide how tall the card is, and the
-/// deck stack has no sensible fixed height to fall back on.
+/// this one.
+///
+/// One height per output (the fixed stage, docs/helm/spec.md §2.2): the
+/// chrome around the deck stack is measured, and the stack gets a list's
+/// room past its own minimum, 280 on an output at least 950 tall and 232
+/// below it, never under 80; under 120 with full pads the card goes
+/// compact. It does not change between search and a page, or while typing.
 const HELM_CARD_SIZE: swaypplet_ui::shell::fit::CardSize = swaypplet_ui::shell::fit::CardSize {
     width: 800,
-    height: None,
+    height: swaypplet_ui::shell::fit::Height::Stage(swaypplet_ui::shell::fit::StageRule {
+        list_full: 280,
+        list_short: 232,
+        short_below: 950,
+        list_min: 80,
+        compact_under: 120,
+    }),
 };
 
-/// How tall a sub-sheet's body stands on a screen with room for it.
-const SUBSHEET_HEIGHT: i32 = 340;
+/// A page of the Helm: its stack name, its title (plain words, one heading
+/// per sheet, R1-17) and the omnibox prefixes that open it as they are
+/// typed. Settings' panes carry their own (`swaypplet_settings::PANE_PREFIXES`)
+/// and open settings' own surface, read by the same router
+/// (`swaypplet_launcher::route`), on Enter rather than as they are typed,
+/// since that closes the Helm; `:set` alone opens it as it was. A bare `:`
+/// lists all of them on the `prefixes` page, which is built from this table
+/// so the list cannot go stale. The one registry of pages: the router, the
+/// launcher's page rows, the prefix list and the page headers all read it.
+#[derive(Debug, Clone, Copy)]
+struct PageDef {
+    name: &'static str,
+    title: &'static str,
+    prefixes: &'static [&'static str],
+}
 
-/// Omnibox prefixes and the deck page each one opens. Settings' panes
-/// carry their own (`swaypplet_settings::PANE_PREFIXES`) and open settings'
-/// own surface, read by the same router (`swaypplet_launcher::route`), on
-/// Enter rather than as they are typed, since that closes the Helm; `:set`
-/// alone opens it as it was. A bare `:` lists all of them on the
-/// `prefixes` page, which is built from this table so the list cannot go
-/// stale.
-const ROUTES: &[(&[&str], &str, &str)] = &[
-    (
-        &[
+const PAGES: &[PageDef] = &[
+    PageDef {
+        name: "wifi",
+        title: "Wi-Fi & network",
+        prefixes: &[
             ":wifi",
             ":net",
             ":vpn",
@@ -61,32 +80,57 @@ const ROUTES: &[(&[&str], &str, &str)] = &[
             ":wg",
             ":wireguard",
         ],
-        "wifi",
-        "Wi-Fi Networks",
-    ),
-    (&[":bt", ":blue"], "bluetooth", "Bluetooth Devices"),
-    (&[":disp", ":screen"], "displays", "Display & Monitors"),
-    (&[":clip", ":cb"], "clipboard", "Clipboard History"),
-    (&[":power", ":sys"], "power", "System State & Power"),
-    (
-        &[":notif", ":quiet", ":dnd"],
-        "notifications",
-        "Notifications Center",
-    ),
-    (&[":media", ":music"], "media", "Media Player"),
-    (
-        &[":audio", ":vol", ":sound", ":sink", ":mic"],
-        "audio",
-        "Audio & Sound Devices",
-    ),
+    },
+    PageDef {
+        name: "bluetooth",
+        title: "Bluetooth",
+        prefixes: &[":bt", ":blue"],
+    },
+    PageDef {
+        name: "displays",
+        title: "Displays",
+        prefixes: &[":disp", ":screen"],
+    },
+    PageDef {
+        name: "audio",
+        title: "Sound",
+        prefixes: &[":audio", ":vol", ":sound", ":sink", ":mic"],
+    },
+    PageDef {
+        name: "clipboard",
+        title: "Clipboard",
+        prefixes: &[":clip", ":cb"],
+    },
+    PageDef {
+        name: "notifications",
+        title: "Notifications",
+        prefixes: &[":notif", ":quiet", ":dnd"],
+    },
+    PageDef {
+        name: "power",
+        title: "Power & system",
+        prefixes: &[":power", ":sys"],
+    },
+    PageDef {
+        name: "media",
+        title: "Now playing",
+        prefixes: &[":media", ":music"],
+    },
+    // A bare `:` (Route::Prefixes); no prefix of its own.
+    PageDef {
+        name: "prefixes",
+        title: "Prefixes",
+        prefixes: &[],
+    },
 ];
 
-/// [`ROUTES`] as the router reads it: prefixes and the page.
-const DECKS: [(&[&str], &str); ROUTES.len()] = {
-    let mut table: [(&[&str], &str); ROUTES.len()] = [(&[], ""); ROUTES.len()];
+/// The pages a prefix opens, as the router reads them.
+const ROUTED: usize = PAGES.len() - 1;
+const DECKS: [(&[&str], &str); ROUTED] = {
+    let mut table: [(&[&str], &str); ROUTED] = [(&[], ""); ROUTED];
     let mut i = 0;
-    while i < ROUTES.len() {
-        table[i] = (ROUTES[i].0, ROUTES[i].1);
+    while i < ROUTED {
+        table[i] = (PAGES[i].prefixes, PAGES[i].name);
         i += 1;
     }
     table
@@ -108,12 +152,6 @@ fn settings_open(route: Route<'_>) -> Option<Open> {
 
 /// Opens settings' own surface; the app hides the Helm first.
 pub type OnSettings = Rc<dyn Fn(Open)>;
-
-/// What the card's lists shrink to on an output too short for the card at
-/// full density. They still scroll, so this costs visible rows and nothing
-/// else. Everything below them in the card, the action deck above all, stays
-/// on screen instead of being pushed off the bottom edge.
-const COMPACT_LIST_HEIGHT: i32 = 80;
 
 // ── Sections bundle ───────────────────────────────────────────────────────────
 
@@ -152,6 +190,10 @@ impl Sections {
         self.users.refresh();
         self.backup.refresh();
         for (btn, spec, status) in self.tiles.borrow().iter() {
+            // Wi-Fi and Bluetooth follow their sections, which push.
+            if follows_section(spec) {
+                continue;
+            }
             tiles::init_tile_state(btn, spec);
             if let Some(status) = status {
                 tiles::refresh_status(status, spec);
@@ -173,9 +215,16 @@ pub struct Panel {
     surface: Surface,
     sections: Rc<Sections>,
     launcher: Rc<LauncherView>,
-    deck_stack: gtk4::Stack,
     on_settings: OnSettings,
+    /// When the surface last began to open: a page switch inside its
+    /// entrance gets no settle of its own.
+    opened: Rc<std::cell::Cell<Option<std::time::Instant>>>,
+    pager: Rc<Pager>,
+    now_playing: Rc<swaypplet_widgets::media::NowPlayingLine>,
 }
+
+/// How far a page's content settles from (spec §8).
+const PAGE_SETTLE: f64 = 8.0;
 
 impl Panel {
     pub fn new(
@@ -236,9 +285,9 @@ impl Panel {
         let launcher = Rc::new(LauncherView::new());
         // The pages this card routes to, for the launcher to offer by name.
         launcher.set_pages(
-            ROUTES
+            PAGES[..ROUTED]
                 .iter()
-                .map(|(prefixes, _, title)| swaypplet_launcher::Page::new(title, prefixes))
+                .map(|p| swaypplet_launcher::Page::new(p.title, p.prefixes))
                 .chain(
                     swaypplet_settings::prefixes()
                         .map(|(prefixes, title)| swaypplet_launcher::Page::new(&title, prefixes)),
@@ -246,160 +295,216 @@ impl Panel {
                 .collect(),
         );
 
-        // ── Deck stack (Launcher stage ↔ In-place utility sub-sheets) ─────────
-        let deck_stack = ui::page_stack(
-            gtk4::StackTransitionType::Crossfade,
-            swaypplet_tokens::motion::EXPAND,
-        );
-        deck_stack.set_vexpand(true);
+        // ── The stage (docs/helm/spec.md §4, §8) ──────────────────────────────
+        // Search (the results, the deck under them) or a page, under the
+        // field. A page takes the whole stage: the results and the deck go
+        // until Esc. The switch is one frame; what moves is an 8 px settle
+        // of the stage's content (below), never a crossfade, which would
+        // fade the fills.
+        let deck_stack = gtk4::Stack::new();
+        deck_stack.set_transition_type(gtk4::StackTransitionType::None);
+        deck_stack.set_hhomogeneous(true);
+        deck_stack.set_vhomogeneous(true);
         deck_stack.add_css_class("helm-deck-stack");
 
-        // Page 1: Default Elephant launcher stage
-        let launcher_box = ui::vbox(0);
-        launcher_box.set_vexpand(true);
-        launcher_box.add_css_class("helm-launcher-stage");
-        launcher_box.append(launcher.widget());
-        deck_stack.add_named(&launcher_box, Some("launcher"));
+        let search_page = ui::vbox(0);
+        search_page.add_css_class("helm-launcher-stage");
+        launcher.widget().set_vexpand(true);
+        search_page.append(launcher.widget());
+        deck_stack.add_named(&search_page, Some("launcher"));
 
-        // Helper for returning from sub-sheets to search
+        // The field stands above the stage, whatever the stage shows.
+        let field = launcher.detach_entry();
+        field.add_css_class("helm-field");
+
+        // Every door into a page, and every way back, goes through here.
+        let pager = Rc::new(Pager {
+            stack: deck_stack.clone(),
+            entry: field.clone(),
+            door: std::cell::Cell::new(Door::Typed),
+            quiet: std::cell::Cell::new(false),
+            marked: RefCell::default(),
+            defaults: RefCell::default(),
+            backs: RefCell::default(),
+        });
+        PAGER.with(|p| *p.borrow_mut() = Some(pager.clone()));
         let return_to_search = {
-            let deck_stack_c = deck_stack.clone();
-            let launcher_c = launcher.clone();
-            Rc::new(move || {
-                deck_stack_c.set_visible_child_name("launcher");
-                launcher_c.entry().set_text("");
-                launcher_c.focus_entry();
-            })
+            let pager = pager.clone();
+            Rc::new(move || pager.back())
         };
 
-        // Page 2: Wi-Fi Networks
-        {
+        // The pages, from the one registry.
+        let power_container = ui::vbox(4);
+        // The session's enders first: what the page is for (R1-7).
+        power_container.append(&power::build_session_enders());
+        power_container.append(power.widget());
+        power_container.append(users.widget());
+        power_container.append(backup.widget());
+        let prefix_list = build_prefix_list();
+        for page in PAGES {
+            let content: gtk4::Widget = match page.name {
+                "wifi" => network.widget().clone().upcast(),
+                "bluetooth" => bluetooth.widget().clone().upcast(),
+                "displays" => display.widget().clone().upcast(),
+                "audio" => audio.widget().clone().upcast(),
+                "clipboard" => clipboard.widget().clone().upcast(),
+                "notifications" => notifications.widget().clone().upcast(),
+                "power" => power_container.clone().upcast(),
+                "media" => media.widget().clone().upcast(),
+                _ => prefix_list.clone().upcast(),
+            };
             let ret = return_to_search.clone();
-            let wifi_sheet = build_subsheet("Wi-Fi Networks", "󰤨", network.widget(), move || ret());
-            deck_stack.add_named(&wifi_sheet, Some("wifi"));
+            let (sheet, back) = build_page(page.title, &content, move || ret());
+            pager.backs.borrow_mut().push((page.name, back));
+            deck_stack.add_named(&sheet, Some(page.name));
         }
 
-        // Page 3: Bluetooth Devices
-        {
-            let ret = return_to_search.clone();
-            let bt_sheet =
-                build_subsheet("Bluetooth Devices", "󰂯", bluetooth.widget(), move || {
-                    ret()
-                });
-            deck_stack.add_named(&bt_sheet, Some("bluetooth"));
-        }
-
-        // Page 4: Displays & Output configuration
-        {
-            let ret = return_to_search.clone();
-            let disp_sheet =
-                build_subsheet("Display & Monitors", "󰍹", display.widget(), move || {
-                    ret()
-                });
-            deck_stack.add_named(&disp_sheet, Some("displays"));
-        }
-
-        // Page 5: Clipboard History
-        {
-            let ret = return_to_search.clone();
-            let clip_sheet =
-                build_subsheet("Clipboard History", "󰅍", clipboard.widget(), move || {
-                    ret()
-                });
-            deck_stack.add_named(&clip_sheet, Some("clipboard"));
-        }
-
-        // Page 6: System Power Diagnostics & Users
-        {
-            let ret = return_to_search.clone();
-            let power_container = ui::vbox(4);
-            power_container.append(power.widget());
-            power_container.append(users.widget());
-            power_container.append(backup.widget());
-            let power_sheet =
-                build_subsheet("System State & Power", "󰁹", &power_container, move || ret());
-            deck_stack.add_named(&power_sheet, Some("power"));
-        }
-
-        // Page 7: Notifications Center
-        {
-            let ret = return_to_search.clone();
-            let notif_sheet = build_subsheet(
-                "Notifications Center",
-                "󰂚",
-                notifications.widget(),
-                move || ret(),
-            );
-            deck_stack.add_named(&notif_sheet, Some("notifications"));
-        }
-
-        // Page 8: Media Player
-        {
-            let ret = return_to_search.clone();
-            let media_sheet = build_subsheet("Media Player", "󰝚", media.widget(), move || ret());
-            deck_stack.add_named(&media_sheet, Some("media"));
-        }
-
-        // Page 9: Audio & Sound Devices
-        {
-            let ret = return_to_search.clone();
-            let audio_sheet =
-                build_subsheet("Audio & Sound Devices", "󰕾", audio.widget(), move || {
-                    ret()
-                });
-            deck_stack.add_named(&audio_sheet, Some("audio"));
-        }
-
-        // Page 11: the prefixes, for a bare `:`.
-        {
-            let ret = return_to_search.clone();
-            let sheet = build_subsheet("Prefixes", "󰘳", &build_prefix_list(), move || ret());
-            deck_stack.add_named(&sheet, Some("prefixes"));
-        }
-
-        // ── Top Telemetry Ribbon ─────────────────────────────────────────────
-        let telemetry_ribbon = build_telemetry_ribbon(&deck_stack, &audio, &brightness, &network);
+        // ── Levels: volume and brightness, in the band under the tiles ───────
+        let levels = build_levels(&audio_service, &audio, &brightness, &deck_stack);
 
         // ── Bottom Action Flight Deck ─────────────────────────────────────────
         // Each deck tile is kept beside its spec so `refresh` can re-read it
         // when the menu opens.
         let mut tile_pairs: Vec<TileEntry> = Vec::new();
         let mut dnd_tile = None;
-        let (flight_deck, fold) = build_flight_deck(
+        let (flight_deck, fold, narrow) = build_flight_deck(
             &window,
             &store,
             &mut tile_pairs,
             &mut dnd_tile,
             &deck_stack,
             &on_settings,
+            &levels,
+            &network,
+            &bluetooth,
         );
+
+        // The deck belongs to search: a page takes its room too.
+        // The Now-playing line over the tiles, latched per open (spec §3.3);
+        // the stage's height is fixed, so it is taken from the list.
+        let now_playing = {
+            let stack = deck_stack.clone();
+            media.now_playing_line(move || flip(&stack, "media"))
+        };
+        now_playing.root.set_margin_top(swaypplet_tokens::space(2));
+        now_playing
+            .root
+            .set_margin_bottom(swaypplet_tokens::space(3));
+        search_page.append(&now_playing.root);
+        {
+            let np = now_playing.clone();
+            window.connect_unmap(move |_| np.release());
+        }
+        search_page.append(&flight_deck);
+        let foot = Rc::new(Foot::new());
+        search_page.append(&foot.root);
+
+        // The settle: the stage's content arrives 8 px off and comes to
+        // rest, forward from below on `enter`, back from above on `exit`
+        // (spec §8). Clipped, so the 8 px never draws over the field. None
+        // while the surface itself is entering: its 24 px rise is enough.
+        let settle = anim::SlideBin::new();
+        settle.set_child(&deck_stack);
+        settle.set_overflow(gtk4::Overflow::Hidden);
+        let opened: Rc<std::cell::Cell<Option<std::time::Instant>>> = Rc::default();
+        {
+            let (settle, opened) = (settle.clone(), opened.clone());
+            let was = Rc::new(RefCell::new(Some("launcher".to_string())));
+            deck_stack.connect_visible_child_name_notify(move |stack| {
+                let now = stack.visible_child_name().map(|n| n.to_string());
+                let before = was.replace(now.clone());
+                if before == now {
+                    return;
+                }
+                let entering = opened.get().is_some_and(|t| {
+                    t.elapsed().as_secs_f64() * 1000.0 < anim::ms(swaypplet_tokens::motion::ENTER)
+                });
+                log::debug!(
+                    "helm: page {before:?} → {now:?}{}",
+                    if entering {
+                        " (entering: no settle)"
+                    } else {
+                        ""
+                    }
+                );
+                if entering {
+                    settle.jump_to(0.0);
+                    return;
+                }
+                if now.as_deref() == Some("launcher") {
+                    settle.jump_to(-PAGE_SETTLE);
+                    settle.slide_to_with(0.0, swaypplet_tokens::motion::EXIT, anim::accelerate);
+                } else {
+                    settle.jump_to(PAGE_SETTLE);
+                    settle.slide_to_with(0.0, swaypplet_tokens::motion::ENTER, anim::decelerate);
+                }
+            });
+        }
 
         // ── Assemble Content ─────────────────────────────────────────────────
         let content = ui::vbox(0);
-        content.append(&telemetry_ribbon);
-        content.append(&deck_stack);
-        content.append(&flight_deck);
+        content.append(&field);
+        content.append(&settle);
         root.append(&content);
 
         // `root`, not the slide bin around it, is what carries the size
         // request: the bin lays its child out with a BinLayout, so a request
         // on the bin would be overridden by the child's own.
         //
-        // The lists are what the card gives up when the output is short, and
-        // the only thing it gives up: every control keeps its place and its
-        // size, the lists just show fewer rows before scrolling.
-        let lists = elastic_lists(&launcher, &deck_stack);
+        // The deck stack is the stage: the fit gives it one height per
+        // output, and every list on it scrolls inside that from a small
+        // minimum, so no page can make the card grow.
+        launcher.scroller().set_min_content_height(0);
+        // Compact (spec §2.4, R2-5): the foot and the Now-playing line go;
+        // at rest every control stays on screen, and while a query is typed
+        // the band (levels and actions) gives its room to the results,
+        // closing the durations fold first. Set as widget properties, from
+        // inside the fit's measurement (`StageFit`).
+        let is_compact = Rc::new(std::cell::Cell::new(false));
+        let band_for_query: Rc<dyn Fn()> = {
+            let (is_compact, fold, entry) = (is_compact.clone(), fold.clone(), field.clone());
+            let typed = Rc::new(std::cell::Cell::new(false));
+            Rc::new(move || {
+                let now = is_compact.get() && !entry.text().is_empty();
+                // Only on empty ↔ non-empty: one change per query, not per key.
+                if typed.replace(now) == now && fold.root.is_visible() != now {
+                    return;
+                }
+                if now {
+                    fold.close();
+                }
+                fold.root.set_visible(!now);
+            })
+        };
+        {
+            let b = band_for_query.clone();
+            field.connect_changed(move |_| b());
+        }
+        let compact = {
+            let (is_compact, foot, np, band) = (
+                is_compact.clone(),
+                foot.clone(),
+                now_playing.clone(),
+                band_for_query.clone(),
+            );
+            move |c: bool| {
+                is_compact.set(c);
+                foot.root.set_visible(!c);
+                np.set_allowed(!c);
+                band();
+            }
+        };
+        deck_stack.set_vexpand(false);
         swaypplet_ui::shell::fit::install_monitor_fit(
             &window,
             &top_spacer,
             &root,
             HELM_CARD_SIZE,
-            Some(Rc::new(move |compact| {
-                for (list, full) in &lists {
-                    list.set_min_content_height(if compact { COMPACT_LIST_HEIGHT } else { *full });
-                }
+            Some(Rc::new(move |fit: swaypplet_ui::shell::fit::StageFit| {
+                narrow(fit.narrow);
+                compact(fit.compact);
             })),
-            None,
+            swaypplet_ui::shell::fit::Part::Stage(deck_stack.upcast_ref()),
         );
 
         // Enter/exit transition for the glass menu: fast pane tint,
@@ -419,22 +524,30 @@ impl Panel {
         {
             let deck_stack_c = deck_stack.clone();
             let network_c = network.clone();
+            let pager = pager.clone();
             launcher.entry().connect_search_changed(move |entry| {
+                // The field changed by this code (a door clearing it) is
+                // not typing; anything else makes the door Typed (R3-12).
+                if pager.quiet.get() {
+                    return;
+                }
                 match resolve(&entry.text()) {
-                    Route::Prefixes => deck_stack_c.set_visible_child_name("prefixes"),
+                    Route::Prefixes => pager.show("prefixes", Door::Typed),
                     Route::Deck(page) => {
-                        if deck_stack_c.visible_child_name().as_deref() == Some(page) {
+                        if deck_stack_c.visible_child_name().as_deref() == Some(page)
+                            && pager.door.get() == Door::Typed
+                        {
                             return;
                         }
                         if page == "wifi" {
                             network_c.trigger_scan();
                         }
-                        deck_stack_c.set_visible_child_name(page);
+                        pager.show(page, Door::Typed);
                     }
                     Route::Query(_)
                         if deck_stack_c.visible_child_name().as_deref() != Some("launcher") =>
                     {
-                        deck_stack_c.set_visible_child_name("launcher");
+                        pager.to_search();
                     }
                     // A settings prefix waits for Enter; an unknown one
                     // leaves the page as it is.
@@ -506,12 +619,63 @@ impl Panel {
         install_keys(
             &window,
             &launcher,
-            &deck_stack,
+            &pager,
             &sections,
             &fold,
             hide_menu.clone(),
-            return_to_search.clone(),
         );
+
+        // The foot's hints follow focus, the selected row and the page.
+        {
+            let update: Rc<dyn Fn()> = {
+                let (foot, pager) = (foot.clone(), pager.clone());
+                let window = window.clone();
+                let selected = Rc::new(std::cell::Cell::new(None::<swaypplet_launcher::Selected>));
+                let sel = selected.clone();
+                let update = Rc::new(move || {
+                    let focus = gtk4::prelude::GtkWindowExt::focus(&window);
+                    foot.show(spot(&pager, focus.as_ref(), sel.get()));
+                });
+                {
+                    let update = update.clone();
+                    launcher.set_on_selection(move |s| {
+                        selected.set(s);
+                        update();
+                    });
+                }
+                update
+            };
+            let u = update.clone();
+            window.connect_focus_widget_notify(move |_| u());
+            let u = update.clone();
+            deck_stack.connect_visible_child_name_notify(move |_| u());
+            let u = update.clone();
+            launcher.entry().connect_changed(move |_| u());
+        }
+
+        // Each page's default control (spec §4.1).
+        {
+            let s = Rc::downgrade(&sections);
+            let prefix_list = prefix_list.clone();
+            *pager.defaults.borrow_mut() = Some(Rc::new(move |page: &str| {
+                let s = s.upgrade()?;
+                match page {
+                    "wifi" => s.network.first_network(),
+                    "bluetooth" => s.bluetooth.first_device(),
+                    "clipboard" => s.clipboard.first_entry(),
+                    "media" => s.media.play_pause(),
+                    // No mode to choose: focus stays in the field.
+                    "power" => s.power.mode_choice().map(|w| (w, None)),
+                    "prefixes" => first_focusable(prefix_list.upcast_ref()).map(|w| (w, None)),
+                    "displays" => s.display.extra_screen_first().map(|w| (w, None)),
+                    "audio" => first_focusable(s.audio.widget().upcast_ref()).map(|w| (w, None)),
+                    "notifications" => {
+                        first_focusable(s.notifications.widget().upcast_ref()).map(|w| (w, None))
+                    }
+                    _ => None,
+                }
+            }));
+        }
 
         // ── What the deck does, by name: "no sleep", "dnd", "lock" ───────────
         {
@@ -536,8 +700,10 @@ impl Panel {
             surface,
             sections,
             launcher,
-            deck_stack,
             on_settings,
+            opened,
+            pager,
+            now_playing,
         }
     }
 
@@ -549,8 +715,10 @@ impl Panel {
         if self.surface.is_shown() && self.surface.window().is_visible() {
             self.surface.hide();
         } else {
+            self.opened.set(Some(std::time::Instant::now()));
+            self.now_playing.latch();
+            self.pager.to_search();
             self.launcher.reset();
-            self.deck_stack.set_visible_child_name("launcher");
             // Pinned where it opens, so an output coming or going (an extra
             // screen for a cast) cannot move it (`Surface::show_on_focused_output`).
             self.surface.show_on_focused_output();
@@ -558,6 +726,23 @@ impl Panel {
             // Harness hook: the nested session in dev/render.sh has no
             // keyboard, so `SWAYPPLET_PANEL_QUERY` types an omnibox prefix
             // (":wifi") on open, for a shot of that sub-sheet.
+            // `SWAYPPLET_PANEL_DOOR=outside::disp` (or `pointer::wifi`)
+            // opens on that page through that door instead, the way the
+            // bar's glyph or a chevron would.
+            if let Ok(spec) = std::env::var("SWAYPPLET_PANEL_DOOR")
+                && let Some((door, prefix)) = spec.split_once(':')
+                && let Route::Deck(page) = resolve(prefix)
+            {
+                let door = if door == "pointer" {
+                    Door::Pointer
+                } else {
+                    Door::Outside
+                };
+                let pager = self.pager.clone();
+                glib::timeout_add_local_once(std::time::Duration::from_millis(300), move || {
+                    pager.show(page, door)
+                });
+            }
             if let Ok(query) = std::env::var("SWAYPPLET_PANEL_QUERY")
                 && !query.is_empty()
             {
@@ -589,11 +774,15 @@ impl Panel {
             // frame clock, and the elephant rebuild collides with them. Run
             // them once the enter transition is over.
             let sections = self.sections.clone();
+            let pager = self.pager.clone();
             glib::timeout_add_local_once(
                 std::time::Duration::from_millis(
                     (anim::ms(swaypplet_tokens::motion::ENTER) + 60.0) as u64,
                 ),
-                move || sections.refresh(),
+                move || {
+                    sections.refresh();
+                    pager.remark();
+                },
             );
         }
     }
@@ -604,7 +793,9 @@ impl Panel {
         if !(self.surface.is_shown() && self.surface.window().is_visible()) {
             self.toggle();
         }
-        self.deck_stack.set_visible_child_name("notifications");
+        // An outside door: the page as it is, the field empty with the
+        // ghost, and Esc closing the Helm (R2-13).
+        self.pager.show("notifications", Door::Outside);
     }
 
     /// Open what a launcher result names (`swaypplet_settings_kit::search`):
@@ -622,9 +813,16 @@ impl Panel {
         if !self.is_shown() {
             self.toggle();
         }
-        let entry = self.launcher.entry();
-        entry.set_text(prefix);
-        entry.set_position(-1);
+        // An outside door: no text typed (R2-13).
+        match resolve(prefix) {
+            Route::Deck(page) => self.pager.show(page, Door::Outside),
+            Route::Prefixes => self.pager.show("prefixes", Door::Outside),
+            _ => {
+                let entry = self.launcher.entry();
+                entry.set_text(prefix);
+                entry.set_position(-1);
+            }
+        }
     }
 
     pub fn is_shown(&self) -> bool {
@@ -647,39 +845,6 @@ impl Panel {
 }
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
-
-/// Every list in the card whose height may be given up on a short output: the
-/// launcher's results, and the body of each sub-sheet.
-///
-/// Collected by walking the built pages rather than threaded through
-/// `build_subsheet`, which nine call sites would have had to pass along. Each
-/// sub-sheet keeps its scroller as a direct child, so one level is enough.
-/// Each list is paired with the height it was built with, so full density is
-/// whatever the widget already asked for and no number is written twice.
-fn elastic_lists(
-    launcher: &LauncherView,
-    deck_stack: &gtk4::Stack,
-) -> Vec<(gtk4::ScrolledWindow, i32)> {
-    let mut lists = vec![launcher.scroller().clone()];
-    let mut page = deck_stack.first_child();
-    while let Some(current) = page {
-        let mut child = current.first_child();
-        while let Some(widget) = child {
-            if let Ok(list) = widget.clone().downcast::<gtk4::ScrolledWindow>() {
-                lists.push(list);
-            }
-            child = widget.next_sibling();
-        }
-        page = current.next_sibling();
-    }
-    lists
-        .into_iter()
-        .map(|list| {
-            let full = list.min_content_height();
-            (list, full)
-        })
-        .collect()
-}
 
 /// A launcher result that opens something: a settings pane or row, in
 /// settings; a Helm page by its prefix, which the omnibox routes like a
@@ -714,9 +879,9 @@ fn build_prefix_list() -> gtk4::Box {
     hint.add_css_class("prefix-hint");
     list.append(&hint);
 
-    let rows: Vec<(String, String)> = ROUTES
+    let rows: Vec<(String, String)> = PAGES[..ROUTED]
         .iter()
-        .map(|(prefixes, _, title)| (prefixes.join("  "), title.to_string()))
+        .map(|p| (p.prefixes.join("  "), p.title.to_string()))
         .chain(swaypplet_settings::prefixes().map(|(prefixes, title)| (prefixes.join("  "), title)))
         .chain(std::iter::once((
             route::SETTINGS.join("  "),
@@ -745,39 +910,18 @@ fn build_prefix_list() -> gtk4::Box {
     list
 }
 
-fn build_subsheet(
+/// A page: its header (Back with its key, the title at 18/600) over its
+/// content, which scrolls from nothing inside the stage.
+fn build_page(
     title: &str,
-    icon: &str,
     content: &impl IsA<gtk4::Widget>,
     on_back: impl Fn() + 'static,
-) -> gtk4::Box {
-    build_subsheet_with_tabs(title, icon, None::<&gtk4::Widget>, content, on_back)
-}
-
-fn build_subsheet_with_tabs(
-    title: &str,
-    icon: &str,
-    tabs: Option<&impl IsA<gtk4::Widget>>,
-    content: &impl IsA<gtk4::Widget>,
-    on_back: impl Fn() + 'static,
-) -> gtk4::Box {
+) -> (gtk4::Box, gtk4::Button) {
     let container = ui::vbox(3);
     container.add_css_class("helm-subsheet");
 
-    let header = if tabs.is_some() {
-        ui::vbox(3)
-    } else {
-        ui::hbox(3)
-    };
+    let header = ui::hbox(3);
     header.add_css_class("subsheet-header");
-
-    let top_row = if tabs.is_some() {
-        let row = ui::hbox(3);
-        header.append(&row);
-        row
-    } else {
-        header.clone()
-    };
 
     let back_btn = ui::button_with(
         ui::Face::Label("← Back (Esc)"),
@@ -786,34 +930,27 @@ fn build_subsheet_with_tabs(
     );
     back_btn.set_valign(gtk4::Align::Center);
     back_btn.connect_clicked(move |_| on_back());
-    top_row.append(&back_btn);
+    header.append(&back_btn);
 
-    let title_lbl = ui::text(&format!("{icon}  {title}"), Text::TitleSm, Tone::Fg);
+    let title_lbl = ui::text(title, Text::Title, Tone::Fg);
     title_lbl.set_hexpand(true);
     title_lbl.set_halign(gtk4::Align::Start);
-    top_row.append(&title_lbl);
-
-    if let Some(tabs) = tabs {
-        header.append(tabs.as_ref());
-    }
-
+    header.append(&title_lbl);
     container.append(&header);
 
-    // The floor is a property rather than a CSS `min-height`, because GTK
-    // takes the larger of the two and a rule would then outrank the fit when
-    // it has to shrink this list to keep the card on a short screen.
+    // From nothing: the stage's height is the fit's, and the page scrolls
+    // inside it.
     let scroller = gtk4::ScrolledWindow::builder()
         .hscrollbar_policy(gtk4::PolicyType::Never)
         .vscrollbar_policy(gtk4::PolicyType::Automatic)
         .propagate_natural_width(false)
         .vexpand(true)
-        .min_content_height(SUBSHEET_HEIGHT)
-        .max_content_height(420)
+        .min_content_height(0)
         .child(content)
         .build();
     container.append(&scroller);
 
-    container
+    (container, back_btn)
 }
 
 /// Flip the deck between `page` and the launcher, and say whether it is now
@@ -837,142 +974,26 @@ fn push_tile(
     tile_pairs: &mut Vec<TileEntry>,
     add: &dyn Fn(&gtk4::Box),
 ) {
-    tiles::init_tile_state(&tile.toggle, &spec);
-    tiles::refresh_status(&tile.status, &spec);
+    if !follows_section(&spec) {
+        tiles::init_tile_state(&tile.toggle, &spec);
+        tiles::refresh_status(&tile.status, &spec);
+    }
     tile.root.add_css_class("deck-tile-btn");
     add(&tile.root);
     tile_pairs.push((tile.toggle, spec, Some(tile.status)));
 }
 
-fn flip(stack: &gtk4::Stack, page: &str) -> bool {
-    if stack.visible_child_name().as_deref() == Some(page) {
-        stack.set_visible_child_name("launcher");
-        false
-    } else {
-        stack.set_visible_child_name(page);
-        true
-    }
-}
-
-/// A ribbon pill: a pill button with a glyph and a word, which flips the
-/// deck to `page`. The glyph is muted, not coloured: colour on the ribbon
-/// would claim a status none of these pills reports.
-fn ribbon_pill(icon: &str, label: &str, stack: &gtk4::Stack, page: &'static str) -> gtk4::Button {
-    let line = ui::hbox(2);
-    let glyph = gtk4::Label::new(Some(icon));
-    ui::glyph::adopt(&glyph, Text::TitleSm, Tone::Muted);
-    line.append(&glyph);
-    line.append(&ui::text(label, Text::Label, Tone::Fg));
-    let pill = ui::button_with(
-        ui::Face::Child(line.upcast_ref()),
-        Kind::Secondary,
-        ui::Size::Normal,
-    );
-    pill.add_css_class("pill");
-    let stack = stack.clone();
-    pill.connect_clicked(move |_| {
-        flip(&stack, page);
+/// A pointer door: show `page`, or, pressed again, go back to search.
+fn flip(stack: &gtk4::Stack, page: &str) {
+    let shown = PAGER.with(|p| {
+        p.borrow()
+            .as_ref()
+            .map(|pager| pager.show(page, Door::Pointer))
+            .is_some()
     });
-    pill
-}
-
-/// A ribbon pill holding a slider, and the glyph button in front of it that
-/// flips the deck to the slider's page.
-///
-/// The ribbon's slider is its own, on the section's adjustment, rather than
-/// the section's slider moved up here: that one carries the page's marks
-/// (100 % on the volume rail), which GTK draws under the track, and in a
-/// pill one control tall they pushed the track against the pill's top edge.
-/// Sharing the adjustment keeps the two in step both ways, and the section's
-/// own slider stays on its page.
-fn ribbon_slider(
-    icon: &str,
-    tooltip: &str,
-    adjustment: &gtk4::Adjustment,
-    stack: &gtk4::Stack,
-    page: &'static str,
-) -> gtk4::Box {
-    let pill = ui::pill_group(2);
-    let btn = ui::button_with(
-        ui::Face::Glyph {
-            glyph: icon,
-            tooltip,
-        },
-        Kind::Flat,
-        ui::Size::Normal,
-    );
-    btn.add_css_class("pill");
-    btn.set_valign(gtk4::Align::Center);
-    {
-        let stack = stack.clone();
-        btn.connect_clicked(move |_| {
-            flip(&stack, page);
-        });
+    if !shown {
+        stack.set_visible_child_name(page);
     }
-    pill.append(&btn);
-
-    let scale = gtk4::Scale::new(gtk4::Orientation::Horizontal, Some(adjustment));
-    ui::slider::adopt(&scale, ui::Density::Normal, ui::Arrows::Sideways);
-    scale.set_draw_value(false);
-    scale.set_hexpand(true);
-    scale.set_valign(gtk4::Align::Center);
-    // A floor, not a size: the scale expands to fill the ribbon wherever
-    // there is room, so lowering it only decides how much the ribbon can give
-    // up on a narrow output. A slider is the right thing to squeeze first,
-    // because it stays usable at any width while a label has to be cut.
-    scale.set_width_request(44);
-    pill.append(&scale);
-    pill
-}
-
-/// The ribbon: the two sliders you reach for, and the two radios you
-/// switch. The bar already shows the battery and the notifications, so the
-/// ribbon does not repeat them; the power and notification pages open by
-/// name (`:power`, `:notif`) and from the DND tile's chevron.
-fn build_telemetry_ribbon(
-    deck_stack: &gtk4::Stack,
-    audio: &AudioSection,
-    brightness: &BrightnessSection,
-    network: &NetworkSection,
-) -> gtk4::Box {
-    let ribbon = ui::hbox(2);
-    ribbon.set_hexpand(true);
-    ribbon.add_css_class("helm-telemetry-ribbon");
-
-    // Volume: the glyph opens the devices and the mixer.
-    ribbon.append(&ribbon_slider(
-        icons::SPEAKER_HIGH,
-        "Audio devices and mixer (:audio)",
-        &audio.output_volume_scale().adjustment(),
-        deck_stack,
-        "audio",
-    ));
-
-    // Brightness: the glyph opens the displays page, the one door to it.
-    ribbon.append(&ribbon_slider(
-        icons::BRIGHTNESS,
-        "Displays (:disp)",
-        &brightness.brightness_scale().adjustment(),
-        deck_stack,
-        "displays",
-    ));
-
-    // Wi-Fi: opening the page also starts a scan.
-    let pill_wifi = ribbon_pill("󰤨", "Wi-Fi", deck_stack, "wifi");
-    {
-        let stack_c = deck_stack.clone();
-        let net_c = network.clone();
-        pill_wifi.connect_clicked(move |_| {
-            if stack_c.visible_child_name().as_deref() == Some("wifi") {
-                net_c.trigger_scan();
-            }
-        });
-    }
-    ribbon.append(&pill_wifi);
-
-    ribbon.append(&ribbon_pill("󰂯", "Bluetooth", deck_stack, "bluetooth"));
-
-    ribbon
 }
 
 fn build_flight_deck(
@@ -982,17 +1003,56 @@ fn build_flight_deck(
     dnd_tile: &mut Option<ui::SplitTile>,
     deck_stack: &gtk4::Stack,
     on_settings: &OnSettings,
-) -> (gtk4::Box, Rc<tiles::DurationFold>) {
+    levels: &gtk4::Box,
+    network: &NetworkSection,
+    bluetooth: &Rc<BluetoothSection>,
+) -> (gtk4::Box, Rc<tiles::DurationFold>, Rc<dyn Fn(bool)>) {
     // The switches: one line of the grid, at equal widths; the actions and
     // the session take the next.
-    let switches = ui::hbox(3);
-    switches.set_homogeneous(true);
+    // Six split tiles, 3 × 2 at equal widths (spec §3.4): Wi-Fi,
+    // Bluetooth, Night Light; No Sleep, No Lock, Quiet.
+    let switches = gtk4::Grid::new();
+    switches.set_column_homogeneous(true);
+    switches.set_row_spacing(swaypplet_tokens::space(3) as u32);
+    switches.set_column_spacing(swaypplet_tokens::space(3) as u32);
     switches.set_hexpand(true);
     switches.add_css_class("deck-switches");
     let add_switch: Box<dyn Fn(&gtk4::Box)> = {
         let switches = switches.clone();
-        Box::new(move |w| switches.append(w))
+        let next = std::cell::Cell::new(0);
+        Box::new(move |w| {
+            let n = next.get();
+            switches.attach(w, n % 3, n / 3, 1, 1);
+            next.set(n + 1);
+        })
     };
+
+    // Wi-Fi and Bluetooth: the body switches the radio, the chevron opens
+    // the page, the status line comes from the section (always live for
+    // Bluetooth; for Wi-Fi while the Helm is shown, R3-11).
+    {
+        let spec = tiles::wifi_spec();
+        let (stack, net) = (deck_stack.clone(), network.clone());
+        let tile = tiles::build_split(&spec, move |_| {
+            net.trigger_scan();
+            flip(&stack, "wifi");
+        });
+        ui::set_detail(&tile, ui::Detail::Page("Wi-Fi & network"));
+        let (status, body) = (tile.status.clone(), tile.toggle.clone());
+        network.connect_tile_status(move |text, on| tile_follow("Wi-Fi", &body, &status, text, on));
+        push_tile(tile, spec, tile_pairs, &add_switch);
+    }
+    {
+        let spec = tiles::bluetooth_spec();
+        let stack = deck_stack.clone();
+        let tile = tiles::build_split(&spec, move |_| flip(&stack, "bluetooth"));
+        ui::set_detail(&tile, ui::Detail::Page("Bluetooth"));
+        let (status, body) = (tile.status.clone(), tile.toggle.clone());
+        bluetooth.connect_tile_status(move |text, on| {
+            tile_follow("Bluetooth", &body, &status, text, on)
+        });
+        push_tile(tile, spec, tile_pairs, &add_switch);
+    }
 
     // The durations for the timed switches fold out under the deck; one
     // fold, shared by both (`tiles::DurationFold`).
@@ -1001,6 +1061,14 @@ fn build_flight_deck(
         // Folded away whenever the panel closes, so it never reopens stale.
         let fold = fold.clone();
         window.connect_unmap(move |_| fold.close());
+    }
+    {
+        // The Wi-Fi tile's status needs the network watch while the Helm is
+        // up, and nothing at rest (R3-11).
+        let n = network.clone();
+        window.connect_map(move |_| n.set_helm_shown(true));
+        let n = network.clone();
+        window.connect_unmap(move |_| n.set_helm_shown(false));
     }
 
     // Night Light + the session inhibitors, in the order tiles.rs gives
@@ -1027,7 +1095,7 @@ fn build_flight_deck(
                     })
                 };
                 *entry.borrow_mut() = Some((tile.toggle.clone(), tile.status.clone()));
-                ui::name_detail(&tile.detail, "Choose how long");
+                ui::set_detail(&tile, ui::Detail::Fold);
                 // Harness hook: `SWAYPPLET_PANEL_FOLD=no-sleep` opens that
                 // switch's durations once the panel is up, for a shot of the
                 // fold (the nested session has no pointer).
@@ -1062,6 +1130,7 @@ fn build_flight_deck(
             }
         };
         let tile = tiles::build_split(&spec, detail);
+        ui::set_detail(&tile, ui::Detail::Leave("Night Light"));
         push_tile(tile, spec, tile_pairs, &add_switch);
     }
 
@@ -1073,133 +1142,395 @@ fn build_flight_deck(
         })
     };
     dnd.root.add_css_class("deck-tile-btn");
-    ui::name_detail(&dnd.detail, "Open Notifications");
+    ui::set_detail(&dnd, ui::Detail::Page("Notifications"));
     add_switch(&dnd.root);
 
-    // The one-click actions, as one quiet group on the deck's second row:
-    // a row tall rather than a tile tall, flat buttons on the group's fill,
-    // so the search and the switches above lead.
-    let actions = ui::group(0);
-    actions.set_orientation(gtk4::Orientation::Horizontal);
-    actions.set_valign(gtk4::Align::Center);
     *dnd_tile = Some(dnd);
 
-    // Screenshot Region
-    actions.append(&rail_action("󰄀", "Screenshot region", window, {
+    // The actions line (spec §3.6): quiet verbs, no fill strip. Left: the
+    // three shots and Clipboard ›; right: Settings ↗, Lock and Power ›.
+    // The shots and Lock hide the Helm in one frame (§7.4); the session's
+    // enders live on the Power page (R1-7).
+    let actions = ui::hbox(1);
+    actions.set_valign(gtk4::Align::Center);
+    let shot_verb = |glyph: &str, label: &str, kind| {
         let window = window.clone();
         let store = store.clone();
-        move || {
-            shot(
-                &window,
-                &store,
-                swaypplet_screenshot::screenshot::Shot::Region,
-            )
-        }
-    }));
-
-    // Color Picker Loupe
-    actions.append(&rail_action("󰏘", "Color picker loupe", window, {
-        let window = window.clone();
-        let store = store.clone();
-        move || {
-            shot(
-                &window,
-                &store,
-                swaypplet_screenshot::screenshot::Shot::Pick,
-            )
-        }
-    }));
-
-    // Record Screen
-    actions.append(&rail_action("󰑋", "Record screen", window, {
-        let window = window.clone();
-        let store = store.clone();
-        move || {
-            shot(
-                &window,
-                &store,
-                swaypplet_screenshot::screenshot::Shot::Record,
-            )
-        }
-    }));
-
-    // Clipboard Drawer
-    let clip_btn = deck_button("󰅍", "Clipboard history");
+        let b = verb_button(glyph, label, None);
+        b.connect_clicked(move |_| {
+            window.set_visible(false);
+            shot(&window, &store, kind);
+        });
+        b
+    };
+    actions.append(&shot_verb(
+        "󰄀",
+        "Screenshot",
+        swaypplet_screenshot::screenshot::Shot::Region,
+    ));
+    actions.append(&shot_verb(
+        "󰏘",
+        "Pick colour",
+        swaypplet_screenshot::screenshot::Shot::Pick,
+    ));
+    actions.append(&shot_verb(
+        "󰑋",
+        "Record",
+        swaypplet_screenshot::screenshot::Shot::Record,
+    ));
+    let clip = verb_button("󰅍", "Clipboard", Some("›"));
     {
         let stack_c = deck_stack.clone();
-        clip_btn.connect_clicked(move |_| {
-            flip(&stack_c, "clipboard");
-        });
+        clip.connect_clicked(move |_| flip(&stack_c, "clipboard"));
     }
-    actions.append(&clip_btn);
+    actions.append(&clip);
 
-    // Settings
-    let settings_btn = deck_button("󰒓", "Settings (:set)");
+    let session = ui::hbox(1);
+    session.set_valign(gtk4::Align::Center);
+    let settings_btn = verb_button("󰒓", "Settings", Some("↗"));
     {
         let on_settings = on_settings.clone();
         settings_btn.connect_clicked(move |_| on_settings(Open::Last));
     }
-    actions.append(&settings_btn);
-
-    // Session cluster, at the second row's far end. Centred rather than
-    // filling, so the buttons keep their own height.
-    let session = power::build_session_row();
-    session.set_valign(gtk4::Align::Center);
+    session.append(&settings_btn);
+    let lock = verb_button("󰌾", "Lock", None);
+    {
+        let window = window.clone();
+        lock.connect_clicked(move |_| {
+            window.set_visible(false);
+            swaypplet_system::session::Session::Lock.run();
+        });
+    }
+    session.append(&lock);
+    let power_btn = verb_button("󰐥", "Power", Some("›"));
+    {
+        let stack_c = deck_stack.clone();
+        power_btn.connect_clicked(move |_| flip(&stack_c, "power"));
+    }
+    session.append(&power_btn);
 
     let spacer = ui::hbox(0);
     spacer.set_hexpand(true);
 
-    // Two rows: the switches, then the actions left and the session right.
+    // The tiles, then the band: the levels, then the actions left and the
+    // session right. The durations fold slides over the band, not under
+    // the deck, so the card keeps its height (spec §3.8).
     let deck = ui::vbox(3);
     deck.append(&switches);
+    let band = ui::vbox(3);
+    band.append(levels);
     let second = ui::hbox(3);
     second.append(&actions);
     second.append(&spacer);
     second.append(&session);
-    deck.append(&second);
+    band.append(&second);
+    fold.set_band(&band);
+    deck.append(&fold.root);
     deck.set_hexpand(true);
     deck.add_css_class("helm-action-deck");
-
-    // The deck and, under it, the fold its timed switches open.
-    let column = ui::vbox(2);
-    column.set_hexpand(true);
-    column.append(&deck);
-    column.append(&fold.root);
-    (column, fold)
+    // Under 720 the actions take two lines, the left group then the right;
+    // nothing becomes an icon (R2-15). The fit says when (`StageFit`).
+    let narrow: Rc<dyn Fn(bool)> = Rc::new(move |narrow| {
+        second.set_orientation(if narrow {
+            gtk4::Orientation::Vertical
+        } else {
+            gtk4::Orientation::Horizontal
+        });
+        spacer.set_visible(!narrow);
+        session.set_halign(if narrow {
+            gtk4::Align::End
+        } else {
+            gtk4::Align::Fill
+        });
+    });
+    (deck, fold, narrow)
 }
 
-/// A deck button: a glyph at title size, flat on its group's fill.
-fn deck_button(icon: &str, tooltip: &str) -> gtk4::Button {
-    let glyph = gtk4::Label::new(Some(icon));
-    ui::glyph::adopt(&glyph, Text::Title, Tone::Fg);
-    let btn = ui::button_with(
+/// Where focus is, for the foot's hints (spec §3.7).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Spot {
+    /// The field, empty, on search.
+    Rest,
+    /// The field with a query; the selected row's offer.
+    Results { windows: bool },
+    /// The field, on a page it typed.
+    PageTyped,
+    /// A control on a page; reached from outside or not.
+    Page { outside: bool },
+    /// The tiles, the levels or the actions.
+    Controls,
+}
+
+/// The foot's hints for `spot`: at most four key and word pairs. At rest
+/// only two, `:` pages and `Ctrl ↓` controls (R2-2); Tab only where it does
+/// something, an app with a window open (R3-14).
+fn foot_hints(spot: Spot) -> Vec<(&'static str, &'static str)> {
+    match spot {
+        Spot::Rest => vec![(":", "pages"), ("Ctrl ↓", "controls")],
+        Spot::Results { windows } => {
+            let mut h = vec![("↵", "open")];
+            if windows {
+                h.push(("Tab", "windows"));
+            }
+            h.push(("Ctrl ↓", "controls"));
+            h.push(("Esc", "close"));
+            h
+        }
+        Spot::PageTyped => vec![("↓", "into the page"), ("Esc", "back")],
+        Spot::Page { outside } => vec![
+            ("Tab", "next"),
+            ("Esc", if outside { "close" } else { "back" }),
+        ],
+        Spot::Controls => vec![("↵", "toggle"), ("F6", "search"), ("Esc", "close")],
+    }
+}
+
+/// Where `focus` is, from what the pager and the field say.
+fn spot(
+    pager: &Pager,
+    focus: Option<&gtk4::Widget>,
+    selected: Option<swaypplet_launcher::Selected>,
+) -> Spot {
+    let in_field = focus.is_some_and(|f| {
+        f.is_ancestor(&pager.entry) || f == pager.entry.upcast_ref::<gtk4::Widget>()
+    });
+    match (pager.page(), in_field) {
+        (Some(_), true) => Spot::PageTyped,
+        (Some(_), false) => Spot::Page {
+            outside: pager.door.get() == Door::Outside,
+        },
+        (None, true) if pager.entry.text().is_empty() => Spot::Rest,
+        (None, true) => Spot::Results {
+            windows: selected.is_some_and(|s| s.windows),
+        },
+        (None, false) => Spot::Controls,
+    }
+}
+
+/// The foot (spec §3.7): one quiet status line on the left, and up to four
+/// hints on the right from a fixed pool of caps that only change label.
+struct Foot {
+    root: gtk4::Box,
+    status: gtk4::Label,
+    slots: Vec<(gtk4::Box, gtk4::Label, gtk4::Label)>,
+    shown: std::cell::Cell<Option<Spot>>,
+}
+
+impl Foot {
+    fn new() -> Self {
+        let root = ui::hbox(3);
+        root.set_margin_top(swaypplet_tokens::space(3));
+        let status = ui::text("", Text::Label, Tone::Muted);
+        status.set_hexpand(true);
+        status.set_xalign(0.0);
+        status.set_ellipsize(gtk4::pango::EllipsizeMode::End);
+        root.append(&status);
+        let slots = (0..4)
+            .map(|_| {
+                let slot = ui::hbox(2);
+                let cap = ui::key("");
+                let word = ui::text("", Text::Label, Tone::Muted);
+                slot.append(&cap);
+                slot.append(&word);
+                root.append(&slot);
+                (slot, cap, word)
+            })
+            .collect();
+        let foot = Foot {
+            root,
+            status,
+            slots,
+            shown: std::cell::Cell::new(None),
+        };
+        foot.show(Spot::Rest);
+        foot
+    }
+
+    /// The hints for `spot`, touching only what changed.
+    fn show(&self, spot: Spot) {
+        if self.shown.replace(Some(spot)) == Some(spot) {
+            return;
+        }
+        let hints = foot_hints(spot);
+        for (i, (slot, cap, word)) in self.slots.iter().enumerate() {
+            match hints.get(i) {
+                Some((k, w)) => {
+                    if cap.label() != *k {
+                        cap.set_label(k);
+                    }
+                    if word.label() != *w {
+                        word.set_label(w);
+                    }
+                    slot.set_visible(true);
+                }
+                None => slot.set_visible(false),
+            }
+        }
+    }
+
+    /// The quiet line on the left: empty hides nothing but the words.
+    #[allow(dead_code)]
+    fn set_status(&self, text: &str) {
+        self.status.set_label(text);
+    }
+}
+
+/// A quiet verb on the actions line (spec §3.6): a muted glyph and its
+/// word at label size, and `trail` (› a page, ↗ leaves the card) after.
+fn verb_button(glyph: &str, label: &str, trail: Option<&str>) -> gtk4::Button {
+    let line = ui::hbox(2);
+    let g = gtk4::Label::new(Some(glyph));
+    ui::glyph::adopt(&g, Text::TitleSm, Tone::Muted);
+    line.append(&g);
+    line.append(&ui::text(label, Text::Label, Tone::Fg));
+    if let Some(t) = trail {
+        line.append(&ui::text(t, Text::Label, Tone::Muted));
+    }
+    ui::button_with(
+        ui::Face::Child(line.upcast_ref()),
+        Kind::Flat,
+        ui::Size::Small,
+    )
+}
+
+/// The band's levels (spec §3.5): volume (its glyph mutes, its chevron
+/// opens Sound) and brightness (an inert sun, its chevron opens Displays),
+/// side by side at equal widths, each on its page's adjustment so the page
+/// sliders and the OSD keys move them too. Without a backlight the
+/// brightness slider gives way to "No backlight"; its chevron stays.
+fn build_levels(
+    service: &Rc<swaypplet_audio::AudioService>,
+    audio: &AudioSection,
+    brightness: &BrightnessSection,
+    stack: &gtk4::Stack,
+) -> gtk4::Box {
+    let row = ui::hbox(3);
+    row.set_homogeneous(true);
+
+    // ── Volume ──
+    let speaker = gtk4::Label::new(Some(icons::SPEAKER_HIGH));
+    ui::glyph::adopt(&speaker, Text::Title, Tone::Fg);
+    let mute = ui::button_with(
         ui::Face::Icon {
-            child: glyph.upcast_ref(),
-            tooltip,
+            child: speaker.upcast_ref(),
+            tooltip: "Mute",
         },
         Kind::Flat,
-        ui::Size::Normal,
+        ui::Size::Small,
     );
-    btn.add_css_class("deck-btn");
-    btn
+    mute.set_valign(gtk4::Align::Center);
+    let adj = audio.output_volume_scale().adjustment();
+    let volume = ui::level(&mute, &adj, "Open Sound");
+    {
+        let service = service.clone();
+        mute.connect_clicked(move |_| service.toggle_mute());
+    }
+    let show_volume = {
+        let (value, scale, mute, speaker, service) = (
+            volume.value.clone(),
+            volume.scale.clone(),
+            mute.clone(),
+            speaker.clone(),
+            service.clone(),
+        );
+        move |adj: &gtk4::Adjustment| {
+            // The adjustment is in percent, 0–150 with boost.
+            let pct = adj.value().round();
+            value.set_label(&format!("{pct} %"));
+            ui::set_over_range(&scale, pct > 100.0);
+            let muted = service.output_muted().unwrap_or(false);
+            ui::set_muted(&scale, muted);
+            speaker.set_label(if muted {
+                icons::SPEAKER_MUTED
+            } else {
+                icons::SPEAKER_HIGH
+            });
+            mute.set_tooltip_text(Some(if muted { "Unmute" } else { "Mute" }));
+        }
+    };
+    show_volume(&adj);
+    {
+        let show = show_volume.clone();
+        adj.connect_value_changed(move |a| show(a));
+    }
+    {
+        let (show, adj) = (show_volume, adj.clone());
+        service.connect_change(move || show(&adj));
+    }
+    {
+        let stack = stack.clone();
+        volume.open.connect_clicked(move |_| flip(&stack, "audio"));
+    }
+    row.append(&volume.root);
+
+    // ── Brightness ──
+    let sun = gtk4::Label::new(Some(icons::BRIGHTNESS));
+    ui::glyph::adopt(&sun, Text::Title, Tone::Faint);
+    sun.set_margin_start(swaypplet_tokens::space(2));
+    sun.set_margin_end(swaypplet_tokens::space(2));
+    let badj = brightness.brightness_scale().adjustment();
+    let bright = ui::level(&sun, &badj, "Open Displays");
+    {
+        let value = bright.value.clone();
+        let show = move |a: &gtk4::Adjustment| value.set_label(&format!("{} %", a.value().round()));
+        show(&badj);
+        badj.connect_value_changed(move |a| show(a));
+    }
+    let none = ui::text("No backlight", Text::Label, Tone::Muted);
+    none.set_hexpand(true);
+    none.set_xalign(0.0);
+    none.set_visible(false);
+    bright.root.insert_child_after(&none, Some(&sun));
+    {
+        let (scale, value, none) = (bright.scale.clone(), bright.value.clone(), none.clone());
+        brightness.connect_backlight(move |present| {
+            scale.set_visible(present);
+            value.set_visible(present);
+            none.set_visible(!present);
+        });
+    }
+    {
+        let stack = stack.clone();
+        bright
+            .open
+            .connect_clicked(move |_| flip(&stack, "displays"));
+    }
+    row.append(&bright.root);
+    row
 }
 
-/// A rail icon button that hides the menu instantly (no exit wipe — the
-/// action may capture the screen), then runs `action`. The stale reveal
-/// state this leaves behind is healed by `Panel::toggle`.
-fn rail_action(
-    icon: &str,
-    tooltip: &str,
-    window: &gtk4::Window,
-    action: impl Fn() + 'static,
-) -> gtk4::Button {
-    let btn = deck_button(icon, tooltip);
-    let window_c = window.clone();
-    btn.connect_clicked(move |_| {
-        window_c.set_visible(false);
-        action();
-    });
-    btn
+/// Wi-Fi and Bluetooth: their state and status come from their sections'
+/// pushes, not from a read of their own.
+fn follows_section(spec: &tiles::TileSpec) -> bool {
+    matches!(spec.label, "Wi-Fi" | "Bluetooth")
+}
+
+/// A tile that follows its section: the state the section read (unless a
+/// toggle of the tile's own is in flight) and its status line, empty
+/// hiding it. An unavailable tile keeps its reason.
+fn tile_follow(
+    label: &str,
+    body: &gtk4::ToggleButton,
+    status: &gtk4::Label,
+    text: &str,
+    on: Option<bool>,
+) {
+    match on {
+        // Nothing to switch: unavailable, the reason on its line.
+        None => {
+            body.set_active(false);
+            ui::set_unavailable(body, Some(tiles::unavailable_reason(label)));
+            return;
+        }
+        Some(on) => {
+            ui::set_unavailable(body, None);
+            if !body.has_css_class("loading") && body.is_active() != on {
+                body.set_active(on);
+            }
+        }
+    }
+    status.set_label(text);
+    status.set_visible(!text.is_empty());
 }
 
 /// Words a deck switch also answers to, beyond its name.
@@ -1216,6 +1547,8 @@ fn synonyms(label: &str) -> &'static [&'static str] {
 fn state_line(on: bool, status: Option<&gtk4::Label>) -> String {
     let state = if on { "On" } else { "Off" };
     match status.map(|l| l.text()).filter(|t| !t.is_empty()) {
+        // A status that says the state already ("Off · from 22:00").
+        Some(why) if why.starts_with(state) => why.to_string(),
         Some(why) => format!("{state} · {why}"),
         None => state.to_string(),
     }
@@ -1250,9 +1583,9 @@ fn deck_actions(sections: &Sections) -> Vec<swaypplet_launcher::Action> {
     if let Some((dnd, _)) = sections.dnd.borrow().as_ref() {
         out.push(Action::new(
             "dnd",
-            "Do not disturb",
+            "Quiet",
             &state_line(dnd.toggle.is_active(), Some(&dnd.status)),
-            &["dnd", "quiet", "silence", "notifications"],
+            &["dnd", "do not disturb", "silence", "notifications"],
         ));
     }
     out.extend([
@@ -1453,17 +1786,194 @@ fn shot(
 // ── Keys ──────────────────────────────────────────────────────────────────────
 
 /// How a page was reached, which decides where Esc goes from it
-/// (spec §6.4). Every door is `Typed` until the doors are told apart.
+/// (spec §6.4).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Door {
     /// A prefix typed in the field.
     Typed,
     /// A chevron, a level, an action.
-    #[allow(dead_code)]
     Pointer,
     /// From outside the Helm: the bar, the quiet card, settings search.
-    #[allow(dead_code)]
     Outside,
+}
+
+/// A page's default control (spec §4.1) and what Enter does there, if it
+/// acts on Enter at all.
+type PageDefault = (gtk4::Widget, Option<Rc<dyn Fn()>>);
+
+/// The Helm's placeholder when no ghost stands in it.
+const FIELD_PLACEHOLDER: &str = "Search";
+
+/// Where the stage is and how it got there (spec §4.1, §6.4). Every door
+/// comes through [`Pager::show`]: a typed prefix, a chevron or a ribbon
+/// pill, and the doors from outside (the bar, the quiet card, settings).
+struct Pager {
+    stack: gtk4::Stack,
+    entry: gtk4::SearchEntry,
+    door: std::cell::Cell<Door>,
+    /// Set while this code changes the field, which is not typing.
+    quiet: std::cell::Cell<bool>,
+    /// The default a typed door marked with the selection fill.
+    marked: RefCell<Option<gtk4::Widget>>,
+    /// Each page's default, read when the page shows.
+    defaults: RefCell<Option<Rc<dyn Fn(&str) -> Option<PageDefault>>>>,
+    /// Each page's Back, which reads Close on a page reached from outside.
+    backs: RefCell<Vec<(&'static str, gtk4::Button)>>,
+}
+
+thread_local! {
+    /// The one Helm's pager, for the doors built far from it (`flip`).
+    static PAGER: RefCell<Option<Rc<Pager>>> = const { RefCell::new(None) };
+}
+
+impl Pager {
+    fn page(&self) -> Option<String> {
+        self.stack
+            .visible_child_name()
+            .map(|n| n.to_string())
+            .filter(|n| n != "launcher")
+    }
+
+    fn default(&self) -> Option<PageDefault> {
+        let page = self.page()?;
+        let f = self.defaults.borrow().clone()?;
+        f(&page)
+    }
+
+    fn unmark(&self) {
+        if let Some(w) = self.marked.borrow_mut().take() {
+            ui::set_pick(&w, false);
+        }
+    }
+
+    /// Set the field's text without it counting as typing.
+    fn set_text(&self, text: &str) {
+        self.quiet.set(true);
+        self.entry.set_text(text);
+        self.entry.set_position(-1);
+        self.quiet.set(false);
+    }
+
+    /// Show page `name`, reached through `door`.
+    fn show(&self, name: &str, door: Door) {
+        if name == "launcher" {
+            self.back();
+            return;
+        }
+        // A door pressed again behaves like Esc: there is no flip back
+        // that keeps what was typed (requirements §4.3).
+        if door != Door::Typed && self.page().as_deref() == Some(name) {
+            self.back();
+            return;
+        }
+        self.unmark();
+        self.door.set(door);
+        for (page, back) in self.backs.borrow().iter() {
+            if *page == name {
+                back.set_label(if door == Door::Outside {
+                    "Close (Esc)"
+                } else {
+                    "← Back (Esc)"
+                });
+            }
+        }
+        self.stack.set_visible_child_name(name);
+        match door {
+            // The field keeps focus, its caret and its ring; the default
+            // takes the selection fill, and Enter or ↓ go to it.
+            Door::Typed => {
+                swaypplet_ui::ui::entry::set_ghost(&self.entry, None, FIELD_PLACEHOLDER);
+                self.remark();
+            }
+            // Real focus on the default, its ring waiting for the first
+            // key; the empty field shows the prefix that would have typed
+            // this door.
+            Door::Pointer | Door::Outside => {
+                self.set_text("");
+                let ghost = PAGES
+                    .iter()
+                    .find(|p| p.name == name)
+                    .and_then(|p| p.prefixes.first().copied());
+                swaypplet_ui::ui::entry::set_ghost(&self.entry, ghost, FIELD_PLACEHOLDER);
+                match self.default() {
+                    Some((w, _)) => {
+                        w.grab_focus();
+                    }
+                    None => {
+                        self.entry.grab_focus();
+                    }
+                }
+                if let Some(win) = self
+                    .entry
+                    .root()
+                    .and_then(|r| r.downcast::<gtk4::Window>().ok())
+                {
+                    win.set_focus_visible(false);
+                }
+            }
+        }
+    }
+
+    /// Mark a typed page's default again, once the page has its rows: a
+    /// page typed before the sections' first read had none to mark.
+    fn remark(&self) {
+        if self.door.get() != Door::Typed || self.marked.borrow().is_some() {
+            return;
+        }
+        let d = self.default();
+        log::debug!(
+            "helm: default for {:?}: {:?}",
+            self.page(),
+            d.as_ref()
+                .map(|(w, a)| (w.type_(), w.css_classes(), a.is_some()))
+        );
+        if let Some((w, _)) = d {
+            ui::set_pick(&w, true);
+            *self.marked.borrow_mut() = Some(w);
+        }
+    }
+
+    /// Back to search, the field cleared and focused.
+    fn back(&self) {
+        self.to_search();
+        self.set_text("");
+        self.entry.grab_focus();
+    }
+
+    /// Search again, keeping what was typed (plain text on a page returns
+    /// to search, H-N13).
+    fn to_search(&self) {
+        self.unmark();
+        self.door.set(Door::Typed);
+        swaypplet_ui::ui::entry::set_ghost(&self.entry, None, FIELD_PLACEHOLDER);
+        self.stack.set_visible_child_name("launcher");
+    }
+
+    /// The field's Enter or ↓ on a page: act on the default when the page
+    /// was typed and its default acts on Enter and `enter` is the key; else
+    /// move real focus to it (or into the page).
+    fn into_page(&self, enter: bool) {
+        let default = self.default();
+        if enter
+            && self.door.get() == Door::Typed
+            && let Some((_, Some(act))) = &default
+        {
+            act();
+            return;
+        }
+        self.unmark();
+        show_ring(&self.entry);
+        match default {
+            Some((w, _)) => {
+                w.grab_focus();
+            }
+            None => {
+                if let Some(page) = self.stack.visible_child() {
+                    page.child_focus(gtk4::DirectionType::TabForward);
+                }
+            }
+        }
+    }
 }
 
 /// What one press of Esc does.
@@ -1502,12 +2012,12 @@ fn escape_step(armed: bool, in_fold: bool, page: bool, door: Door) -> Step {
 fn install_keys(
     window: &gtk4::Window,
     launcher: &Rc<LauncherView>,
-    deck_stack: &gtk4::Stack,
+    pager: &Rc<Pager>,
     sections: &Rc<Sections>,
     fold: &Rc<tiles::DurationFold>,
     hide: Rc<dyn Fn()>,
-    back_to_search: Rc<dyn Fn()>,
 ) {
+    let deck_stack = &pager.stack;
     use gtk4::gdk::{Key, ModifierType};
     use gtk4::glib::Propagation;
 
@@ -1520,6 +2030,7 @@ fn install_keys(
 
     let ladder: Rc<dyn Fn()> = {
         let (stack, sections, fold) = (deck_stack.clone(), sections.clone(), fold.clone());
+        let pager = pager.clone();
         let entry = launcher.entry().clone();
         Rc::new(move || {
             let armed = sections
@@ -1527,14 +2038,14 @@ fn install_keys(
                 .get()
                 .is_some_and(|(_, until)| std::time::Instant::now() < until);
             let page = page_of(&stack).is_some();
-            match escape_step(armed, fold.is_open(), page, Door::Typed) {
+            match escape_step(armed, fold.is_open(), page, pager.door.get()) {
                 Step::Disarm => {
                     sections.armed.set(None);
                     // The row reads its line again: the question goes.
                     entry.emit_by_name::<()>("search-changed", &[]);
                 }
                 Step::CloseFold => fold.close_to_anchor(),
-                Step::BackToSearch => back_to_search(),
+                Step::BackToSearch => pager.back(),
                 Step::Close => hide(),
             }
         })
@@ -1548,6 +2059,7 @@ fn install_keys(
     {
         let (stack, sections) = (deck_stack.clone(), Rc::downgrade(sections));
         let entry = launcher.entry().clone();
+        let pager = pager.clone();
         launcher.set_key_intercept(move |key, mods| {
             // The field routes 150 ms after the last key (GtkSearchEntry's
             // delay); a key that came sooner still means the page typed.
@@ -1560,13 +2072,16 @@ fn install_keys(
             let into_controls =
                 key == Key::F6 || (key == Key::Down && mods.contains(ModifierType::CONTROL_MASK));
             match page_of(&stack) {
-                Some(page) => match key {
-                    _ if into_controls
-                        || matches!(key, Key::Down | Key::Tab | Key::Return | Key::KP_Enter) =>
-                    {
-                        // A key moved it, so the ring shows where it went.
-                        show_ring(&page);
-                        page.child_focus(gtk4::DirectionType::TabForward);
+                Some(_) => match key {
+                    // Enter acts on the default when it acts on Enter (a
+                    // typed door only); else it, ↓, Tab, Ctrl ↓ and F6 move
+                    // into the page, at its default (spec §4.1, §6.2).
+                    Key::Return | Key::KP_Enter => {
+                        pager.into_page(true);
+                        Propagation::Stop
+                    }
+                    _ if into_controls || matches!(key, Key::Down | Key::Tab) => {
+                        pager.into_page(false);
                         Propagation::Stop
                     }
                     // Nothing above the field to go to, and no search
@@ -1663,6 +2178,23 @@ fn install_keys(
     });
 }
 
+/// The first control under `w` that can hold focus, depth first.
+fn first_focusable(w: &gtk4::Widget) -> Option<gtk4::Widget> {
+    let mut c = w.first_child();
+    while let Some(child) = c {
+        if child.is_visible() && child.is_sensitive() {
+            if child.is_focusable() && child.can_focus() {
+                return Some(child);
+            }
+            if let Some(found) = first_focusable(&child) {
+                return Some(found);
+            }
+        }
+        c = child.next_sibling();
+    }
+    None
+}
+
 /// Focus moved by a key: the window shows its ring (GTK turns it on for
 /// Tab and the arrows, not for a grab).
 fn show_ring(w: &impl IsA<gtk4::Widget>) {
@@ -1695,6 +2227,32 @@ fn typed_char(key: gtk4::gdk::Key, mods: gtk4::gdk::ModifierType) -> Option<char
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn the_foot_hints_what_the_keys_do_there() {
+        assert_eq!(
+            foot_hints(Spot::Rest),
+            [(":", "pages"), ("Ctrl ↓", "controls")]
+        );
+        // Tab only where it lists windows (R3-14).
+        assert!(
+            !foot_hints(Spot::Results { windows: false })
+                .iter()
+                .any(|(k, _)| *k == "Tab")
+        );
+        assert!(foot_hints(Spot::Results { windows: true }).contains(&("Tab", "windows")));
+        assert!(foot_hints(Spot::Page { outside: true }).contains(&("Esc", "close")));
+        assert!(foot_hints(Spot::Page { outside: false }).contains(&("Esc", "back")));
+        for spot in [
+            Spot::Rest,
+            Spot::Results { windows: true },
+            Spot::PageTyped,
+            Spot::Page { outside: false },
+            Spot::Controls,
+        ] {
+            assert!(foot_hints(spot).len() <= 4, "{spot:?}");
+        }
+    }
 
     #[test]
     fn a_session_ender_asks_for_a_second_enter() {
@@ -1782,9 +2340,9 @@ mod tests {
 
     #[test]
     fn every_prefix_routes_to_its_own_page() {
-        for (prefixes, page, _) in ROUTES {
-            for p in *prefixes {
-                assert_eq!(resolve(p), Route::Deck(page), "{p}");
+        for page in &PAGES[..ROUTED] {
+            for p in page.prefixes {
+                assert_eq!(resolve(p), Route::Deck(page.name), "{p}");
             }
         }
         for (prefixes, pane) in swaypplet_settings::PANE_PREFIXES {
@@ -1808,8 +2366,8 @@ mod tests {
     #[test]
     fn no_prefix_is_claimed_by_two_pages() {
         let mut seen = std::collections::HashSet::new();
-        for (prefixes, _, _) in ROUTES {
-            for p in *prefixes {
+        for page in PAGES {
+            for p in page.prefixes {
                 assert!(seen.insert(*p), "{p} is claimed twice");
             }
         }

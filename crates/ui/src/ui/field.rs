@@ -49,6 +49,14 @@ pub mod entry {
             input.add_css_class("large");
         }
     }
+
+    /// The ghost: an empty field that shows what would be typed to be
+    /// where you are (`:power`), in mono and faint, as its placeholder; or,
+    /// with `None`, its own placeholder `plain` again (spec §3.1, R2-13).
+    pub fn set_ghost(input: &gtk4::SearchEntry, ghost: Option<&str>, plain: &str) {
+        super::super::class::toggle(input, "ghost", ghost.is_some());
+        input.set_placeholder_text(Some(ghost.unwrap_or(plain)));
+    }
 }
 
 /// Several lines of text: a text view in a scroller that wears the entry's

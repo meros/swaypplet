@@ -76,6 +76,17 @@ button.ui-tile-toggle.on:disabled {
     box-shadow: inset 0 0 0 2px var(--accent);
 }
 
+/* The tool said no: a danger ring, and the status in the danger tone,
+   for the two seconds before the tile reverts (spec §9.2). One frame in,
+   one frame out. */
+.ui-tile-toggle.failed {
+    box-shadow: inset 0 0 0 1.5px var(--danger);
+}
+
+.ui-tile.failed .ui-tile-status {
+    color: var(--danger);
+}
+
 /* Unavailable here (no hardware, not on this screen): the quiet fill, the
    name muted, the status line saying why. Still focusable, so the reason
    is read; a press does nothing (spec §9.2). */
@@ -114,12 +125,11 @@ button.ui-tile-toggle.on:disabled {
     border-left-color: var(--border-subtle);
 }
 
-/* The chevron whose detail is folded out: it turns to point at it. */
-.ui-tile-split > .ui-tile-detail image {
-    transition: -gtk-icon-transform var(--motion-state);
-}
-.ui-tile-split > .ui-tile-detail.open image {
-    -gtk-icon-transform: rotate(90deg);
+/* The chevron whose detail is folded out: it takes the next fill, swapped
+   in one frame. It does not turn (its glyph already says ⌄) and draws no
+   outline (spec §3.4, R2-6). */
+.ui-tile-split > .ui-tile-detail.open {
+    background-color: var(--fill-3);
 }
 
 .ui-tile-status {

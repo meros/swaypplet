@@ -78,6 +78,12 @@ pub fn set_selected(w: &impl IsA<gtk4::Widget>, selected: bool) {
     toggle(w, "selected", selected);
 }
 
+/// Mark `w` as the control Enter would reach while focus is elsewhere:
+/// the selection fill, no ring (`.ui-pick`).
+pub fn set_pick(w: &impl IsA<gtk4::Widget>, pick: bool) {
+    toggle(w, "ui-pick", pick);
+}
+
 /// A ListBox that draws nothing itself, for rows of `ui-row` content that
 /// light under the pointer or the keyboard.
 pub fn list() -> gtk4::ListBox {
