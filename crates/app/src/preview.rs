@@ -559,6 +559,49 @@ pub fn run(component: &str) {
                 let s = BluetoothSection::new(service);
                 s.expand_for_page();
                 host.append(s.widget());
+                // `SWAYPPLET_BT_FOLD=1`: the first row's fold out and its
+                // Forget armed, for a shot of both (the preview has no
+                // pointer to press them with).
+                if std::env::var_os("SWAYPPLET_BT_FOLD").is_some() {
+                    fn find(
+                        w: &gtk4::Widget,
+                        f: &dyn Fn(&gtk4::Button) -> bool,
+                    ) -> Option<gtk4::Button> {
+                        if let Some(b) = w.downcast_ref::<gtk4::Button>()
+                            && f(b)
+                        {
+                            return Some(b.clone());
+                        }
+                        let mut c = w.first_child();
+                        while let Some(child) = c {
+                            if let Some(found) = find(&child, f) {
+                                return Some(found);
+                            }
+                            c = child.next_sibling();
+                        }
+                        None
+                    }
+                    let root: gtk4::Widget = s.widget().clone().upcast();
+                    let at_map = root.clone();
+                    at_map.connect_map(move |_| {
+                    let root = root.clone();
+                    glib::timeout_add_local_once(std::time::Duration::from_millis(400), move || {
+                        if let Some(more) = find(&root, &|b| {
+                            b.tooltip_text().as_deref() == Some("Rename or forget")
+                        }) {
+                            more.emit_clicked();
+                        }
+                        let root = root.clone();
+                        glib::timeout_add_local_once(std::time::Duration::from_millis(400), move || {
+                            if let Some(forget) = find(&root, &|b| {
+                                b.label().as_deref() == Some("Forget") && b.is_mapped()
+                            }) {
+                                forget.emit_clicked();
+                            }
+                        });
+                    });
+                    });
+                }
                 std::mem::forget(s);
             }
             "display" => {
