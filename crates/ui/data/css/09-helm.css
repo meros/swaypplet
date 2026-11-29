@@ -104,11 +104,6 @@ button.ui-btn.deck-btn {
     padding: var(--space-3);
 }
 
-.card-compact .helm-telemetry-ribbon {
-    padding: 0;
-    margin-bottom: var(--space-2);
-}
-
 .card-compact .helm-deck-stack {
     margin-bottom: var(--space-2);
 }
@@ -121,7 +116,7 @@ button.ui-btn.deck-btn {
     padding: 0;
 }
 
-.card-compact .launcher-view .launcher-entry {
+.card-compact .helm-field {
     margin-bottom: var(--space-2);
 }
 
