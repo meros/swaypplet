@@ -437,8 +437,18 @@ fn settings_in(
 /// web, the shell, settings (only in a host that opens them) and files.
 pub fn ways_forward(text: &str, settings: bool) -> Vec<SearchResult> {
     let mut out = vec![
-        row(FORWARD, FORWARD_WEB.into(), "Search the web".into(), format!("For \u{201c}{text}\u{201d}")),
-        row(FORWARD, FORWARD_RUN.into(), "Run as a command".into(), format!(">{text}")),
+        row(
+            FORWARD,
+            FORWARD_WEB.into(),
+            "Search the web".into(),
+            format!("For \u{201c}{text}\u{201d}"),
+        ),
+        row(
+            FORWARD,
+            FORWARD_RUN.into(),
+            "Run as a command".into(),
+            format!(">{text}"),
+        ),
     ];
     if settings {
         out.push(row(
@@ -516,18 +526,35 @@ mod tests {
     #[test]
     fn nothing_matched_offers_four_ways_forward() {
         let ids = |settings| -> Vec<String> {
-            ways_forward("qwzx", settings).into_iter().map(|r| r.identifier).collect()
+            ways_forward("qwzx", settings)
+                .into_iter()
+                .map(|r| r.identifier)
+                .collect()
         };
-        assert_eq!(ids(true), [FORWARD_WEB, FORWARD_RUN, FORWARD_SETTINGS, FORWARD_FILES]);
+        assert_eq!(
+            ids(true),
+            [FORWARD_WEB, FORWARD_RUN, FORWARD_SETTINGS, FORWARD_FILES]
+        );
         // A host that cannot open settings does not offer them.
         assert_eq!(ids(false), [FORWARD_WEB, FORWARD_RUN, FORWARD_FILES]);
         let run = &ways_forward("qwzx", true)[1];
-        assert_eq!((run.text.as_str(), run.subtext.as_str()), ("Run as a command", ">qwzx"));
+        assert_eq!(
+            (run.text.as_str(), run.subtext.as_str()),
+            ("Run as a command", ">qwzx")
+        );
     }
 
     #[test]
     fn a_subtitle_that_is_a_path_goes() {
-        let with = |sub: &str| words_only(row("desktopapplications", "x".into(), "X".into(), sub.into())).subtext;
+        let with = |sub: &str| {
+            words_only(row(
+                "desktopapplications",
+                "x".into(),
+                "X".into(),
+                sub.into(),
+            ))
+            .subtext
+        };
         assert_eq!(with("/nix/store/abc-ghostty/bin/ghostty"), "");
         assert_eq!(with("/usr/bin/firefox"), "");
         assert_eq!(with("  /home/me/notes.txt"), "");

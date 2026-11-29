@@ -68,7 +68,11 @@ const ROUTES: &[(&[&str], &str, &str)] = &[
     (&[":disp", ":screen"], "displays", "Display & Monitors"),
     (&[":clip", ":cb"], "clipboard", "Clipboard History"),
     (&[":power", ":sys"], "power", "System State & Power"),
-    (&[":notif", ":quiet", ":dnd"], "notifications", "Notifications Center"),
+    (
+        &[":notif", ":quiet", ":dnd"],
+        "notifications",
+        "Notifications Center",
+    ),
     (&[":media", ":music"], "media", "Media Player"),
     (
         &[":audio", ":vol", ":sound", ":sink", ":mic"],
@@ -1553,8 +1557,8 @@ fn install_keys(
             {
                 entry.emit_by_name::<()>("search-changed", &[]);
             }
-            let into_controls = key == Key::F6
-                || (key == Key::Down && mods.contains(ModifierType::CONTROL_MASK));
+            let into_controls =
+                key == Key::F6 || (key == Key::Down && mods.contains(ModifierType::CONTROL_MASK));
             match page_of(&stack) {
                 Some(page) => match key {
                     _ if into_controls
@@ -1695,10 +1699,22 @@ mod tests {
     #[test]
     fn a_session_ender_asks_for_a_second_enter() {
         // H-D3: the first Enter arms; the row then says what the second does.
-        assert_eq!(confirm_text(false, "log out"), "Enter, then Enter again to confirm");
-        assert_eq!(confirm_text(true, "log out"), "Press Enter again to log out");
-        assert_eq!(confirm_text(true, "restart"), "Press Enter again to restart now");
-        assert_eq!(confirm_text(true, "shut down"), "Press Enter again to shut down now");
+        assert_eq!(
+            confirm_text(false, "log out"),
+            "Enter, then Enter again to confirm"
+        );
+        assert_eq!(
+            confirm_text(true, "log out"),
+            "Press Enter again to log out"
+        );
+        assert_eq!(
+            confirm_text(true, "restart"),
+            "Press Enter again to restart now"
+        );
+        assert_eq!(
+            confirm_text(true, "shut down"),
+            "Press Enter again to shut down now"
+        );
         // One window for every confirm in the shell (R3-7).
         assert_eq!(ui::ARMED, std::time::Duration::from_secs(3));
     }

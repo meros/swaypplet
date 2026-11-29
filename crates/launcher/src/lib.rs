@@ -164,11 +164,8 @@ pub struct LauncherView {
     intercept: KeyIntercept,
 }
 
-type KeyIntercept = Rc<
-    RefCell<
-        Option<Rc<dyn Fn(gtk4::gdk::Key, gtk4::gdk::ModifierType) -> glib::Propagation>>,
-    >,
->;
+type KeyIntercept =
+    Rc<RefCell<Option<Rc<dyn Fn(gtk4::gdk::Key, gtk4::gdk::ModifierType) -> glib::Propagation>>>>;
 
 impl LauncherView {
     pub fn new() -> Self {
@@ -759,19 +756,19 @@ fn way_forward(item: &SearchResult, entry: &gtk4::SearchEntry, on_activate: &OnA
         }
         // The web search elephant is set up with, opened at once.
         sources::FORWARD_WEB => {
-            std::thread::spawn(move || {
-                match elephant::query(&text, &["websearch"], 1) {
-                    Ok(rows) => match rows.into_iter().next() {
-                        Some(r) => {
-                            let action = default_action(&r);
-                            if let Err(e) = elephant::activate(&r.provider, &r.identifier, &action, &text) {
-                                log::warn!("launcher: web search failed: {e}");
-                            }
+            std::thread::spawn(move || match elephant::query(&text, &["websearch"], 1) {
+                Ok(rows) => match rows.into_iter().next() {
+                    Some(r) => {
+                        let action = default_action(&r);
+                        if let Err(e) =
+                            elephant::activate(&r.provider, &r.identifier, &action, &text)
+                        {
+                            log::warn!("launcher: web search failed: {e}");
                         }
-                        None => log::warn!("launcher: no web search is set up"),
-                    },
-                    Err(e) => log::warn!("launcher: web search failed: {e}"),
-                }
+                    }
+                    None => log::warn!("launcher: no web search is set up"),
+                },
+                Err(e) => log::warn!("launcher: web search failed: {e}"),
             });
             if let Some(done) = on_activate.borrow().done.as_ref() {
                 done();
@@ -870,7 +867,10 @@ fn local_pass(state: &Rc<RefCell<LauncherState>>, text: &str) {
         let mut s = state.borrow_mut();
         s.tabbed = false;
         s.query = text.to_string();
-        if s.only.as_ref().is_some_and(|(_, for_text)| for_text != text) {
+        if s.only
+            .as_ref()
+            .is_some_and(|(_, for_text)| for_text != text)
+        {
             s.only = None;
         }
         let actions = s.actions.clone().map(|f| f()).unwrap_or_default();
