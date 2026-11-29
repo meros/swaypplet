@@ -149,8 +149,22 @@ pub const ARMED: std::time::Duration = std::time::Duration::from_secs(3);
 /// question is the button's accessible label while it is armed. Esc takes
 /// the question back (the Esc ladder's first step), and focus stays.
 pub fn arm(button: &gtk4::Button, question: &str, act: impl Fn(&gtk4::Button) + 'static) {
+    arm_watched(button, question, |_| {}, act);
+}
+
+/// [`arm`], telling `watch` when the button arms (`true`) and when the
+/// question goes (`false`: it lapsed, Esc took it back, or it acted), for a
+/// line that says more while it asks (the Helm's enders: which apps have
+/// windows open).
+pub fn arm_watched(
+    button: &gtk4::Button,
+    question: &str,
+    watch: impl Fn(bool) + 'static,
+    act: impl Fn(&gtk4::Button) + 'static,
+) {
     use std::cell::RefCell;
     use std::rc::Rc;
+    let watch: Rc<dyn Fn(bool)> = Rc::new(watch);
 
     /// The face it had, to put back.
     struct Was {
@@ -166,6 +180,7 @@ pub fn arm(button: &gtk4::Button, question: &str, act: impl Fn(&gtk4::Button) + 
     // its full window rather than the rest of the last one.
     let disarm = {
         let armed = armed.clone();
+        let watch = watch.clone();
         move |b: &gtk4::Button, lapsed: bool| -> bool {
             let Some((was, lapse)) = armed.borrow_mut().take() else {
                 return false;
@@ -174,6 +189,7 @@ pub fn arm(button: &gtk4::Button, question: &str, act: impl Fn(&gtk4::Button) + 
                 lapse.remove();
             }
             set_armed(b, false);
+            watch(false);
             if let Some(text) = was.label {
                 b.set_label(&text);
             }
@@ -203,6 +219,7 @@ pub fn arm(button: &gtk4::Button, question: &str, act: impl Fn(&gtk4::Button) + 
     }
 
     button.connect_clicked(move |b| {
+        let watch = &watch;
         if disarm(b, false) {
             act(b);
             return;
@@ -219,6 +236,7 @@ pub fn arm(button: &gtk4::Button, question: &str, act: impl Fn(&gtk4::Button) + 
         b.set_tooltip_text(Some(&question));
         b.update_property(&[gtk4::accessible::Property::Label(&question)]);
         set_armed(b, true);
+        watch(true);
         let lapse = {
             let (b, disarm) = (b.clone(), disarm.clone());
             glib::timeout_add_local_once(ARMED, move || {
