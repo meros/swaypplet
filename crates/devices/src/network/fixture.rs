@@ -172,6 +172,19 @@ pub fn snapshot(name: &str) -> Snapshot {
             s.networks.clear();
             s.vpns.iter_mut().for_each(|v| v.active = false);
         }
+        // Wi-Fi switched off here; Bluetooth still on, so not airplane mode.
+        "off" => {
+            s.wifi_enabled = false;
+            s.bluetooth_powered = Some(true);
+            s.active = ActiveConnection::Disconnected;
+            s.details = None;
+            s.connectivity = ConnectivityState::None;
+            s.networks.clear();
+        }
+        // On the router, but nothing gets through.
+        "no-internet" => {
+            s.connectivity = ConnectivityState::Limited;
+        }
         // NetworkManager is not on the bus.
         "service-down" => {
             s = Snapshot::default();

@@ -548,6 +548,9 @@ pub fn run(component: &str) {
                 // harness rendered the collapsed summary row on an empty
                 // canvas and every screenshot of the section was of nothing.
                 s.expand_for_page();
+                // The switch the panel puts in the page header, above.
+                s.header().set_halign(gtk4::Align::End);
+                host.append(s.header());
                 host.append(s.widget());
             }
             "bluetooth" => {

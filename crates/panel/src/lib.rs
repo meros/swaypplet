@@ -353,8 +353,13 @@ impl Panel {
                 "media" => media.widget().clone().upcast(),
                 _ => prefix_list.clone().upcast(),
             };
+            // A page's one header control, beside its title (R2-17).
+            let end: Option<gtk4::Widget> = match page.name {
+                "wifi" => Some(network.header().clone().upcast()),
+                _ => None,
+            };
             let ret = return_to_search.clone();
-            let (sheet, back) = build_page(page.title, &content, move || ret());
+            let (sheet, back) = build_page(page.title, &content, end.as_ref(), move || ret());
             pager.backs.borrow_mut().push((page.name, back));
             deck_stack.add_named(&sheet, Some(page.name));
         }
@@ -660,7 +665,7 @@ impl Panel {
             *pager.defaults.borrow_mut() = Some(Rc::new(move |page: &str| {
                 let s = s.upgrade()?;
                 match page {
-                    "wifi" => s.network.first_network(),
+                    "wifi" => s.network.page_default(),
                     "bluetooth" => s.bluetooth.first_device(),
                     "clipboard" => s.clipboard.first_entry(),
                     "media" => s.media.play_pause(),
@@ -910,11 +915,13 @@ fn build_prefix_list() -> gtk4::Box {
     list
 }
 
-/// A page: its header (Back with its key, the title at 18/600) over its
-/// content, which scrolls from nothing inside the stage.
+/// A page: its header (Back with its key, the title at 18/600, and the
+/// page's one header control at the end, if it has one) over its content,
+/// which scrolls from nothing inside the stage.
 fn build_page(
     title: &str,
     content: &impl IsA<gtk4::Widget>,
+    end: Option<&gtk4::Widget>,
     on_back: impl Fn() + 'static,
 ) -> (gtk4::Box, gtk4::Button) {
     let container = ui::vbox(3);
@@ -936,6 +943,10 @@ fn build_page(
     title_lbl.set_hexpand(true);
     title_lbl.set_halign(gtk4::Align::Start);
     header.append(&title_lbl);
+    if let Some(end) = end {
+        end.set_valign(gtk4::Align::Center);
+        header.append(end);
+    }
     container.append(&header);
 
     // From nothing: the stage's height is the fit's, and the page scrolls

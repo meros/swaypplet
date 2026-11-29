@@ -53,8 +53,16 @@ const SETTLE_MS: u64 = 120;
 /// How long a scan may take before the spinner gives up on it.
 const SCAN_PATIENCE_S: u32 = 8;
 
+/// The note under the connection in use: a sign-in page (the glyph quiet)
+/// and no internet (the glyph in the warning tone); the words in ink.
+const GLYPH_PORTAL: &str = "\u{f059f}";
+const GLYPH_NO_INTERNET: &str = "\u{f0026}";
+
 /// Rows shown before "Show all".
 const FIRST_ROWS: usize = 8;
+
+/// The page's default focus target and the action Enter runs on it, if any.
+pub type PageDefault = (gtk4::Widget, Option<Rc<dyn Fn()>>);
 
 /// A signal is only coloured when it is a problem: weak is a warning, none
 /// is danger, and anything usable stays in the icon's own tone.
@@ -105,6 +113,28 @@ fn off_note(s: &Snapshot) -> Option<(&'static str, &'static str)> {
     }
 }
 
+/// The note in place of the connection's subtitle, if something is wrong
+/// with it: the glyph, its tone and the words. Only for a connection that
+/// is up; a join under way says its stage.
+fn connection_note(s: &Snapshot) -> Option<(&'static str, ui::Tone, &'static str)> {
+    if matches!(s.active, ActiveConnection::Disconnected) {
+        return None;
+    }
+    match s.connectivity {
+        ConnectivityState::Portal => Some((
+            GLYPH_PORTAL,
+            ui::Tone::Muted,
+            "This network wants you to sign in",
+        )),
+        ConnectivityState::Limited | ConnectivityState::None => Some((
+            GLYPH_NO_INTERNET,
+            ui::Tone::Warning,
+            "No internet · connected to the router, but nothing gets through",
+        )),
+        ConnectivityState::Full | ConnectivityState::Unknown => None,
+    }
+}
+
 fn signal_tone(strength: u8) -> ui::Tone {
     match strength {
         0..=20 => ui::Tone::Danger,
@@ -126,7 +156,14 @@ struct Current {
     row: ui::Row,
     spinner: Spinner,
     disconnect: Button,
-    portal: gtk4::Box,
+    details: Button,
+    /// Sign in, beside Disconnect, while the network wants a sign-in.
+    sign_in: Button,
+    /// In place of the subtitle while something is wrong: the glyph says
+    /// how bad, the words stay in ink (R2-22).
+    note: gtk4::Box,
+    note_glyph: Label,
+    note_text: Label,
     lines: gtk4::Box,
     metered_row: gtk4::Box,
     metered: Switch,
@@ -147,14 +184,17 @@ struct Inner {
     snap: RefCell<Snapshot>,
     syncing: Cell<bool>,
 
-    wifi_row: gtk4::Box,
+    /// The page header's end: "Wi-Fi" and its switch, the header's only
+    /// control (R2-17). The panel puts it there; it is not in the body.
+    header: gtk4::Box,
     wifi_switch: Switch,
     airplane_row: gtk4::Box,
     airplane: Switch,
     off_note: gtk4::Box,
     off_title: Label,
     off_sub: Label,
-    /// The radios' group: gone when it has no row to show.
+    /// Airplane mode's group, the body's first row: gone when there is no
+    /// radio for it to turn off.
     radios: gtk4::Box,
     current: Current,
 
@@ -198,16 +238,23 @@ impl NetworkSection {
         section.body.append(&body);
 
         // ── The radios ──────────────────────────────────────────────────
+        // The Wi-Fi switch goes in the page header, its only control; one
+        // switch for one thing, and never the page's default (R2-17).
+        let header = ui::hbox(2);
+        header.set_valign(gtk4::Align::Center);
+        let header_label = ui::text("Wi-Fi", ui::Text::Label, ui::Tone::Muted);
+        let wifi_switch = ui::switch();
+        wifi_switch.set_valign(gtk4::Align::Center);
+        wifi_switch.update_property(&[gtk4::accessible::Property::Label("Wi-Fi")]);
+        wifi_switch.set_tooltip_text(Some("Turn Wi-Fi on or off"));
+        header.append(&header_label);
+        header.append(&wifi_switch);
+        // Airplane mode is the body's first row.
         let radios = ui::group(0);
-        let (wifi, wifi_switch) = ui::switch_row("Wi-Fi", "");
-        wifi.icon.set_label(signal_icon(100));
-        wifi.icon.set_visible(true);
-        ui::glyph::adopt(&wifi.icon, ui::Text::Title, ui::Tone::Fg);
         let (air, airplane) = ui::switch_row("Airplane mode", "Wi-Fi and Bluetooth off");
         air.icon.set_label("󰀝");
         air.icon.set_visible(true);
         ui::glyph::adopt(&air.icon, ui::Text::Title, ui::Tone::Fg);
-        radios.append(&wifi.root);
         radios.append(&air.root);
         body.append(&radios);
 
@@ -239,29 +286,33 @@ impl NetworkSection {
         );
         let details_btn =
             ui::button_with(ui::Face::Label("Details"), ui::Kind::Flat, ui::Size::Small);
-        row.end.append(&spinner);
-        row.end.append(&disconnect);
-        row.end.append(&details_btn);
-        card.append(&row.root);
-
-        let portal = ui::hbox(3);
-        portal.add_css_class("network-hero-line");
-        let portal_text = ui::text(
-            "This network wants you to sign in",
-            ui::Text::Label,
-            ui::Tone::Warning,
-        );
-        portal_text.set_hexpand(true);
-        portal_text.set_xalign(0.0);
         let portal_btn = ui::button_with(
             ui::Face::Label("Sign in"),
             ui::Kind::Primary,
             ui::Size::Small,
         );
-        portal.append(&portal_text);
-        portal.append(&portal_btn);
-        portal.set_visible(false);
-        card.append(&portal);
+        portal_btn.set_tooltip_text(Some("Open the network's sign-in page"));
+        portal_btn.set_visible(false);
+        row.end.append(&spinner);
+        row.end.append(&portal_btn);
+        row.end.append(&disconnect);
+        row.end.append(&details_btn);
+        card.append(&row.root);
+
+        // What is wrong with the connection, in the subtitle's place.
+        let note = ui::hbox(1);
+        let note_glyph = ui::text("", ui::Text::Label, ui::Tone::Muted);
+        ui::glyph::adopt(&note_glyph, ui::Text::Label, ui::Tone::Muted);
+        note_glyph.set_valign(gtk4::Align::Start);
+        let note_text = ui::text("", ui::Text::Label, ui::Tone::Fg);
+        note_text.set_xalign(0.0);
+        note_text.set_wrap(true);
+        note.append(&note_glyph);
+        note.append(&note_text);
+        note.set_visible(false);
+        if let Some(texts) = row.subtitle.parent().and_downcast::<gtk4::Box>() {
+            texts.append(&note);
+        }
 
         let details = ui::revealer(
             RevealerTransitionType::SlideDown,
@@ -353,7 +404,7 @@ impl NetworkSection {
                 fixture: fixture::requested(),
                 snap: RefCell::default(),
                 syncing: Cell::new(false),
-                wifi_row: wifi.root.clone(),
+                header,
                 wifi_switch,
                 airplane_row: air.root.clone(),
                 airplane,
@@ -366,7 +417,11 @@ impl NetworkSection {
                     row,
                     spinner,
                     disconnect,
-                    portal,
+                    details: details_btn.clone(),
+                    sign_in: portal_btn.clone(),
+                    note,
+                    note_glyph,
+                    note_text,
                     lines,
                     metered_row: metered_r.root.clone(),
                     metered,
@@ -865,7 +920,9 @@ impl NetworkSection {
 
     fn draw_radios(&self, s: &Snapshot) {
         let i = &self.0;
-        i.wifi_row.set_visible(s.has_wifi);
+        // No switch to offer when the service is down or there is no
+        // radio: the body says why in its place.
+        i.header.set_visible(s.available && s.has_wifi);
         i.wifi_switch.set_active(s.wifi_enabled);
         // A hardware switch outranks this one.
         i.wifi_switch.set_sensitive(!s.wifi_blocked);
@@ -898,6 +955,7 @@ impl NetworkSection {
                 c.row.title.set_label(ssid);
                 c.disconnect.set_label("Disconnect");
                 c.disconnect.set_visible(true);
+                c.details.set_visible(true);
                 c.spinner.set_visible(false);
             }
             (ActiveConnection::Ethernet { device }, _) => {
@@ -912,6 +970,7 @@ impl NetworkSection {
                     .unwrap_or_else(|| format!("Wired · {device}"));
                 c.row.title.set_label(&name);
                 c.disconnect.set_visible(false);
+                c.details.set_visible(true);
                 c.spinner.set_visible(false);
             }
             (ActiveConnection::Disconnected, Some(ssid)) => {
@@ -919,6 +978,7 @@ impl NetworkSection {
                 c.row.title.set_label(ssid);
                 c.disconnect.set_label("Cancel");
                 c.disconnect.set_visible(true);
+                c.details.set_visible(true);
                 c.spinner.set_visible(true);
                 c.spinner.start();
             }
@@ -933,17 +993,27 @@ impl NetworkSection {
             (ActiveConnection::Disconnected, Some(a)) => (a.stage.to_string(), ui::Tone::Accent),
             _ => (
                 model::active_subtitle(&s.connectivity, s.details.as_ref()),
-                match s.connectivity {
-                    ConnectivityState::Full | ConnectivityState::Unknown => ui::Tone::Muted,
-                    _ => ui::Tone::Warning,
-                },
+                ui::Tone::Muted,
             ),
         };
         c.row.subtitle.set_label(&sub);
-        c.row.subtitle.set_visible(true);
         ui::set_tone(&c.row.subtitle, tone);
-        c.portal
-            .set_visible(matches!(s.connectivity, ConnectivityState::Portal));
+        // A sign-in page or no internet takes the subtitle's place: the
+        // glyph carries the tone, the words stay in ink (R2-22).
+        let note = connection_note(s);
+        c.note.set_visible(note.is_some());
+        c.row.subtitle.set_visible(note.is_none());
+        if let Some((glyph, tone, text)) = note {
+            c.note_glyph.set_label(glyph);
+            ui::set_tone(&c.note_glyph, tone);
+            c.note_text.set_label(text);
+        }
+        let portal = matches!(note, Some((GLYPH_PORTAL, ..)));
+        c.sign_in.set_visible(portal);
+        // Sign in and Disconnect are the row's two verbs; Details waits.
+        if portal {
+            c.details.set_visible(false);
+        }
 
         ui::clear_children(&c.lines);
         if let Some(d) = &s.details {
@@ -1134,10 +1204,32 @@ impl NetworkSection {
         i.section.summary.set_label(&text);
     }
 
-    /// The page's default (spec §4.2): the first network row shown, and
-    /// what Enter does there, which is something only when its verb is Join.
-    pub fn first_network(&self) -> Option<(gtk4::Widget, Option<Rc<dyn Fn()>>)> {
+    /// The page header's end, for the panel to put beside the title: the
+    /// Wi-Fi switch, the header's only control (R2-17).
+    pub fn header(&self) -> &gtk4::Box {
+        &self.0.header
+    }
+
+    /// The page's default (spec §4.2): Sign in while the network wants a
+    /// sign-in (board frame 15), else the first network row. Never the
+    /// Wi-Fi switch, so `:wifi⏎` cannot turn the radio off.
+    pub fn page_default(&self) -> Option<PageDefault> {
+        let sign_in = &self.0.current.sign_in;
+        if sign_in.is_visible() && self.0.current.card.is_visible() {
+            let b = sign_in.clone();
+            let act = Rc::new(move || b.emit_clicked()) as Rc<dyn Fn()>;
+            return Some((sign_in.clone().upcast(), Some(act)));
+        }
+        self.first_network()
+    }
+
+    /// The first network row shown, and what Enter does there, which is
+    /// something only when its verb is Join.
+    pub fn first_network(&self) -> Option<PageDefault> {
         let i = &self.0;
+        if !i.list_box.is_visible() {
+            return None;
+        }
         let order = i.order.borrow();
         let rows = i.rows.borrow();
         let ssid = order
@@ -1205,6 +1297,25 @@ mod tests {
         );
         assert_eq!(title("no-wifi"), Some("No Wi-Fi hardware"));
         assert_eq!(title("blocked"), Some("Wi-Fi is off at a hardware switch"));
+        assert_eq!(title("off"), Some("Wi-Fi is off"));
         assert_eq!(title("airplane"), Some("Wi-Fi is off"));
+    }
+
+    #[test]
+    fn connection_note_uses_warning_glyph_for_no_internet_and_muted_for_portal() {
+        let snap = swaypplet_devices::network::fixture::snapshot;
+        assert!(connection_note(&snap("")).is_none());
+        assert!(connection_note(&snap("connecting")).is_none());
+        assert!(connection_note(&snap("off")).is_none());
+
+        let (glyph, tone, text) = connection_note(&snap("portal")).expect("portal note");
+        assert_eq!(glyph, GLYPH_PORTAL);
+        assert_eq!(tone, ui::Tone::Muted);
+        assert_eq!(text, "This network wants you to sign in");
+
+        let (glyph, tone, text) = connection_note(&snap("no-internet")).expect("no-internet note");
+        assert_eq!(glyph, GLYPH_NO_INTERNET);
+        assert_eq!(tone, ui::Tone::Warning);
+        assert!(text.starts_with("No internet"));
     }
 }
