@@ -168,7 +168,7 @@ impl PowerSection {
             let rows = ui::list();
             let draw = ui::row("󱐋", "", "");
             let health = ui::row("󰁹", "", "Of the capacity it was built with");
-            let limit = ui::row("󰂄", "", "Set in firmware; changing it needs root");
+            let limit = ui::row("󰂄", "", "Set in the firmware");
             for r in [&draw, &health, &limit] {
                 rows.append(&r.root);
             }
@@ -366,71 +366,82 @@ pub(crate) fn hide_panel_for_widget(widget: &gtk4::Widget) {
 // Session rail — icon-only Lock / Suspend / Logout / Reboot / Shutdown
 // ---------------------------------------------------------------------------
 
-/// Horizontal flight deck session cluster: Lock, Suspend, Logout, Reboot, Shutdown.
-pub fn build_session_row() -> gtk4::Box {
-    // One quiet group, like the deck's actions beside it (panel.rs).
-    let row = ui::group(0);
-    row.set_orientation(gtk4::Orientation::Horizontal);
-    row.add_css_class("deck-session");
+/// The Power page's session row (spec §4.2): Suspend, Log out, Restart,
+/// Shut down, neutral at rest. Suspend acts at once and hides the Helm in
+/// one frame (§7.4); the other three ask first (`ui::arm`, 3 s), and while
+/// one asks, the line under them names the apps with windows open, the
+/// one thing that is lost.
+pub fn build_session_enders() -> gtk4::Box {
+    let column = ui::vbox(2);
+    let row = ui::hbox(2);
+    row.set_homogeneous(true);
+    let warning = ui::text("", ui::Text::Label, ui::Tone::Muted);
+    warning.set_xalign(0.0);
+    warning.set_wrap(true);
+    warning.set_visible(false);
 
-    let lock = rail_btn("󰌾", "Lock", false);
-    lock.connect_clicked(|b| {
-        hide_panel_for_widget(b.upcast_ref());
-        Session::Lock.run();
-    });
-    row.append(&lock);
-
-    let suspend = rail_btn("󰤄", "Suspend", false);
+    let suspend = ui::button("Suspend", ui::Kind::Secondary);
     suspend.connect_clicked(|b| {
         hide_panel_for_widget(b.upcast_ref());
         Session::Suspend.run();
     });
     row.append(&suspend);
 
-    // The three that end the session ask first (`ui::arm`, spec §7.1).
-    let logout = rail_btn("󰍃", "Log out", false);
-    ui::arm(&logout, "Log out now? · Press again", |_| {
-        Session::Logout.run()
-    });
-    row.append(&logout);
-
-    let reboot = rail_btn("󰜉", "Restart", true);
-    ui::arm(&reboot, "Restart now? · Press again", |_| {
-        Session::Reboot.run()
-    });
-    row.append(&reboot);
-
-    let shutdown = rail_btn("󰐥", "Shut down", true);
-    ui::arm(&shutdown, "Shut down now? · Press again", |_| {
-        Session::Poweroff.run()
-    });
-    row.append(&shutdown);
-
-    row
+    for (label, question, session) in [
+        ("Log out", "Log out now? · Press again", Session::Logout),
+        ("Restart", "Restart now? · Press again", Session::Reboot),
+        (
+            "Shut down",
+            "Shut down now? · Press again",
+            Session::Poweroff,
+        ),
+    ] {
+        let b = ui::button(label, ui::Kind::Secondary);
+        let w = warning.clone();
+        ui::arm_watched(
+            &b,
+            question,
+            move |armed| {
+                w.set_visible(armed);
+                if armed {
+                    let w = w.clone();
+                    swaypplet_base::spawn::spawn_work(open_apps, move |apps: Vec<String>| {
+                        w.set_label(&if apps.is_empty() {
+                            "No apps have windows open.".to_string()
+                        } else {
+                            format!("Open windows close: {}.", apps.join(", "))
+                        });
+                    });
+                }
+            },
+            move |_| session.run(),
+        );
+        row.append(&b);
+    }
+    column.append(&row);
+    column.append(&warning);
+    column
 }
 
-/// One icon-only button on the Helm's action deck: the same glyph button
-/// as the deck's own (`swaypplet_panel`), the glyph in the danger tone for the
-/// destructive actions.
-fn rail_btn(icon: &str, tooltip: &str, danger: bool) -> gtk4::Button {
-    let lbl = gtk4::Label::new(Some(icon));
-    ui::glyph::adopt(
-        &lbl,
-        ui::Text::Title,
-        if danger {
-            ui::Tone::Danger
-        } else {
-            ui::Tone::Fg
-        },
-    );
-    let btn = ui::button_with(
-        ui::Face::Icon {
-            child: lbl.upcast_ref(),
-            tooltip,
-        },
-        ui::Kind::Flat,
-        ui::Size::Normal,
-    );
-    btn.add_css_class("deck-btn");
-    btn
+/// The apps with windows open, by name, once each: what logging out,
+/// restarting or shutting down would close.
+fn open_apps() -> Vec<String> {
+    let Ok(tree) = swaypplet_base::sway::ipc::connect().and_then(|mut c| c.get_tree()) else {
+        return Vec::new();
+    };
+    let mut apps: Vec<String> = Vec::new();
+    swaypplet_base::sway::tree::for_each(&tree, |n, _| {
+        let name = n
+            .app_id
+            .clone()
+            .or_else(|| n.window_properties.as_ref().and_then(|p| p.class.clone()));
+        if let Some(name) = name
+            && n.pid.is_some()
+            && !name.starts_with("swaypplet")
+            && !apps.contains(&name)
+        {
+            apps.push(name);
+        }
+    });
+    apps
 }
