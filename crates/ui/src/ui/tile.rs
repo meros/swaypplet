@@ -51,15 +51,28 @@ pub fn set_unavailable(body: &impl IsA<gtk4::Widget>, reason: Option<&str>) {
     }
     let Some(reason) = reason else { return };
     body.set_tooltip_text(Some(reason));
-    let status = body
-        .first_child()
+    if let Some(status) = tile_status_of(body) {
+        status.set_label(reason);
+        status.set_visible(true);
+    }
+}
+
+/// A split tile body's status line, if it has one.
+pub fn tile_status_of(body: &impl IsA<gtk4::Widget>) -> Option<gtk4::Label> {
+    body.first_child()
         .and_then(|line| line.last_child())
         .and_then(|texts| texts.last_child())
         .and_downcast::<gtk4::Label>()
-        .filter(|l| l.has_css_class("ui-tile-status"));
-    if let Some(status) = status {
-        status.set_label(reason);
-        status.set_visible(true);
+        .filter(|l| l.has_css_class("ui-tile-status"))
+}
+
+/// The tool the tile drives said no (spec §9.2): a danger ring and the
+/// status in the danger tone, for the moment before the tile reverts. The
+/// chevron still opens.
+pub fn set_failed(body: &impl IsA<gtk4::Widget>, failed: bool) {
+    toggle(body, "failed", failed);
+    if let Some(root) = body.parent().filter(|p| p.has_css_class("ui-tile-split")) {
+        toggle(&root, "failed", failed);
     }
 }
 
@@ -159,6 +172,37 @@ pub fn body_name(title: &str, on: bool, status: &str) -> String {
     }
 }
 
+/// What a split tile's chevron does, which its glyph and name say
+/// (spec §3.4): opens a page of the card (›), folds out a choice under the
+/// tiles (⌄), or leaves the card for settings (↗).
+#[derive(Clone, Copy, Debug)]
+pub enum Detail<'a> {
+    Page(&'a str),
+    Fold,
+    Leave(&'a str),
+}
+
+/// Give `tile`'s chevron the glyph and name of what it does.
+pub fn set_detail(tile: &SplitTile, detail: Detail) {
+    let (child, name): (gtk4::Widget, String) = match detail {
+        Detail::Page(page) => (
+            gtk4::Image::from_icon_name("pan-end-symbolic").upcast(),
+            format!("Open {page}"),
+        ),
+        Detail::Fold => (
+            gtk4::Image::from_icon_name("pan-down-symbolic").upcast(),
+            "Choose how long".to_string(),
+        ),
+        Detail::Leave(what) => {
+            let l = gtk4::Label::new(Some("↗"));
+            glyph::adopt(&l, Text::Body, Tone::Fg);
+            (l.upcast(), format!("Open {what} settings"))
+        }
+    };
+    tile.detail.set_child(Some(&child));
+    name_detail(&tile.detail, &name);
+}
+
 /// Name a tile's chevron by what it opens ("Open Wi-Fi & network",
 /// "Choose how long"): its tooltip and its accessible name.
 pub fn name_detail(detail: &gtk4::Button, what: &str) {
@@ -184,6 +228,9 @@ mod tests {
     fn a_body_says_what_it_is_its_state_and_why() {
         assert_eq!(body_name("Wi-Fi", true, "Home-5G"), "Wi-Fi, on, Home-5G");
         assert_eq!(body_name("No Sleep", false, ""), "No Sleep, off");
-        assert_eq!(body_name("Quiet", true, " Until 07:00 "), "Quiet, on, Until 07:00");
+        assert_eq!(
+            body_name("Quiet", true, " Until 07:00 "),
+            "Quiet, on, Until 07:00"
+        );
     }
 }

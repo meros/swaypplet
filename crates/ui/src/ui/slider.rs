@@ -124,6 +124,56 @@ impl SliderRow {
     }
 }
 
+/// A level: one value on one line inside a card's band (the Helm's volume
+/// and brightness, spec §3.5). `lead` sits first (a mute button, an inert
+/// glyph), then the slider, the value in tabular figures, and the chevron
+/// that opens where the value is set in full.
+pub struct Level {
+    pub root: gtk4::Box,
+    pub scale: gtk4::Scale,
+    pub value: gtk4::Label,
+    pub open: gtk4::Button,
+}
+
+pub fn level(
+    lead: &impl IsA<gtk4::Widget>,
+    adjustment: &gtk4::Adjustment,
+    open_tooltip: &str,
+) -> Level {
+    let root = hbox(3);
+    root.add_css_class("ui-level");
+    let scale = gtk4::Scale::new(Orientation::Horizontal, Some(adjustment));
+    adopt(&scale, Density::Dense, Arrows::Sideways);
+    scale.set_draw_value(false);
+    scale.set_hexpand(true);
+    scale.set_valign(Align::Center);
+    let value = super::text("", super::Text::Label, super::Tone::Muted);
+    super::set_numeric(&value, true);
+    value.add_css_class("ui-level-value");
+    value.set_xalign(1.0);
+    value.set_width_chars(5);
+    let chevron = gtk4::Image::from_icon_name("pan-end-symbolic");
+    let open = button_with(
+        Face::Icon {
+            child: chevron.upcast_ref(),
+            tooltip: open_tooltip,
+        },
+        Kind::Flat,
+        Size::Small,
+    );
+    open.set_valign(Align::Center);
+    root.append(lead);
+    root.append(&scale);
+    root.append(&value);
+    root.append(&open);
+    Level {
+        root,
+        scale,
+        value,
+        open,
+    }
+}
+
 pub fn switch() -> gtk4::Switch {
     let s = gtk4::Switch::new();
     s.add_css_class("ui-switch");

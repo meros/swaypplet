@@ -96,7 +96,9 @@ pub fn deck_specs() -> Vec<TileSpec> {
     specs
 }
 
-fn wifi_spec() -> TileSpec {
+/// Wi-Fi: the body switches the radio; its status line is the network
+/// section's (`NetworkSection::connect_tile_status`).
+pub fn wifi_spec() -> TileSpec {
     TileSpec {
         icon: "󰤨",
         label: "Wi-Fi",
@@ -114,7 +116,9 @@ fn wifi_spec() -> TileSpec {
     }
 }
 
-fn bluetooth_spec() -> TileSpec {
+/// Bluetooth: the body powers the adapter; its status line is the Bluetooth
+/// section's (`BluetoothSection::connect_tile_status`).
+pub fn bluetooth_spec() -> TileSpec {
     TileSpec {
         icon: "󰂯",
         label: "Bluetooth",
@@ -204,6 +208,15 @@ pub fn refresh_status(label: &gtk4::Label, spec: &TileSpec) {
     }
 }
 
+/// The fold's question for a timed switch (spec §3.8).
+fn fold_question(which: Inhibitor) -> &'static str {
+    match which.label() {
+        "No Sleep" => "Keep the laptop awake for",
+        "No Lock" => "Keep the screen unlocked for",
+        _ => "For",
+    }
+}
+
 /// The durations a timed switch offers, in minutes; `None` is until the
 /// switch is turned off.
 pub const DURATIONS: [(&str, Option<u32>); 5] = [
@@ -228,7 +241,10 @@ type OnPick = Rc<dyn Fn(Option<u32>)>;
 /// changes it, a pick arms the switch and folds it away, and it folds away
 /// whenever the panel closes.
 pub struct DurationFold {
-    pub root: gtk4::Revealer,
+    /// The band and the fold, one two-page stack (spec §3.8): the fold
+    /// slides over the band on open and back under on close, at `expand`;
+    /// nothing above it moves, and the card keeps its height.
+    pub root: gtk4::Stack,
     title: gtk4::Label,
     /// Which switch it is open for.
     open: Cell<Option<Inhibitor>>,
@@ -242,10 +258,11 @@ pub struct DurationFold {
 
 impl DurationFold {
     pub fn new() -> Rc<DurationFold> {
-        let root = swaypplet_ui::ui::revealer(
-            gtk4::RevealerTransitionType::SlideDown,
+        let root = swaypplet_ui::ui::page_stack(
+            gtk4::StackTransitionType::OverDown,
             swaypplet_tokens::motion::EXPAND,
         );
+        root.set_vhomogeneous(true);
         let body = swaypplet_ui::ui::vbox(2);
         body.add_css_class("deck-fold");
         let title = swaypplet_ui::ui::heading("");
@@ -253,7 +270,7 @@ impl DurationFold {
         let row = swaypplet_ui::ui::hbox(2);
         body.append(&title);
         body.append(&row);
-        root.set_child(Some(&body));
+        root.add_named(&body, Some("fold"));
         let fold = Rc::new(DurationFold {
             root,
             title,
@@ -292,12 +309,13 @@ impl DurationFold {
         which: Inhibitor,
         done: impl Fn(bool) + 'static,
     ) {
-        if self.open.get() == Some(which) && self.root.reveals_child() {
+        if self.open.get() == Some(which) && self.is_open() {
             self.close();
             return;
         }
         self.mark(None);
-        self.title.set_label(&format!("{} for", which.label()));
+        self.title
+            .set_label(&format!("{} · {}", which.label(), fold_question(which)));
         let done: Rc<dyn Fn(bool)> = Rc::new(done);
         let weak = Rc::downgrade(self);
         *self.on_pick.borrow_mut() = Some(Rc::new(move |minutes| {
@@ -321,20 +339,34 @@ impl DurationFold {
         }));
         self.open.set(Some(which));
         self.mark(Some(anchor));
-        self.root.set_reveal_child(true);
+        self.root
+            .set_transition_type(gtk4::StackTransitionType::OverDown);
+        self.root.set_visible_child_name("fold");
     }
 
     /// Fold away and forget the switch it was open for.
     pub fn close(&self) {
-        self.root.set_reveal_child(false);
+        self.root
+            .set_transition_type(gtk4::StackTransitionType::UnderUp);
+        self.root.set_visible_child_name("band");
         self.open.set(None);
         self.on_pick.borrow_mut().take();
         self.mark(None);
     }
 
+    /// What the fold covers when it is out: the band (the levels and the
+    /// actions). The band is the stack's first page.
+    pub fn set_band(&self, band: &impl IsA<gtk4::Widget>) {
+        self.root.add_named(band, Some("band"));
+        // The band shows at rest, without a slide.
+        self.root
+            .set_transition_type(gtk4::StackTransitionType::None);
+        self.root.set_visible_child_name("band");
+    }
+
     /// Whether it is out (for Esc, which folds it before anything else).
     pub fn is_open(&self) -> bool {
-        self.root.reveals_child()
+        self.root.visible_child_name().as_deref() == Some("fold")
     }
 
     /// Fold away and give focus back to the chevron that opened it.
@@ -371,7 +403,25 @@ fn wire(btn: &gtk4::ToggleButton, spec: &TileSpec) {
             btn_h.set_active(false);
             return;
         }
+        // Working: a second press is ignored (spec §9.2).
+        if btn_h.has_css_class("loading") {
+            btn_h.set_active(!btn_h.is_active());
+            return;
+        }
         let target = btn_h.is_active();
+        // The line says what is happening, and comes back after.
+        let status = swaypplet_ui::ui::tile_status_of(&btn_h);
+        let was = status
+            .as_ref()
+            .map(|l| (l.label().to_string(), l.is_visible()));
+        if let Some(l) = &status {
+            l.set_label(if target {
+                "Turning on…"
+            } else {
+                "Turning off…"
+            });
+            l.set_visible(true);
+        }
         let (label, tooltip_on, tooltip_off) = (spec.label, spec.tooltip_on, spec.tooltip_off);
         set_tooltip(&btn_h, target, tooltip_on, tooltip_off);
         log::info!("tile[{label}]: toggle requested — target {target}");
@@ -384,7 +434,17 @@ fn wire(btn: &gtk4::ToggleButton, spec: &TileSpec) {
             move || action(target),
             move |success| {
                 swaypplet_ui::ui::set_loading(&btn_done, false);
+                let restore = {
+                    let (status, was) = (status.clone(), was.clone());
+                    move || {
+                        if let (Some(l), Some((text, shown))) = (&status, &was) {
+                            l.set_label(text);
+                            l.set_visible(*shown);
+                        }
+                    }
+                };
                 if success {
+                    restore();
                     log::info!("tile[{label}]: now {target}");
                     // Established, not optimistic: a failed toggle never
                     // reaches in-process consumers.
@@ -393,10 +453,23 @@ fn wire(btn: &gtk4::ToggleButton, spec: &TileSpec) {
                     }
                 } else {
                     log::warn!("tile[{label}]: toggle failed — reverting in 2s");
+                    // Failed: the ring and the words, for 2 s, then the
+                    // tile goes back to what it was (spec §9.1, §9.2).
+                    swaypplet_ui::ui::set_failed(&btn_done, true);
+                    if let Some(l) = &status {
+                        l.set_label(if target {
+                            "Couldn't turn on"
+                        } else {
+                            "Couldn't turn off"
+                        });
+                        l.set_visible(true);
+                    }
                     let b = btn_done.clone();
                     glib::timeout_add_local_once(std::time::Duration::from_secs(2), move || {
+                        swaypplet_ui::ui::set_failed(&b, false);
                         b.set_active(!target);
                         set_tooltip(&b, !target, tooltip_on, tooltip_off);
+                        restore();
                     });
                 }
             },
@@ -463,7 +536,7 @@ pub fn build_dnd_split(
     store: Rc<RefCell<NotificationStore>>,
     on_detail: impl Fn(&gtk4::Button) + 'static,
 ) -> swaypplet_ui::ui::SplitTile {
-    let tile = swaypplet_ui::ui::tile_split("󰍷", "DND");
+    let tile = swaypplet_ui::ui::tile_split("󰍷", "Quiet");
     tile.root.set_hexpand(true);
     let (active, text) = dnd_view(&store.borrow());
     tile.toggle.set_active(active);
@@ -602,6 +675,11 @@ fn inhibitor_status(which: Inhibitor) -> String {
 fn night_status() -> String {
     use swaypplet_model::{store, store::NightSchedule};
     let n = store::current().night_light();
+    // The tile means enabled: off, nothing happens at sunset, so it never
+    // reads a schedule while off (R3-9).
+    if !n.enabled {
+        return "Off".to_string();
+    }
     let when = match n.schedule {
         NightSchedule::Sun => "Sun",
         NightSchedule::Always => "All day",
@@ -621,9 +699,9 @@ pub fn dnd_status(on: bool) -> String {
         alerts.quiet,
         alerts.quiet && alerts.in_quiet_hours(hour),
     ) {
-        (true, _, true) => format!("Quiet until {:02}:00", alerts.quiet_to_h),
+        (true, _, true) => format!("Until {:02}:00", alerts.quiet_to_h),
         (true, _, false) => "Until turned off".to_string(),
-        (false, true, false) => format!("Quiet from {:02}:00", alerts.quiet_from_h),
-        _ => String::new(),
+        (false, true, false) => format!("Off · from {:02}:00", alerts.quiet_from_h),
+        _ => "Off".to_string(),
     }
 }

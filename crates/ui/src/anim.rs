@@ -1240,6 +1240,23 @@ impl SlideBin {
     /// tick so the two share a clock and a curve. Retargeting mid-flight
     /// continues from the current offset.
     pub fn slide_to(&self, target: f64, ms: f64) {
+        self.slide_over(target, ms, standard);
+    }
+
+    /// [`slide_to`](Self::slide_to) on `motion`'s length and `curve`: a
+    /// page arriving settles on `enter` with [`decelerate`], one leaving
+    /// on `exit` with [`accelerate`] (docs/helm/spec.md §8). Reduced
+    /// motion makes it one frame.
+    pub fn slide_to_with(
+        &self,
+        target: f64,
+        motion: swaypplet_tokens::motion::Motion,
+        curve: fn(f64) -> f64,
+    ) {
+        self.slide_over(target, ms(motion), curve);
+    }
+
+    fn slide_over(&self, target: f64, ms: f64, curve: fn(f64) -> f64) {
         let imp = self.imp();
         if let Some(id) = imp.tick.take() {
             id.remove();
@@ -1251,7 +1268,7 @@ impl SlideBin {
         let start = glib::monotonic_time();
         let id = self.add_tick_callback(move |bin, _| {
             let t = (((glib::monotonic_time() - start) as f64 / 1000.0) / ms).clamp(0.0, 1.0);
-            bin.imp().d.set(from + (target - from) * standard(t));
+            bin.imp().d.set(from + (target - from) * curve(t));
             bin.queue_allocate();
             crate::effect_shape::moved(bin);
             if t >= 1.0 {
@@ -1387,13 +1404,19 @@ mod tests {
         assert!(hit(350.0, 320.0));
         assert!(!hit(350.0, 20.0));
         let b = card.compute_bounds(&bin).expect("allocated");
-        assert_eq!((b.x(), b.y(), b.width(), b.height()), (300.0, 300.0, 100.0, 50.0));
+        assert_eq!(
+            (b.x(), b.y(), b.width(), b.height()),
+            (300.0, 300.0, 100.0, 50.0)
+        );
 
         // Collapsed: scaled toward the top right, and picked there too.
         bin.set_scale(0.5);
         bin.allocate(400, 700, -1, None);
         let b = card.compute_bounds(&bin).expect("allocated");
-        assert_eq!((b.x(), b.y(), b.width(), b.height()), (350.0, 300.0, 50.0, 25.0));
+        assert_eq!(
+            (b.x(), b.y(), b.width(), b.height()),
+            (350.0, 300.0, 50.0, 25.0)
+        );
         assert!(hit(390.0, 310.0));
         assert!(!hit(320.0, 310.0));
     }

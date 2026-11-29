@@ -7,6 +7,78 @@ use swaypplet_system::mpris::{Control, MediaState, MprisService, PlaybackStatus,
 use swaypplet_ui::ui;
 use swaypplet_ui::ui::icons;
 
+// ── Now-playing line ──────────────────────────────────────────────────────────
+
+/// The Helm's Now-playing line (spec §3.3, R3-10): one row over the tiles,
+/// a body that opens Now playing and one Play/Pause. Latched per open: it
+/// shows if and only if a player is playing as the Helm opens, and stays
+/// for the whole open, even after its own Pause (then it shows Play). Only
+/// its title and glyph follow the player while it shows; no Previous or
+/// Next (the bar has them).
+pub struct NowPlayingLine {
+    pub root: gtk4::Box,
+    title: gtk4::Label,
+    sub: gtk4::Label,
+    play: gtk4::Button,
+    mpris: Rc<MprisService>,
+    latched: std::cell::Cell<bool>,
+    /// False on a compact card, which has no room for it (spec §2.4).
+    allowed: std::cell::Cell<bool>,
+}
+
+impl NowPlayingLine {
+    /// The Helm opened: show the line if something plays right now.
+    pub fn latch(&self) {
+        let playing = self.allowed.get()
+            && self
+                .mpris
+                .snapshot()
+                .is_some_and(|ms| ms.status == PlaybackStatus::Playing);
+        self.latched.set(playing);
+        self.root.set_visible(playing);
+        if playing {
+            self.update();
+        }
+    }
+
+    /// Whether the card has room for the line (not on a compact card).
+    pub fn set_allowed(&self, allowed: bool) {
+        self.allowed.set(allowed);
+        if !allowed {
+            self.release();
+        }
+    }
+
+    /// The Helm closed: the line goes until the next open decides again.
+    pub fn release(&self) {
+        self.latched.set(false);
+        self.root.set_visible(false);
+    }
+
+    fn update(&self) {
+        let Some(ms) = self.mpris.snapshot() else {
+            return;
+        };
+        self.title.set_label(ms.display_title());
+        let sub = match (ms.artist.is_empty(), ms.player_label()) {
+            (false, Some(p)) => format!("{} · {p}", ms.artist),
+            (false, None) => ms.artist.clone(),
+            (true, Some(p)) => p,
+            (true, None) => String::new(),
+        };
+        self.sub.set_label(&sub);
+        self.sub.set_visible(!sub.is_empty());
+        let playing = ms.status == PlaybackStatus::Playing;
+        self.play.set_label(if playing {
+            icons::MEDIA_PAUSE
+        } else {
+            icons::MEDIA_PLAY
+        });
+        self.play
+            .set_tooltip_text(Some(if playing { "Pause" } else { "Play" }));
+    }
+}
+
 // ── MediaSection ──────────────────────────────────────────────────────────────
 
 struct Widgets {
@@ -353,6 +425,84 @@ impl MediaSection {
 
     pub fn refresh(&self) {
         Self::apply_state(&self.root, &self.widgets, &self.mpris, &self.progress_timer);
+    }
+
+    /// The Helm's Now-playing line; `open` runs on its body (the Now
+    /// playing page).
+    pub fn now_playing_line(&self, open: impl Fn() + 'static) -> Rc<NowPlayingLine> {
+        let root = ui::hbox(2);
+        root.set_visible(false);
+        let art = gtk4::Label::new(Some("󰎆"));
+        ui::glyph::adopt(&art, ui::Text::TitleSm, ui::Tone::Muted);
+        let texts = ui::vbox(0);
+        texts.set_hexpand(true);
+        texts.set_valign(gtk4::Align::Center);
+        let title = ui::text("", ui::Text::Body, ui::Tone::Fg);
+        ui::set_weight(&title, ui::Weight::Strong);
+        title.set_xalign(0.0);
+        title.set_ellipsize(gtk4::pango::EllipsizeMode::End);
+        let sub = ui::text("", ui::Text::Label, ui::Tone::Muted);
+        sub.set_xalign(0.0);
+        sub.set_ellipsize(gtk4::pango::EllipsizeMode::End);
+        texts.append(&title);
+        texts.append(&sub);
+        let line = ui::hbox(3);
+        line.append(&art);
+        line.append(&texts);
+        line.append(&ui::text("›", ui::Text::Body, ui::Tone::Muted));
+        let body = ui::button_with(
+            ui::Face::Child(line.upcast_ref()),
+            ui::Kind::Flat,
+            ui::Size::Normal,
+        );
+        body.set_hexpand(true);
+        body.set_tooltip_text(Some("Open Now playing"));
+        body.connect_clicked(move |_| open());
+        let play = ui::button_with(
+            ui::Face::Glyph {
+                glyph: icons::MEDIA_PLAY,
+                tooltip: "Play",
+            },
+            ui::Kind::Flat,
+            ui::Size::Normal,
+        );
+        {
+            let mpris = self.mpris.clone();
+            play.connect_clicked(move |_| mpris.control(Control::PlayPause));
+        }
+        root.append(&body);
+        root.append(&play);
+        let line = Rc::new(NowPlayingLine {
+            root,
+            title,
+            sub,
+            play,
+            mpris: self.mpris.clone(),
+            latched: std::cell::Cell::new(false),
+            allowed: std::cell::Cell::new(true),
+        });
+        {
+            let weak = Rc::downgrade(&line);
+            self.mpris.connect_change(move || {
+                if let Some(l) = weak.upgrade()
+                    && l.latched.get()
+                {
+                    l.update();
+                }
+            });
+        }
+        line
+    }
+
+    /// The page's default: Play/Pause, which Enter presses; none with no
+    /// player.
+    pub fn play_pause(&self) -> Option<(gtk4::Widget, Option<Rc<dyn Fn()>>)> {
+        if !self.widgets.player.is_visible() {
+            return None;
+        }
+        let b = self.widgets.play_pause_btn.clone();
+        let p = b.clone();
+        Some((b.upcast(), Some(Rc::new(move || p.emit_clicked()))))
     }
 
     pub fn widget(&self) -> &gtk4::Box {

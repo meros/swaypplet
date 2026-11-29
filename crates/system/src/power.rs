@@ -264,10 +264,11 @@ impl Profile {
                 ..
             } => {
                 // Who owns it first: that is why there is no switch here.
-                let mut parts = vec![match owner {
-                    Some(o) => format!("Managed by {o}"),
-                    None => "Read only".to_string(),
-                }];
+                // No tool names (spec §9.3): the system holds it.
+                if owner.is_some() {
+                    return "Set by the system's power manager".to_string();
+                }
+                let mut parts = vec!["Read only".to_string()];
                 match (epp, governor) {
                     (Some(e), _) => parts.push(format!("CPU {}", e.replace('_', " "))),
                     (None, Some(g)) => parts.push(format!("governor {g}")),
@@ -836,7 +837,7 @@ mod tests {
             owner: Some("auto-cpufreq"),
         };
         assert_eq!(fw.name(), "Power saver");
-        assert_eq!(fw.detail(), "Managed by auto-cpufreq · CPU balance power");
+        assert_eq!(fw.detail(), "Set by the system's power manager");
         let held = Profile::Daemon {
             active: "performance".into(),
             choices: vec![],

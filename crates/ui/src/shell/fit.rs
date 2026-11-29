@@ -39,7 +39,101 @@ const FALLBACK_TOP_OFFSET: i32 = 270;
 /// and the list scrolls past it; without one the card is always that tall.
 pub struct CardSize {
     pub width: i32,
-    pub height: Option<i32>,
+    pub height: Height,
+}
+
+/// How tall a card stands.
+#[derive(Clone, Copy, Debug)]
+pub enum Height {
+    /// Its content decides.
+    Content,
+    /// At most this tall: with a list ([`Part::List`]) the card follows its
+    /// rows up to it; without one it is always this tall.
+    Max(i32),
+    /// One height per output for a card with a stage ([`Part::Stage`]): the
+    /// chrome around the stage is measured, and the stage gets what the rule
+    /// gives it (the Helm, docs/helm/spec.md §2.2).
+    Stage(StageRule),
+}
+
+/// The fixed stage's rule (spec §2.2): `list` is the stage's room past its
+/// own minimum, `cap` is `list_full` on an output at least `short_below`
+/// tall and `list_short` below it, and a list under `compact_under` with
+/// full pads asks the card for compact pads and settles at `list_min` or
+/// more.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct StageRule {
+    pub list_full: i32,
+    pub list_short: i32,
+    pub short_below: i32,
+    pub list_min: i32,
+    pub compact_under: i32,
+}
+
+/// The part of a card the fit sizes.
+pub enum Part<'a> {
+    /// Nothing but the card.
+    None,
+    /// A list the card grows by, to its [`Height::Max`].
+    List(&'a gtk4::ScrolledWindow),
+    /// The stage a [`Height::Stage`] card fixes the height of.
+    Stage(&'a gtk4::Widget),
+}
+
+/// What a card is asked to be on the output it opened on: compact pads on a
+/// short one, narrow lines under [`NARROW_UNDER`] wide. Widget properties,
+/// not CSS classes: a class reaches `measure` a frame late.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct StageFit {
+    pub compact: bool,
+    pub narrow: bool,
+}
+
+/// Under this card width, lines that share a row take two (spec §2.4).
+pub const NARROW_UNDER: i32 = 720;
+
+/// Where a stage card lands: its pads, its list, its height, its top.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct StagePlace {
+    pub compact: bool,
+    pub list: i32,
+    pub card: i32,
+    pub top: i32,
+}
+
+/// The fixed stage (spec §2.2) for a surface `usable` px tall. `chrome`
+/// measures the card around the stage with full pads (`false`) or compact
+/// ones (`true`); it is called with `false` first, and with `true` only
+/// when the card has to go compact, so the last call leaves the pads the
+/// answer names.
+pub fn stage_fit(usable: i32, rule: &StageRule, mut chrome: impl FnMut(bool) -> i32) -> StagePlace {
+    let avail = usable - CARD_BOTTOM_MARGIN;
+    let cap = if usable >= rule.short_below {
+        rule.list_full
+    } else {
+        rule.list_short
+    };
+    let full = chrome(false);
+    let list = cap.min(avail - CARD_SIDE_MARGIN - full);
+    let (compact, around, list) = if list < rule.compact_under {
+        let c = chrome(true);
+        let list = (avail - CARD_SIDE_MARGIN - c).clamp(rule.list_min, cap.max(rule.list_min));
+        (true, c, list)
+    } else {
+        (false, full, list)
+    };
+    let card = around + list;
+    let lowered = (0.4 * f64::from(usable - card)).floor() as i32;
+    let top = (usable / 4)
+        .min(lowered)
+        .max(CARD_SIDE_MARGIN)
+        .min((avail - card).max(0));
+    StagePlace {
+        compact,
+        list,
+        card,
+        top,
+    }
 }
 
 /// Everything the fit needs about one card: its preferred size, and how to
@@ -53,9 +147,11 @@ pub struct CardSize {
 /// caller sets those and the fit stays the only thing that reads geometry.
 struct Fit {
     size: CardSize,
-    on_compact: Option<Rc<dyn Fn(bool)>>,
+    on_compact: Option<Rc<dyn Fn(StageFit)>>,
     /// The list that scrolls once a card with a `height` has grown to it.
     list: Option<gtk4::ScrolledWindow>,
+    /// The stage a [`Height::Stage`] card fixes.
+    stage: Option<gtk4::Widget>,
     /// The output size the card was last fitted to.
     ///
     /// Deciding whether the card has to thin out means asking it for full
@@ -68,9 +164,9 @@ struct Fit {
 }
 
 impl Fit {
-    fn set_compact(&self, compact: bool) {
+    fn set_compact(&self, fit: StageFit) {
         if let Some(on_compact) = &self.on_compact {
-            on_compact(compact);
+            on_compact(fit);
         }
     }
 }
@@ -105,14 +201,20 @@ pub fn install_monitor_fit(
     top_spacer: &gtk4::Box,
     card: &impl IsA<gtk4::Widget>,
     size: CardSize,
-    on_compact: Option<Rc<dyn Fn(bool)>>,
-    list: Option<&gtk4::ScrolledWindow>,
+    on_compact: Option<Rc<dyn Fn(StageFit)>>,
+    part: Part,
 ) {
     let card = card.as_ref().clone();
+    let (list, stage) = match part {
+        Part::None => (None, None),
+        Part::List(l) => (Some(l.clone()), None),
+        Part::Stage(s) => (None, Some(s.clone())),
+    };
     let fit = Rc::new(Fit {
         size,
         on_compact,
-        list: list.cloned(),
+        list,
+        stage,
         fitted_to: std::cell::Cell::new(None),
     });
 
@@ -120,7 +222,12 @@ pub fn install_monitor_fit(
     // card looks exactly as designed on a screen big enough to hold it and
     // never flashes at some placeholder size on the way there.
     card.set_width_request(fit.size.width);
-    if let Some(height) = fit.size.height {
+    if let Height::Stage(_) = fit.size.height {
+        // The card stands as tall as its chrome and its stage; it never
+        // stretches past them.
+        card.set_valign(gtk4::Align::Start);
+    }
+    if let Height::Max(height) = fit.size.height {
         match &fit.list {
             // The card hugs its content from the top down; the list's natural
             // height is what it grows by, up to the cap set in `fit_card`.
@@ -323,11 +430,43 @@ fn fit_card(
     // is both an over-estimate and a GTK warning.
     let (width, _, _, _) = card.measure(gtk4::Orientation::Horizontal, -1);
 
+    if let (Height::Stage(rule), Some(stage)) = (fit.size.height, &fit.stage) {
+        let narrow = width < NARROW_UNDER;
+        // The stage at its own minimum, so the card's minimum is its chrome
+        // plus that: what the stage needs to stand at all (a page header,
+        // the field) counts as chrome, and the rule's list is the room past
+        // it.
+        stage.set_size_request(-1, -1);
+        let place = stage_fit(screen_height, &rule, |compact| {
+            fit.set_compact(StageFit { compact, narrow });
+            card.measure(gtk4::Orientation::Vertical, width).0
+        });
+        let stage_min = stage.measure(gtk4::Orientation::Vertical, -1).0;
+        stage.set_size_request(-1, stage_min + place.list);
+        if place.compact {
+            card.add_css_class(COMPACT_CLASS);
+        } else {
+            card.remove_css_class(COMPACT_CLASS);
+        }
+        log::debug!(
+            "fit: stage on {screen_width}x{screen_height}: list {} card {} top {}{}",
+            place.list,
+            place.card,
+            place.top,
+            if place.compact { " compact" } else { "" }
+        );
+        top_spacer.set_height_request(place.top);
+        return;
+    }
+
     let room = (screen_height - CARD_BOTTOM_MARGIN).max(0);
     // A fixed-height card flush against the top is the tallest it can ever be
     // here, so that is the ceiling. The offset below then decides where in
     // the remaining room it actually sits.
-    let ceiling = fit.size.height.map(|height| height.min(room));
+    let ceiling = match fit.size.height {
+        Height::Max(height) => Some(height.min(room)),
+        _ => None,
+    };
     match (ceiling, &fit.list) {
         (Some(ceiling), Some(list)) => cap_list(card, list, width, ceiling),
         (Some(ceiling), None) => card.set_height_request(ceiling),
@@ -340,11 +479,18 @@ fn fit_card(
     //
     // Full density is asked for first every time, so a card that visits a
     // small output once does not stay thin for the rest of the session.
-    fit.set_compact(false);
+    let narrow = width < NARROW_UNDER;
+    fit.set_compact(StageFit {
+        compact: false,
+        narrow,
+    });
     card.remove_css_class(COMPACT_CLASS);
     let mut card_min = card.measure(gtk4::Orientation::Vertical, width).0;
     if card_min > room {
-        fit.set_compact(true);
+        fit.set_compact(StageFit {
+            compact: true,
+            narrow,
+        });
         // The class only carries padding and margin trims, which the callback
         // above cannot express. It lands a frame late, and that is harmless
         // here: everything it changes makes the card shorter, so measuring
@@ -404,6 +550,60 @@ mod tests {
         assert_eq!(believed_height(Some(539), 1080), 1080);
         // The size the previous, larger output gave it is capped.
         assert_eq!(believed_height(Some(1440), 1080), 1080);
+    }
+
+    /// The Helm's rule (spec §2.2) and its measured chrome: 328 with full
+    /// pads, 280 compact, 352 on a narrow card.
+    const HELM: StageRule = StageRule {
+        list_full: 280,
+        list_short: 232,
+        short_below: 950,
+        list_min: 80,
+        compact_under: 120,
+    };
+
+    fn place(usable: i32, full: i32) -> StagePlace {
+        stage_fit(usable, &HELM, |compact| if compact { 280 } else { full })
+    }
+
+    /// Spec §2.4, with the bar's 61 px exclusive zone taken off each output.
+    #[test]
+    fn one_card_height_per_output() {
+        let p = |compact, list, card, top| StagePlace {
+            compact,
+            list,
+            card,
+            top,
+        };
+        // 2560 x 1440
+        assert_eq!(place(1379, 328), p(false, 280, 608, 308));
+        // 1920 x 1080
+        assert_eq!(place(1019, 328), p(false, 280, 608, 164));
+        // 2880 x 1800 at scale 2
+        assert_eq!(place(839, 328), p(false, 232, 560, 111));
+        // a 600 x 900 window: narrow, its actions on two lines
+        assert_eq!(place(839, 352), p(false, 232, 584, 102));
+        // 1200 x 480: full pads leave 51, so compact
+        assert_eq!(place(419, 328), p(true, 99, 379, 16));
+        // the shortest output the Helm must work on (450)
+        assert_eq!(place(389, 328), p(true, 80, 360, 5));
+    }
+
+    #[test]
+    fn compact_is_measured_only_when_needed() {
+        let mut asked = Vec::new();
+        stage_fit(1019, &HELM, |c| {
+            asked.push(c);
+            328
+        });
+        assert_eq!(asked, [false]);
+        asked.clear();
+        stage_fit(419, &HELM, |c| {
+            asked.push(c);
+            if c { 280 } else { 328 }
+        });
+        // The last call leaves the pads the answer names.
+        assert_eq!(asked, [false, true]);
     }
 
     #[test]
