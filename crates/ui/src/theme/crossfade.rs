@@ -39,6 +39,8 @@ mod imp {
         pub last: RefCell<Option<gsk::RenderNode>>,
         /// The picture a running fade starts from.
         pub from: RefCell<Option<gsk::RenderNode>>,
+        /// The picture a running fade goes to, once it holds still.
+        pub to: RefCell<Option<super::Target>>,
     }
 
     #[glib::object_subclass]
@@ -56,6 +58,7 @@ mod imp {
             // again mid-fade, it shows the new look straight away.
             self.last.take();
             self.from.take();
+            self.to.take();
             self.parent_unmap();
         }
 
@@ -68,7 +71,10 @@ mod imp {
             };
             let p = PROGRESS.with(Cell::get);
             let node = match self.from.borrow().as_ref() {
-                Some(from) if p < 1.0 => gsk::CrossFadeNode::new(from, &now, p as f32).upcast(),
+                Some(from) if p < 1.0 => {
+                    let to = super::target(&self.obj(), &self.to, &now);
+                    gsk::CrossFadeNode::new(from, &to, p as f32).upcast()
+                }
                 _ => now,
             };
             snapshot.append_node(&node);
@@ -159,11 +165,68 @@ pub(super) fn start(ms: f64) -> bool {
     for w in &windows {
         let last = w.imp().last.borrow().clone();
         *w.imp().from.borrow_mut() = last.map(|n| flatten(w, &n).unwrap_or(n));
+        w.imp().to.take();
     }
     PROGRESS.with(|p| p.set(0.0));
     RUN.with(|r| *r.borrow_mut() = Some(driver));
     redraw();
     true
+}
+
+/// The live content a fade goes to, by the nodes it is made of, and that
+/// content drawn once into a texture after it has held still for a frame.
+///
+/// Without it every frame of the fade renders the whole live tree into an
+/// offscreen to blend it (7–10 ms with the Helm's resting card). Render
+/// nodes never change, and GTK hands an unchanged widget's node back as the
+/// same object, so a window whose top nodes are the same objects as last
+/// frame draws the same picture: it is drawn once and blended from then on.
+/// Anything that moves (a CSS transition, a clock, the pointer) makes new
+/// nodes, and that frame draws live again.
+pub struct Target {
+    parts: Vec<gsk::RenderNode>,
+    scale: i32,
+    flat: Option<gsk::RenderNode>,
+}
+
+/// The nodes a picture is made of: a container's children, or itself.
+fn parts(node: &gsk::RenderNode) -> Vec<gsk::RenderNode> {
+    match node.downcast_ref::<gsk::ContainerNode>() {
+        Some(c) => (0..c.n_children()).map(|i| c.child(i)).collect(),
+        None => vec![node.clone()],
+    }
+}
+
+fn same(a: &[gsk::RenderNode], b: &[gsk::RenderNode]) -> bool {
+    use glib::translate::ToGlibPtr;
+    let ptr = |n: &gsk::RenderNode| -> *mut gsk::ffi::GskRenderNode { n.to_glib_none().0 };
+    a.len() == b.len() && a.iter().zip(b).all(|(x, y)| ptr(x) == ptr(y))
+}
+
+fn target(
+    window: &ThemeWindow,
+    cache: &RefCell<Option<Target>>,
+    now: &gsk::RenderNode,
+) -> gsk::RenderNode {
+    let parts = parts(now);
+    let scale = window.surface().map_or(1, |s| s.scale_factor());
+    let mut cache = cache.borrow_mut();
+    match cache.as_mut() {
+        Some(t) if t.scale == scale && same(&t.parts, &parts) => {
+            if t.flat.is_none() {
+                t.flat = Some(flatten(window, now).unwrap_or_else(|| now.clone()));
+            }
+            t.flat.clone().unwrap_or_else(|| now.clone())
+        }
+        _ => {
+            *cache = Some(Target {
+                parts,
+                scale,
+                flat: None,
+            });
+            now.clone()
+        }
+    }
 }
 
 /// `node` drawn once into a texture of this window's renderer, so the
@@ -184,6 +247,7 @@ fn flatten(window: &ThemeWindow, node: &gsk::RenderNode) -> Option<gsk::RenderNo
 fn finish_windows() {
     PROGRESS.with(|p| p.set(1.0));
     for w in theme_windows() {
+        w.imp().to.take();
         if w.imp().from.take().is_some() {
             w.queue_draw();
         }
