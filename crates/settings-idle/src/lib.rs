@@ -33,6 +33,7 @@ use swaypplet_settings_kit::{
 /// one of them (`form::Durations`).
 const DIM_LADDER: &[u32] = &[0, 30, 60, 120, 180, 240, 300, 600, 900];
 const LOCK_LADDER: &[u32] = &[0, 60, 120, 300, 600, 900, 1800, 3600];
+const LOCK_DIM_LADDER: &[u32] = &[0, 15, 30, 60, 120, 300];
 const BLANK_LADDER: &[u32] = &[0, 60, 120, 300, 600, 900, 1800, 3600];
 const SUSPEND_LADDER: &[u32] = &[0, 600, 900, 1200, 1800, 2700, 3600, 5400];
 
@@ -45,7 +46,7 @@ struct Timer {
     set: fn(&mut Idle, u32),
 }
 
-const TIMERS: [Timer; 5] = [
+const TIMERS: [Timer; 6] = [
     Timer {
         label: "Dim after",
         hint: "Fade the backlight after this much idle time. Any input restores it.",
@@ -59,6 +60,13 @@ const TIMERS: [Timer; 5] = [
         ladder: LOCK_LADDER,
         get: |i| i.lock_after_s,
         set: |i, v| i.lock_after_s = v,
+    },
+    Timer {
+        label: "Dim while locked",
+        hint: "Fade the backlight after this long without input on the lock screen. Keeps the screen on for face unlock; any input restores it.",
+        ladder: LOCK_DIM_LADDER,
+        get: |i| i.lock_dim_after_s,
+        set: |i, v| i.lock_dim_after_s = v,
     },
     Timer {
         label: "Screen off after",
@@ -115,10 +123,11 @@ const NIGHT_TIMERS: [Timer; 3] = [
 /// rather than that there is one.
 fn describe(idle: &Idle) -> String {
     let mut text = format!(
-        "System default: dim {} at {}%, lock {}, screen off {} into the lock ({} on battery), suspend {} on battery",
+        "System default: dim {} at {}%, lock {}, dim {} into the lock, screen off {} ({} on battery), suspend {} on battery",
         form::duration_label(idle.dim_after_s).to_lowercase(),
         idle.dim_level,
         form::duration_label(idle.lock_after_s).to_lowercase(),
+        form::duration_label(idle.lock_dim_after_s).to_lowercase(),
         form::duration_label(idle.blank_after_s).to_lowercase(),
         form::duration_label(idle.blank_after_on(true)).to_lowercase(),
         form::duration_label(idle.suspend_after_s).to_lowercase(),
@@ -150,6 +159,7 @@ struct Clock {
 /// (`form::subtitle`).
 fn subtitle_for(label: &str) -> Option<&'static str> {
     Some(match label {
+        "Dim while locked" => "Fades the lock screen before blanking",
         "Screen off after" => "Counted while the lock screen is up",
         "Screen off on battery" => "A shorter wait on battery",
         "Suspend after" => "On battery only",
@@ -559,6 +569,7 @@ pub const SEARCH: &[Entry] = &[
     row("Idle timers", "", "Timers from the last input; closing the lid is not one of them", &["lid", "laptop lid", "close lid"]),
     row("Idle timers", "Dim after", "Dim the backlight when idle", &["dim", "screen dim", "idle", "backlight", "inactivity"]).keys(&["idle.dim_after_s"]),
     row("Idle timers", "Lock after", "Lock the session when idle", &["auto lock", "autolock", "screen lock", "lock screen", "timeout", "idle", "screensaver", "screen saver"]).keys(&["idle.lock_after_s"]),
+    row("Idle timers", "Dim while locked", "Dim the backlight while the lock screen is up", &["lock dim", "dim", "screen dim", "lock screen", "oled", "burn-in", "backlight", "idle"]).keys(&["idle.lock_dim_after_s"]),
     row("Idle timers", "Screen off after", "Turn the screens off while locked", &["screen timeout", "display off", "monitor off", "screen off", "blank", "dpms", "timeout", "screensaver"]).keys(&["idle.blank_after_s"]),
     row("Idle timers", "Screen off on battery", "A shorter screen-off while locked on battery", &["battery", "screen timeout", "display off", "screen off", "blank", "dpms", "power saving", "unplugged"]).keys(&["idle.battery_blank_after_s"]),
     row("Idle timers", "Suspend after", "Sleep on battery when idle", &["sleep", "suspend", "hibernate", "battery", "standby"]).keys(&["idle.suspend_after_s"]),
@@ -642,6 +653,10 @@ mod tests {
         [
             ("dim_after_s", t.dim_after_s != base.dim_after_s),
             ("lock_after_s", t.lock_after_s != base.lock_after_s),
+            (
+                "lock_dim_after_s",
+                t.lock_dim_after_s != base.lock_dim_after_s,
+            ),
             ("blank_after_s", t.blank_after_s != base.blank_after_s),
             (
                 "battery_blank_after_s",
@@ -695,6 +710,7 @@ mod tests {
                 "blank_after_s",
                 "dim_after_s",
                 "lock_after_s",
+                "lock_dim_after_s",
                 "suspend_after_s"
             ]
         );

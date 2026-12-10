@@ -129,9 +129,14 @@ pub struct Idle {
     #[serde(default = "Idle::default_dim_level")]
     pub dim_level: u8,
     /// Lock the session after this much idle time. Locking leaves the
-    /// screen lit; see `blank_after_s`.
+    /// screen lit; see `lock_dim_after_s` and `blank_after_s`.
     #[serde(default = "Idle::default_lock_after")]
     pub lock_after_s: u32,
+    /// Fade the backlight to `dim_level` after this much idle time *while
+    /// locked*. Keeps the lock screen and face unlock visible while cutting
+    /// panel burn-in before `blank_after_s` powers the outputs off.
+    #[serde(default = "Idle::default_lock_dim_after")]
+    pub lock_dim_after_s: u32,
     /// Power the outputs off after this much idle time *while locked*.
     #[serde(default = "Idle::default_blank_after")]
     pub blank_after_s: u32,
@@ -197,6 +202,9 @@ impl Idle {
     }
     fn default_lock_after() -> u32 {
         300
+    }
+    fn default_lock_dim_after() -> u32 {
+        30
     }
     fn default_blank_after() -> u32 {
         15 * 60
@@ -321,6 +329,7 @@ impl Default for Idle {
             dim_after_s: Self::default_dim_after(),
             dim_level: Self::default_dim_level(),
             lock_after_s: Self::default_lock_after(),
+            lock_dim_after_s: Self::default_lock_dim_after(),
             blank_after_s: Self::default_blank_after(),
             battery_blank_after_s: Self::default_battery_blank_after(),
             suspend_after_s: Self::default_suspend_after(),
@@ -2103,6 +2112,7 @@ mod tests {
         let s: Settings = serde_json::from_str(r#"{"idle": {"lock_after_s": 600}}"#).unwrap();
         let idle = s.idle();
         assert_eq!(idle.lock_after_s, 600);
+        assert_eq!(idle.lock_dim_after_s, 30);
         assert_eq!(idle.dim_after_s, 240);
         assert_eq!(idle.blank_after_s, 900);
         assert_eq!(idle.suspend_after_s, 1200);
