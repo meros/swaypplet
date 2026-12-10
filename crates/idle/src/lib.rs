@@ -18,6 +18,8 @@
 //!
 //!   240 s  dim to 10% brightness, restore on resume
 //!   300 s  lock the session (the screen stays LIT; locking does not blank)
+//!    30 s  dim to 10% brightness after this much idle time *while locked*;
+//!          any input disarms it and restores brightness
 //!    15 m  power outputs off after this much idle time *while locked*;
 //!          any input disarms it and re-powers
 //!     5 m  the same, on battery, when shorter (`Idle::blank_after_on`)

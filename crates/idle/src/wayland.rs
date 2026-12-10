@@ -14,6 +14,7 @@
 
 use std::os::fd::AsRawFd;
 use std::sync::mpsc::{self, Receiver, Sender};
+use std::time::Duration;
 
 use wayland_client::backend::WaylandError;
 use wayland_client::protocol::{wl_registry, wl_seat::WlSeat};
@@ -31,14 +32,23 @@ use swaypplet_model::store::Idle;
 /// main loop's own file poll.
 const POLL_MS: i32 = 500;
 
+/// How long after input stops the activity detector reports idle.
+///
+/// Short enough that input on the lock screen (even a few seconds after
+/// locking) fires `Resumed(LockIdle)` and disarms the locked-dim and blank
+/// deadlines before they can fire. `policy.rs` subtracts this duration when
+/// arming deadlines from `Idled(LockIdle)` so neither timer double-counts it.
+pub(crate) const LOCK_IDLE_MS: u32 = 2_000;
+pub(crate) const LOCK_IDLE: Duration = Duration::from_millis(LOCK_IDLE_MS as u64);
+
 /// The four idle tiers.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Timeout {
     Dim,
     Lock,
     /// Activity detector while locked. Not a blank tier any more: it only
-    /// says "input stopped" / "input resumed", and the blank deadline in
-    /// lib.rs is armed and cleared off it.
+    /// says "input stopped" / "input resumed", and the locked-dim and blank
+    /// deadlines in policy.rs are armed and cleared off it.
     LockIdle,
     Suspend,
 }
@@ -56,10 +66,7 @@ impl Timeout {
         match self {
             Timeout::Dim => t.dim_ms,
             Timeout::Lock => t.lock_ms,
-            // Not a setting: it is how the blank deadline learns that input
-            // stopped, and 30 s is short enough that the deadline it arms is
-            // what the user set to within a rounding error.
-            Timeout::LockIdle => 30_000,
+            Timeout::LockIdle => LOCK_IDLE_MS,
             Timeout::Suspend => t.suspend_ms,
         }
     }
@@ -268,7 +275,7 @@ mod tests {
         assert_eq!(Timeout::Dim.ms(&never), 0);
         assert_eq!(Timeout::Lock.ms(&never), 0);
         assert_eq!(Timeout::Suspend.ms(&never), 0);
-        assert_eq!(Timeout::LockIdle.ms(&never), 30_000);
+        assert_eq!(Timeout::LockIdle.ms(&never), LOCK_IDLE_MS);
 
         let shipped = Timeouts::from(&Idle::default());
         assert_eq!(Timeout::Dim.ms(&shipped), 240_000);
