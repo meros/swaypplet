@@ -33,7 +33,7 @@ sections and fields (crates/model/data/settings-defaults.json has every default)
   look       motion (full|reduced|off), tint (off|accents|full),
              wallpaper_on_battery (keep|pause|black),
              video_speed (the animated wallpaper's speed, 0.1–4, 1 is its own)
-  idle       dim_after_s, dim_level, lock_after_s, blank_after_s,
+  idle       dim_after_s, dim_level, lock_after_s, lock_dim_after_s, blank_after_s,
              battery_blank_after_s (shorter screen-off on battery, 0 is no override),
              suspend_after_s (0 is never), walk_away_lock, face_unlock
   bar        clock_24h, clock_date, osd_in_bar, board, media, tray, messages, battery, presence,

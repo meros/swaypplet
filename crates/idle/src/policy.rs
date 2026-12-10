@@ -17,7 +17,7 @@ use swaypplet_system::presence::Event as PresenceEvent;
 
 use crate::Ev;
 use crate::outputs::Power;
-use crate::wayland::Timeout;
+use crate::wayland::{LOCK_IDLE, Timeout};
 
 /// How long to wait for the locker before releasing the sleep inhibitor
 /// anyway. Suspend must not hang on a locker that fails to start.
@@ -99,9 +99,18 @@ pub(crate) struct State {
     /// flight. Some(_) means PrepareForSleep(true) arrived and we still hold
     /// the inhibitor.
     pub sleep_release: Option<Instant>,
+    /// When the locked, idle session's backlight should fade to `dim_level`.
+    /// Some(_) only while locked AND idle AND neither dimmed nor blanked; any
+    /// input or unlock clears it. See `lock_dim_deadline`.
+    pub lock_dim_at: Option<Instant>,
     /// When the locked, idle session's outputs should go off. Some(_) only
     /// while locked AND idle; any input clears it. See `blank_deadline`.
     pub blank_at: Option<Instant>,
+    /// True after these rules powered the outputs off, until they power them
+    /// back on. Kept across an abnormal locker exit so the next keypress
+    /// still rescues a dark screen without spamming `output * power on` on
+    /// every 2 s pause while unlocked.
+    pub blanked: bool,
     /// The power source as last read, for the blank tier. Read again at every
     /// arm and on the minute check rather than watched: a minute's lag on an
     /// unplug costs at most a minute of lit lock screen.
@@ -129,7 +138,9 @@ impl State {
             locker_active: false,
             locker_confirmed: false,
             sleep_release: None,
+            lock_dim_at: None,
             blank_at: None,
+            blanked: false,
             battery,
             lock_reason: "manual",
             session_active: true,
@@ -148,6 +159,7 @@ impl State {
         [
             Some(self.next_settings_check),
             self.sleep_release,
+            self.lock_dim_at,
             self.blank_at,
         ]
         .into_iter()
@@ -177,9 +189,29 @@ impl State {
 /// (`Idle::blank_after_on`). The power source is read by the caller at arm
 /// time and again on the minute check, so unplugging while locked shortens a
 /// countdown already running.
-fn blank_deadline(cfg: &Idle, on_battery: bool, now: Instant) -> Option<Instant> {
+fn blank_deadline(
+    cfg: &Idle,
+    on_battery: bool,
+    now: Instant,
+    elapsed: Duration,
+) -> Option<Instant> {
     let secs = cfg.blank_after_on(on_battery);
-    (secs > 0).then(|| now + Duration::from_secs(u64::from(secs)))
+    (secs > 0).then(|| now + Duration::from_secs(u64::from(secs)).saturating_sub(elapsed))
+}
+
+/// When the locked, idle session's backlight should dim to `dim_level`,
+/// counted from `now` minus whatever idle time (`elapsed`) already passed
+/// before `Idled(LockIdle)` fired. `None` is the setting's "never".
+fn lock_dim_deadline(cfg: &Idle, now: Instant, elapsed: Duration) -> Option<Instant> {
+    let secs = cfg.lock_dim_after_s;
+    (secs > 0).then(|| now + Duration::from_secs(u64::from(secs)).saturating_sub(elapsed))
+}
+
+fn lock_dim_label(cfg: &Idle) -> String {
+    match cfg.lock_dim_after_s {
+        0 => "never (setting)".to_string(),
+        secs => format!("{secs}s"),
+    }
 }
 
 /// The blank tier as the log lines say it: `300s (on battery)`, `900s`, or
@@ -263,9 +295,13 @@ fn presence(s: &mut State, events: Vec<PresenceEvent>, w: &impl World, out: &mut
         // walk-past after the deadline had already fired would power the
         // panel on with nothing left to turn it off again, and the lock
         // screen would sit lit until someone touched a key.
+        s.blanked = false;
         if s.locker_confirmed {
             s.battery = w.on_battery();
-            s.blank_at = blank_deadline(&s.cfg, s.battery, w.now());
+            s.blank_at = blank_deadline(&s.cfg, s.battery, w.now(), Duration::ZERO);
+            if !s.dimmed && s.lock_dim_at.is_none() {
+                s.lock_dim_at = lock_dim_deadline(&s.cfg, w.now(), Duration::ZERO);
+            }
         }
         out.push(Effect::Power("presence.back", Power::On));
     } else if !s.cfg.walk_away_lock {
@@ -315,10 +351,12 @@ fn settings(
             blank_label(&fresh, s.battery)
         );
     }
-    let tier_changed = fresh != s.cfg || s.battery != was_battery;
-    if fresh != s.cfg {
+    let old_lock_dim = s.cfg.lock_dim_after_s;
+    let cfg_changed = fresh != s.cfg;
+    let tier_changed = cfg_changed || s.battery != was_battery;
+    if cfg_changed {
         log::info!(
-            "idle: {} — dim {}s to {}%, lock {}s, blank {}s, suspend {}s (0 is never)",
+            "idle: {} — dim {}s to {}%, lock {}s, lock dim {}s, blank {}s, suspend {}s (0 is never)",
             if reloaded {
                 "settings changed"
             } else if s.saved.in_night(minute) {
@@ -329,6 +367,7 @@ fn settings(
             fresh.dim_after_s,
             fresh.dim_level,
             fresh.lock_after_s,
+            fresh.lock_dim_after_s,
             fresh.blank_after_s,
             fresh.suspend_after_s
         );
@@ -343,7 +382,21 @@ fn settings(
     // therefore leaves a shorter countdown alone. `None` from the new tier is
     // "never", which disarms.
     if tier_changed && let Some(at) = s.blank_at {
-        s.blank_at = blank_deadline(&s.cfg, s.battery, w.now()).map(|fresh_at| at.min(fresh_at));
+        s.blank_at = blank_deadline(&s.cfg, s.battery, w.now(), Duration::ZERO)
+            .map(|fresh_at| at.min(fresh_at));
+    }
+    if cfg_changed {
+        if let Some(at) = s.lock_dim_at {
+            s.lock_dim_at =
+                lock_dim_deadline(&s.cfg, w.now(), Duration::ZERO).map(|fresh_at| at.min(fresh_at));
+        } else if old_lock_dim == 0
+            && s.cfg.lock_dim_after_s > 0
+            && s.locker_confirmed
+            && !s.dimmed
+            && !s.blanked
+        {
+            s.lock_dim_at = lock_dim_deadline(&s.cfg, w.now(), Duration::ZERO);
+        }
     }
 }
 
@@ -357,6 +410,8 @@ fn deadlines(s: &mut State, w: &impl World, out: &mut Vec<Effect>) {
         // cross-fade it may be a half-dissolved one. Blank before releasing,
         // so the last frame scanned out — the one still on the panel at
         // resume, before the compositor repaints — is nothing.
+        s.blanked = true;
+        s.lock_dim_at = None;
         out.push(Effect::Power("before-sleep.timeout", Power::Off));
         release_inhibitor(s, out);
     }
@@ -369,6 +424,8 @@ fn deadlines(s: &mut State, w: &impl World, out: &mut Vec<Effect>) {
         // on the seat, since a switch-away lock leaves our idle timers
         // running on a VT we no longer own.
         if s.locker_confirmed && s.session_active {
+            s.blanked = true;
+            s.lock_dim_at = None;
             log::info!(
                 "lock.blank: {} idle while locked",
                 blank_label(&s.cfg, s.battery)
@@ -376,6 +433,22 @@ fn deadlines(s: &mut State, w: &impl World, out: &mut Vec<Effect>) {
             out.push(Effect::Power("lock.blank", Power::Off));
         } else {
             log::info!("lock.blank: skipped (session inactive or locker gone)");
+        }
+    }
+    // Checked after `blank_at` so a clock jump past both tiers powers the
+    // panel off directly without pointlessly adjusting brightness first.
+    if s.lock_dim_at.is_some_and(|d| w.now() >= d) {
+        s.lock_dim_at = None;
+        if s.locker_confirmed && s.session_active && !s.dimmed && !s.blanked {
+            s.dimmed = true;
+            log::info!(
+                "lock.dim: {}s idle while locked — {}%",
+                s.cfg.lock_dim_after_s,
+                s.cfg.dim_level
+            );
+            out.push(Effect::Brightness("lock.dim", s.cfg.dim_level));
+        } else {
+            log::info!("lock.dim: skipped (session inactive, locker gone, dimmed or blanked)");
         }
     }
 }
@@ -388,8 +461,11 @@ fn event(s: &mut State, ev: Ev, w: &impl World, out: &mut Vec<Effect>) {
             // one that locks while you read it.
             if w.no_lock() {
                 log::info!("idle.dim: skip (No Lock)");
+            } else if s.dimmed || s.blanked {
+                log::info!("idle.dim: skip (already dimmed or blanked)");
             } else {
                 s.dimmed = true;
+                s.lock_dim_at = None;
                 log::info!(
                     "idle.dim: {}s idle — {}%",
                     s.cfg.dim_after_s,
@@ -423,29 +499,55 @@ fn event(s: &mut State, ev: Ev, w: &impl World, out: &mut Vec<Effect>) {
         }
         Ev::Resumed(Timeout::Lock) => {}
 
-        // Input stopped while locked: start counting toward the blank. This
-        // no longer blanks anything by itself.
+        // Input stopped while locked: start counting toward the locked dim
+        // and the blank, subtracting `LOCK_IDLE` so the detector's own wait
+        // is not double-counted.
         Ev::Idled(Timeout::LockIdle) => {
-            if s.locker_confirmed {
+            if s.locker_confirmed && !s.blanked {
                 s.battery = w.on_battery();
-                s.blank_at = blank_deadline(&s.cfg, s.battery, w.now());
+                s.blank_at = blank_deadline(&s.cfg, s.battery, w.now(), LOCK_IDLE);
                 match s.blank_at {
                     Some(_) => {
                         log::info!("lock.blank: armed for {}", blank_label(&s.cfg, s.battery))
                     }
                     None => log::info!("lock.blank: never (setting)"),
                 }
+                if !s.dimmed {
+                    s.lock_dim_at = lock_dim_deadline(&s.cfg, w.now(), LOCK_IDLE);
+                    match s.lock_dim_at {
+                        Some(_) => log::info!("lock.dim: armed for {}", lock_dim_label(&s.cfg)),
+                        None => log::info!("lock.dim: never (setting)"),
+                    }
+                }
             }
         }
-        // Input while locked: the user is here, so cancel the pending blank
-        // and light the outputs. Powering on is unconditional (matches the
-        // old config): if the locker died, a gated resume would leave the
-        // panel stuck off on the next keypress.
+        // Input resumed: cancel any pending locked dim/blank, restore
+        // brightness if dimmed, and re-power outputs while locked (or if
+        // outputs were left blanked after a locker died). Silent while
+        // unlocked and already lit, since `LockIdle` fires after every 2 s
+        // pause.
         Ev::Resumed(Timeout::LockIdle) => {
             if s.blank_at.take().is_some() {
                 log::info!("lock.blank: disarmed (input)");
             }
-            out.push(Effect::Power("idle.lock-idle.resume", Power::On));
+            if s.lock_dim_at.take().is_some() {
+                log::info!("lock.dim: disarmed (input)");
+            }
+            let need_power = s.locker_confirmed || s.blanked;
+            let need_brightness = std::mem::take(&mut s.dimmed);
+            if need_power {
+                s.blanked = false;
+            }
+            match (need_power, need_brightness) {
+                (true, true) => out.push(Effect::PowerBrightness(
+                    "idle.lock-idle.resume",
+                    Power::On,
+                    100,
+                )),
+                (true, false) => out.push(Effect::Power("idle.lock-idle.resume", Power::On)),
+                (false, true) => out.push(Effect::Brightness("idle.lock-idle.resume", 100)),
+                (false, false) => {}
+            }
         }
 
         Ev::Idled(Timeout::Suspend) => {
@@ -489,6 +591,13 @@ fn event(s: &mut State, ev: Ev, w: &impl World, out: &mut Vec<Effect>) {
         }
         Ev::Sleep(false) => {
             // logind.rs re-takes the inhibitor itself on resume.
+            s.dimmed = false;
+            s.blanked = false;
+            if s.locker_confirmed {
+                s.battery = w.on_battery();
+                s.blank_at = blank_deadline(&s.cfg, s.battery, w.now(), Duration::ZERO);
+                s.lock_dim_at = lock_dim_deadline(&s.cfg, w.now(), Duration::ZERO);
+            }
             out.push(Effect::PowerBrightness("after-resume", Power::On, 100));
         }
 
@@ -499,6 +608,9 @@ fn event(s: &mut State, ev: Ev, w: &impl World, out: &mut Vec<Effect>) {
         Ev::UnlockSignal => {
             log::info!("unlock: signal");
             s.blank_at = None;
+            s.lock_dim_at = None;
+            s.dimmed = false;
+            s.blanked = false;
             out.push(Effect::PowerBrightness("unlock", Power::On, 100));
         }
 
@@ -506,6 +618,8 @@ fn event(s: &mut State, ev: Ev, w: &impl World, out: &mut Vec<Effect>) {
             // Re-power outputs first: the dead locker may have left them
             // blanked, and the new lock surface needs a lit output to be
             // seen. Then lock with a reason that keeps the UI visible.
+            s.dimmed = false;
+            s.blanked = false;
             out.push(Effect::PowerBrightness("recover", Power::On, 100));
             ensure_locked(s, "recover", out);
         }
@@ -517,18 +631,30 @@ fn event(s: &mut State, ev: Ev, w: &impl World, out: &mut Vec<Effect>) {
                 // blank that is not an idle policy.
                 log::info!("lock: locker up — blanking outputs (sleep)");
                 s.blank_at = None;
+                s.lock_dim_at = None;
+                s.blanked = true;
                 out.push(Effect::Power("lock.blank", Power::Off));
             } else {
                 // Every other lock reason, without exception, leaves the
                 // screen lit. The lock screen is meant to be seen: it is
                 // where face unlock reports what it is doing, and a panel
                 // that goes dark a second after locking made that invisible.
-                // Blanking waits for real idle time.
+                // Dimming and blanking wait for real idle time.
                 s.battery = w.on_battery();
-                s.blank_at = blank_deadline(&s.cfg, s.battery, w.now());
+                s.blank_at = blank_deadline(&s.cfg, s.battery, w.now(), Duration::ZERO);
+                s.lock_dim_at = if s.dimmed || s.blanked {
+                    None
+                } else {
+                    lock_dim_deadline(&s.cfg, w.now(), Duration::ZERO)
+                };
                 log::info!(
-                    "lock: locker up ({}) — screen stays lit, blank in {}",
+                    "lock: locker up ({}) — screen stays lit, dim {}, blank in {}",
                     s.lock_reason,
+                    if s.dimmed {
+                        "already dimmed".to_string()
+                    } else {
+                        format!("in {}", lock_dim_label(&s.cfg))
+                    },
                     blank_label(&s.cfg, s.battery)
                 );
             }
@@ -549,22 +675,32 @@ fn event(s: &mut State, ev: Ev, w: &impl World, out: &mut Vec<Effect>) {
             if s.locker_active {
                 // Returning to a locked session: light the outputs so the
                 // lock screen shows instead of a dead panel.
+                s.dimmed = false;
+                s.blanked = false;
+                if s.locker_confirmed {
+                    s.battery = w.on_battery();
+                    s.blank_at = blank_deadline(&s.cfg, s.battery, w.now(), Duration::ZERO);
+                    s.lock_dim_at = lock_dim_deadline(&s.cfg, w.now(), Duration::ZERO);
+                }
                 out.push(Effect::PowerBrightness("switch.return", Power::On, 100));
             }
         }
         Ev::LockerGone { rc } => {
             s.locker_active = false;
             s.locker_confirmed = false;
-            // The lock episode is over, so the blank deadline goes with it.
+            // The lock episode is over, so the lock deadlines go with it.
             // The fire-time gate would refuse anyway, but leaving a live
             // deadline pointing at an unlocked session is the kind of state
             // that survives one refactor and blanks a desktop after the next.
             s.blank_at = None;
+            s.lock_dim_at = None;
             // Locked-or-bailed either way: don't hold suspend for this.
             release_inhibitor(s, out);
             match rc {
                 EXIT_UNLOCKED => {
                     log::info!("lock: clean unlock");
+                    s.dimmed = false;
+                    s.blanked = false;
                     out.push(Effect::SetLockedHint(false));
                     out.push(Effect::PowerBrightness("unlock", Power::On, 100));
                 }
@@ -594,8 +730,12 @@ fn event(s: &mut State, ev: Ev, w: &impl World, out: &mut Vec<Effect>) {
                     "lock.blank: power source changed ({}) — lighting outputs",
                     if s.battery { "battery" } else { "AC" }
                 );
+                s.blanked = false;
                 out.push(Effect::Power("power-source", Power::On));
-                s.blank_at = blank_deadline(&s.cfg, s.battery, w.now());
+                s.blank_at = blank_deadline(&s.cfg, s.battery, w.now(), Duration::ZERO);
+                if !s.dimmed {
+                    s.lock_dim_at = lock_dim_deadline(&s.cfg, w.now(), Duration::ZERO);
+                }
             }
         }
         // Handled at the top of the next pass, with the clock.
@@ -613,6 +753,7 @@ mod tests {
     struct Fake {
         now: Cell<Instant>,
         battery: bool,
+        no_lock: bool,
     }
 
     impl Fake {
@@ -620,6 +761,7 @@ mod tests {
             Self {
                 now: Cell::new(Instant::now()),
                 battery: false,
+                no_lock: false,
             }
         }
         fn advance(&self, by: Duration) {
@@ -638,7 +780,7 @@ mod tests {
             !self.battery
         }
         fn no_lock(&self) -> bool {
-            false
+            self.no_lock
         }
         fn no_sleep(&self) -> bool {
             false
@@ -831,5 +973,317 @@ mod tests {
         );
         assert_eq!(out, [Effect::Retime(shorter)]);
         assert!(s.blank_at.expect("still armed") < armed);
+    }
+
+    #[test]
+    fn a_confirmed_lock_dims_after_lock_dim_after_s_then_blanks() {
+        let w = Fake::new();
+        let mut s = state(&w);
+        step(&mut s, Input::Event(Ev::LockSignal), &w);
+        step(&mut s, Input::Event(Ev::LockerUp), &w);
+        let dim_at = s.lock_dim_at.expect("lock_dim armed on LockerUp");
+        assert!(s.deadline() <= dim_at);
+
+        w.advance(Duration::from_secs(u64::from(s.cfg.lock_dim_after_s) - 1));
+        assert!(step(&mut s, Input::Deadlines, &w).is_empty());
+
+        w.advance(Duration::from_secs(1));
+        assert_eq!(
+            step(&mut s, Input::Deadlines, &w),
+            [Effect::Brightness("lock.dim", s.cfg.dim_level)]
+        );
+        assert!(s.dimmed);
+        assert!(s.lock_dim_at.is_none());
+
+        // Advancing to blank_after_s powers outputs off without dimming again.
+        let rest = s.cfg.blank_after_s - s.cfg.lock_dim_after_s;
+        w.advance(Duration::from_secs(u64::from(rest)));
+        assert_eq!(
+            step(&mut s, Input::Deadlines, &w),
+            [Effect::Power("lock.blank", Power::Off)]
+        );
+        assert!(s.blanked);
+    }
+
+    #[test]
+    fn input_while_locked_restores_brightness_and_does_not_double_count_lock_idle() {
+        let w = Fake::new();
+        let mut s = state(&w);
+        step(&mut s, Input::Event(Ev::LockSignal), &w);
+        step(&mut s, Input::Event(Ev::LockerUp), &w);
+        w.advance(Duration::from_secs(u64::from(s.cfg.lock_dim_after_s)));
+        assert_eq!(
+            step(&mut s, Input::Deadlines, &w),
+            [Effect::Brightness("lock.dim", s.cfg.dim_level)]
+        );
+
+        // Input wakes and restores brightness to 100%, disarming both timers.
+        assert_eq!(
+            step(&mut s, Input::Event(Ev::Resumed(Timeout::LockIdle)), &w),
+            [Effect::PowerBrightness(
+                "idle.lock-idle.resume",
+                Power::On,
+                100
+            )]
+        );
+        assert!(!s.dimmed);
+        assert!(s.lock_dim_at.is_none());
+        assert!(s.blank_at.is_none());
+
+        // Input stops: LOCK_IDLE elapses before Idled(LockIdle) arrives.
+        w.advance(LOCK_IDLE);
+        step(&mut s, Input::Event(Ev::Idled(Timeout::LockIdle)), &w);
+
+        // Remaining time is lock_dim_after_s - LOCK_IDLE (not full lock_dim_after_s).
+        let remaining = Duration::from_secs(u64::from(s.cfg.lock_dim_after_s)) - LOCK_IDLE;
+        w.advance(remaining - Duration::from_secs(1));
+        assert!(step(&mut s, Input::Deadlines, &w).is_empty());
+
+        w.advance(Duration::from_secs(1));
+        assert_eq!(
+            step(&mut s, Input::Deadlines, &w),
+            [Effect::Brightness("lock.dim", s.cfg.dim_level)]
+        );
+    }
+
+    #[test]
+    fn already_dimmed_from_unlocked_idle_does_not_redim_on_lock() {
+        let w = Fake::new();
+        let mut s = state(&w);
+        assert_eq!(
+            step(&mut s, Input::Event(Ev::Idled(Timeout::Dim)), &w),
+            [Effect::Brightness("idle.dim", s.cfg.dim_level)]
+        );
+        step(&mut s, Input::Event(Ev::Idled(Timeout::Lock)), &w);
+        step(&mut s, Input::Event(Ev::LockerUp), &w);
+        assert!(s.lock_dim_at.is_none());
+
+        w.advance(Duration::from_secs(u64::from(s.cfg.lock_dim_after_s)));
+        assert!(step(&mut s, Input::Deadlines, &w).is_empty());
+
+        // Resuming restores brightness once even if both LockIdle and Dim fire.
+        assert_eq!(
+            step(&mut s, Input::Event(Ev::Resumed(Timeout::LockIdle)), &w),
+            [Effect::PowerBrightness(
+                "idle.lock-idle.resume",
+                Power::On,
+                100
+            )]
+        );
+        assert!(step(&mut s, Input::Event(Ev::Resumed(Timeout::Dim)), &w).is_empty());
+    }
+
+    #[test]
+    fn lock_dim_disarms_on_unlock_and_locker_gone() {
+        let w = Fake::new();
+        let mut s = state(&w);
+        step(&mut s, Input::Event(Ev::LockSignal), &w);
+        step(&mut s, Input::Event(Ev::LockerUp), &w);
+        assert!(s.lock_dim_at.is_some());
+        step(
+            &mut s,
+            Input::Event(Ev::LockerGone { rc: EXIT_UNLOCKED }),
+            &w,
+        );
+        assert!(s.lock_dim_at.is_none());
+        assert!(!s.dimmed);
+        w.advance(Duration::from_secs(u64::from(s.cfg.lock_dim_after_s)));
+        assert!(step(&mut s, Input::Deadlines, &w).is_empty());
+
+        // UnlockSignal also clears lock_dim_at and dimmed.
+        step(&mut s, Input::Event(Ev::LockSignal), &w);
+        step(&mut s, Input::Event(Ev::LockerUp), &w);
+        w.advance(Duration::from_secs(u64::from(s.cfg.lock_dim_after_s)));
+        step(&mut s, Input::Deadlines, &w);
+        assert!(s.dimmed);
+        step(&mut s, Input::Event(Ev::UnlockSignal), &w);
+        assert!(s.lock_dim_at.is_none());
+        assert!(!s.dimmed);
+    }
+
+    #[test]
+    fn lock_dim_still_protects_a_manually_locked_session_under_no_lock() {
+        let mut w = Fake::new();
+        w.no_lock = true;
+        let mut s = state(&w);
+        // Unlocked dim is suppressed by No Lock.
+        assert!(step(&mut s, Input::Event(Ev::Idled(Timeout::Dim)), &w).is_empty());
+        // Manual lock still dims after lock_dim_after_s.
+        step(&mut s, Input::Event(Ev::LockSignal), &w);
+        step(&mut s, Input::Event(Ev::LockerUp), &w);
+        w.advance(Duration::from_secs(u64::from(s.cfg.lock_dim_after_s)));
+        assert_eq!(
+            step(&mut s, Input::Deadlines, &w),
+            [Effect::Brightness("lock.dim", s.cfg.dim_level)]
+        );
+    }
+
+    #[test]
+    fn lock_dim_respects_never_inactive_session_and_blanked_state() {
+        // 0 = never.
+        let w = Fake::new();
+        let never = Idle {
+            lock_dim_after_s: 0,
+            ..Idle::default()
+        };
+        let mut s = State::new(never, never, w.now() + Duration::from_secs(60), false);
+        step(&mut s, Input::Event(Ev::LockSignal), &w);
+        step(&mut s, Input::Event(Ev::LockerUp), &w);
+        assert!(s.lock_dim_at.is_none());
+
+        // Inactive session skips lock.dim; returning restores brightness and re-arms.
+        let mut s = state(&w);
+        step(&mut s, Input::Event(Ev::SessionActive(false)), &w);
+        step(&mut s, Input::Event(Ev::LockerUp), &w);
+        w.advance(Duration::from_secs(u64::from(s.cfg.lock_dim_after_s)));
+        assert!(step(&mut s, Input::Deadlines, &w).is_empty());
+        assert!(!s.dimmed);
+
+        assert_eq!(
+            step(&mut s, Input::Event(Ev::SessionActive(true)), &w),
+            [Effect::PowerBrightness("switch.return", Power::On, 100)]
+        );
+        assert!(s.lock_dim_at.is_some());
+        w.advance(Duration::from_secs(u64::from(s.cfg.lock_dim_after_s)));
+        assert_eq!(
+            step(&mut s, Input::Deadlines, &w),
+            [Effect::Brightness("lock.dim", s.cfg.dim_level)]
+        );
+
+        // Blank shorter than lock_dim blanks and disarms lock_dim without dimming.
+        let short_blank = Idle {
+            blank_after_s: 15,
+            lock_dim_after_s: 60,
+            ..Idle::default()
+        };
+        let mut s = State::new(
+            short_blank,
+            short_blank,
+            w.now() + Duration::from_secs(60),
+            false,
+        );
+        step(&mut s, Input::Event(Ev::LockSignal), &w);
+        step(&mut s, Input::Event(Ev::LockerUp), &w);
+        w.advance(Duration::from_secs(15));
+        assert_eq!(
+            step(&mut s, Input::Deadlines, &w),
+            [Effect::Power("lock.blank", Power::Off)]
+        );
+        assert!(s.lock_dim_at.is_none());
+        w.advance(Duration::from_secs(60));
+        assert!(step(&mut s, Input::Deadlines, &w).is_empty());
+    }
+
+    #[test]
+    fn presence_back_keeps_dimmed_state_and_arms_lock_dim_when_not_dimmed() {
+        let w = Fake::new();
+        let mut s = state(&w);
+        step(&mut s, Input::Event(Ev::LockSignal), &w);
+        step(&mut s, Input::Event(Ev::LockerUp), &w);
+        // Dim, then blank.
+        w.advance(Duration::from_secs(u64::from(s.cfg.lock_dim_after_s)));
+        step(&mut s, Input::Deadlines, &w);
+        w.advance(Duration::from_secs(u64::from(s.cfg.blank_after_s)));
+        step(&mut s, Input::Deadlines, &w);
+        assert!(s.dimmed && s.blanked);
+
+        // Walking past powers on outputs only (brightness stays dimmed).
+        assert_eq!(
+            step(
+                &mut s,
+                Input::Presence(vec![PresenceEvent::Changed(true)]),
+                &w
+            ),
+            [Effect::Power("presence.back", Power::On)]
+        );
+        assert!(s.dimmed && !s.blanked);
+        assert!(s.lock_dim_at.is_none());
+
+        // If blanked while NOT dimmed (e.g. blank < lock_dim), presence back arms lock_dim.
+        let short_blank = Idle {
+            blank_after_s: 15,
+            lock_dim_after_s: 30,
+            ..Idle::default()
+        };
+        let mut s = State::new(
+            short_blank,
+            short_blank,
+            w.now() + Duration::from_secs(60),
+            false,
+        );
+        step(&mut s, Input::Event(Ev::LockSignal), &w);
+        step(&mut s, Input::Event(Ev::LockerUp), &w);
+        w.advance(Duration::from_secs(15));
+        step(&mut s, Input::Deadlines, &w);
+        assert!(!s.dimmed && s.blanked);
+        step(
+            &mut s,
+            Input::Presence(vec![PresenceEvent::Changed(true)]),
+            &w,
+        );
+        assert!(s.lock_dim_at.is_some());
+    }
+
+    #[test]
+    fn settings_reload_shortens_or_disarms_active_lock_dim() {
+        let w = Fake::new();
+        let initial = Idle {
+            lock_dim_after_s: 120,
+            ..Idle::default()
+        };
+        let mut s = State::new(initial, initial, w.now() + Duration::from_secs(60), false);
+        step(&mut s, Input::Event(Ev::LockSignal), &w);
+        step(&mut s, Input::Event(Ev::LockerUp), &w);
+        let armed = s.lock_dim_at.expect("armed on LockerUp");
+
+        let shorter = Idle {
+            lock_dim_after_s: 15,
+            ..s.saved
+        };
+        step(
+            &mut s,
+            Input::Settings {
+                reload: Some(shorter),
+                minute: 0,
+                next_check: None,
+            },
+            &w,
+        );
+        assert!(s.lock_dim_at.expect("still armed") < armed);
+
+        let never = Idle {
+            lock_dim_after_s: 0,
+            ..s.saved
+        };
+        step(
+            &mut s,
+            Input::Settings {
+                reload: Some(never),
+                minute: 0,
+                next_check: None,
+            },
+            &w,
+        );
+        assert!(s.lock_dim_at.is_none());
+    }
+
+    #[test]
+    fn power_source_and_unlocked_lock_idle_behave_cleanly() {
+        let w = Fake::new();
+        let mut s = state(&w);
+        // Unlocked LockIdle resume does not spam Power::On.
+        assert!(step(&mut s, Input::Event(Ev::Idled(Timeout::LockIdle)), &w).is_empty());
+        assert!(step(&mut s, Input::Event(Ev::Resumed(Timeout::LockIdle)), &w).is_empty());
+
+        // PowerSource while locked & not dimmed re-arms lock_dim_at from now.
+        step(&mut s, Input::Event(Ev::LockSignal), &w);
+        step(&mut s, Input::Event(Ev::LockerUp), &w);
+        let first = s.lock_dim_at.expect("armed");
+        w.advance(Duration::from_secs(10));
+        assert_eq!(
+            step(&mut s, Input::Event(Ev::PowerSource), &w),
+            [Effect::Power("power-source", Power::On)]
+        );
+        assert!(s.lock_dim_at.expect("re-armed") > first);
     }
 }
