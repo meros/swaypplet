@@ -694,10 +694,13 @@ impl State {
         // several of them. `from_file_at_scale` lets the loader downsample
         // as it decodes. A `Pixbuf` is not `Send`, so the worker hands back
         // its pixels and the texture is built here.
+        // Weak: settings may be closed and dropped before the decode is
+        // done, and the thumbnail is not worth keeping for it.
+        let picture = picture.downgrade();
         swaypplet_base::spawn::spawn_work(
             move || decode_thumb(&path),
             move |thumb| {
-                if let Some(thumb) = thumb {
+                if let (Some(thumb), Some(picture)) = (thumb, picture.upgrade()) {
                     picture.set_paintable(Some(&thumb.texture()));
                 }
             },

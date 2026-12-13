@@ -25,7 +25,10 @@ pub enum PanelCommand {
     Report(Option<String>),
     /// Print the live GObject count per type to the caller
     /// (`swaypplet census`, crates/base/src/census.rs).
-    Census,
+    /// `census windows`: per toplevel window instead of per type.
+    Census {
+        windows: bool,
+    },
     /// Open the Helm on a page by its omnibox prefix (`swaypplet page :bt`):
     /// a door for scripts, which `dev/leak-soak.sh` walks every page through.
     Page(String),
@@ -96,7 +99,9 @@ impl PanelCommand {
             }),
             "screenshot" => PanelCommand::Screenshot(arg(1).map(str::to_string)),
             "report" => PanelCommand::Report(arg(1).map(str::to_string)),
-            "census" => PanelCommand::Census,
+            "census" => PanelCommand::Census {
+                windows: arg(1) == Some("windows"),
+            },
             "page" => match arg(1) {
                 Some(prefix) => PanelCommand::Page(prefix.to_string()),
                 None => PanelCommand::Toggle,
@@ -179,7 +184,11 @@ mod tests {
             parse("keybinds reload"),
             PanelCommand::Keybinds(KeybindsAction::Reload)
         );
-        assert_eq!(parse("census"), PanelCommand::Census);
+        assert_eq!(parse("census"), PanelCommand::Census { windows: false });
+        assert_eq!(
+            parse("census windows"),
+            PanelCommand::Census { windows: true }
+        );
         assert_eq!(parse("page :bt"), PanelCommand::Page(":bt".into()));
         assert_eq!(parse("page"), PanelCommand::Toggle);
         assert_eq!(

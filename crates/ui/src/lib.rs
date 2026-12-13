@@ -12,5 +12,6 @@ pub mod gtk_test;
 pub mod preset;
 pub mod scatter;
 pub mod shell;
+pub mod teardown;
 pub mod theme;
 pub mod ui;

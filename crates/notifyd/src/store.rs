@@ -163,6 +163,12 @@ impl NotificationStore {
         self.on_change.add(Rc::new(cb))
     }
 
+    /// Callbacks on [`Self::connect_change`] now: a drop test checks that a
+    /// dropped list took its own with it.
+    pub fn change_slots(&self) -> usize {
+        self.on_change.len()
+    }
+
     pub fn connect_action(&self, cb: impl Fn(u32, &str) + 'static) -> Subscription {
         self.on_action.add(Rc::new(cb))
     }

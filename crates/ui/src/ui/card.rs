@@ -98,6 +98,27 @@ pub fn set_success(w: &impl IsA<gtk4::Widget>, success: bool) {
     toggle(w, "success", success);
 }
 
+/// The first class in `w`'s tree, depth first, that names a surface's own
+/// card (`helm-card`, `settings-card`) rather than the component: what
+/// `swaypplet census windows` calls a window by.
+pub fn own_class(w: &gtk4::Widget) -> Option<String> {
+    if let Some(c) = w
+        .css_classes()
+        .iter()
+        .find(|c| c.ends_with("-card") && c.as_str() != "ui-card")
+    {
+        return Some(c.to_string());
+    }
+    let mut child = w.first_child();
+    while let Some(c) = child {
+        if let Some(found) = own_class(&c) {
+            return Some(found);
+        }
+        child = c.next_sibling();
+    }
+    None
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

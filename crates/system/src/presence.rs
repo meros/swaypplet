@@ -402,7 +402,9 @@ impl Cadence {
             return;
         };
         loop {
-            let Some(left) = period.checked_sub(started.elapsed()).filter(|d| !d.is_zero())
+            let Some(left) = period
+                .checked_sub(started.elapsed())
+                .filter(|d| !d.is_zero())
             else {
                 return;
             };

@@ -155,6 +155,20 @@ impl SettingsWindow {
     pub fn window(&self) -> &gtk4::Window {
         self.surface.window()
     }
+
+    /// Run `f` once the next hide has finished: the app drops settings
+    /// once it stays closed (`Surface::connect_hidden`).
+    pub fn connect_hidden(&self, f: impl Fn() + 'static) {
+        self.surface.connect_hidden(f);
+    }
+}
+
+impl Drop for SettingsWindow {
+    /// Settings goes with its last handle, window and every pane built
+    /// (`Surface::teardown`).
+    fn drop(&mut self) {
+        self.surface.teardown();
+    }
 }
 
 /// The card's width on the output the window is on.

@@ -67,14 +67,18 @@ impl ClipboardSection {
             }
             // Rows follow the ring: a copy made while the panel is open
             // lands in the list without an open/close cycle.
-            // For good: the Helm's clipboard section is built once per
-            // process (`Panel::new`), and this holds its widgets.
+            // Tied to the section's root, holding its widgets weakly: the
+            // Helm is dropped while it is closed and built again on open.
             {
                 let svc = svc.clone();
-                let w = widgets.clone();
+                let w = Rc::downgrade(&widgets);
                 svc.clone()
                     .changes()
-                    .forever(move || Self::render(&w, Some(&svc.entries())));
+                    .watch(&widgets.section.root, move |_| {
+                        if let Some(w) = w.upgrade() {
+                            Self::render(&w, Some(&svc.entries()));
+                        }
+                    });
             }
         } else {
             widgets.clear_btn.set_sensitive(false);

@@ -153,8 +153,43 @@ fn settings_open(route: Route<'_>) -> Option<Open> {
     }
 }
 
+/// What settings opens for typed `text` (`:glass`, `:set`), if it is a
+/// settings prefix: for `swaypplet page`, which opens settings for one
+/// without building the Helm.
+pub fn settings_route(text: &str) -> Option<Open> {
+    settings_open(resolve(text))
+}
+
 /// Opens settings' own surface; the app hides the Helm first.
 pub type OnSettings = Rc<dyn Fn(Open)>;
+
+/// The services the Helm reads, started once by the app and handed to each
+/// Helm it builds: the Helm is dropped while it is closed, and a service
+/// started per build would start its threads and bus connections again on
+/// every open.
+#[derive(Clone)]
+pub struct HelmServices {
+    pub audio: Rc<swaypplet_audio::AudioService>,
+    pub bluetooth: Rc<swaypplet_devices::bluetooth::BluetoothService>,
+    pub mpris: Rc<swaypplet_system::mpris::MprisService>,
+    pub backup: Rc<swaypplet_system::backup::BackupStatusService>,
+}
+
+impl HelmServices {
+    /// Start every one of them.
+    pub fn start(audio: Rc<swaypplet_audio::AudioService>) -> Self {
+        HelmServices {
+            audio,
+            bluetooth: swaypplet_devices::bluetooth::BluetoothService::start(),
+            // Its own MPRIS connection, as the bar has: one D-Bus match
+            // set, and the panel is not tied to any one bar.
+            mpris: swaypplet_system::mpris::MprisService::start(),
+            // Its own watcher: the panel outlives no bar process in
+            // particular, and the status directory is two small files.
+            backup: swaypplet_system::backup::BackupStatusService::start(),
+        }
+    }
+}
 
 // ── Sections bundle ───────────────────────────────────────────────────────────
 
@@ -233,9 +268,10 @@ impl Panel {
     pub fn new(
         surface: Surface,
         store: Rc<RefCell<NotificationStore>>,
-        audio_service: Rc<swaypplet_audio::AudioService>,
+        services: &HelmServices,
         on_settings: OnSettings,
     ) -> Self {
+        let audio_service = services.audio.clone();
         let window = surface.window().clone();
 
         // ── Backdrop (full-screen transparent click-catcher) ────────────────
@@ -263,19 +299,14 @@ impl Panel {
         let audio = AudioSection::new(audio_service.clone());
         let brightness = BrightnessSection::new();
         let network = NetworkSection::new();
-        let bluetooth =
-            BluetoothSection::new(swaypplet_devices::bluetooth::BluetoothService::start());
+        let bluetooth = BluetoothSection::new(services.bluetooth.clone());
         let display = DisplaySection::new();
-        // Its own MPRIS connection, as the bar has: one D-Bus match set,
-        // and the panel is not tied to any one bar.
-        let media = MediaSection::new(swaypplet_system::mpris::MprisService::start());
+        let media = MediaSection::new(services.mpris.clone());
         let notifications = NotificationsSection::new(store.clone());
         let clipboard = ClipboardSection::new();
         let power = PowerSection::new();
         let users = UserSection::new();
-        // Its own watcher: the panel outlives no bar process in particular,
-        // and the status directory is two small files.
-        let backup = BackupSection::new(&swaypplet_system::backup::BackupStatusService::start());
+        let backup = BackupSection::new(&services.backup);
 
         audio.expand_for_page();
         network.expand_for_page();
@@ -330,7 +361,7 @@ impl Panel {
             defaults: RefCell::default(),
             backs: RefCell::default(),
         });
-        PAGER.with(|p| *p.borrow_mut() = Some(pager.clone()));
+        PAGER.with(|p| *p.borrow_mut() = Rc::downgrade(&pager));
         let return_to_search = {
             let pager = pager.clone();
             Rc::new(move || pager.back())
@@ -716,7 +747,18 @@ impl Panel {
         self.surface.window()
     }
 
+    /// Run `f` once the next hide has finished: the app drops a Helm that
+    /// stays closed (`Surface::connect_hidden`).
+    pub fn connect_hidden(&self, f: impl Fn() + 'static) {
+        self.surface.connect_hidden(f);
+    }
+
     pub fn toggle(&self) {
+        log::debug!(
+            "helm: toggle (shown {}, visible {})",
+            self.surface.is_shown(),
+            self.surface.window().is_visible()
+        );
         if self.surface.is_shown() && self.surface.window().is_visible() {
             self.surface.hide();
         } else {
@@ -846,6 +888,14 @@ impl Panel {
 
     pub fn refresh_brightness(&self) {
         self.sections.brightness.refresh();
+    }
+}
+
+impl Drop for Panel {
+    /// The Helm goes with its last handle, window and tree, even though
+    /// its handlers hold one another (`Surface::teardown`).
+    fn drop(&mut self) {
+        self.surface.teardown();
     }
 }
 
@@ -992,7 +1042,7 @@ fn push_tile(
 fn flip(stack: &gtk4::Stack, page: &str) {
     let shown = PAGER.with(|p| {
         p.borrow()
-            .as_ref()
+            .upgrade()
             .map(|pager| pager.show(page, Door::Pointer))
             .is_some()
     });
@@ -1474,9 +1524,14 @@ fn build_levels(
         adj.connect_value_changed(move |a| show(a));
     }
     {
-        // For good: the band is built once, in `Panel::new`.
+        // Until the band goes: the Helm is dropped while it is closed. The
+        // handler holds the band's widgets, which disposing the tree lets go
+        // of (`Surface::teardown`), and the slot leaves with the root.
         let (show, adj) = (show_volume, adj.clone());
-        service.changes().forever(move || show(&adj));
+        service
+            .changes()
+            .subscribe(move || show(&adj))
+            .bind(&volume.root);
     }
     {
         let stack = stack.clone();
@@ -1843,7 +1898,8 @@ struct Pager {
 
 thread_local! {
     /// The one Helm's pager, for the doors built far from it (`flip`).
-    static PAGER: RefCell<Option<Rc<Pager>>> = const { RefCell::new(None) };
+    /// Weak: the Helm is dropped while it is closed, and rebuilt.
+    static PAGER: RefCell<std::rc::Weak<Pager>> = const { RefCell::new(std::rc::Weak::new()) };
 }
 
 impl Pager {
@@ -2247,6 +2303,63 @@ fn typed_char(key: gtk4::gdk::Key, mods: gtk4::gdk::ModifierType) -> Option<char
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
+    /// The Helm is dropped once it stays closed and built again on the
+    /// next open (the app's `surfaces.rs`): every page, opened, goes with
+    /// it, and so do the subscriptions it took on the services it shares
+    /// with the next one.
+    #[test]
+    fn a_dropped_helm_is_freed() {
+        swaypplet_ui::gtk_test::run("helm freed", || {
+            let app = gtk4::Application::builder()
+                .application_id("dev.swaypplet.test.helm")
+                .flags(gtk4::gio::ApplicationFlags::NON_UNIQUE)
+                .build();
+            let _ = app.register(gtk4::gio::Cancellable::NONE);
+            let services = HelmServices {
+                audio: swaypplet_audio::AudioService::fixture(Default::default()),
+                bluetooth: swaypplet_devices::bluetooth::BluetoothService::fixture(
+                    Default::default(),
+                ),
+                mpris: swaypplet_system::mpris::MprisService::fixture(None),
+                backup: swaypplet_system::backup::BackupStatusService::start(),
+            };
+            let store = Rc::new(RefCell::new(NotificationStore::new()));
+            let slots = |s: &HelmServices| {
+                [
+                    ("audio", s.audio.changes().len()),
+                    ("audio level", s.audio.level_changes().len()),
+                    ("bluetooth", s.bluetooth.changes().len()),
+                    ("mpris", s.mpris.changes().len()),
+                    ("backup", s.backup.changes().len()),
+                    ("notifications", store.borrow().change_slots()),
+                ]
+            };
+            let before = slots(&services);
+            let surface =
+                swaypplet_ui::shell::Surface::builder(&app, swaypplet_ui::shell::Namespace::Panel)
+                    .fill()
+                    .card(ui::Card::Floating)
+                    .slide(gtk4::Orientation::Vertical, anim::SLIDE_PX)
+                    .scatter()
+                    .build();
+            let panel = Panel::new(surface, store.clone(), &services, Rc::new(|_| {}));
+            panel.toggle();
+            for page in PAGES {
+                panel.pager.show(page.name, Door::Outside);
+                swaypplet_ui::gtk_test::settle(30);
+            }
+            panel.pager.to_search();
+            panel.launcher.entry().set_text("term");
+            // The open's section reads land after the entrance.
+            swaypplet_ui::gtk_test::settle(600);
+            let watched = swaypplet_ui::gtk_test::watch(panel.window());
+            drop(panel);
+            watched.assert_gone_within("the Helm", 10_000);
+            assert_eq!(slots(&services), before, "the services' subscriptions");
+        });
+    }
 
     #[test]
     fn the_foot_hints_what_the_keys_do_there() {
@@ -2327,7 +2440,6 @@ mod tests {
         assert_eq!(typed_char(Key::a, M::CONTROL_MASK), None);
         assert_eq!(typed_char(Key::Down, M::empty()), None);
     }
-    use super::*;
 
     #[test]
     fn prefixes_route_to_their_page_and_settings_is_not_a_page() {
