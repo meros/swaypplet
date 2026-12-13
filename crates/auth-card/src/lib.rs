@@ -111,6 +111,76 @@ pub fn handoff() -> Duration {
 /// `loginctl activate` still cuts away first.
 const HANDOFF_RECOVER: Duration = Duration::from_secs(2);
 
+/// How long the armed field breathes after the reader arms, or after the
+/// last key or pointer movement on any surface, before it holds still.
+///
+/// A whole number of `ui-field-armed` periods (2 s, field.css), counted from
+/// the moment the loop starts, so the hold lands on the frame the still state
+/// draws and the stop cannot be seen. Long enough that someone who sat down
+/// sees the field ask for a finger; short of the idle manager's 30 s dim, so
+/// the screen it dims is already still. Before this the loop ran for the
+/// whole lock: a frame on every output at the refresh rate, about 250 wakeups
+/// a second on two outputs, for a screen nobody was looking at.
+const ARMED_BREATHES: Duration = Duration::from_secs(10);
+
+/// The armed pulse's idle state, shared by every surface.
+#[derive(Default)]
+struct Breath {
+    /// Holding still now.
+    still: Cell<bool>,
+    /// Input arrived during the current breathing window.
+    input: Cell<bool>,
+    /// The window's end, while breathing.
+    timer: RefCell<Option<glib::SourceId>>,
+}
+
+impl Breath {
+    fn cancel(&self) {
+        if let Some(id) = self.timer.borrow_mut().take() {
+            id.remove();
+        }
+    }
+}
+
+/// Breathe for one window from now on every surface, and keep breathing for
+/// as long as each window saw input.
+fn breathe(inner: &Rc<RefCell<Vec<Surface>>>, breath: &Rc<Breath>) {
+    breath.cancel();
+    breath.input.set(false);
+    if breath.still.replace(false) {
+        for s in inner.borrow().iter() {
+            s.field.set_fp_still(false);
+        }
+    }
+    let (inner, weak) = (Rc::downgrade(inner), Rc::downgrade(breath));
+    let id = glib::timeout_add_local(ARMED_BREATHES, move || {
+        let (Some(inner), Some(breath)) = (inner.upgrade(), weak.upgrade()) else {
+            return glib::ControlFlow::Break;
+        };
+        // Whole windows only, so the hold stays on a cycle boundary.
+        if breath.input.replace(false) {
+            return glib::ControlFlow::Continue;
+        }
+        breath.timer.borrow_mut().take();
+        breath.still.set(true);
+        for s in inner.borrow().iter() {
+            s.field.set_fp_still(true);
+        }
+        glib::ControlFlow::Break
+    });
+    *breath.timer.borrow_mut() = Some(id);
+}
+
+/// Someone touched a key or moved the pointer: wake a still pulse, or mark
+/// the running window as seen.
+fn breath_input(inner: &std::rc::Weak<RefCell<Vec<Surface>>>, breath: &Rc<Breath>) {
+    if !breath.still.get() {
+        breath.input.set(true);
+    } else if let Some(inner) = inner.upgrade() {
+        breathe(&inner, breath);
+    }
+}
+
 /// What a user chip's click does, set once the surface knows.
 type OnUserSelect = Rc<RefCell<Option<Rc<dyn Fn(String)>>>>;
 
@@ -320,6 +390,8 @@ pub struct SurfaceSet {
     /// is computed from this and nothing else, which is the honesty rule:
     /// the card names a method only while that method is accepting input.
     fp_armed: Rc<Cell<bool>>,
+    /// The armed pulse stops when nobody is there (`ARMED_BREATHES`).
+    breath: Rc<Breath>,
     /// Caps Lock, so a rejection can compose the warning onto its own line
     /// rather than needing a second row for it.
     caps: Rc<Cell<bool>>,
@@ -628,17 +700,24 @@ impl SurfaceSet {
 
         // Any input re-powers blanked outputs (capture phase so the entry
         // still receives the key afterwards).
+        // The same input wakes a still armed pulse.
         let key = gtk4::EventControllerKey::new();
         key.set_propagation_phase(gtk4::PropagationPhase::Capture);
         let wake = self.wake.clone();
+        let (inner, breath) = (Rc::downgrade(&self.inner), self.breath.clone());
         key.connect_key_pressed(move |_, _, _, _| {
             wake.poke();
+            breath_input(&inner, &breath);
             glib::Propagation::Proceed
         });
         window.add_controller(key);
         let motion = gtk4::EventControllerMotion::new();
         let wake = self.wake.clone();
-        motion.connect_motion(move |_, _, _| wake.poke());
+        let (inner, breath) = (Rc::downgrade(&self.inner), self.breath.clone());
+        motion.connect_motion(move |_, _, _| {
+            wake.poke();
+            breath_input(&inner, &breath);
+        });
         window.add_controller(motion);
 
         let surface = Surface {
@@ -662,6 +741,12 @@ impl SurfaceSet {
         };
         self.update_surface_clock(&surface);
         surface.caption.set_resting(self.resting_text());
+        // A surface that arrives while the reader is armed (a monitor
+        // plugged in mid-lock) says so too, in the same phase as the rest.
+        if self.fp_armed.get() {
+            surface.field.set_fp_armed(true);
+            surface.field.set_fp_still(self.breath.still.get());
+        }
         self.inner.borrow_mut().push(surface);
 
         // Deregister when the compositor destroys the surface (monitor
@@ -994,6 +1079,16 @@ impl SurfaceSet {
         }
         for s in self.inner.borrow().iter() {
             s.field.set_fp_armed(armed);
+        }
+        if armed {
+            breathe(&self.inner, &self.breath);
+        } else {
+            self.breath.cancel();
+            if self.breath.still.replace(false) {
+                for s in self.inner.borrow().iter() {
+                    s.field.set_fp_still(false);
+                }
+            }
         }
         self.refresh_resting();
     }

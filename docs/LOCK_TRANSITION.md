@@ -222,6 +222,15 @@ Costs and open points:
 - **113 MB RSS** for the parked process (`VmRSS` while blocked on stdin). The
   panel is ~50 MB. This is the price of the warm-up and it is paid for the
   whole time the session is unlocked.
+  Measured again 2026-12-13 (nested, two 2x outputs): RSS 116 MB but PSS
+  62 MB, 38 MB of it anonymous, and 0.3 wakeups a second while parked, so it
+  costs memory and nothing else. It exits on unlock (one lock per process).
+- **Locked and idle is still.** The armed fingerprint field's breathing loop
+  used to run for the whole lock, a frame per output per refresh: ~250
+  wakeups a second on the laptop with a monitor attached. It now holds on its
+  resting frame 10 s after arming or the last input (`ARMED_BREATHES`,
+  crates/auth-card), and input brings it back. Headless, two outputs: 126/s
+  before, 0.12/s after.
 - **Fallbacks are all cold, never broken.** No armed child, a child that died
   while parked, or a broken stdin pipe each fall through to spawning the old
   way. A crash-relaunch mid-lock also spawns cold, deliberately: it is the rare
