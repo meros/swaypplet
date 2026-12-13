@@ -139,7 +139,7 @@ fn announce(state: &Rc<RefCell<PolkitState>>, req: Request) {
         }
     }
 
-    let dialog = state.borrow().dialog.clone();
+    let dialog = super::dialog(state);
     let command = summarise(&req.peer_cmdline, &req.peer_exe);
 
     if matches_active(state, req.peer_pid) {
@@ -166,6 +166,7 @@ fn announce(state: &Rc<RefCell<PolkitState>>, req: Request) {
         // Nothing asked through pam_race: a direct caller. The old
         // face-only card, ours to draw and drop.
         let mut s = state.borrow_mut();
+        s.sessions += 1;
         s.active = Some(Session {
             backing: Backing::FaceOnly,
             link: None,
@@ -218,9 +219,9 @@ fn report(
     card_text: &str,
     cue_text: &str,
 ) {
-    let dialog = state.borrow().dialog.clone();
+    let dialog = super::dialog(state);
     if elevate_settings().cue {
-        state.borrow().cue.set(Some(ring), cue_text);
+        super::ui(state).cue.set(Some(ring), cue_text);
     } else {
         dialog.hint(card_text);
     }
@@ -249,11 +250,10 @@ fn confirm(state: &Rc<RefCell<PolkitState>>, req: Request) {
             _ => return,
         }
     }
-    let dialog = state.borrow().dialog.clone();
+    let dialog = super::dialog(state);
     dialog.set_status("Recognised you — press Allow to authorise", Tone::Info);
     dialog.arm_allow();
-    state
-        .borrow()
+    super::ui(state)
         .cue
         .set(Some(swaypplet_ui::ui::FaceState::Ok), "Recognised you");
 }
@@ -279,8 +279,8 @@ fn cancel(state: &Rc<RefCell<PolkitState>>, req: Request) {
         active.methods.face = false;
         (matches!(active.backing, Backing::FaceOnly), active.methods)
     };
-    let dialog = state.borrow().dialog.clone();
-    state.borrow().cue.set(None, "");
+    let dialog = super::dialog(state);
+    super::ui(state).cue.set(None, "");
     dialog.set_methods(methods);
 
     // Name what happened, in the lock screen's words, for the outcomes the

@@ -184,7 +184,22 @@ async fn run(sender: async_channel::Sender<AgentEvent>) -> zbus::Result<()> {
         .receive_name_owner_changed_with_args(&[(0, POLKIT_BUS_NAME)])
         .await?;
 
-    register(&conn, &session_id).await?;
+    // Retried: after a re-exec (lib.rs, `reexec`) polkitd may not have
+    // noticed the old image's connection close yet, and refuses a second
+    // agent for the session until it does. Giving up here would leave the
+    // session with no agent at all, so keep trying for a few seconds.
+    let mut wait = std::time::Duration::from_millis(50);
+    loop {
+        match register(&conn, &session_id).await {
+            Ok(()) => break,
+            Err(e) if wait < std::time::Duration::from_secs(4) => {
+                log::info!("polkit agent: registration refused ({e}); retrying in {wait:?}");
+                tokio::time::sleep(wait).await;
+                wait *= 2;
+            }
+            Err(e) => return Err(e),
+        }
+    }
 
     // polkit drops every registered agent when it restarts and never tells
     // the agent about it. A `nixos-rebuild switch` that touches polkit does

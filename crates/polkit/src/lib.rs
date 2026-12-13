@@ -1,10 +1,23 @@
 //! The elevation agent: one card for `pkexec`, `sudo` and face elevation.
 //!
-//! Run via `swaypplet polkit-agent`. It owns its own GApplication so it
-//! coexists with the main `swaypplet` panel process, and it owns every
-//! surface that can authorise something as root, because one process drawing
-//! one card is the whole point: two processes meant two cards with two Cancel
-//! buttons and no way to tell which one a press answered.
+//! Run via `swaypplet polkit-agent`. It owns every surface that can
+//! authorise something as root, because one process drawing one card is the
+//! whole point: two processes meant two cards with two Cancel buttons and no
+//! way to tell which one a press answered.
+//!
+//! ## GTK only while there is a card
+//!
+//! A prompt is rare and the agent waits all day, so it waits without GTK: the
+//! three listeners below are threads, and the main thread runs a bare GLib
+//! loop that sleeps on their channels. The first request that needs a card
+//! starts GTK (`ui`), which costs about 25 MB of heap, the GPU stack and a
+//! Wayland connection. GTK cannot be shut down again, so once the card has
+//! been gone for [`REEXEC_AFTER`] the process re-executes itself
+//! (`reexec_when_idle`) and is back to waiting with none of it. The pid
+//! stays, so systemd sees nothing; the polkit registration, the pam_race
+//! socket and the faced agent are taken up again by the new image within
+//! milliseconds. A `pkexec` landing in exactly that window finds no agent,
+//! a `sudo` keeps its terminal prompt.
 //!
 //! ## Three ways in, one card
 //!
@@ -64,7 +77,7 @@ use gio::prelude::*;
 use gtk4::Application;
 use tokio::sync::oneshot;
 
-use swaypplet_model::{store, store::Elevate};
+use swaypplet_model::{store, store::Elevate, store::Settings};
 use swaypplet_ui::auth_field::Tone;
 use swaypplet_ui::theme;
 
@@ -75,6 +88,11 @@ use face::FaceSession;
 use helper::{Helper, HelperEvent};
 
 const APP_ID: &str = "dev.swaypplet.polkit";
+
+/// How long after the last card the process drops GTK by re-executing.
+/// Long enough that a run of prompts (a script that `pkexec`s twice, a
+/// mistyped password and a retry) pays GTK's start once.
+const REEXEC_AFTER: Duration = Duration::from_secs(60);
 
 /// Shared handle to the fd-watcher's `SourceId`. The watcher closure holds
 /// one clone and the orchestrator holds another; whichever disposes of the
@@ -153,12 +171,107 @@ impl Session {
     }
 }
 
-struct PolkitState {
+/// Everything GTK: built by the first request that needs a card (`ui`).
+struct Ui {
     dialog: Rc<PolkitDialog>,
     /// The look-at-the-camera pill, on its own unblurred surface. See cue.rs.
     cue: Cue,
+}
+
+struct PolkitState {
+    /// `None` until a card is first wanted; see the module doc.
+    ui: Option<Rc<Ui>>,
     active: Option<Session>,
     queue: VecDeque<Pending>,
+    /// Bumped by every session that starts, so a re-exec timer armed before
+    /// it knows the agent has not been idle since.
+    sessions: u64,
+}
+
+/// The card, starting GTK first if this is the first card since the process
+/// began. Never call it with `state` borrowed.
+fn ui(state: &Rc<RefCell<PolkitState>>) -> Rc<Ui> {
+    if let Some(ui) = state.borrow().ui.clone() {
+        return ui;
+    }
+    let ui = Rc::new(start_gtk());
+    state.borrow_mut().ui = Some(ui.clone());
+    ui
+}
+
+fn dialog(state: &Rc<RefCell<PolkitState>>) -> Rc<PolkitDialog> {
+    ui(state).dialog.clone()
+}
+
+/// Bring up GTK and build the card and the cue, hidden.
+fn start_gtk() -> Ui {
+    log::info!("polkit: a card is wanted; starting GTK");
+    // The settings live copy, for the theme and the widgets that read it.
+    store::init();
+    store::follow_file();
+
+    // Registering emits `startup`, which initialises GTK. Not unique: the
+    // polkit registration is what keeps this agent single, and a stale
+    // instance holding the name must not turn this one into a remote.
+    let app = Application::builder()
+        .application_id(APP_ID)
+        .flags(gio::ApplicationFlags::NON_UNIQUE)
+        .build();
+    if let Err(e) = app.register(gio::Cancellable::NONE) {
+        log::error!("polkit: GApplication register failed: {e}");
+    }
+    theme::load_css();
+    theme::follow();
+
+    let dialog = PolkitDialog::new(&app);
+    // After the dialog on purpose: sway stacks surfaces within a layer in
+    // creation order, and the cue has to sit above the card's backdrop.
+    let cue = Cue::new(&app);
+    // The windows hold the application; it lives until the re-exec.
+    std::mem::forget(app);
+    Ui { dialog, cue }
+}
+
+/// Once nothing has been on screen for [`REEXEC_AFTER`], replace the
+/// process with a fresh copy of itself, which waits without GTK.
+fn reexec_when_idle(state: &Rc<RefCell<PolkitState>>) {
+    if state.borrow().ui.is_none() {
+        return;
+    }
+    let epoch = state.borrow().sessions;
+    let state = Rc::downgrade(state);
+    glib::timeout_add_local_once(REEXEC_AFTER, move || {
+        let Some(state) = state.upgrade() else {
+            return;
+        };
+        let idle = {
+            let s = state.borrow();
+            s.sessions == epoch && s.active.is_none() && s.queue.is_empty()
+        };
+        if idle {
+            reexec();
+        }
+    });
+}
+
+fn reexec() {
+    use std::os::unix::process::CommandExt;
+    let mut args = std::env::args_os();
+    let argv0 = args.next().unwrap_or_else(|| "swaypplet".into());
+    log::info!(
+        "polkit: no card for {}s; re-executing to drop GTK",
+        REEXEC_AFTER.as_secs()
+    );
+    // Every descriptor this process opened is close-on-exec (Rust's std,
+    // GLib, libwayland and zbus all open that way), so the new image starts
+    // with stdio only.
+    let err = std::process::Command::new("/proc/self/exe")
+        .arg0(argv0)
+        .args(args)
+        .exec();
+    // The binary can be gone (a garbage-collected store path): keep running
+    // with GTK rather than leave the session without an agent.
+    log::warn!("polkit: re-exec failed ({err}); keeping GTK until restart");
 }
 
 /// A request that arrived while the card was busy.
@@ -173,76 +286,53 @@ enum Pending {
     },
 }
 
-/// The elevation settings in force, read per request so a change in the
-/// settings pane lands on the next `sudo` without a restart.
+/// The elevation settings in force, read from the file per request so a
+/// change in the settings pane lands on the next `sudo` without a restart,
+/// and so the agent can answer before GTK (and the live copy) exists.
 fn elevate_settings() -> Elevate {
-    store::current().elevate()
+    Settings::load().elevate()
 }
 
 pub fn run() {
-    // The settings live copy, so `elevate_settings` reads the user's choices
-    // and follows the file for the life of the process.
-    store::init();
-    store::follow_file();
+    let inner = Rc::new(RefCell::new(PolkitState {
+        ui: None,
+        active: None,
+        queue: VecDeque::new(),
+        sessions: 0,
+    }));
 
-    let app = Application::builder()
-        .application_id(APP_ID)
-        .flags(gio::ApplicationFlags::FLAGS_NONE)
-        .build();
+    // The faced confirm agent, for face-authenticated sudo and pkexec.
+    face::register(&inner);
 
-    let state: Rc<RefCell<Option<Rc<RefCell<PolkitState>>>>> = Rc::new(RefCell::new(None));
-
-    let state_startup = state.clone();
-    app.connect_startup(move |app| {
-        theme::load_css();
-        theme::follow();
-
-        let dialog = PolkitDialog::new(app);
-        // After the dialog on purpose: sway stacks surfaces within a layer in
-        // creation order, and the cue has to sit above the card's backdrop.
-        let cue = Cue::new(app);
-        let inner = Rc::new(RefCell::new(PolkitState {
-            dialog,
-            cue,
-            active: None,
-            queue: VecDeque::new(),
-        }));
-        *state_startup.borrow_mut() = Some(inner.clone());
-
-        // The faced confirm agent, for face-authenticated sudo and pkexec.
-        face::register(&inner);
-
-        // pam_race's report socket, for terminal `sudo` and the channel
-        // states of `pkexec`. Absence is not fatal: without it, `sudo` keeps
-        // its terminal prompt and `pkexec` keeps its helper-only card.
-        {
-            let (race_tx, race_rx) = async_channel::unbounded::<race::Message>();
-            if race::listen(race_tx) {
-                let inner = inner.clone();
-                glib::spawn_future_local(async move {
-                    while let Ok(msg) = race_rx.recv().await {
-                        handle_race(&inner, msg);
-                    }
-                });
-            }
+    // pam_race's report socket, for terminal `sudo` and the channel states of
+    // `pkexec`. Absence is not fatal: without it, `sudo` keeps its terminal
+    // prompt and `pkexec` keeps its helper-only card.
+    {
+        let (race_tx, race_rx) = async_channel::unbounded::<race::Message>();
+        if race::listen(race_tx) {
+            let inner = inner.clone();
+            glib::spawn_future_local(async move {
+                while let Ok(msg) = race_rx.recv().await {
+                    handle_race(&inner, msg);
+                }
+            });
         }
+    }
 
-        // The polkit agent thread's events, awaited on the GTK main loop:
-        // the process sleeps until polkit calls.
-        let agent_rx = agent::start();
-        let inner_for_events = inner.clone();
+    // The polkit agent thread's events, awaited on the main loop: the
+    // process sleeps until polkit calls.
+    let agent_rx = agent::start();
+    {
+        let inner = inner.clone();
         glib::spawn_future_local(async move {
             while let Ok(event) = agent_rx.recv().await {
-                handle_agent_event(&inner_for_events, event);
+                handle_agent_event(&inner, event);
             }
         });
-    });
+    }
 
-    app.connect_activate(|_app| log::info!("swaypplet elevation agent ready"));
-    app.connect_shutdown(|_| log::info!("swaypplet elevation agent shutting down"));
-
-    // Empty argv: run() would treat the subcommand word as a file to open.
-    app.run_with_args::<&str>(&[]);
+    log::info!("swaypplet elevation agent ready (no GTK until a card is wanted)");
+    glib::MainLoop::new(None, false).run();
 }
 
 // ────────────────────────────────────────────────────────────────────────
@@ -319,6 +409,7 @@ fn start_polkit(
 
     {
         let mut s = state.borrow_mut();
+        s.sessions += 1;
         s.active = Some(Session {
             backing: Backing::Polkit {
                 helper: None,
@@ -342,7 +433,7 @@ fn start_polkit(
     }
 
     // Draw the card from the request, before any late affordance can arrive.
-    let dialog = state.borrow().dialog.clone();
+    let dialog = dialog(state);
     let card = Card {
         title: "Authentication Required",
         message: if request.message.is_empty() {
@@ -389,7 +480,7 @@ fn spawn_helper(state: &Rc<RefCell<PolkitState>>, username: &str) {
         }
         Err(e) => {
             log::error!("polkit: failed to spawn helper: {e}");
-            let dialog = state.borrow().dialog.clone();
+            let dialog = dialog(state);
             dialog.set_status(&format!("Failed to spawn polkit helper: {e}"), Tone::Error);
             dialog.lock_inputs();
             let s = state.clone();
@@ -461,7 +552,7 @@ fn drain_helper(state: &Rc<RefCell<PolkitState>>) -> bool {
         let still = state.borrow().active.is_some();
         if still {
             log::warn!("polkit helper exited unexpectedly");
-            let dialog = state.borrow().dialog.clone();
+            let dialog = dialog(state);
             dialog.set_status("Authentication helper exited", Tone::Error);
             dialog.shake();
             let username = helper_username(state);
@@ -512,7 +603,7 @@ fn helper_username(state: &Rc<RefCell<PolkitState>>) -> String {
 }
 
 fn apply_helper_event(state: &Rc<RefCell<PolkitState>>, event: HelperEvent) -> bool {
-    let dialog = state.borrow().dialog.clone();
+    let dialog = dialog(state);
     match event {
         HelperEvent::PromptEchoOff(prompt) | HelperEvent::PromptEchoOn(prompt) => {
             dialog.set_password_prompt(&prompt);
@@ -619,7 +710,7 @@ fn handle_race_begin(state: &Rc<RefCell<PolkitState>>, link: race::Link, begin: 
             .as_ref()
             .and_then(|a| a.link.as_ref().map(race::Link::id))
             == Some(link.id());
-        let dialog = state.borrow().dialog.clone();
+        let dialog = dialog(state);
         if let Some(active) = state.borrow_mut().active.as_mut() {
             active.link = Some(link.clone());
             active.methods.fp = false;
@@ -663,6 +754,7 @@ fn start_sudo(
 ) {
     {
         let mut s = state.borrow_mut();
+        s.sessions += 1;
         s.active = Some(Session {
             backing: Backing::Sudo,
             link: Some(link.clone()),
@@ -679,7 +771,7 @@ fn start_sudo(
         });
     }
 
-    let dialog = state.borrow().dialog.clone();
+    let dialog = dialog(state);
     let command = face::summarise(&begin.cmdline, &begin.exe);
     let card = Card {
         title: "Administrator access",
@@ -734,7 +826,7 @@ fn drop_queued_link(state: &Rc<RefCell<PolkitState>>, link: &race::Link) {
 /// A method came up or went away. Repaints the caption honestly and, for a
 /// reader that just armed, says so.
 fn set_channel(state: &Rc<RefCell<PolkitState>>, channel: race::Channel, live: bool) {
-    let dialog = state.borrow().dialog.clone();
+    let dialog = dialog(state);
     let methods = {
         let mut s = state.borrow_mut();
         let Some(active) = s.active.as_mut() else {
@@ -789,7 +881,7 @@ fn handle_submit(state: &Rc<RefCell<PolkitState>>, text: String) {
             _ => Route::None,
         }
     };
-    let dialog = state.borrow().dialog.clone();
+    let dialog = dialog(state);
     match route {
         Route::Helper => {
             let mut s = state.borrow_mut();
@@ -872,7 +964,7 @@ fn settle_success(state: &Rc<RefCell<PolkitState>>) {
         }
         active.settled = true;
     }
-    let dialog = state.borrow().dialog.clone();
+    let dialog = dialog(state);
     dialog.set_status("Authorised", Tone::Success);
     dialog.flash_success();
     let s = state.clone();
@@ -891,7 +983,7 @@ fn end_session(state: &Rc<RefCell<PolkitState>>, outcome: AuthOutcome) {
     // holds the camera open until faced times its own window out.
     face::answer(state, false);
 
-    let dialog = state.borrow().dialog.clone();
+    let dialog = dialog(state);
     let backing = state.borrow_mut().active.take().map(|a| a.backing);
     if let Some(Backing::Polkit {
         mut fd_source,
@@ -911,7 +1003,10 @@ fn end_session(state: &Rc<RefCell<PolkitState>>, outcome: AuthOutcome) {
     // A `Sudo` or `FaceOnly` link is closed on drop; pam_race's own end/hangup
     // is the authority on the terminal side.
 
-    state.borrow().cue.set(None, "");
+    let ui = state.borrow().ui.clone();
+    if let Some(ui) = ui {
+        ui.cue.set(None, "");
+    }
     dialog.hide();
 
     pop_queue(state);
@@ -928,7 +1023,7 @@ fn pop_queue(state: &Rc<RefCell<PolkitState>>) {
             let want = elevate_settings();
             start_sudo(state, begin, link, want);
         }
-        None => {}
+        None => reexec_when_idle(state),
     }
 }
 
