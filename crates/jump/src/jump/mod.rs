@@ -211,10 +211,15 @@ impl Jump {
     /// Escape cancels, `p` pins, the modifier coming up commits. A click
     /// left or right of the middle steps that way; on it, commits.
     fn wire(self: &Rc<Self>) {
+        // Every handler here sits on the switcher's own window, which `self`
+        // owns, so each holds `self` weakly.
         let keys = gtk4::EventControllerKey::new();
         {
-            let this = self.clone();
+            let this = Rc::downgrade(self);
             keys.connect_key_pressed(move |_, key, _, _| {
+                let Some(this) = this.upgrade() else {
+                    return glib::Propagation::Proceed;
+                };
                 if key == gtk4::gdk::Key::Escape {
                     this.feed(Ev::Escape);
                     return glib::Propagation::Stop;
@@ -227,8 +232,9 @@ impl Jump {
             });
         }
         {
-            let this = self.clone();
+            let this = Rc::downgrade(self);
             keys.connect_key_released(move |_, key, _, _| {
+                let Some(this) = this.upgrade() else { return };
                 if matches!(key, gtk4::gdk::Key::Super_L | gtk4::gdk::Key::Super_R) {
                     this.feed(Ev::SuperReleased);
                 }
@@ -239,24 +245,31 @@ impl Jump {
         // The keyboard arriving: see `Ev::Focused`. Read on the next idle,
         // once GDK has taken in the modifiers that follow the enter.
         {
-            let this = self.clone();
+            let this = Rc::downgrade(self);
             self.surface.window().connect_is_active_notify(move |w| {
-                if w.is_active() {
+                if let Some(this) = this.upgrade()
+                    && w.is_active()
+                {
                     this.check_modifiers();
                 }
             });
         }
         {
             let focus = gtk4::EventControllerFocus::new();
-            let this = self.clone();
-            focus.connect_enter(move |_| this.check_modifiers());
+            let this = Rc::downgrade(self);
+            focus.connect_enter(move |_| {
+                if let Some(this) = this.upgrade() {
+                    this.check_modifiers();
+                }
+            });
             self.surface.window().add_controller(focus);
         }
 
         let click = gtk4::GestureClick::new();
         {
-            let this = self.clone();
+            let this = Rc::downgrade(self);
             click.connect_released(move |_, _, x, _| {
+                let Some(this) = this.upgrade() else { return };
                 let (row, (ox, _)) = {
                     let st = this.state.borrow();
                     (st.row, st.origin_xy)

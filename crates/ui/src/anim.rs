@@ -1420,4 +1420,16 @@ mod tests {
         assert!(hit(390.0, 310.0));
         assert!(!hit(320.0, 310.0));
     }
+
+    /// A slid card (a notification) is rebuilt with every list update: the
+    /// bin, a settle in flight and the card in it go with the last handle.
+    #[test]
+    fn a_dropped_slide_bin_is_freed_with_its_child() {
+        crate::gtk_test::run("slide bin freed", || {
+            let bin = SlideBin::new();
+            bin.set_child(&crate::ui::row("x", "Title", "Sub").root);
+            bin.slide_to(40.0, 200.0);
+            crate::gtk_test::assert_freed("slide bin", bin);
+        });
+    }
 }

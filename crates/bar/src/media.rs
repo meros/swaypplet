@@ -19,11 +19,12 @@ use swaypplet_system::mpris::{MediaState, PlaybackStatus};
 use swaypplet_ui::ui;
 use swaypplet_ui::ui::icons;
 
-/// The mark, its popover and the last known player state — cloned into
-/// every handler (GTK objects are refcounted, the state cell is shared).
-#[derive(Clone)]
+/// The mark, its popover and the last known player state. The mark's click
+/// owns it; the player service, which outlives the bar, holds it weakly.
+/// `root` is weak because the mark sits inside it: the mark's own handler
+/// holding its parent would keep the whole cluster forever.
 struct Ui {
-    root: gtk4::Box,
+    root: glib::WeakRef<gtk4::Box>,
     art: gtk4::Image,
     text: gtk4::Label,
     play: gtk4::Label,
@@ -85,8 +86,8 @@ pub fn build(
     root.append(&next_btn);
 
     let (pop, body) = popover::chassis(&btn);
-    let ui = Ui {
-        root: root.clone(),
+    let ui = Rc::new(Ui {
+        root: root.downgrade(),
         art,
         text,
         play,
@@ -95,7 +96,7 @@ pub fn build(
         state: Rc::new(RefCell::new(None)),
         outputs: swaypplet_widgets::audio::output_picker(audio),
         mpris: mpris.clone(),
-    };
+    });
 
     // Pushed by the players themselves (`swaypplet_system::mpris`): no poll,
     // and nothing runs while nothing changes. The bar shows no position, so
@@ -105,12 +106,11 @@ pub fn build(
     };
     apply(&ui, snapshot(mpris));
     {
-        let weak = btn.downgrade();
-        let ui = ui.clone();
+        let weak = Rc::downgrade(&ui);
         let mpris_c = mpris.clone();
         mpris.connect_change(move || {
             // The service outlives a bar unplugged with its output.
-            if weak.upgrade().is_some() {
+            if let Some(ui) = weak.upgrade() {
                 apply(&ui, snapshot(&mpris_c));
             }
         });
@@ -137,9 +137,12 @@ pub fn build(
 }
 
 fn apply(ui: &Ui, state: Option<MediaState>) {
+    let Some(root) = ui.root.upgrade() else {
+        return;
+    };
     // Nothing to redraw for a state already on screen. Setting the art again
     // decodes the image from disk and lays the bar out anew.
-    if *ui.state.borrow() == state && ui.root.is_visible() == state.is_some() {
+    if *ui.state.borrow() == state && root.is_visible() == state.is_some() {
         return;
     }
     let art_before = ui.state.borrow().as_ref().and_then(MediaState::art_path);
@@ -169,9 +172,9 @@ fn apply(ui: &Ui, state: Option<MediaState>) {
     }
 
     *ui.state.borrow_mut() = state;
-    ui.root.set_visible(present);
+    root.set_visible(present);
     // A stopped player recedes without disappearing.
-    ui::set_receded(&ui.root, !playing);
+    ui::set_receded(&root, !playing);
     if !present {
         ui.pop.popdown();
     } else if ui.pop.is_visible() {
@@ -249,4 +252,22 @@ fn render(ui: &Ui) {
     play.connect_clicked(move |_| mpris.control(Control::PlayPause));
     ui.body.append(&play);
     ui.body.append(&ui.outputs);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A bar is built again when its output comes back, and the player
+    /// service outlives it: the dropped bar's media mark must be freed.
+    /// The service is the real one, which only reads the session bus.
+    #[test]
+    fn a_dropped_media_mark_is_freed() {
+        swaypplet_ui::gtk_test::run("media mark freed", || {
+            let mpris = swaypplet_system::mpris::MprisService::start();
+            let audio = swaypplet_audio::AudioService::fixture(Default::default());
+            let mark = build(&mpris, &audio);
+            swaypplet_ui::gtk_test::assert_freed("media mark", mark);
+        });
+    }
 }

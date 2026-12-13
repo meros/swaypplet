@@ -171,3 +171,28 @@ fn job_row(name: &str, detail: &str) -> gtk4::Box {
     r.end.append(&when);
     r.root
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The job rows are rebuilt on every status change and panel open: the
+    /// old ones must go.
+    #[test]
+    fn job_rows_the_section_drops_are_freed() {
+        swaypplet_ui::gtk_test::run("backup rows freed", || {
+            let section = BackupSection::new(&BackupStatusService::start());
+            section.rows.append(&job_row("home", "an hour ago"));
+            let mut rows = Vec::new();
+            let mut c = section.rows.first_child();
+            while let Some(w) = c {
+                rows.push(swaypplet_ui::gtk_test::watch(&w));
+                c = w.next_sibling();
+            }
+            section.refresh();
+            for r in &rows {
+                r.assert_gone("a job row the redraw let go of");
+            }
+        });
+    }
+}

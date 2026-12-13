@@ -804,6 +804,28 @@ mod tests {
         assert_eq!((last.as_str(), code), ("switched", Some(0)));
         assert_eq!(deploy_state("swaypplet-nx: exit 1").1, Some(1));
     }
+
+    /// The issue list is built again on every fetch, a minute apart while
+    /// the tab is open: the entries it replaces, and their details, go.
+    #[test]
+    fn refilled_issue_entries_are_freed() {
+        swaypplet_ui::gtk_test::run("quality entries freed", || {
+            let pane = QualityPane::new();
+            let state = pane.state.clone();
+            let issues = || -> Vec<Issue> {
+                serde_json::from_str(
+                    r#"[{"number": 999990, "title": "A", "author": {"login": "x"}},
+                        {"number": 999991, "title": "B", "author": {"login": "y"}}]"#,
+                )
+                .expect("issues")
+            };
+            fill(&state, issues(), &[]);
+            let rows = swaypplet_ui::gtk_test::watch_children(&state.list);
+            assert!(!rows.is_empty());
+            fill(&state, issues(), &[]);
+            rows.assert_gone("replaced issue entries");
+        });
+    }
 }
 
 #[cfg(test)]

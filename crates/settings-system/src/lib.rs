@@ -677,6 +677,32 @@ pub const SEARCH: &[swaypplet_settings_kit::search::Entry] = &[
 ];
 
 #[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The commit list is built again on every read: the rows it replaces
+    /// go. They carry no handlers today; this keeps it that way.
+    #[test]
+    fn rebuilt_commit_rows_are_freed() {
+        swaypplet_ui::gtk_test::run("system news freed", || {
+            let pane = SystemPane::new().pane;
+            let s = Snapshot {
+                new_commits: vec![info::Commit {
+                    hash: "abc1234".into(),
+                    subject: "fix: a thing".into(),
+                }],
+                ..Default::default()
+            };
+            pane.show_news(&s);
+            let rows = swaypplet_ui::gtk_test::watch_children(&pane.news);
+            assert!(!rows.is_empty());
+            pane.show_news(&s);
+            rows.assert_gone("replaced commit rows");
+        });
+    }
+}
+
+#[cfg(test)]
 mod search_anchors {
     /// Every entry of `SEARCH` names a row this pane builds, and every row
     /// it builds has an entry.

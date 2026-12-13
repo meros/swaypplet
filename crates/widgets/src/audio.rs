@@ -779,14 +779,24 @@ pub fn output_picker(audio: &Rc<AudioService>) -> gtk4::Box {
         DevicePicker::new(move |id| audio.send(Command::SetDefaultSink(id)))
     };
     root.append(&picker.container);
+    // The service's and the device names' observers outlive any one bar
+    // (a bar is built again when its monitor comes back), so they hold the
+    // picker and its root weakly; the root's own destroy handler is what
+    // keeps the picker alive, for exactly as long as the root.
     let draw = {
-        let (root, picker, audio) = (root.clone(), picker.clone(), audio.clone());
+        let (root, weak, audio) = (root.downgrade(), Rc::downgrade(&picker), audio.clone());
         move || {
+            let (Some(root), Some(picker)) = (root.upgrade(), weak.upgrade()) else {
+                return;
+            };
             let s = audio.snapshot();
             root.set_visible(s.connected && s.sinks.len() > 1);
             picker.update(&s.sinks);
         }
     };
+    root.connect_destroy(move |_| {
+        let _ = &picker;
+    });
     draw();
     let draw = Rc::new(draw);
     audio.connect_change({
@@ -800,6 +810,114 @@ pub fn output_picker(audio: &Rc<AudioService>) -> gtk4::Box {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn sink(id: &str, name: &str) -> Device {
+        Device {
+            id: id.into(),
+            index: 1,
+            name: name.into(),
+            description: name.into(),
+            bluetooth: false,
+            is_default: false,
+            channels: 2,
+            volume: swaypplet_audio::VolumeState {
+                volume: 0.5,
+                muted: false,
+            },
+            kind: DeviceKind::Speakers,
+            detail: "Built-in".into(),
+            card: None,
+            available: true,
+        }
+    }
+
+    /// The picker rebuilds its list whenever the devices or their order
+    /// change (a dock, a headset): rows it lets go of, and the picker
+    /// itself, must be freed. Its Rename once kept every row alive.
+    #[test]
+    fn the_picker_and_its_rows_are_freed() {
+        swaypplet_ui::gtk_test::run("audio picker freed", || {
+            let picker = DevicePicker::new(|_| {});
+            picker.update(&[sink("a", "Speakers"), sink("b", "Dock")]);
+            let first = swaypplet_ui::gtk_test::watch(&picker.container);
+            picker.update(&[sink("b", "Dock"), sink("c", "Headset")]);
+            let container = picker.container.clone();
+            drop(picker);
+            swaypplet_ui::gtk_test::assert_freed("audio picker", container);
+            first.assert_gone("the rows the update let go of");
+        });
+    }
+
+    fn stream(index: u32, name: &str) -> Stream {
+        Stream {
+            index,
+            name: name.into(),
+            channels: 2,
+            volume: swaypplet_audio::VolumeState {
+                volume: 0.5,
+                muted: false,
+            },
+            recording: false,
+            icon: None,
+        }
+    }
+
+    fn profile(name: &str) -> swaypplet_audio::Profile {
+        swaypplet_audio::Profile {
+            name: name.into(),
+            description: name.into(),
+            available: true,
+        }
+    }
+
+    /// An application that stops playing loses its mixer row, and a new
+    /// Bluetooth output brings new profile chips: what the section lets go
+    /// of must be freed.
+    #[test]
+    fn mixer_rows_and_profile_chips_the_section_drops_are_freed() {
+        swaypplet_ui::gtk_test::run("mixer rows freed", || {
+            let mut headset = sink("bt", "Headset");
+            headset.is_default = true;
+            headset.card = Some(7);
+            let mut state = AudioState {
+                connected: true,
+                sinks: vec![headset],
+                streams: vec![stream(1, "Firefox"), stream(2, "mpv")],
+                cards: vec![Card {
+                    index: 7,
+                    profiles: vec![profile("a2dp-sink"), profile("headset-head-unit")],
+                    active: None,
+                }],
+                ..AudioState::default()
+            };
+            let audio = AudioService::fixture(state.clone());
+            let section = AudioSection::new(audio.clone());
+            let w = section.widgets.clone();
+            let row = swaypplet_ui::gtk_test::watch(&w.app_rows.borrow()[&1].root);
+            let chip = swaypplet_ui::gtk_test::watch(&w.profile_box.first_child().expect("a chip"));
+            state.streams = vec![stream(2, "mpv"), stream(3, "Spotify")];
+            state.cards[0].profiles = vec![profile("a2dp-sink"), profile("off-ish")];
+            AudioSection::apply(&w, &section.updating, &audio, &state);
+            row.assert_gone("the mixer row the update let go of");
+            chip.assert_gone("the profile chip the update let go of");
+        });
+    }
+
+    /// The media popover's "Play on" is built once per bar, and a bar is
+    /// built again when a monitor comes back: the old one must be freed
+    /// while the sound service lives on.
+    #[test]
+    fn the_output_picker_is_freed() {
+        swaypplet_ui::gtk_test::run("output picker freed", || {
+            let audio = AudioService::fixture(AudioState {
+                connected: true,
+                sinks: vec![sink("a", "Speakers"), sink("b", "Dock")],
+                ..AudioState::default()
+            });
+            swaypplet_ui::gtk_test::assert_freed("output picker", output_picker(&audio));
+            drop(audio);
+        });
+    }
 
     #[test]
     fn bluetooth_profiles_say_what_they_are_for() {

@@ -28,8 +28,8 @@ pub struct ClipboardSection {
     service: Option<Rc<ClipboardService>>,
 }
 
-impl ClipboardSection {
-    pub fn new() -> Self {
+impl Widgets {
+    fn new() -> Rc<Widgets> {
         let section = ui::section(icons::CLIPBOARD, "Clipboard", "");
         ui::glyph::adopt(&section.icon, ui::Text::Title, ui::Tone::Fg);
 
@@ -45,24 +45,25 @@ impl ClipboardSection {
         clear_btn.set_halign(gtk4::Align::End);
         detail_box.append(&clear_btn);
 
-        let widgets = Rc::new(Widgets {
+        Rc::new(Widgets {
             section,
             entry_list,
             clear_btn,
-        });
+        })
+    }
+}
 
+impl ClipboardSection {
+    pub fn new() -> Self {
+        let widgets = Widgets::new();
         let service = swaypplet_system::clipboard::service();
 
         if let Some(svc) = &service {
             {
                 let svc = svc.clone();
-                let w = widgets.clone();
-                widgets.clear_btn.connect_clicked(move |_| {
-                    svc.clear();
-                    // The observer fires from clear(), so the list redraws
-                    // itself; nothing to do here but let it.
-                    let _ = &w;
-                });
+                // The observer fires from clear(), so the list redraws
+                // itself; nothing to do here but let it.
+                widgets.clear_btn.connect_clicked(move |_| svc.clear());
             }
             // Rows follow the ring: a copy made while the panel is open
             // lands in the list without an open/close cycle.
@@ -132,12 +133,16 @@ impl ClipboardSection {
         // list; on a page, which has no header to open it again, the rows
         // stay. The set is a Wayland request, not a subprocess, so there is
         // nothing to wait for and nothing to spawn.
+        // Weak: the section owns the list this row sits in.
         let id = entry.id;
+        let w = Rc::downgrade(&w);
         btn.connect_clicked(move |_| {
             if let Some(svc) = swaypplet_system::clipboard::service() {
                 svc.restore(id);
             }
-            if !w.section.is_page() {
+            if let Some(w) = w.upgrade()
+                && !w.section.is_page()
+            {
                 w.section.set_open(false);
             }
         });
@@ -174,5 +179,34 @@ impl ClipboardSection {
 
     pub fn widget(&self) -> &gtk4::Box {
         &self.widgets.section.root
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn entry(id: u64) -> EntryView {
+        EntryView {
+            id,
+            preview: format!("copied {id}"),
+        }
+    }
+
+    /// Every copy redraws the rows: the old ones must go, and the section
+    /// with them once it is let go of (a row's click held the section it
+    /// sits in).
+    #[test]
+    fn clipboard_rows_and_section_are_freed() {
+        swaypplet_ui::gtk_test::run("clipboard rows freed", || {
+            let w = Widgets::new();
+            ClipboardSection::render(&w, Some(&[entry(1), entry(2)]));
+            let first = swaypplet_ui::gtk_test::watch(&w.entry_list.first_child().expect("a row"));
+            ClipboardSection::render(&w, Some(&[entry(3)]));
+            first.assert_gone("the row the redraw let go of");
+            let root = w.section.root.clone();
+            drop(w);
+            swaypplet_ui::gtk_test::assert_freed("clipboard section", root);
+        });
     }
 }

@@ -1,5 +1,6 @@
 pub mod alpha;
 pub mod build;
+pub mod census;
 pub mod clients;
 pub mod dbus;
 pub mod face;

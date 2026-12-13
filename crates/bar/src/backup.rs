@@ -45,11 +45,15 @@ pub fn build(service: &Rc<BackupStatusService>) -> gtk4::Box {
     let glyph = gtk4::Label::new(None);
     segment.append(&glyph);
 
+    // Weak: the service outlives a bar unplugged with its output.
     let render = {
         let service = service.clone();
-        let segment = segment.clone();
-        let glyph = glyph.clone();
+        let segment = segment.downgrade();
+        let glyph = glyph.downgrade();
         move || {
+            let (Some(segment), Some(glyph)) = (segment.upgrade(), glyph.upgrade()) else {
+                return;
+            };
             let snapshot = service.snapshot();
             let tier = snapshot.tier();
             glyph.set_label(tier.icon());
@@ -61,4 +65,18 @@ pub fn build(service: &Rc<BackupStatusService>) -> gtk4::Box {
     render();
     service.connect_change(render);
     segment
+}
+
+#[cfg(test)]
+mod tests {
+    /// A bar is built again when its output comes back, and the backup
+    /// service outlives it: the dropped bar's segment must be freed. The
+    /// service is the real one, which only reads and watches a directory.
+    #[test]
+    fn a_dropped_backup_segment_is_freed() {
+        swaypplet_ui::gtk_test::run("backup segment freed", || {
+            let service = swaypplet_system::backup::BackupStatusService::start();
+            swaypplet_ui::gtk_test::assert_freed("backup segment", super::build(&service));
+        });
+    }
 }

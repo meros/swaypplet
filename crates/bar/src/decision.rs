@@ -158,7 +158,8 @@ struct Inner {
     dot: gtk4::Label,
     text: gtk4::Label,
     meta: gtk4::Label,
-    tasks: Rc<TaskStateService>,
+    /// The tasks' state, read on every refresh.
+    tasks: Box<dyn Fn() -> TaskSnapshot>,
     battery: RefCell<Option<BatteryView>>,
     /// Occupant currently rendered in the slot (`None` = collapsed).
     shown: RefCell<Option<OccKey>>,
@@ -177,9 +178,9 @@ struct Inner {
     decay: swaypplet_base::spawn::Timeout,
 }
 
-/// Cheap handle; the TaskStateService observer keeps the widgets updated
-/// for the window's life (same leak-tolerant story as board.rs — an
-/// unplugged output's leftover observer just paints unmapped widgets).
+/// Cheap handle, owned by the bar window. The TaskStateService observer
+/// holds it weakly: the service outlives a bar unplugged with its output,
+/// and its observer would otherwise keep the slot's widgets forever.
 #[derive(Clone)]
 pub struct DecisionSlot {
     inner: Rc<Inner>,
@@ -187,6 +188,26 @@ pub struct DecisionSlot {
 
 impl DecisionSlot {
     pub fn build(tasks: &Rc<TaskStateService>) -> Self {
+        let read = {
+            let tasks = tasks.clone();
+            move || tasks.snapshot()
+        };
+        let slot = Self::new(Box::new(read));
+        tasks.connect_change(slot.observer());
+        slot
+    }
+
+    /// What the tasks' observer calls on a change.
+    fn observer(&self) -> impl Fn() + 'static {
+        let inner = Rc::downgrade(&self.inner);
+        move || {
+            if let Some(inner) = inner.upgrade() {
+                DecisionSlot { inner }.refresh();
+            }
+        }
+    }
+
+    fn new(tasks: Box<dyn Fn() -> TaskSnapshot>) -> Self {
         // The dot takes the task's categorical tone: hue reinforces
         // identity, the description carries it.
         let dot = gtk4::Label::new(None);
@@ -292,7 +313,7 @@ impl DecisionSlot {
                 dot,
                 text,
                 meta,
-                tasks: tasks.clone(),
+                tasks,
                 battery: RefCell::new(None),
                 shown: RefCell::new(None),
                 desired: RefCell::new(None),
@@ -308,10 +329,6 @@ impl DecisionSlot {
         };
 
         slot.refresh();
-        {
-            let slot = slot.clone();
-            tasks.connect_change(move || slot.refresh());
-        }
         slot
     }
 
@@ -327,7 +344,7 @@ impl DecisionSlot {
     }
 
     fn refresh(&self) {
-        let snap = self.inner.tasks.snapshot();
+        let snap = (self.inner.tasks)();
         let occ = occupant(
             self.inner.battery.borrow().as_ref(),
             &snap,
@@ -483,6 +500,23 @@ impl DecisionSlot {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The task service outlives a bar unplugged with its output and keeps
+    /// the slot's observer: that must not keep the slot's widgets.
+    #[test]
+    fn a_dropped_slot_is_freed_while_its_observer_lives_on() {
+        swaypplet_ui::gtk_test::run("decision slot freed", || {
+            let now = SystemTime::now();
+            let mut snap = TaskSnapshot::default();
+            snap.tasks[0].sessions = vec![waiting(1, false, Some(Duration::from_secs(60)), now)];
+            let (widget, observer) = {
+                let slot = DecisionSlot::new(Box::new(move || snap.clone()));
+                (slot.widget().clone(), slot.observer())
+            };
+            swaypplet_ui::gtk_test::assert_freed("decision slot", widget);
+            observer();
+        });
+    }
 
     fn waiting(pid: i32, acked: bool, age: Option<Duration>, now: SystemTime) -> SessionState {
         SessionState {

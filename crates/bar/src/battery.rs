@@ -169,10 +169,27 @@ pub fn build(on_state: impl Fn(&BatteryState) + 'static) -> Option<gtk4::Box> {
     }
 
     // UPower's change signals move it (`swaypplet_system::battery`): a plug shows
-    // at once, and nothing wakes while the battery holds still.
+    // at once, and nothing wakes while the battery holds still. The observer
+    // list outlives a bar unplugged with its output, so it holds the segment
+    // weakly, and the segment owns its parts through a handler of its own.
+    // `on_state` holds the bar's decision slot, so it is the segment's too.
+    let on_state: Rc<dyn Fn(&BatteryState)> = Rc::new(on_state);
+    {
+        let (ui, on_state) = (ui.clone(), on_state.clone());
+        root.connect_destroy(move |_| {
+            let _ = (&ui, &on_state);
+        });
+    }
     let weak = root.downgrade();
+    let weak_ui = Rc::downgrade(&ui);
+    let weak_on_state = Rc::downgrade(&on_state);
     swaypplet_system::battery::observe(move || {
-        let (Some(root), Some(bat)) = (weak.upgrade(), swaypplet_system::battery::current()) else {
+        let (Some(root), Some(ui), Some(on_state), Some(bat)) = (
+            weak.upgrade(),
+            weak_ui.upgrade(),
+            weak_on_state.upgrade(),
+            swaypplet_system::battery::current(),
+        ) else {
             return;
         };
         apply(&root, &ui, &bat);
@@ -272,5 +289,19 @@ mod tests {
         // connect — the bolt at 5 % is a resting gray glyph.
         assert_eq!(tier(30, true), Tier::Rest);
         assert_eq!(tier(5, true), Tier::Rest);
+    }
+
+    /// A bar is built again when its output comes back, and UPower's
+    /// observer list outlives it: the dropped bar's battery segment must be
+    /// freed. Needs a battery on the system bus; skipped without one.
+    #[test]
+    fn a_dropped_battery_segment_is_freed() {
+        swaypplet_ui::gtk_test::run("battery segment freed", || {
+            let Some(segment) = build(|_| {}) else {
+                eprintln!("no battery: battery segment not exercised");
+                return;
+            };
+            swaypplet_ui::gtk_test::assert_freed("battery segment", segment);
+        });
     }
 }

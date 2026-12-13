@@ -23,6 +23,12 @@ pub enum PanelCommand {
     Screenshot(Option<String>),
     /// `report [area]`, for `Area::parse`.
     Report(Option<String>),
+    /// Print the live GObject count per type to the caller
+    /// (`swaypplet census`, crates/base/src/census.rs).
+    Census,
+    /// Open the Helm on a page by its omnibox prefix (`swaypplet page :bt`):
+    /// a door for scripts, which `dev/leak-soak.sh` walks every page through.
+    Page(String),
     Keybinds(KeybindsAction),
     Osd(OsdCommand),
     /// `osd` with words it does not know.
@@ -90,6 +96,11 @@ impl PanelCommand {
             }),
             "screenshot" => PanelCommand::Screenshot(arg(1).map(str::to_string)),
             "report" => PanelCommand::Report(arg(1).map(str::to_string)),
+            "census" => PanelCommand::Census,
+            "page" => match arg(1) {
+                Some(prefix) => PanelCommand::Page(prefix.to_string()),
+                None => PanelCommand::Toggle,
+            },
             "keybinds" => PanelCommand::Keybinds(match arg(1).unwrap_or("toggle") {
                 "show" => KeybindsAction::Show,
                 "hide" => KeybindsAction::Hide,
@@ -168,6 +179,9 @@ mod tests {
             parse("keybinds reload"),
             PanelCommand::Keybinds(KeybindsAction::Reload)
         );
+        assert_eq!(parse("census"), PanelCommand::Census);
+        assert_eq!(parse("page :bt"), PanelCommand::Page(":bt".into()));
+        assert_eq!(parse("page"), PanelCommand::Toggle);
         assert_eq!(
             parse("frobnicate"),
             PanelCommand::Unknown("frobnicate".into())

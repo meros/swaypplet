@@ -37,6 +37,8 @@ mod face;
 mod field;
 pub mod icons;
 mod layout;
+#[cfg(test)]
+mod leak_tests;
 mod media;
 mod menu;
 mod motion;

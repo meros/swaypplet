@@ -305,9 +305,13 @@ fn show_profile(view: &Rc<ProfileView>, p: &Profile, inert: bool) {
             group = Some(b.clone());
         }
         if !inert {
-            let view = view.clone();
+            // Weak: the view owns the box this button sits in.
+            let weak = Rc::downgrade(view);
             let choice = choice.clone();
             b.connect_toggled(move |b| {
+                let Some(view) = weak.upgrade() else {
+                    return;
+                };
                 if !b.is_active() || view.busy.replace(true) {
                     return;
                 }
@@ -444,4 +448,52 @@ fn open_apps() -> Vec<String> {
         }
     });
     apps
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn daemon(active: &str) -> Profile {
+        Profile::Daemon {
+            active: active.into(),
+            choices: vec![
+                "power-saver".into(),
+                "balanced".into(),
+                "performance".into(),
+            ],
+            degraded: None,
+            holds: vec![],
+        }
+    }
+
+    /// The mode buttons are rebuilt on every read of the profile: the old
+    /// ones must be freed, and the choice with its view once the section
+    /// lets go of it (a button's handler held the view that owns the box it
+    /// sits in).
+    #[test]
+    fn the_profile_choice_is_freed() {
+        swaypplet_ui::gtk_test::run("profile choice freed", || {
+            let view = Rc::new(ProfileView {
+                row: ui::row("", "…", ""),
+                choices: ui::pill_group(1),
+                busy: Cell::new(false),
+            });
+            show_profile(&view, &daemon("balanced"), false);
+            let first =
+                swaypplet_ui::gtk_test::watch(&view.choices.first_child().expect("a button"));
+            show_profile(&view, &daemon("performance"), false);
+            first.assert_gone("the mode button the redraw let go of");
+            let choices = view.choices.clone();
+            drop(view);
+            swaypplet_ui::gtk_test::assert_freed("profile choice", choices);
+        });
+    }
+
+    #[test]
+    fn the_session_enders_are_freed() {
+        swaypplet_ui::gtk_test::run("session enders freed", || {
+            swaypplet_ui::gtk_test::assert_freed("session enders", build_session_enders());
+        });
+    }
 }

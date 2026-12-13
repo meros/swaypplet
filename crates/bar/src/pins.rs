@@ -35,11 +35,14 @@ const ROW_H: i32 = 120;
 /// Enough to read as live in a popover that is open for a glance.
 const ROW_FPS: u32 = 15;
 
+/// The mark's parts. The revealer owns it, through a handler of its own;
+/// everything else holds it weakly, and it holds the revealer and the mark
+/// weakly, since the handlers that reach it live on the mark and its card.
 struct Ui {
-    revealer: gtk4::Revealer,
+    revealer: glib::WeakRef<gtk4::Revealer>,
     glyph: gtk4::Label,
     count: gtk4::Label,
-    btn: gtk4::Button,
+    btn: glib::WeakRef<gtk4::Button>,
     pop: gtk4::Popover,
     body: gtk4::Box,
     live: Rc<RefCell<Live>>,
@@ -66,10 +69,10 @@ pub fn build() -> gtk4::Widget {
 
     let (pop, body) = popover::chassis(&btn);
     let ui = Rc::new(Ui {
-        revealer: revealer.clone(),
+        revealer: revealer.downgrade(),
         glyph,
         count,
-        btn: btn.clone(),
+        btn: btn.downgrade(),
         pop: pop.clone(),
         body,
         live: Rc::default(),
@@ -78,15 +81,25 @@ pub fn build() -> gtk4::Widget {
 
     {
         let ui = ui.clone();
-        btn.connect_clicked(move |_| {
-            fill(&ui);
-            ui.pop.popup();
+        revealer.connect_destroy(move |_| {
+            let _ = &ui;
         });
     }
     {
-        let ui = ui.clone();
+        let ui = Rc::downgrade(&ui);
+        btn.connect_clicked(move |_| {
+            if let Some(ui) = ui.upgrade() {
+                fill(&ui);
+                ui.pop.popup();
+            }
+        });
+    }
+    {
+        let ui = Rc::downgrade(&ui);
         pop.connect_closed(move |_| {
-            ui.feed.replace(None);
+            if let Some(ui) = ui.upgrade() {
+                ui.feed.replace(None);
+            }
         });
     }
 
@@ -128,11 +141,14 @@ pub fn build() -> gtk4::Widget {
 
 /// The mark: shown while anything is pinned, filled or hollow, and a count.
 fn update(ui: &Ui) {
+    let (Some(revealer), Some(btn)) = (ui.revealer.upgrade(), ui.btn.upgrade()) else {
+        return;
+    };
     let pinned = pin::pinned();
-    ui.revealer.set_reveal_child(!pinned.is_empty());
+    revealer.set_reveal_child(!pinned.is_empty());
     let tucked = pin::tucked();
     ui.glyph.set_label(if tucked { PIN_OUTLINE } else { PIN });
-    ui::set_quiet(&ui.btn, tucked);
+    ui::set_quiet(&btn, tucked);
     ui.count.set_visible(pinned.len() > 1);
     ui.count.set_label(&pinned.len().to_string());
 }
@@ -162,6 +178,9 @@ fn fill(ui: &Rc<Ui>) {
 }
 
 fn rows(ui: &Rc<Ui>, scenes: &[(String, Option<swaypplet_jump::jump::scene::Scene>)]) {
+    let Some(btn) = ui.btn.upgrade() else {
+        return;
+    };
     ui::clear_children(&ui.body);
     ui.body.append(&popover::title("PINNED"));
 
@@ -173,7 +192,7 @@ fn rows(ui: &Rc<Ui>, scenes: &[(String, Option<swaypplet_jump::jump::scene::Scen
             scene.as_ref(),
             ROW_W,
             ROW_H,
-            card::device_scale(&ui.btn),
+            card::device_scale(&btn),
             &mut ui.live.borrow_mut(),
         );
         row.append(&picture);
@@ -217,17 +236,16 @@ fn rows(ui: &Rc<Ui>, scenes: &[(String, Option<swaypplet_jump::jump::scene::Scen
         actions.push((&unpin, "unpin"));
         for (b, action) in actions {
             let name = name.clone();
-            let pop = ui.pop.clone();
-            b.connect_clicked(move |_| {
+            b.connect_clicked(move |b| {
                 let Some(pins) = pin::handle() else { return };
                 match action {
                     "go" => {
-                        pop.popdown();
+                        popover::close_card(b);
                         pins.go(&name);
                     }
                     // The sheet covers every screen: the popover goes first.
                     "move" => {
-                        pop.popdown();
+                        popover::close_card(b);
                         pins.move_pin(&name);
                     }
                     "follow" => pins.follow_focus(&name),
@@ -257,7 +275,21 @@ fn rows(ui: &Rc<Ui>, scenes: &[(String, Option<swaypplet_jump::jump::scene::Scen
     });
     ui.body.append(&tuck);
 
-    let wants = ui.live.borrow().wants(None, card::device_scale(&ui.btn));
+    let wants = ui.live.borrow().wants(None, card::device_scale(&btn));
     ui.feed.replace(None);
     ui.feed.replace(feed::subscribe(wants, ROW_FPS, &ui.live));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A bar is built again when its output comes back: the dropped bar's
+    /// pin mark, popover and all, must be freed.
+    #[test]
+    fn a_dropped_pin_mark_is_freed() {
+        swaypplet_ui::gtk_test::run("pin mark freed", || {
+            swaypplet_ui::gtk_test::assert_freed("pin mark", build());
+        });
+    }
 }

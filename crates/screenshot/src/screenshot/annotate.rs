@@ -81,18 +81,27 @@ struct Editor {
     tool: std::cell::Cell<Tool>,
     colour: std::cell::Cell<usize>,
     palette: [(f64, f64, f64); 5],
-    /// The strokes' layer, over the capture's picture.
-    area: gtk4::DrawingArea,
-    window: gtk4::Window,
+    /// The strokes' layer, over the capture's picture. The editor's widgets
+    /// are held weakly: their handlers hold the editor, and a strong ref
+    /// back kept the window, every widget in it and the capture alive after
+    /// it closed, one full screenshot per edit.
+    area: glib::WeakRef<gtk4::DrawingArea>,
+    window: glib::WeakRef<gtk4::Window>,
     /// Undo, insensitive while there is nothing to take back.
-    undo_btn: RefCell<Option<gtk4::Button>>,
+    undo_btn: glib::WeakRef<gtk4::Button>,
 }
 
 /// Open the editor on a capture. `done` gets the annotated image when the
 /// owner keeps it, and nothing when they close the window.
 pub fn open(app: &gtk4::Application, image: Image, done: impl Fn(Image) + 'static) {
+    let window = build(image, done);
+    window.set_application(Some(app));
+    window.present();
+}
+
+/// The editor's window, wired and not yet shown.
+fn build(image: Image, done: impl Fn(Image) + 'static) -> gtk4::Window {
     let window = gtk4::Window::builder()
-        .application(app)
         .title("Annotate")
         .default_width(1100)
         .default_height(760)
@@ -119,9 +128,9 @@ pub fn open(app: &gtk4::Application, image: Image, done: impl Fn(Image) + 'stati
         tool: std::cell::Cell::new(Tool::Box_),
         colour: std::cell::Cell::new(0),
         palette: palette(),
-        area: area.clone(),
-        window: window.clone(),
-        undo_btn: RefCell::new(None),
+        area: area.downgrade(),
+        window: window.downgrade(),
+        undo_btn: glib::WeakRef::new(),
     });
 
     let root = swaypplet_ui::ui::vbox(0);
@@ -132,8 +141,8 @@ pub fn open(app: &gtk4::Application, image: Image, done: impl Fn(Image) + 'stati
     root.append(&canvas);
     window.set_child(Some(&root));
 
-    editor.wire();
-    window.present();
+    editor.wire(&area, &window);
+    window
 }
 
 fn toolbar(editor: &Rc<Editor>, done: impl Fn(Image) + 'static) -> gtk4::Box {
@@ -220,7 +229,7 @@ fn toolbar(editor: &Rc<Editor>, done: impl Fn(Image) + 'static) -> gtk4::Box {
     let editor_c = editor.clone();
     undo.connect_clicked(move |_| editor_c.undo());
     undo.set_sensitive(false);
-    *editor.undo_btn.borrow_mut() = Some(undo.clone());
+    editor.undo_btn.set(Some(&undo));
     bar.append(&undo);
 
     // The right-hand pair: the toolbar's left half changes the drawing, its
@@ -232,7 +241,7 @@ fn toolbar(editor: &Rc<Editor>, done: impl Fn(Image) + 'static) -> gtk4::Box {
     // Leave first, the primary last: the order polkit and the report use.
     let discard = swaypplet_ui::ui::button("Discard edits", swaypplet_ui::ui::Kind::Secondary);
     let editor_c = editor.clone();
-    discard.connect_clicked(move |_| editor_c.window.close());
+    discard.connect_clicked(move |_| editor_c.close());
     bar.append(&discard);
 
     // The one primary action on the bar (§1.2).
@@ -240,10 +249,9 @@ fn toolbar(editor: &Rc<Editor>, done: impl Fn(Image) + 'static) -> gtk4::Box {
     let editor_c = editor.clone();
     keep.connect_clicked(move |_| {
         done(editor_c.export());
-        editor_c.window.close();
+        editor_c.close();
     });
     bar.append(&keep);
-
 
     bar
 }
@@ -253,9 +261,9 @@ fn separator() -> gtk4::Box {
 }
 
 impl Editor {
-    fn wire(self: &Rc<Self>) {
+    fn wire(self: &Rc<Self>, area: &gtk4::DrawingArea, window: &gtk4::Window) {
         let this = self.clone();
-        self.area.set_draw_func(move |_, cr, w, h| {
+        area.set_draw_func(move |_, cr, w, h| {
             this.draw(cr, f64::from(w), f64::from(h));
         });
 
@@ -273,7 +281,7 @@ impl Editor {
                 points: vec![p],
                 blocks: Blocks::default(),
             });
-            this.area.queue_draw();
+            this.queue_draw();
         });
 
         let this = self.clone();
@@ -290,7 +298,7 @@ impl Editor {
                     live.points.push(p);
                 }
             }
-            this.area.queue_draw();
+            this.queue_draw();
         });
 
         let this = self.clone();
@@ -302,9 +310,9 @@ impl Editor {
                 this.strokes.borrow_mut().push(stroke);
                 this.sync_undo();
             }
-            this.area.queue_draw();
+            this.queue_draw();
         });
-        self.area.add_controller(drag);
+        area.add_controller(drag);
 
         let keys = gtk4::EventControllerKey::new();
         let this = self.clone();
@@ -316,51 +324,71 @@ impl Editor {
             match key {
                 gdk::Key::b | gdk::Key::B => {
                     this.tool.set(Tool::Box_);
-                    this.area.queue_draw();
+                    this.queue_draw();
                 }
                 gdk::Key::a | gdk::Key::A => {
                     this.tool.set(Tool::Arrow);
-                    this.area.queue_draw();
+                    this.queue_draw();
                 }
                 gdk::Key::p | gdk::Key::P => {
                     this.tool.set(Tool::Pen);
-                    this.area.queue_draw();
+                    this.queue_draw();
                 }
                 gdk::Key::h | gdk::Key::H => {
                     this.tool.set(Tool::Highlight);
-                    this.area.queue_draw();
+                    this.queue_draw();
                 }
                 gdk::Key::x | gdk::Key::X => {
                     this.tool.set(Tool::Pixelate);
-                    this.area.queue_draw();
+                    this.queue_draw();
                 }
                 gdk::Key::u | gdk::Key::U => {
                     this.undo();
                 }
-                gdk::Key::Escape => this.window.close(),
+                gdk::Key::Escape => this.close(),
                 _ => return glib::Propagation::Proceed,
             }
             glib::Propagation::Stop
         });
-        self.window.add_controller(keys);
+        window.add_controller(keys);
     }
 
     fn undo(&self) {
         self.strokes.borrow_mut().pop();
         self.sync_undo();
-        self.area.queue_draw();
+        self.queue_draw();
     }
 
     fn sync_undo(&self) {
-        if let Some(b) = &*self.undo_btn.borrow() {
+        if let Some(b) = self.undo_btn.upgrade() {
             b.set_sensitive(!self.strokes.borrow().is_empty());
         }
     }
 
+    fn queue_draw(&self) {
+        if let Some(area) = self.area.upgrade() {
+            area.queue_draw();
+        }
+    }
+
+    fn close(&self) {
+        if let Some(window) = self.window.upgrade() {
+            window.close();
+        }
+    }
+
+    /// The strokes' layer's size, nothing once it is gone.
+    fn area_size(&self) -> (f64, f64) {
+        self.area.upgrade().map_or((0.0, 0.0), |a| {
+            (f64::from(a.width()), f64::from(a.height()))
+        })
+    }
+
     /// Pixels-per-image-pixel the canvas is currently showing.
     fn scale(&self) -> f64 {
-        let w = f64::from(self.area.width()) / f64::from(self.image.width);
-        let h = f64::from(self.area.height()) / f64::from(self.image.height);
+        let (aw, ah) = self.area_size();
+        let w = aw / f64::from(self.image.width);
+        let h = ah / f64::from(self.image.height);
         // Fit, never fill: a crop of the annotation would be worse than
         // letterboxing it.
         w.min(h).clamp(0.01, 1.0)
@@ -369,9 +397,10 @@ impl Editor {
     /// Where the image sits inside the canvas, so a click can be mapped back.
     fn origin(&self) -> (f64, f64) {
         let scale = self.scale();
+        let (aw, ah) = self.area_size();
         (
-            (f64::from(self.area.width()) - f64::from(self.image.width) * scale) / 2.0,
-            (f64::from(self.area.height()) - f64::from(self.image.height) * scale) / 2.0,
+            (aw - f64::from(self.image.width) * scale) / 2.0,
+            (ah - f64::from(self.image.height) * scale) / 2.0,
         )
     }
 
@@ -648,6 +677,19 @@ mod tests {
             height: h,
             pixels,
         }
+    }
+
+    /// Every capture opens an editor of its own: closed, it must give back
+    /// its widgets and, with them, the capture it held.
+    #[test]
+    fn a_closed_editor_is_freed() {
+        swaypplet_ui::gtk_test::run("annotate editor freed", || {
+            let window = build(image(vec![0; 4 * 8 * 8], 8, 8), |_| {});
+            let watched = swaypplet_ui::gtk_test::watch(&window);
+            window.destroy();
+            drop(window);
+            watched.assert_gone("closed annotate editor");
+        });
     }
 
     #[test]

@@ -29,7 +29,7 @@ use gtk4::prelude::*;
 use super::popover::TaskPopover;
 use swaypplet_base::sway::ipc::SwayService;
 use swaypplet_system::task_state::{
-    Activity, SessionState, TaskState, TaskStateService, task_of_name,
+    Activity, SessionState, TaskSnapshot, TaskState, TaskStateService, task_of_name,
 };
 use swaypplet_ui::ui;
 use swaypplet_ui::{anim, anim::SlideBin};
@@ -206,6 +206,33 @@ pub fn build(
     output: Option<String>,
     bar_root: &impl IsA<gtk4::Widget>,
 ) -> gtk4::Box {
+    let read: Read = {
+        let tasks = tasks.clone();
+        Rc::new(move || (tasks.snapshot(), tasks.skew_boundary()))
+    };
+    let local = {
+        let sway = sway.clone();
+        move || local_task(output.as_deref(), &sway)
+    };
+    let (board, refresh) = bays_board(read, local, bar_root);
+    {
+        let refresh = refresh.clone();
+        sway.connect_change(move || refresh());
+    }
+    tasks.connect_change(move || refresh());
+    board
+}
+
+/// The tasks' state, and the suspend boundary their ages are read against.
+type Read = Rc<dyn Fn() -> (TaskSnapshot, Option<SystemTime>)>;
+
+/// The bays, and what brings them up to date: the caller calls it on every
+/// change. `local` says which task this screen shows.
+fn bays_board(
+    read: Read,
+    local: impl Fn() -> Option<u8> + 'static,
+    bar_root: &impl IsA<gtk4::Widget>,
+) -> (gtk4::Box, Rc<dyn Fn()>) {
     let board = ui::hbox(1);
     board.add_css_class("bar-board");
     board.add_css_class("bar-seg");
@@ -214,32 +241,36 @@ pub fn build(
     for (i, bay) in bays.iter().enumerate() {
         board.append(&bay.button);
         let n = i as u8 + 1;
-        let tasks = tasks.clone();
+        let read = read.clone();
         let popover = bay.popover.clone();
         bay.button.connect_clicked(move |_| {
-            popover.open(tasks.snapshot().task(n), tasks.skew_boundary());
+            let (snapshot, skew) = read();
+            popover.open(snapshot.task(n), skew);
         });
+    }
+    // The services outlive a bar unplugged with its output and keep the
+    // refresh, so it holds the bays weakly; the board owns them, through a
+    // handler of its own.
+    let bays = Rc::new(RefCell::new(bays));
+    {
+        let bays = bays.clone();
+        board.connect_destroy(move |_| bays.borrow_mut().clear());
     }
 
     let refresh: Rc<dyn Fn()> = {
-        let weak = board.downgrade();
+        let bays = Rc::downgrade(&bays);
         let root = bar_root.upcast_ref::<gtk4::Widget>().downgrade();
-        let sway = sway.clone();
-        let tasks = tasks.clone();
         Rc::new(move || {
-            // Output unplugged → the leftover observer no-ops (same story
-            // as workspaces.rs).
-            if weak.upgrade().is_none() {
+            let Some(bays) = bays.upgrade() else {
                 return;
-            }
-            let local = local_task(output.as_deref(), &sway);
+            };
+            let local = local();
             if let Some(root) = root.upgrade() {
                 apply_accent(&root, local);
             }
-            let snapshot = tasks.snapshot();
-            let skew = tasks.skew_boundary();
+            let (snapshot, skew) = read();
             let now = SystemTime::now();
-            for (i, bay) in bays.iter().enumerate() {
+            for (i, bay) in bays.borrow().iter().enumerate() {
                 let n = i as u8 + 1;
                 bay.apply(bay_view(n, snapshot.task(n), local == Some(n), now));
                 bay.popover.refresh_if_open(snapshot.task(n), skew);
@@ -248,16 +279,7 @@ pub fn build(
     };
 
     refresh();
-    {
-        let refresh = refresh.clone();
-        sway.connect_change(move || refresh());
-    }
-    {
-        let refresh = refresh.clone();
-        tasks.connect_change(move || refresh());
-    }
-
-    board
+    (board, refresh)
 }
 
 /// 1–4 when this output's visible workspace belongs to a task.
@@ -436,6 +458,28 @@ mod tests {
             sessions,
             manual: None,
         }
+    }
+
+    /// The services outlive a bar unplugged with its output and keep its
+    /// refresh: that must not keep the bays.
+    #[test]
+    fn a_dropped_board_is_freed_while_its_refresh_lives_on() {
+        swaypplet_ui::gtk_test::run("board freed", || {
+            let root = gtk4::Box::new(gtk4::Orientation::Horizontal, 0);
+            let now = SystemTime::now();
+            let mut snapshot = TaskSnapshot::default();
+            snapshot.tasks[1] = task_of(vec![session(
+                Activity::Waiting,
+                false,
+                Some(Duration::from_secs(300)),
+                now,
+            )]);
+            let (board, refresh) =
+                bays_board(Rc::new(move || (snapshot.clone(), None)), || Some(2), &root);
+            refresh();
+            swaypplet_ui::gtk_test::assert_freed("board", board);
+            refresh();
+        });
     }
 
     #[test]

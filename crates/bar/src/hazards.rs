@@ -73,6 +73,28 @@ pub fn build(
     audio: &Rc<AudioService>,
     open_displays: Option<Rc<dyn Fn()>>,
 ) -> gtk4::Box {
+    let mode = {
+        let sway = sway.clone();
+        move || sway.snapshot().binding_mode
+    };
+    let (lane, refresh_mode) = lane(audio, mode, open_displays);
+    sway.connect_change(refresh_mode);
+    // A bar without a panel beside it never sees a toggle, so ask once.
+    inhibit::prime();
+    inhibit::watch_external();
+    network::blocked::start();
+    lane
+}
+
+/// The lane, following every source but sway's binding mode (`mode` reads
+/// it), whose refresh it hands back for the caller to call on a change.
+fn lane(
+    audio: &Rc<AudioService>,
+    mode: impl Fn() -> String + 'static,
+    open_displays: Option<Rc<dyn Fn()>>,
+) -> (gtk4::Box, impl Fn() + 'static) {
+    // Every source below outlives a bar unplugged with its output and none
+    // can drop an observer, so each observer holds its glyphs weakly.
     let lane = gtk4::Box::builder()
         .orientation(gtk4::Orientation::Horizontal)
         .build();
@@ -83,25 +105,28 @@ pub fn build(
         lane.append(&revealer);
         inhibit::observed(which, |cell| {
             revealer.set_reveal_child(cell.with(|armed| *armed));
+            let revealer = revealer.downgrade();
             cell.connect_change(move || {
-                inhibit::observed(which, |cell| {
-                    revealer.set_reveal_child(cell.with(|armed| *armed))
-                })
+                if let Some(revealer) = revealer.upgrade() {
+                    inhibit::observed(which, |cell| {
+                        revealer.set_reveal_child(cell.with(|armed| *armed))
+                    });
+                }
             });
         });
     }
-    // A bar without a panel beside it never sees a toggle, so ask once.
-    inhibit::prime();
-    inhibit::watch_external();
-
-    let (mode, mode_glyph) = hazard("󰌌");
-    lane.append(&mode);
+    let (mode_mark, mode_glyph) = hazard("󰌌");
+    lane.append(&mode_mark);
     let (mic, mic_glyph) = hazard("󰍬");
     lane.append(&mic);
 
     let (wired, wired_glyph) = hazard("󰈂");
     lane.append(&wired);
+    let (wired, wired_glyph) = (wired.downgrade(), wired_glyph.downgrade());
     let apply_wired = Rc::new(move || {
+        let (Some(wired), Some(wired_glyph)) = (wired.upgrade(), wired_glyph.upgrade()) else {
+            return;
+        };
         let banned: Vec<String> = network::blocked::banned(|banned| {
             banned
                 .iter()
@@ -120,7 +145,6 @@ pub fn build(
     });
     // A rename shows in the tooltip without waiting for the next ban.
     swaypplet_devices::observe(move || apply_wired());
-    network::blocked::start();
 
     let (rec, rec_glyph) = hazard("󰑋");
     // Recording is the one hazard in red: it is capturing now, and the
@@ -147,10 +171,12 @@ pub fn build(
 
     swaypplet_screenshot::screenshot::record::RECORDING_OBSERVED.with(|r| {
         r.connect_change({
-            let rec = rec.clone();
+            let rec = rec.downgrade();
             move || {
-                swaypplet_screenshot::screenshot::record::RECORDING_OBSERVED
-                    .with(|r| rec.set_reveal_child(r.with(|v| *v)))
+                if let Some(rec) = rec.upgrade() {
+                    swaypplet_screenshot::screenshot::record::RECORDING_OBSERVED
+                        .with(|r| rec.set_reveal_child(r.with(|v| *v)));
+                }
             }
         });
         rec.set_reveal_child(r.with(|v| *v));
@@ -165,19 +191,28 @@ pub fn build(
         extra_glyph.add_controller(click);
         extra_glyph.set_cursor_from_name(Some("pointer"));
     }
-    let apply_extra = move || match extra_screen_tooltip(&cast::view(), clickable) {
-        Some(text) => {
-            extra_glyph.set_tooltip_text(Some(&text));
-            extra.set_reveal_child(true);
+    let (extra, extra_glyph) = (extra.downgrade(), extra_glyph.downgrade());
+    let apply_extra = move || {
+        let (Some(extra), Some(extra_glyph)) = (extra.upgrade(), extra_glyph.upgrade()) else {
+            return;
+        };
+        match extra_screen_tooltip(&cast::view(), clickable) {
+            Some(text) => {
+                extra_glyph.set_tooltip_text(Some(&text));
+                extra.set_reveal_child(true);
+            }
+            None => extra.set_reveal_child(false),
         }
-        None => extra.set_reveal_child(false),
     };
     apply_extra();
     cast::observe(apply_extra);
 
     let apply_mic = {
-        let (mic, glyph, audio) = (mic.clone(), mic_glyph, audio.clone());
+        let (mic, glyph, audio) = (mic.downgrade(), mic_glyph.downgrade(), audio.clone());
         move || {
+            let (Some(mic), Some(glyph)) = (mic.upgrade(), glyph.upgrade()) else {
+                return;
+            };
             let state = audio.snapshot();
             let names = state.recorder_names();
             glyph.set_tooltip_text(Some(&match names.len() {
@@ -191,22 +226,24 @@ pub fn build(
     audio.connect_change(apply_mic);
 
     let apply_mode = {
-        let (mode, glyph, sway) = (mode.clone(), mode_glyph, sway.clone());
+        let (mark, glyph) = (mode_mark.downgrade(), mode_glyph.downgrade());
         move || {
-            let name = sway.snapshot().binding_mode;
+            let (Some(mark), Some(glyph)) = (mark.upgrade(), glyph.upgrade()) else {
+                return;
+            };
+            let name = mode();
             match armed_mode(&name) {
                 Some(name) => {
                     glyph.set_tooltip_text(Some(&format!("Mode: {name}")));
-                    mode.set_reveal_child(true);
+                    mark.set_reveal_child(true);
                 }
-                None => mode.set_reveal_child(false),
+                None => mark.set_reveal_child(false),
             }
         }
     };
     apply_mode();
-    sway.connect_change(apply_mode);
 
-    lane
+    (lane, apply_mode)
 }
 
 /// A non-default binding mode, if one is active. "" is the pre-snapshot
@@ -266,6 +303,21 @@ fn hazard(glyph: &str) -> (gtk4::Revealer, gtk4::Label) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A bar is built again when its output comes back, and every source
+    /// the lane follows outlives it: the dropped bar's lane must be freed,
+    /// and the sources' next change must find nothing to draw.
+    #[test]
+    fn a_dropped_hazard_lane_is_freed() {
+        swaypplet_ui::gtk_test::run("hazard lane freed", || {
+            let audio = AudioService::fixture(Default::default());
+            let (lane, refresh_mode) = lane(&audio, || "resize".into(), None);
+            swaypplet_ui::gtk_test::assert_freed("hazard lane", lane);
+            refresh_mode();
+            inhibit::publish(Inhibitor::ALL[0], true);
+            inhibit::publish(Inhibitor::ALL[0], false);
+        });
+    }
 
     #[test]
     fn only_non_default_named_modes_arm_the_hazard() {

@@ -1080,4 +1080,14 @@ mod tests {
                 .all(|(x, y)| x.dx == y.dx && x.delay == y.delay)
         );
     }
+
+    #[test]
+    fn a_dropped_scatter_bin_is_freed_with_its_child() {
+        crate::gtk_test::run("scatter bin freed", || {
+            let bin = ScatterBin::new();
+            bin.set_child(&crate::ui::row("x", "Title", "Sub").root);
+            bin.set_progress(0.5);
+            crate::gtk_test::assert_freed("scatter bin", bin);
+        });
+    }
 }

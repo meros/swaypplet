@@ -248,19 +248,25 @@ pub fn save_row(label: &str) -> Box {
     name.set_hexpand(true);
     ui::entry::adopt(&name, ui::FieldSize::Normal);
     let save_btn = ui::button_with(ui::Face::Label(label), ui::Kind::Secondary, ui::Size::Small);
-    {
-        let name_c = name.clone();
-        let save_now = move || {
-            let text = name_c.text();
-            if !text.trim().is_empty() {
-                displays::save_current(&text);
-                name_c.set_text("");
-            }
-        };
-        let s = save_now.clone();
-        save_btn.connect_clicked(move |_| s());
-        name.connect_activate(move |_| save_now());
+    // Enter reaches the entry through its argument and the button holds it
+    // weakly: the entry's handler holding the entry was a cycle that kept
+    // the row alive after its pane.
+    fn save_now(name: &gtk4::Entry) {
+        let text = name.text();
+        if !text.trim().is_empty() {
+            displays::save_current(&text);
+            name.set_text("");
+        }
     }
+    {
+        let name = name.downgrade();
+        save_btn.connect_clicked(move |_| {
+            if let Some(name) = name.upgrade() {
+                save_now(&name);
+            }
+        });
+    }
+    name.connect_activate(save_now);
     save.append(&name);
     save.append(&save_btn);
     save
@@ -362,8 +368,14 @@ pub fn extra_screen_list(icon: bool) -> Box {
     let list = ui::vbox(1);
     fill_extra_screen(&list, icon);
     list.connect_map(|_| cast::search_if_stale());
-    let rows = list.clone();
-    cast::observe(move || fill_extra_screen(&rows, icon));
+    // The cast view's observers are never removed, so a strong hold here
+    // kept every list built (one per Displays pane) for good.
+    let rows = list.downgrade();
+    cast::observe(move || {
+        if let Some(rows) = rows.upgrade() {
+            fill_extra_screen(&rows, icon);
+        }
+    });
     list
 }
 
@@ -603,6 +615,50 @@ mod tests {
             label: "Built-in display".into(),
             key: "builtin|eDP-1".into(),
         }
+    }
+
+    /// The settings pane's "Save as profile" row: the entry's Enter once
+    /// held the entry itself, so the row outlived its pane.
+    #[test]
+    fn the_save_row_is_freed() {
+        swaypplet_ui::gtk_test::run("save row freed", || {
+            swaypplet_ui::gtk_test::assert_freed("save row", save_row("Save"));
+        });
+    }
+
+    /// The extra screen's rows follow the cast view: the observer must not
+    /// keep a list whose pane is gone.
+    #[test]
+    fn the_extra_screen_list_is_freed() {
+        swaypplet_ui::gtk_test::run("extra screen list freed", || {
+            swaypplet_ui::gtk_test::assert_freed("extra screen list", extra_screen_list(true));
+        });
+    }
+
+    /// The outputs are rebuilt on every change: a row, its Rename included,
+    /// must go when the list lets go of it.
+    #[test]
+    fn an_output_row_is_freed() {
+        swaypplet_ui::gtk_test::run("output row freed", || {
+            let list = ui::vbox(1);
+            populate_output_list_with_data(&list, &[out(Some((1920, 1080, 60000)), None)]);
+            let first = swaypplet_ui::gtk_test::watch(&list.first_child().expect("a row"));
+            populate_output_list_with_data(&list, &[out(None, None)]);
+            first.assert_gone("the output row the rebuild let go of");
+            swaypplet_ui::gtk_test::assert_freed("output list", list);
+        });
+    }
+
+    #[test]
+    fn the_profile_rows_are_freed() {
+        swaypplet_ui::gtk_test::run("profile rows freed", || {
+            let list = ui::vbox(1);
+            fill_profiles(&list, true);
+            let first = swaypplet_ui::gtk_test::watch(&list.first_child().expect("a row"));
+            fill_profiles(&list, true);
+            first.assert_gone("the profile row the rebuild let go of");
+            swaypplet_ui::gtk_test::assert_freed("profile list", list);
+        });
     }
 
     #[test]
