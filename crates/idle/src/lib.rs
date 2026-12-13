@@ -143,8 +143,8 @@ pub enum Ev {
     Fatal(String),
     /// The settings file was written (`swaypplet_base::watch`, inotify).
     SettingsChanged,
-    /// The charger was plugged in or pulled (`/sys/class/power_supply`
-    /// sampled by a thread; nothing here is pushed by the kernel).
+    /// The charger was plugged in or pulled (`/sys/class/power_supply`,
+    /// read when the kernel announces a `power_supply` uevent).
     PowerSource,
 }
 
@@ -199,16 +199,32 @@ pub fn run() -> ! {
     }
     {
         // Plugging in is not input, so nothing else lights a blanked lock
-        // screen when the cable goes in. Sampled, not watched: sysfs raises
-        // no inotify event for a supply, and 2 s is well inside "the
-        // charger clicked in and the screen came up".
+        // screen when the cable goes in. sysfs raises no inotify event for a
+        // supply, but the kernel broadcasts a `power_supply` uevent for it
+        // (`swaypplet_system::uevent`), so the thread sleeps on that socket
+        // and reads the supplies only when one reported something. It used
+        // to sample every 2 s, all day; the sampling stays as the fallback
+        // where netlink is unavailable.
         let tx = tx.clone();
         std::thread::Builder::new()
             .name("power-source".into())
             .spawn(move || {
                 let mut last = on_ac();
+                let mut listener = swaypplet_system::uevent::Listener::open()
+                    .inspect_err(|e| {
+                        log::warn!("idle: no uevent socket ({e}); sampling the charger every 2 s")
+                    })
+                    .ok();
                 loop {
-                    std::thread::sleep(Duration::from_secs(2));
+                    match listener.as_mut() {
+                        Some(l) => {
+                            if let Err(e) = l.wait_for("power_supply") {
+                                log::warn!("idle: uevent socket failed ({e}); sampling instead");
+                                listener = None;
+                            }
+                        }
+                        None => std::thread::sleep(Duration::from_secs(2)),
+                    }
                     let now = on_ac();
                     if now != last {
                         last = now;
@@ -248,7 +264,7 @@ pub fn run() -> ! {
     // and only because the face unlock woke the loop. On a blanked lock
     // screen that is a walk-up to a dark panel while face unlock runs
     // behind it.
-    let presence = presence::serve().map(|events| {
+    let presence = presence::serve().map(|(events, cadence)| {
         let (queue, drained) = mpsc::channel();
         let wake = tx.clone();
         std::thread::Builder::new()
@@ -261,7 +277,7 @@ pub fn run() -> ! {
                 }
             })
             .expect("spawn presence-wake");
-        drained
+        (drained, cadence)
     });
 
     let apply = |effects: Vec<Effect>| {
@@ -292,7 +308,7 @@ pub fn run() -> ! {
         // Transitions arrive from the owner thread, which samples on its own
         // cadence; each one also sends `Ev::Wake`, so the loop is here within
         // microseconds of the sensor changing.
-        if let Some(events) = &presence {
+        if let Some((events, _)) = &presence {
             let batch: Vec<PresenceEvent> = events.try_iter().collect();
             if !batch.is_empty() {
                 apply(step(&mut state, Input::Presence(batch), &world));
@@ -315,6 +331,14 @@ pub fn run() -> ! {
             ));
         }
 
+        // Read the sensor quickly only while an edge would be acted on at
+        // once: a lock in force (a return lights the screen and starts face
+        // unlock) or the walk-away lock on (a departure locks). Otherwise
+        // only the bar's readout listens, and it can wait a second.
+        if let Some((_, cadence)) = &presence {
+            cadence.set(presence_cadence(&state));
+        }
+
         // Asleep until the next event or the nearest deadline: no tick.
         let ev = rx.recv_timeout(state.deadline().saturating_duration_since(Instant::now()));
 
@@ -329,6 +353,15 @@ pub fn run() -> ! {
             }
         };
         apply(step(&mut state, Input::Event(ev), &world));
+    }
+}
+
+/// How often the sensor is read for `state` (see the loop).
+fn presence_cadence(state: &State) -> Duration {
+    if state.locker_active || state.cfg.walk_away_lock {
+        presence::POLL
+    } else {
+        presence::SLOW_POLL
     }
 }
 

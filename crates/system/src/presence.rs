@@ -83,13 +83,23 @@
 //! rather than taking a sample to be filtered. The cadence therefore only
 //! has to beat human reaction, and its floor is what the hardware serves:
 //! below [`POLL`] a reader spends its time queueing rather than sampling.
+//!
+//! The owner reads at [`POLL`] only while an edge would be acted on at once
+//! (the idle manager decides: a lock in force, or the walk-away lock on) and
+//! at [`SLOW_POLL`] otherwise, which is still quick for the bar's readout.
+//! The sensor cannot be waited on: it samples at a fixed 10 Hz whether
+//! anything changed or not, and reports no hysteresis to set, so a blocking
+//! read of the buffer would wake ten times a second rather than two. The
+//! read runs on a plain thread that sleeps between samples; the D-Bus side
+//! wakes only when a value changed.
 
 use std::fs;
 use std::fs::File;
 use std::io::Read;
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::PathBuf;
-use std::time::Duration;
+use std::sync::{Arc, Condvar, Mutex};
+use std::time::{Duration, Instant};
 
 const IIO_DEVICES: &str = "/sys/bus/iio/devices";
 const RAW: &str = "in_proximity0_raw";
@@ -102,6 +112,11 @@ pub const OBJECT_PATH: &str = "/dev/swaypplet/Presence";
 /// Sampling cadence for the owner. One read costs 250–400 ms, so anything
 /// shorter than this spends its time queueing.
 pub const POLL: Duration = Duration::from_millis(500);
+
+/// Sampling cadence for the owner when nothing acts on an edge at once.
+/// Under the 1.6 s the IIO buffer holds (16 records at 10 Hz), so the FIFO
+/// never fills and drops the newest samples between two drains.
+pub const SLOW_POLL: Duration = Duration::from_millis(1500);
 
 /// Attention is a tooltip readout, not a trigger, and it costs a second full
 /// read. It rides every Nth cycle so the owner stays inside its [`POLL`]
@@ -335,27 +350,75 @@ pub enum Event {
 
 // ── The owner ───────────────────────────────────────────────────────────
 
+/// How often the owner reads the sensor, set by whoever acts on its edges.
+/// Starts at [`POLL`]. A change wakes the reader, so a switch to the fast
+/// cadence takes effect at once rather than after the slow sleep.
+#[derive(Clone)]
+pub struct Cadence(Arc<(Mutex<Duration>, Condvar)>);
+
+impl Cadence {
+    fn new(period: Duration) -> Self {
+        Self(Arc::new((Mutex::new(period), Condvar::new())))
+    }
+
+    /// Read every `period` from now on.
+    pub fn set(&self, period: Duration) {
+        let (lock, wake) = &*self.0;
+        let Ok(mut current) = lock.lock() else {
+            return;
+        };
+        if *current != period {
+            *current = period;
+            wake.notify_all();
+        }
+    }
+
+    /// Sleep one period, measured against the cadence in force as the sleep
+    /// goes on: shortening it mid-sleep ends the sleep as soon as the new
+    /// period has passed.
+    fn sleep(&self) {
+        let started = Instant::now();
+        let (lock, wake) = &*self.0;
+        let Ok(mut period) = lock.lock() else {
+            std::thread::sleep(POLL);
+            return;
+        };
+        loop {
+            let Some(left) = period.checked_sub(started.elapsed()).filter(|d| !d.is_zero())
+            else {
+                return;
+            };
+            period = match wake.wait_timeout(period, left) {
+                Ok((guard, _)) => guard,
+                Err(_) => return,
+            };
+        }
+    }
+}
+
 /// Take the sensor and publish it on the session bus.
 ///
 /// `None` on hardware without one, which leaves the caller on its
 /// timer-only behaviour. Events also come back on the returned channel, so
 /// the owner does not have to listen to itself over D-Bus to learn what it
-/// just read.
+/// just read. The [`Cadence`] sets how often the sensor is read.
 ///
 /// The channel is an `async_channel` because the three consumers are three
 /// different runtimes: the idle manager and the face engine take it with
 /// `recv_blocking`/`try_recv` from a plain loop, the bar awaits it on the
 /// GTK main context. One transport, no adapters.
-pub fn serve() -> Option<async_channel::Receiver<Event>> {
+pub fn serve() -> Option<(async_channel::Receiver<Event>, Cadence)> {
     let sensor = Presence::detect()?;
     let (tx, rx) = async_channel::unbounded();
+    let cadence = Cadence::new(POLL);
+    let reader_cadence = cadence.clone();
 
     swaypplet_base::spawn::spawn_tokio_thread("presence", async move {
         // Own it, or fall in behind whoever already does, or read it here.
         // A second idle manager losing the name race must not leave this one
         // blind to presence for the rest of the session — that would stop
         // absence locking with nothing but a log line to say so.
-        if let Err(e) = own(sensor, &tx).await {
+        if let Err(e) = own(sensor, &tx, reader_cadence).await {
             log::warn!("presence: could not own the sensor ({e}); following instead");
             if let Err(e) = follow(&tx).await {
                 log::info!("presence: no owner to follow either ({e}); reading the device here");
@@ -363,7 +426,7 @@ pub fn serve() -> Option<async_channel::Receiver<Event>> {
             }
         }
     });
-    Some(rx)
+    Some((rx, cadence))
 }
 
 /// The published state. zbus emits `PropertiesChanged` when the generated
@@ -386,7 +449,11 @@ impl Published {
     }
 }
 
-async fn own(mut sensor: Presence, events: &async_channel::Sender<Event>) -> zbus::Result<()> {
+async fn own(
+    mut sensor: Presence,
+    events: &async_channel::Sender<Event>,
+    cadence: Cadence,
+) -> zbus::Result<()> {
     // Seed from the device before claiming the name, so the first thing a
     // subscriber reads is the real state rather than a default.
     let present = sensor.read().unwrap_or(false);
@@ -405,32 +472,60 @@ async fn own(mut sensor: Presence, events: &async_channel::Sender<Event>) -> zbu
         .interface::<_, Published>(OBJECT_PATH)
         .await?;
 
+    // The reads happen on their own thread and only changes come back here,
+    // so this runtime sleeps until there is something to publish.
+    let (changes_tx, changes) = async_channel::unbounded::<Event>();
+    let events = events.clone();
+    swaypplet_base::spawn::spawn_thread("presence-read", move || {
+        sample(sensor, attention, &cadence, |event| {
+            events.send_blocking(event).is_ok() && changes_tx.send_blocking(event).is_ok()
+        });
+    });
+
+    while let Ok(event) = changes.recv().await {
+        let mut published = iface.get_mut().await;
+        match event {
+            Event::Changed(present) => {
+                published.present = present;
+                published.present_changed(iface.signal_context()).await?;
+            }
+            Event::Attention(attention) => {
+                published.attention = attention;
+                published.attention_changed(iface.signal_context()).await?;
+            }
+        }
+    }
+    // The reader stopped because the consumer is gone, and so is the process.
+    Ok(())
+}
+
+/// Read the sensor at `cadence` and hand every change to `emit`, until
+/// `emit` says nobody is listening.
+fn sample(
+    mut sensor: Presence,
+    attention: i32,
+    cadence: &Cadence,
+    mut emit: impl FnMut(Event) -> bool,
+) {
+    let mut last_attention = attention;
     let mut tick: u32 = 0;
     loop {
-        tokio::time::sleep(POLL).await;
+        cadence.sleep();
         tick = tick.wrapping_add(1);
 
-        if let Some(present) = sensor.poll() {
-            let mut published = iface.get_mut().await;
-            published.present = present;
-            published.present_changed(iface.signal_context()).await?;
-            drop(published);
-            if events.send_blocking(Event::Changed(present)).is_err() {
-                return Ok(()); // the consumer is gone, and so is the process
-            }
+        if let Some(present) = sensor.poll()
+            && !emit(Event::Changed(present))
+        {
+            return;
         }
 
         if tick.is_multiple_of(ATTENTION_EVERY)
             && let Some(attention) = sensor.attention()
+            && attention != last_attention
         {
-            let mut published = iface.get_mut().await;
-            if published.attention != attention {
-                published.attention = attention;
-                published.attention_changed(iface.signal_context()).await?;
-                drop(published);
-                if events.send_blocking(Event::Attention(attention)).is_err() {
-                    return Ok(());
-                }
+            last_attention = attention;
+            if !emit(Event::Attention(attention)) {
+                return;
             }
         }
     }
