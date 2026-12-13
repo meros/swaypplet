@@ -133,10 +133,18 @@ the Helm, every page and every settings pane,
 the omnibox search, the launcher, notifications (normal, low, replaced
 progress), the OSD, the keybind sheet, workspace switches, windows coming
 and going, and the Bluetooth churn. A widget type that grows by N/2 or more
-over N repetitions, while the total grows by N/2 or more too, grows with
-the repetitions; the run names it and fails. A type that grows while the
-total stays flat is churn (the fake scan swaps which rows exist) and is
-shown but not counted.
+over N repetitions, in both halves (a third census is taken halfway), while
+the total grows by N/2 or more too, grows with the repetitions; the run
+names it and fails. A type that grows while the total stays flat is churn
+(the fake scan swaps which rows exist), and one that grows in one half only
+is a step (a list that filled or emptied once, late): both are shown but
+not counted.
+
+The panel in the soak never talks to the host's elephant
+(`SWAYPPLET_ELEPHANT_SOCKET` points at nothing). Its replies race the next
+query, and which one wins decides the omnibox rows that stay: under load,
+`pages` and `search` used to fail on one late burst (`GtkLabel +6, GtkBox
++6`) that never grew again.
 
 It runs in two places: the pre-push hook, against the debug binary the
 tests just built (`--reps 10`, skipped with `SWPP_SKIP_GATE=1` like the
