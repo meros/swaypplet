@@ -101,6 +101,9 @@ pub mod dropdown {
 pub enum FieldState {
     /// A reader is accepting a finger: the field breathes.
     Armed,
+    /// Armed, and nobody has touched anything for a while: the breathing
+    /// holds on its resting frame. Only means something with `Armed`.
+    Still,
     /// The stack is checking: a steady accent hairline.
     Busy,
     /// Rejected: one danger flash. Re-adding it restarts the flash.
@@ -111,6 +114,7 @@ impl FieldState {
     fn class(self) -> &'static str {
         match self {
             FieldState::Armed => "armed",
+            FieldState::Still => "still",
             FieldState::Busy => "busy",
             FieldState::Reject => "reject",
         }

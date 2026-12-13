@@ -134,40 +134,58 @@ pub struct Presence {
     last_attention: Option<i32>,
 }
 
+/// The sensor's IIO directory, or why there is none.
+fn find() -> Result<PathBuf, String> {
+    let entries = fs::read_dir(IIO_DEVICES).map_err(|e| format!("no IIO devices ({e})"))?;
+    for entry in entries.flatten() {
+        let dir = entry.path();
+        let Ok(name) = fs::read_to_string(dir.join("name")) else {
+            continue;
+        };
+        if name.trim() == "prox" && dir.join(RAW).exists() {
+            return Ok(dir);
+        }
+    }
+    Err("no IIO device named \"prox\"".to_string())
+}
+
 impl Presence {
     /// Resolve the sensor by IIO name. `None` on a machine without one, which
     /// leaves every caller on its pre-presence behaviour.
+    ///
+    /// This opens the device, so it is the owner's call. A process that only
+    /// wants to know whether there is a sensor asks [`Presence::exists`].
     pub fn detect() -> Option<Self> {
-        let entries = match fs::read_dir(IIO_DEVICES) {
-            Ok(entries) => entries,
-            Err(e) => {
-                log::info!("presence: no IIO devices ({e}) — presence rules off");
+        let dir = match find() {
+            Ok(dir) => dir,
+            Err(why) => {
+                log::info!("presence: {why} — presence rules off");
                 return None;
             }
         };
-        for entry in entries.flatten() {
-            let dir = entry.path();
-            let Ok(name) = fs::read_to_string(dir.join("name")) else {
-                continue;
-            };
-            if name.trim() != "prox" || !dir.join(RAW).exists() {
-                continue;
-            }
-            log::info!("presence: sensor at {}", dir.display());
-            let mut sensor = Self {
-                dir,
-                state: None,
-                chardev: None,
-                record: 0,
-                prox_slot: 0,
-                attention_slot: None,
-                last_attention: None,
-            };
-            sensor.open_buffer();
-            return Some(sensor);
-        }
-        log::info!("presence: no IIO device named \"prox\" — presence rules off");
-        None
+        log::info!("presence: sensor at {}", dir.display());
+        let mut sensor = Self {
+            dir,
+            state: None,
+            chardev: None,
+            record: 0,
+            prox_slot: 0,
+            attention_slot: None,
+            last_attention: None,
+        };
+        sensor.open_buffer();
+        Some(sensor)
+    }
+
+    /// Whether this machine has the sensor, without touching it.
+    ///
+    /// For the processes that listen to the owner rather than read the
+    /// device: the lock screen and the bar. [`Presence::detect`] tries the
+    /// buffer chardev, which the idle manager holds, so from anywhere else it
+    /// failed with EBUSY and logged a fall back to sysfs reads that never
+    /// happened.
+    pub fn exists() -> bool {
+        find().is_ok()
     }
 
     /// Attach to the IIO buffer if udev has enabled it.
