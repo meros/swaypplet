@@ -42,9 +42,32 @@ What a handler may hold strongly: strings, ids, services, a store, state
 that does not own the row. When in doubt, hold it weakly: the cost is one
 `upgrade()`, and the drop test says whether you were right.
 
+### Subscriptions to services
+
+The services (`Observed` and the observer lists built on
+`swaypplet_base::service::Slots`) live for the process, so a callback
+registered on one outlives any widget unless it leaves. Every way in says
+how long it stays:
+
+- `service.changes().watch(&owner, |owner| …)` (and the modules' `watch`):
+  tied to `owner`, held weakly, removed when `owner` is disposed. The
+  default for anything built more than once or owned by a widget.
+- `subscribe(f) -> Subscription`: removed when the guard drops, for a
+  subscriber that is not a widget.
+- `.forever(f)` / `observe_forever(f)`: for something built once per
+  process (a `Panel::new` section, the OSD, the notification daemon). The
+  name is the decision; a `watch` is cheaper to get right.
+
+A drop test for something that subscribes also checks the service's
+`len()` / `slot_count()` is back where it was once the widget is freed.
+
 ## The tests
 
-`swaypplet_ui::gtk_test` (crates/ui/src/gtk_test.rs):
+`swaypplet_ui::gtk_test` (crates/ui/src/gtk_test.rs). The tests build real
+widgets only with a display; with `SWAYPPLET_REQUIRE_DISPLAY=1` a missing
+one is a failure rather than a skip. `checks.tests` runs them in a
+headless sway with it set, and the pre-push hook sets it whenever the
+session has a display.
 
 - `run(what, || …)`: every widget test runs its body on the one GTK thread.
 - `assert_freed(what, root)`: drops `root` and fails, naming the surviving
@@ -71,7 +94,15 @@ repeats each scenario N times between two censuses: the Helm, every page,
 the omnibox search, the launcher, notifications (normal, low, replaced
 progress), the OSD, the keybind sheet, workspace switches, windows coming
 and going, and the Bluetooth churn. A widget type that grows by N/2 or more
-over N repetitions grows with the repetitions; the run names it and fails.
+over N repetitions, while the total grows by N/2 or more too, grows with
+the repetitions; the run names it and fails. A type that grows while the
+total stays flat is churn (the fake scan swaps which rows exist) and is
+shown but not counted.
+
+It runs in two places: the pre-push hook, against the debug binary the
+tests just built (`--reps 10`, skipped with `SWPP_SKIP_GATE=1` like the
+frame gate), and `nix flake check` as `checks.soak`, against the package,
+inside the build sandbox on software rendering (nix/headless-session.sh).
 
 ```
 dev/leak-soak.sh --bin target/debug/swaypplet            # all of them, 20 each
@@ -95,8 +126,16 @@ counted and carries a weak reference that uncounts it when it is finalized.
   10 000 since: `census: 12034 more live widgets than at start …; a leak.
   Grew: GtkEntry +1530, GtkLabel +6120, …`. The journal names the type
   within the hour, long before memory would.
-- The nixos repo's `swaypplet-memcheck` stays as the last resort: it
-  restarts the panel past 1.5 GB of anonymous memory.
+- `swaypplet census` starts with `grown since start: +N (was -> is): …`,
+  the types that grew since that settled census.
+- Every five minutes the panel logs `rss_mb=… anon_mb=… widgets=… grown
+  since start: …` under the `swaypplet::metrics` target
+  (`journalctl --user -t swaypplet -g rss_mb`): the slope, without a debugger.
+- The nixos repo's `swaypplet-memcheck` is the last resort: past 1 GB of
+  anonymous memory it runs `swaypplet crash-report --leak MB` first, which
+  files an issue (or comments "seen again") with the census, keyed by the
+  type that grew most, so a leak lands in the Quality tab; then it restarts
+  the panel and logs the restart at warning.
 
 ## Finding one
 

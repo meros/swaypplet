@@ -103,10 +103,9 @@ pub fn build() -> gtk4::Widget {
         });
     }
 
-    // The registry outlives a bar unplugged with its output; a dead weak
-    // reference makes the leftover callback a no-op.
+    // Tied to the mark; weak, as the mark owns the state.
     let weak = Rc::downgrade(&ui);
-    pin::connect_changed(move || {
+    pin::watch(&revealer, move |_| {
         if let Some(ui) = weak.upgrade() {
             update(&ui);
             if ui.pop.is_visible() {
@@ -122,7 +121,7 @@ pub fn build() -> gtk4::Widget {
     if std::env::var("SWAYPPLET_PINS_OPEN").is_ok_and(|v| !v.is_empty()) {
         let weak = Rc::downgrade(&ui);
         let opened = std::cell::Cell::new(false);
-        pin::connect_changed(move || {
+        pin::watch(&revealer, move |_| {
             let Some(ui) = weak.upgrade() else { return };
             if opened.get() || pin::pinned().is_empty() {
                 return;

@@ -6,16 +6,19 @@
 
 use std::cell::Cell;
 
+use swaypplet_base::service::Changes;
+
 thread_local! {
     static LOCKED: Cell<bool> = const { Cell::new(false) };
     /// Called on the main thread when LockedHint moves.
-    static ON_CHANGE: std::cell::RefCell<Vec<Box<dyn Fn()>>> = const { std::cell::RefCell::new(Vec::new()) };
+    static ON_CHANGE: Changes = Changes::new();
 }
 
-/// Run `cb` whenever the lock state changes: a sun switch waits for the
-/// lock, so the lock is one of the theme's triggers.
+/// Run `cb` whenever the lock state changes, for the rest of the process:
+/// a sun switch waits for the lock, so the lock is one of the theme's
+/// triggers.
 pub(super) fn on_change(cb: impl Fn() + 'static) {
-    ON_CHANGE.with(|c| c.borrow_mut().push(Box::new(cb)));
+    ON_CHANGE.with(|c| c.forever(cb));
 }
 
 pub(super) fn is_locked() -> bool {
@@ -29,7 +32,7 @@ pub(super) fn follow() {
     glib::spawn_future_local(async move {
         while let Ok(locked) = rx.recv().await {
             if LOCKED.with(|l| l.replace(locked)) != locked {
-                ON_CHANGE.with(|c| c.borrow().iter().for_each(|cb| cb()));
+                ON_CHANGE.with(Changes::fire);
             }
         }
     });

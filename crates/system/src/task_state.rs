@@ -20,7 +20,7 @@ use std::time::{Duration, Instant, SystemTime};
 
 use gio::prelude::*;
 
-use swaypplet_base::service::Observed;
+use swaypplet_base::service::{Changes, Observed};
 use swaypplet_base::sway::ipc::{SwayService, SwayState};
 
 // ── Model ───────────────────────────────────────────────────────────────
@@ -187,14 +187,33 @@ impl TaskStateService {
         }
 
         let for_sway = service.clone();
-        sway.connect_change(move || for_sway.refresh(false));
+        sway.changes().forever(move || for_sway.refresh(false));
 
         service.refresh(false);
         service
     }
 
-    pub fn connect_change(&self, cb: impl Fn() + 'static) {
-        self.state.connect_change(cb);
+    /// A service that holds `state`, reads no directory and follows
+    /// nothing, for tests of the widgets that observe it.
+    pub fn fixture(sway: &Rc<SwayService>, state: TaskSnapshot) -> Rc<Self> {
+        Rc::new(Self {
+            state: Observed::new(state),
+            sway: sway.clone(),
+            dir: PathBuf::from("/nonexistent/swaypplet-task-state-fixture"),
+            age_timer: swaypplet_base::spawn::Timeout::new(),
+            acked: RefCell::new(HashMap::new()),
+            _monitor: RefCell::new(None),
+            skew: RefCell::new(SkewTracker {
+                wall: SystemTime::now(),
+                mono: Instant::now(),
+                boundary: None,
+            }),
+        })
+    }
+
+    /// The observers of this service's state.
+    pub fn changes(&self) -> &Changes {
+        self.state.changes()
     }
 
     /// Full snapshot (cloned — a handful of small rows).

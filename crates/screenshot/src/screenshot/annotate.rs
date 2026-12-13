@@ -584,7 +584,10 @@ fn average(source: &Image, bx: u32, by: u32, ex: u32, ey: u32) -> (f64, f64, f64
     let (mut r, mut g, mut b) = (0u64, 0u64, 0u64);
     for py in by..ey {
         let row = ((py * source.width + bx) * 4) as usize;
-        for px in source.pixels[row..row + ((ex - bx) * 4) as usize].chunks_exact(4) {
+        for px in source.pixels[row..row + ((ex - bx) * 4) as usize]
+            .as_chunks::<4>()
+            .0
+        {
             r += u64::from(px[0]);
             g += u64::from(px[1]);
             b += u64::from(px[2]);

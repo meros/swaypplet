@@ -17,7 +17,7 @@
 //!
 //! Three processes touch the user file and none of them share memory. The
 //! panel (`swaypplet_app::run`) writes on every edit, coalesced by [`SAVE_DEBOUNCE_MS`],
-//! and publishes the new value in-process through [`observe`] so the bar's
+//! and publishes the new value in-process through [`subscribe`] and [`watch`] so the bar's
 //! clock and the OSD route follow without a restart. `swaypplet settings`
 //! (`cli.rs`) writes it from a keybind or a script. The idle manager
 //! (`swaypplet_idle::run`) only reads. So every reader watches the file's mtime on a
@@ -36,7 +36,8 @@ use std::sync::OnceLock;
 
 use serde_json::Value;
 
-use swaypplet_base::service::Observed;
+use glib::prelude::*;
+use swaypplet_base::service::{Observed, Subscription};
 
 pub use super::schema::*;
 
@@ -185,7 +186,7 @@ pub fn init() {
 /// settings` (or by hand) lands in the live copy as soon as it is renamed
 /// into place (`swaypplet_base::watch`, inotify; nothing polls). The panel's own
 /// saves reload to what is already live, which `set_if_changed` drops.
-pub fn watch() {
+pub fn follow_file() {
     let monitors = swaypplet_base::watch::files(&[path()], || {
         LIVE.with(|live| live.set_if_changed(Settings::load()));
     });
@@ -210,27 +211,66 @@ pub fn with<R>(f: impl FnOnce(&Settings) -> R) -> R {
     LIVE.with(|live| live.with(f))
 }
 
-/// Run when the live copy changes. The callback sees the new value through
-/// [`current`].
-pub fn observe(cb: impl Fn() + 'static) {
-    LIVE.with(|live| live.connect_change(cb));
+/// Run `cb` when the live copy changes, until the guard drops. The
+/// callback sees the new value through [`current`].
+pub fn subscribe(cb: impl Fn() + 'static) -> Subscription {
+    LIVE.with(|live| live.subscribe(cb))
+}
+
+/// Run `cb` with `owner` when the live copy changes, while `owner` lives.
+pub fn watch<O: IsA<glib::Object>>(owner: &O, cb: impl Fn(&O) + 'static) {
+    LIVE.with(|live| live.watch(owner, cb));
+}
+
+/// Run `cb` when the live copy changes, for the rest of the process. For
+/// observers built once at startup.
+pub fn observe_forever(cb: impl Fn() + 'static) {
+    LIVE.with(|live| live.connect_change_forever(cb));
+}
+
+/// Observers of the live copy registered now.
+pub fn slot_count() -> usize {
+    LIVE.with(|live| live.slot_count())
 }
 
 /// Run `cb` with the new `select` of the live copy when, and only when, it
-/// changed. The settings notify on every edit (a slider drag is dozens), so
-/// an observer that cares about one section would otherwise redo its work
-/// for every other section's edit.
-pub fn observe_section<T: PartialEq + Clone + 'static>(
+/// changed, until the guard drops. The settings notify on every edit (a
+/// slider drag is dozens), so an observer that cares about one section
+/// would otherwise redo its work for every other section's edit.
+pub fn subscribe_section<T: PartialEq + Clone + 'static>(
     select: impl Fn(&Settings) -> T + 'static,
     cb: impl Fn(T) + 'static,
-) {
+) -> Subscription {
     let latest = Latest::new(with(&select));
-    observe(move || {
+    subscribe(move || {
         // Read and compared before `cb` runs, so `cb` may edit the settings.
         if let Some(now) = latest.moved(with(&select)) {
             cb(now);
         }
-    });
+    })
+}
+
+/// [`subscribe_section`] for as long as `owner` lives.
+pub fn watch_section<O: IsA<glib::Object>, T: PartialEq + Clone + 'static>(
+    owner: &O,
+    select: impl Fn(&Settings) -> T + 'static,
+    cb: impl Fn(&O, T) + 'static,
+) {
+    let weak = owner.downgrade();
+    subscribe_section(select, move |now| {
+        if let Some(owner) = weak.upgrade() {
+            cb(&owner, now);
+        }
+    })
+    .bind(owner);
+}
+
+/// [`subscribe_section`] for the rest of the process.
+pub fn observe_section_forever<T: PartialEq + Clone + 'static>(
+    select: impl Fn(&Settings) -> T + 'static,
+    cb: impl Fn(T) + 'static,
+) {
+    subscribe_section(select, cb).forever();
 }
 
 /// The last value an observer saw.

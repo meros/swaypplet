@@ -305,12 +305,18 @@ pub fn duplicate(issues: &[(super::status::Issue, String)], hash: u64, owner: &s
 
 // ── The reporter ────────────────────────────────────────────────────────
 
-/// `swaypplet crash-report [--unit NAME] [--dry-run]`.
+/// `swaypplet crash-report [--unit NAME] [--leak MB] [--dry-run]`.
+///
+/// `--leak MB`: not a crash but the memcheck about to restart a panel that
+/// grew past its limit. The report carries the running panel's census, and
+/// two leaks are the same leak when the same widget type grew most.
 pub fn run(mut args: impl Iterator<Item = String>) {
     let mut unit = "swaypplet.service".to_string();
+    let mut leak: Option<String> = None;
     while let Some(a) = args.next() {
         match a.as_str() {
             "--unit" => unit = args.next().unwrap_or(unit),
+            "--leak" => leak = Some(args.next().unwrap_or_default()),
             // SAFETY: the process is single-threaded here; nothing else
             // reads or writes the environment yet.
             "--dry-run" => unsafe { std::env::set_var("SWAYPPLET_DRY_RUN", "1") },
@@ -320,7 +326,11 @@ pub fn run(mut args: impl Iterator<Item = String>) {
             }
         }
     }
-    match report(&unit) {
+    let result = match leak {
+        Some(mb) => report_leak(&unit, &mb),
+        None => report(&unit),
+    };
+    match result {
         Ok(what) => println!("crash-report: {what}"),
         Err(e) => {
             eprintln!("crash-report: {e}");
@@ -344,6 +354,70 @@ fn report(unit: &str) -> Result<String, String> {
         .or_else(|| dump.as_deref().and_then(from_coredump))
         .or_else(|| from_journal(&journal))
         .ok_or("nothing says why it stopped: no panic note, no core dump, no exit status")?;
+    let crash = Crash {
+        signature: signature.key.clone(),
+        rev: super::rev().to_string(),
+        summary: signature.summary.clone(),
+        panic: panic.as_ref().map(|(_, n)| super::redact(n, &home)),
+        stack: dump
+            .as_deref()
+            .map(|d| super::redact(&crashing_stack(d), &home)),
+        journal,
+    };
+    let result = file(&signature, crash)?;
+    // Consumed: the next failure must not report this panic again.
+    if let Some((path, _)) = panic
+        && !super::dry_run()
+    {
+        let _ = std::fs::rename(&path, path.with_extension("reported"));
+    }
+    Ok(result)
+}
+
+/// The memcheck's report: the running panel's census (asked before the
+/// restart), signed by the widget type that grew most since start.
+fn report_leak(unit: &str, mb: &str) -> Result<String, String> {
+    let home = super::home();
+    let census = std::env::current_exe()
+        .ok()
+        .and_then(|exe| std::process::Command::new(exe).arg("census").output().ok())
+        .map(|o| String::from_utf8_lossy(&o.stdout).to_string())
+        .unwrap_or_default();
+    let signature = leak_signature(&census, mb);
+    let journal: Vec<String> = journal_tail(unit)
+        .into_iter()
+        .map(|l| super::redact(&l, &home))
+        .collect();
+    let census_top: String = census.lines().take(40).collect::<Vec<_>>().join("\n");
+    let crash = Crash {
+        signature: signature.key.clone(),
+        rev: super::rev().to_string(),
+        summary: signature.summary.clone(),
+        panic: (!census_top.is_empty()).then_some(census_top),
+        stack: None,
+        journal,
+    };
+    file(&signature, crash)
+}
+
+/// A leak's signature from `swaypplet census` output: keyed by the type
+/// that grew most (docs/LEAKS.md), so each leak gets its own issue and a
+/// leak that comes back is "seen again".
+pub fn leak_signature(census: &str, mb: &str) -> Signature {
+    let grown = census.lines().find(|l| l.starts_with("grown since start:"));
+    let top = grown.and_then(swaypplet_base::census::top_grower);
+    Signature {
+        key: format!("leak {}", top.unwrap_or("unknown")),
+        summary: match (top, grown) {
+            (Some(t), Some(_)) => format!("leaked to {mb} MB; {t} grew most"),
+            _ => format!("leaked to {mb} MB; no census to name what grew"),
+        },
+    }
+}
+
+/// File `crash` as a new issue, or comment on the open one with its
+/// signature.
+fn file(signature: &Signature, crash: Crash) -> Result<String, String> {
     let hash = signature.hash();
 
     let owner = super::owner();
@@ -363,34 +437,17 @@ fn report(unit: &str) -> Result<String, String> {
         .and_then(|t| t.format("%Y-%m-%d %H:%M"))
         .map(|s| s.to_string())
         .unwrap_or_default();
-    let result = if let Some(n) = duplicate(&with_bodies, hash, &owner) {
+    if let Some(n) = duplicate(&with_bodies, hash, &owner) {
         super::gh::comment(n, &body::seen_again(super::rev(), &when))?;
-        format!("#{n} seen again ({})", signature.key)
+        Ok(format!("#{n} seen again ({})", signature.key))
     } else {
-        let crash = Crash {
-            signature: signature.key.clone(),
-            rev: super::rev().to_string(),
-            summary: signature.summary.clone(),
-            panic: panic.as_ref().map(|(_, n)| super::redact(n, &home)),
-            stack: dump
-                .as_deref()
-                .map(|d| super::redact(&crashing_stack(d), &home)),
-            journal,
-        };
         let url = super::gh::create_issue(
             &body::crash_title(&crash),
             &body::crash_body(&crash, hash),
             &[super::CRASH],
         )?;
-        format!("filed {url} ({})", signature.key)
-    };
-    // Consumed: the next failure must not report this panic again.
-    if let Some((path, _)) = panic
-        && !super::dry_run()
-    {
-        let _ = std::fs::rename(&path, path.with_extension("reported"));
+        Ok(format!("filed {url} ({})", signature.key))
     }
-    Ok(result)
 }
 
 fn issue_body(number: u64) -> Result<String, String> {
@@ -508,6 +565,17 @@ pub fn from_journal(lines: &[String]) -> Option<Signature> {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn a_leak_is_signed_by_what_grew_most() {
+        let census = "grown since start: +9120 (5800 -> 14920): GtkEntry +1530, GtkLabel +6120\n14920 live widgets\n";
+        let s = leak_signature(census, "1530");
+        assert_eq!(s.key, "leak GtkEntry");
+        assert_eq!(s.summary, "leaked to 1530 MB; GtkEntry grew most");
+        let none = leak_signature("", "1600");
+        assert_eq!(none.key, "leak unknown");
+    }
+
     use super::*;
     use crate::quality::status::{Author, Issue, Label};
 

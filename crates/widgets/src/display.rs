@@ -368,14 +368,8 @@ pub fn extra_screen_list(icon: bool) -> Box {
     let list = ui::vbox(1);
     fill_extra_screen(&list, icon);
     list.connect_map(|_| cast::search_if_stale());
-    // The cast view's observers are never removed, so a strong hold here
-    // kept every list built (one per Displays pane) for good.
-    let rows = list.downgrade();
-    cast::observe(move || {
-        if let Some(rows) = rows.upgrade() {
-            fill_extra_screen(&rows, icon);
-        }
-    });
+    // One per Displays pane opened: the slot leaves with the list.
+    cast::watch(&list, move |rows| fill_extra_screen(rows, icon));
     list
 }
 
@@ -446,7 +440,7 @@ impl DisplaySection {
             // CLI) moves the switch; the handler above then writes back what
             // is already there, which the store drops.
             let (on, when) = (on.clone(), on_row.subtitle.clone());
-            store::observe(move || {
+            store::watch(&section.root, move |_| {
                 let n = store::current().night_light();
                 if on.is_active() != n.enabled {
                     on.set_active(n.enabled);
@@ -510,12 +504,14 @@ impl DisplaySection {
             extra,
         };
 
+        // Every observer below holds widgets inside the section, never its
+        // root, and is tied to the root.
         {
             // The outputs or the profiles changed: the list, the rows and the
             // summary follow. Only on a change; nothing polls.
             let output_list = display.output_list.clone();
             let summary = display.section.summary.clone();
-            displays::observe(move || {
+            displays::watch(&display.section.root, move |_| {
                 populate_picks(&profiles, &profile_list);
                 refresh_outputs(&output_list, &summary);
             });
@@ -526,7 +522,7 @@ impl DisplaySection {
             let output_list = display.output_list.clone();
             let summary = display.section.summary.clone();
             let last = RefCell::new(cast::view().session.map(|s| s.output));
-            cast::observe(move || {
+            cast::watch(&display.section.root, move |_| {
                 let now = cast::view().session.map(|s| s.output);
                 if *last.borrow() != now {
                     *last.borrow_mut() = now;
@@ -538,7 +534,9 @@ impl DisplaySection {
             // A screen renamed here or in settings.
             let output_list = display.output_list.clone();
             let summary = display.section.summary.clone();
-            devices::observe(move || refresh_outputs(&output_list, &summary));
+            devices::watch(&display.section.root, move |_| {
+                refresh_outputs(&output_list, &summary)
+            });
         }
 
         display.refresh();
@@ -631,7 +629,11 @@ mod tests {
     #[test]
     fn the_extra_screen_list_is_freed() {
         swaypplet_ui::gtk_test::run("extra screen list freed", || {
-            swaypplet_ui::gtk_test::assert_freed("extra screen list", extra_screen_list(true));
+            let baseline = cast::slot_count();
+            let list = extra_screen_list(true);
+            assert_eq!(cast::slot_count(), baseline + 1);
+            swaypplet_ui::gtk_test::assert_freed("extra screen list", list);
+            assert_eq!(cast::slot_count(), baseline, "the cast view's slot");
         });
     }
 

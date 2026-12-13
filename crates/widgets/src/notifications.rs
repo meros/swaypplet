@@ -93,21 +93,26 @@ impl NotificationsSection {
         let store_change = store.clone();
         let on_activate_c = notifications.on_activate.clone();
         let clear_c = clear_btn.clone();
-        store.borrow_mut().connect_change(move || {
-            let has_notifications = rebuild_list(
-                &list_box_c,
-                &empty_label_c,
-                &section_c.summary,
-                &store_change,
-                &on_activate_c,
-            );
-            // Nothing to clear: Clear all says so (R2-19).
-            clear_c.set_sensitive(has_notifications);
-            // Auto-expand when new notifications arrive
-            if has_notifications && !section_c.revealer.reveals_child() {
-                section_c.set_open(true);
-            }
-        });
+        // For good: the Helm's notification list is built once per process
+        // (`Panel::new`), and this holds its section, root included.
+        store
+            .borrow()
+            .connect_change(move || {
+                let has_notifications = rebuild_list(
+                    &list_box_c,
+                    &empty_label_c,
+                    &section_c.summary,
+                    &store_change,
+                    &on_activate_c,
+                );
+                // Nothing to clear: Clear all says so (R2-19).
+                clear_c.set_sensitive(has_notifications);
+                // Auto-expand when new notifications arrive
+                if has_notifications && !section_c.revealer.reveals_child() {
+                    section_c.set_open(true);
+                }
+            })
+            .forever();
 
         notifications.rebuild();
         notifications

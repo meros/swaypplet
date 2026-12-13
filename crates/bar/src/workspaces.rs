@@ -72,8 +72,8 @@ pub fn build(sway: &Rc<SwayService>, tasks: &Rc<TaskStateService>) -> gtk4::Box 
         on_screen,
     );
     let sync_cb = sync.clone();
-    sway.connect_change(move || sync_cb());
-    tasks.connect_change(move || sync());
+    sway.changes().watch(&container, move |_| sync_cb());
+    tasks.changes().watch(&container, move |_| sync());
     container
 }
 
@@ -100,9 +100,8 @@ fn strip(
     let weak = container.downgrade();
     let pills_cb = Rc::downgrade(&pills);
     let sync: Rc<dyn Fn()> = Rc::new(move || {
-        // The observer outlives the widget when its output is unplugged
-        // (the service has no disconnect); a dead weak ref makes the
-        // leftover callback a no-op.
+        // Between the container's dispose and the slot leaving, or after
+        // a test drops it.
         let (Some(container), Some(pills_cb)) = (weak.upgrade(), pills_cb.upgrade()) else {
             return;
         };
@@ -126,7 +125,7 @@ fn strip(
     sync();
     // A name is saved or removed, here or by another process.
     let weak_names = Rc::downgrade(&pills);
-    swaypplet_label::connect_changed(move || {
+    swaypplet_label::watch(&container, move |_| {
         let Some(pills) = weak_names.upgrade() else {
             return;
         };
@@ -138,9 +137,8 @@ fn strip(
     });
     // A pin mark appears or goes: the buttons are rebuilt only on a change of
     // shape, so the mark is set here on the live ones.
-    // Weak: the registry outlives a bar unplugged with its output.
     let weak_pills = Rc::downgrade(&pills);
-    swaypplet_jump::jump::pin::connect_changed(move || {
+    swaypplet_jump::jump::pin::watch(&container, move |_| {
         let Some(pills) = weak_pills.upgrade() else {
             return;
         };
@@ -594,6 +592,36 @@ mod tests {
             before.assert_gone("segments of the old strip");
             drop(after);
             swaypplet_ui::gtk_test::assert_freed("workspace strip", container);
+        });
+    }
+
+    /// The strip built from the services, as each bar builds it: dropped,
+    /// it takes its subscriptions to them, the names and the pins along.
+    #[test]
+    fn a_dropped_strip_leaves_the_services_as_it_found_them() {
+        swaypplet_ui::gtk_test::run("workspace strip subscriptions", || {
+            let sway = SwayService::fixture(SwayState {
+                workspaces: vec![shown(1, "1", "eDP-1", true), ws(2, "2")],
+                ..SwayState::default()
+            });
+            let tasks = TaskStateService::fixture(&sway, TaskSnapshot::default());
+            let counts = || {
+                (
+                    sway.changes().len(),
+                    tasks.changes().len(),
+                    swaypplet_label::slot_count(),
+                    swaypplet_jump::jump::pin::slot_count(),
+                )
+            };
+            let before = counts();
+            let container = build(&sway, &tasks);
+            assert_eq!(
+                counts(),
+                (before.0 + 1, before.1 + 1, before.2 + 1, before.3 + 1)
+            );
+            swaypplet_ui::gtk_test::assert_freed("workspace strip", container);
+            assert_eq!(counts(), before);
+            sway.changes().fire();
         });
     }
 

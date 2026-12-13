@@ -244,7 +244,7 @@ fn follow_edit() {
 /// hotplug or a reload. Once per process, from the panel's startup.
 pub fn follow() {
     apply_all();
-    store::observe_section(in_force_of, |_| follow_edit());
+    store::observe_section_forever(in_force_of, |_| follow_edit());
 
     let (tx, rx) = async_channel::bounded::<()>(1);
     swaypplet_base::spawn::spawn_thread("sway-input", move || watch(tx));

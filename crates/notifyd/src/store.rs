@@ -1,17 +1,19 @@
 use std::rc::Rc;
 
+use swaypplet_base::service::{Pending, Slots, Subscription};
+
 use super::context::Context;
 use super::{CloseReason, Notification, Urgency};
 
-type NotifyCb = Rc<dyn Fn(&Notification)>;
-type CloseCb = Rc<dyn Fn(u32, CloseReason)>;
-type ChangeCb = Rc<dyn Fn()>;
-type ActionCb = Rc<dyn Fn(u32, &str)>;
+type NotifyCb = dyn Fn(&Notification);
+type CloseCb = dyn Fn(u32, CloseReason);
+type ChangeCb = dyn Fn();
+type ActionCb = dyn Fn(u32, &str);
 /// A typed reply to a notification, which is a different thing from an
 /// action: it carries text the user wrote rather than naming a button.
-type ReplyCb = Rc<dyn Fn(u32, &str)>;
+type ReplyCb = dyn Fn(u32, &str);
 /// An xdg-activation token for the sender of an invoked action.
-type TokenCb = Rc<dyn Fn(u32, &str)>;
+type TokenCb = dyn Fn(u32, &str);
 
 /// A Claude session located for stop-notification policy (vision O2):
 /// which task owns it, and whether its workspace is showing on any output.
@@ -51,23 +53,23 @@ pub struct NotificationStore {
     /// only: a muted app's notifications still reach history, because muting
     /// is "stop interrupting me", not "throw this away".
     muted_apps: std::collections::HashMap<String, std::time::Instant>,
-    on_notify: Vec<NotifyCb>,
-    on_close: Vec<CloseCb>,
-    on_change: Vec<ChangeCb>,
-    on_action: Vec<ActionCb>,
-    on_token: Vec<TokenCb>,
-    on_reply: Vec<ReplyCb>,
+    on_notify: Slots<NotifyCb>,
+    on_close: Slots<CloseCb>,
+    on_change: Slots<ChangeCb>,
+    on_action: Slots<ActionCb>,
+    on_token: Slots<TokenCb>,
+    on_reply: Slots<ReplyCb>,
     task_resolver: Option<TaskResolver>,
 }
 
 /// Deferred callbacks that must be fired after releasing the store's `RefCell`.
 pub struct PendingCallbacks {
-    notify: Vec<(NotifyCb, Notification)>,
-    close: Vec<(CloseCb, u32, CloseReason)>,
-    change: Vec<ChangeCb>,
-    token: Vec<(TokenCb, u32, String)>,
-    action: Vec<(ActionCb, u32, String)>,
-    reply: Vec<(ReplyCb, u32, String)>,
+    notify: Vec<(Pending<NotifyCb>, Notification)>,
+    close: Vec<(Pending<CloseCb>, u32, CloseReason)>,
+    change: Vec<Pending<ChangeCb>>,
+    token: Vec<(Pending<TokenCb>, u32, String)>,
+    action: Vec<(Pending<ActionCb>, u32, String)>,
+    reply: Vec<(Pending<ReplyCb>, u32, String)>,
 }
 
 impl PendingCallbacks {
@@ -85,23 +87,35 @@ impl PendingCallbacks {
     /// Fire all deferred callbacks. Must be called **outside** any `borrow_mut()`.
     pub fn fire(self) {
         for (cb, notif) in self.notify {
-            cb(&notif);
+            if let Some(cb) = cb.get() {
+                cb(&notif);
+            }
         }
         for (cb, id, reason) in self.close {
-            cb(id, reason);
+            if let Some(cb) = cb.get() {
+                cb(id, reason);
+            }
         }
         for cb in self.change {
-            cb();
+            if let Some(cb) = cb.get() {
+                cb();
+            }
         }
         // Before the action it belongs to: see `connect_activation_token`.
         for (cb, id, token) in self.token {
-            cb(id, &token);
+            if let Some(cb) = cb.get() {
+                cb(id, &token);
+            }
         }
         for (cb, id, key) in self.action {
-            cb(id, &key);
+            if let Some(cb) = cb.get() {
+                cb(id, &key);
+            }
         }
         for (cb, id, text) in self.reply {
-            cb(id, &text);
+            if let Some(cb) = cb.get() {
+                cb(id, &text);
+            }
         }
     }
 }
@@ -115,12 +129,12 @@ impl NotificationStore {
             dnd_enabled: false,
             context: Context::default(),
             muted_apps: std::collections::HashMap::new(),
-            on_notify: Vec::new(),
-            on_close: Vec::new(),
-            on_change: Vec::new(),
-            on_action: Vec::new(),
-            on_token: Vec::new(),
-            on_reply: Vec::new(),
+            on_notify: Slots::new(),
+            on_close: Slots::new(),
+            on_change: Slots::new(),
+            on_action: Slots::new(),
+            on_token: Slots::new(),
+            on_reply: Slots::new(),
             task_resolver: None,
         }
     }
@@ -133,31 +147,34 @@ impl NotificationStore {
     }
 
     // ── Observer registration ────────────────────────────────────────────
+    //
+    // Each returns the [`Subscription`]: a subscriber built once keeps it
+    // `forever()`, one tied to a widget binds it to that widget.
 
-    pub fn connect_notify(&mut self, cb: impl Fn(&Notification) + 'static) {
-        self.on_notify.push(Rc::new(cb));
+    pub fn connect_notify(&self, cb: impl Fn(&Notification) + 'static) -> Subscription {
+        self.on_notify.add(Rc::new(cb))
     }
 
-    pub fn connect_close(&mut self, cb: impl Fn(u32, CloseReason) + 'static) {
-        self.on_close.push(Rc::new(cb));
+    pub fn connect_close(&self, cb: impl Fn(u32, CloseReason) + 'static) -> Subscription {
+        self.on_close.add(Rc::new(cb))
     }
 
-    pub fn connect_change(&mut self, cb: impl Fn() + 'static) {
-        self.on_change.push(Rc::new(cb));
+    pub fn connect_change(&self, cb: impl Fn() + 'static) -> Subscription {
+        self.on_change.add(Rc::new(cb))
     }
 
-    pub fn connect_action(&mut self, cb: impl Fn(u32, &str) + 'static) {
-        self.on_action.push(Rc::new(cb));
+    pub fn connect_action(&self, cb: impl Fn(u32, &str) + 'static) -> Subscription {
+        self.on_action.add(Rc::new(cb))
     }
 
     /// The activation token that goes with an invoked action (the spec's
     /// `ActivationToken` signal), handed over before the action itself.
-    pub fn connect_activation_token(&mut self, cb: impl Fn(u32, &str) + 'static) {
-        self.on_token.push(Rc::new(cb));
+    pub fn connect_activation_token(&self, cb: impl Fn(u32, &str) + 'static) -> Subscription {
+        self.on_token.add(Rc::new(cb))
     }
 
-    pub fn connect_reply(&mut self, cb: impl Fn(u32, &str) + 'static) {
-        self.on_reply.push(Rc::new(cb));
+    pub fn connect_reply(&self, cb: impl Fn(u32, &str) + 'static) -> Subscription {
+        self.on_reply.add(Rc::new(cb))
     }
 
     /// Hand a typed reply back to the sender. Does not mutate notification
@@ -165,8 +182,8 @@ impl NotificationStore {
     /// decision, the same as for an action.
     pub fn reply(&self, id: u32, text: &str) -> PendingCallbacks {
         let mut pending = PendingCallbacks::new();
-        for cb in &self.on_reply {
-            pending.reply.push((cb.clone(), id, text.to_string()));
+        for cb in self.on_reply.pending() {
+            pending.reply.push((cb, id, text.to_string()));
         }
         pending
     }
@@ -285,8 +302,8 @@ impl NotificationStore {
         }
 
         let mut pending = PendingCallbacks::new();
-        for cb in &self.on_notify {
-            pending.notify.push((cb.clone(), notif.clone()));
+        for cb in self.on_notify.pending() {
+            pending.notify.push((cb, notif.clone()));
         }
         self.collect_change(&mut pending);
 
@@ -301,8 +318,8 @@ impl NotificationStore {
         if self.open_ids.remove(&id) {
             self.context.forget(id);
             self.notifications.retain(|n| n.id != id);
-            for cb in &self.on_close {
-                pending.close.push((cb.clone(), id, reason));
+            for cb in self.on_close.pending() {
+                pending.close.push((cb, id, reason));
             }
             self.collect_change(&mut pending);
         }
@@ -320,8 +337,8 @@ impl NotificationStore {
             if self.open_ids.remove(id) {
                 self.context.forget(*id);
                 any = true;
-                for cb in &self.on_close {
-                    pending.close.push((cb.clone(), *id, reason));
+                for cb in self.on_close.pending() {
+                    pending.close.push((cb, *id, reason));
                 }
             }
         }
@@ -343,8 +360,8 @@ impl NotificationStore {
 
         let mut pending = PendingCallbacks::new();
         for id in ids {
-            for cb in &self.on_close {
-                pending.close.push((cb.clone(), id, CloseReason::Dismissed));
+            for cb in self.on_close.pending() {
+                pending.close.push((cb, id, CloseReason::Dismissed));
             }
         }
         self.collect_change(&mut pending);
@@ -356,12 +373,12 @@ impl NotificationStore {
     pub fn action_invoked(&self, id: u32, key: &str, token: Option<&str>) -> PendingCallbacks {
         let mut pending = PendingCallbacks::new();
         if let Some(token) = token {
-            for cb in &self.on_token {
-                pending.token.push((cb.clone(), id, token.to_string()));
+            for cb in self.on_token.pending() {
+                pending.token.push((cb, id, token.to_string()));
             }
         }
-        for cb in &self.on_action {
-            pending.action.push((cb.clone(), id, key.to_string()));
+        for cb in self.on_action.pending() {
+            pending.action.push((cb, id, key.to_string()));
         }
         pending
     }
@@ -407,8 +424,8 @@ impl NotificationStore {
     }
 
     fn collect_change(&self, pending: &mut PendingCallbacks) {
-        for cb in &self.on_change {
-            pending.change.push(cb.clone());
+        for cb in self.on_change.pending() {
+            pending.change.push(cb);
         }
     }
 }
@@ -670,9 +687,12 @@ mod tests {
         let seen = Rc::new(RefCell::new(Vec::<String>::new()));
         {
             let seen = seen.clone();
-            store.borrow_mut().connect_action(move |id, key| {
-                seen.borrow_mut().push(format!("action {id} {key}"));
-            });
+            store
+                .borrow_mut()
+                .connect_action(move |id, key| {
+                    seen.borrow_mut().push(format!("action {id} {key}"));
+                })
+                .forever();
         }
         {
             let seen = seen.clone();
@@ -680,7 +700,8 @@ mod tests {
                 .borrow_mut()
                 .connect_activation_token(move |id, token| {
                     seen.borrow_mut().push(format!("token {id} {token}"));
-                });
+                })
+                .forever();
         }
         store_action_invoked(&store, 7, "default", Some("abc"));
         store_action_invoked(&store, 8, "snooze", None);

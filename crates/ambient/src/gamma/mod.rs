@@ -193,7 +193,7 @@ pub fn follow_settings() {
     });
     engine.retarget(STARTUP);
     engine.follow_sun();
-    store::observe_section(
+    store::observe_section_forever(
         |s| s.night_light(),
         move |now| {
             ENABLED.store(now.enabled, Ordering::Relaxed);

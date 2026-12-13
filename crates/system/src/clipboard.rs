@@ -43,7 +43,7 @@ use std::rc::Rc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
-use swaypplet_base::service::Observed;
+use swaypplet_base::service::{Changes, Observed};
 use swaypplet_base::wayland::lock;
 
 use wayland_client::protocol::{wl_registry, wl_seat};
@@ -224,8 +224,9 @@ impl ClipboardService {
         self.state.with(|v| v.clone())
     }
 
-    pub fn connect_change(&self, cb: impl Fn() + 'static) {
-        self.state.connect_change(cb);
+    /// The observers of this service's state.
+    pub fn changes(&self) -> &Changes {
+        self.state.changes()
     }
 
     fn snapshot(&self) -> Vec<EntryView> {

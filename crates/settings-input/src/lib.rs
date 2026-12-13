@@ -850,14 +850,15 @@ impl InputPane {
         root.append(&devices_group);
         root.append(&footer);
         state.sync();
-        InputPane::follow_names(&state);
+        InputPane::follow_names(&root, &state);
 
         InputPane { root, state }
     }
 
-    fn follow_names(state: &Rc<State>) {
+    /// Tied to the pane's root, which the state does not hold.
+    fn follow_names(root: &gtk4::Box, state: &Rc<State>) {
         let state = state.clone();
-        devices::observe(move || {
+        devices::watch(root, move |_| {
             let shown = state.shown.borrow().clone();
             state.take_devices(shown);
         });

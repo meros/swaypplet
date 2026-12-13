@@ -39,10 +39,9 @@ pub fn build(tray: &Rc<TrayService>) -> gtk4::Box {
     container.set_visible(false);
 
     let items: Rc<RefCell<HashMap<String, ItemUi>>> = Rc::new(RefCell::new(HashMap::new()));
-    // The tray service and the settings store outlive a bar unplugged with
-    // its output and cannot drop an observer, so their observers hold the
-    // container and the items weakly (as the bar's `follow_setting` does).
-    // The container owns the items instead, through a handler of its own.
+    // The tray service's and the settings store's slots are tied to the
+    // container and hold the items weakly; the container owns the items,
+    // through a handler of its own.
     {
         let items = items.clone();
         container.connect_destroy(move |_| items.borrow_mut().clear());
@@ -57,13 +56,12 @@ pub fn build(tray: &Rc<TrayService>) -> gtk4::Box {
         }
     };
     sync();
-    tray.connect_change(sync);
+    tray.changes().watch(&container, move |_| sync());
 
-    let weak = container.downgrade();
     let items_seen = Rc::downgrade(&items);
-    swaypplet_model::store::observe(move || {
-        if let (Some(container), Some(items)) = (weak.upgrade(), items_seen.upgrade()) {
-            show_if_wanted(&container, !items.borrow().is_empty());
+    swaypplet_model::store::watch(&container, move |container| {
+        if let Some(items) = items_seen.upgrade() {
+            show_if_wanted(container, !items.borrow().is_empty());
         }
     });
 

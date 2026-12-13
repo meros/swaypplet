@@ -309,7 +309,7 @@ impl DisplaysPane {
             })
             .collect();
         // The file, the CLI or Reset changed it: the switches follow.
-        swaypplet_model::store::observe(move || {
+        swaypplet_model::store::watch(&root, move |_| {
             let now = swaypplet_model::store::current().extra_screens();
             for (switch, get) in &switches {
                 if switch.is_active() != get(&now) {
@@ -342,7 +342,7 @@ impl DisplaysPane {
             );
         };
         show_source();
-        swaypplet_model::store::observe(show_source);
+        swaypplet_model::store::watch(&root, move |_| show_source());
         reset.connect(
             || {
                 swaypplet_model::store::reset::<swaypplet_model::store::Displays>();
@@ -508,17 +508,21 @@ impl Pane {
             if let Some(head) = p.details.title.parent().and_downcast::<gtk4::Box>() {
                 head.append(&rename);
             }
-            let p = p.clone();
-            devices::observe(move || {
-                if !p.drafts.borrow().is_empty() {
+            // Weak: the pane holds the root the slot is tied to.
+            let weak = Rc::downgrade(p);
+            devices::watch(&p.root, move |_| {
+                if let Some(p) = weak.upgrade()
+                    && !p.drafts.borrow().is_empty()
+                {
                     p.rebuild();
                 }
             });
         }
         {
-            let p = p.clone();
-            displays::observe(move || {
-                if p.root.is_mapped() {
+            let weak = Rc::downgrade(p);
+            displays::watch(&p.root, move |root| {
+                let Some(p) = weak.upgrade() else { return };
+                if root.is_mapped() {
                     p.read_service();
                 } else {
                     p.stale.set(true);

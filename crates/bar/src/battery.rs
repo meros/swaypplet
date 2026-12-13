@@ -169,30 +169,15 @@ pub fn build(on_state: impl Fn(&BatteryState) + 'static) -> Option<gtk4::Box> {
     }
 
     // UPower's change signals move it (`swaypplet_system::battery`): a plug shows
-    // at once, and nothing wakes while the battery holds still. The observer
-    // list outlives a bar unplugged with its output, so it holds the segment
-    // weakly, and the segment owns its parts through a handler of its own.
-    // `on_state` holds the bar's decision slot, so it is the segment's too.
-    let on_state: Rc<dyn Fn(&BatteryState)> = Rc::new(on_state);
-    {
-        let (ui, on_state) = (ui.clone(), on_state.clone());
-        root.connect_destroy(move |_| {
-            let _ = (&ui, &on_state);
-        });
-    }
-    let weak = root.downgrade();
-    let weak_ui = Rc::downgrade(&ui);
-    let weak_on_state = Rc::downgrade(&on_state);
-    swaypplet_system::battery::observe(move || {
-        let (Some(root), Some(ui), Some(on_state), Some(bat)) = (
-            weak.upgrade(),
-            weak_ui.upgrade(),
-            weak_on_state.upgrade(),
-            swaypplet_system::battery::current(),
-        ) else {
+    // at once, and nothing wakes while the battery holds still. The slot is
+    // tied to the segment and owns its parts and `on_state` (which holds the
+    // bar's decision slot) until the segment goes; none of them holds the
+    // segment.
+    swaypplet_system::battery::watch(&root, move |root| {
+        let Some(bat) = swaypplet_system::battery::current() else {
             return;
         };
-        apply(&root, &ui, &bat);
+        apply(root, &ui, &bat);
         on_state(&bat);
     });
 
@@ -297,11 +282,14 @@ mod tests {
     #[test]
     fn a_dropped_battery_segment_is_freed() {
         swaypplet_ui::gtk_test::run("battery segment freed", || {
+            let before = swaypplet_system::battery::slot_count();
             let Some(segment) = build(|_| {}) else {
                 eprintln!("no battery: battery segment not exercised");
                 return;
             };
+            assert_eq!(swaypplet_system::battery::slot_count(), before + 1);
             swaypplet_ui::gtk_test::assert_freed("battery segment", segment);
+            assert_eq!(swaypplet_system::battery::slot_count(), before);
         });
     }
 }

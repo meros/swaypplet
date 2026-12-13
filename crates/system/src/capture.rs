@@ -34,7 +34,7 @@ use std::rc::Rc;
 
 use serde_json::Value;
 
-use swaypplet_base::service::{Observed, reconnect};
+use swaypplet_base::service::{Changes, Observed, reconnect};
 
 /// The two things the graph says.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -64,8 +64,9 @@ impl CaptureService {
         service
     }
 
-    pub fn connect_change(&self, cb: impl Fn() + 'static) {
-        self.state.connect_change(cb);
+    /// The observers of this service's state.
+    pub fn changes(&self) -> &Changes {
+        self.state.changes()
     }
 
     pub fn snapshot(&self) -> CaptureState {

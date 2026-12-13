@@ -159,6 +159,45 @@ pub fn render(counts: &BTreeMap<String, u32>) -> String {
     s
 }
 
+thread_local! {
+    /// The settled census the panel's `Watch` took, for `since_start`.
+    static BASELINE: std::cell::RefCell<Option<BTreeMap<String, u32>>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// Growth since the panel's settled census, as one line:
+/// `grown since start: +N (was -> is): T +d, …` (the top eight), or `None`
+/// before the baseline is taken. `swaypplet census` prints it first, and the
+/// memcheck's leak report reads the type that grew most from it.
+pub fn since_start() -> Option<String> {
+    let base = BASELINE.with(|b| b.borrow().clone())?;
+    let now = snapshot();
+    Some(growth_line(&base, &now))
+}
+
+fn growth_line(base: &BTreeMap<String, u32>, now: &BTreeMap<String, u32>) -> String {
+    let (was, is) = (widgets(base), widgets(now));
+    let top: Vec<String> = growth(base, now)
+        .into_iter()
+        .take(8)
+        .map(|(t, d)| format!("{t} +{d}"))
+        .collect();
+    format!(
+        "grown since start: {:+} ({was} -> {is}): {}",
+        is as i64 - was as i64,
+        top.join(", ")
+    )
+}
+
+/// The type that grew most, from a `growth_line`: what makes two leak
+/// reports the same leak.
+pub fn top_grower(line: &str) -> Option<&str> {
+    let (_, list) = line.split_once("): ")?;
+    let first = list.split(", ").next()?;
+    let (t, _) = first.rsplit_once(" +")?;
+    (!t.is_empty()).then_some(t)
+}
+
 /// The panel's own check: the census once settled, then every period after.
 /// A widget count that has grown by more than `limit` since the baseline is
 /// a leak, and is logged at error level with the types that grew, so the
@@ -192,6 +231,7 @@ impl Watch {
 
     fn judge(&mut self, now: BTreeMap<String, u32>) -> Option<String> {
         let Some(base) = &self.baseline else {
+            BASELINE.with(|b| *b.borrow_mut() = Some(now.clone()));
             self.baseline = Some(now);
             return None;
         };
@@ -221,6 +261,19 @@ mod tests {
 
     fn counts(pairs: &[(&str, u32)]) -> BTreeMap<String, u32> {
         pairs.iter().map(|(t, n)| (t.to_string(), *n)).collect()
+    }
+
+    #[test]
+    fn the_growth_line_names_the_top_grower() {
+        let before = counts(&[("GtkLabel", 10), ("GtkEntry", 1)]);
+        let after = counts(&[("GtkLabel", 12), ("GtkEntry", 9)]);
+        let line = growth_line(&before, &after);
+        assert_eq!(
+            line,
+            "grown since start: +10 (11 -> 21): GtkEntry +8, GtkLabel +2"
+        );
+        assert_eq!(top_grower(&line), Some("GtkEntry"));
+        assert_eq!(top_grower("grown since start: +0 (5 -> 5): "), None);
     }
 
     #[test]

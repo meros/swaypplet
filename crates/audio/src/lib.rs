@@ -73,7 +73,7 @@ use pulse::mainloop::standard::{IterateResult, Mainloop};
 use pulse::proplist::Proplist;
 use pulse::volume::{ChannelVolumes, Volume};
 
-use swaypplet_base::service::{Observed, reconnect};
+use swaypplet_base::service::{Changes, Observed, reconnect};
 
 /// A device's or stream's loudness, as the panel draws it.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -372,16 +372,18 @@ impl AudioService {
         self.level.set_if_changed(peak);
     }
 
-    pub fn connect_level(&self, cb: impl Fn() + 'static) {
-        self.level.connect_change(cb);
+    /// Fires when the peak level moves.
+    pub fn level_changes(&self) -> &Changes {
+        self.level.changes()
     }
 
     pub fn level(&self) -> f32 {
         self.level.with(|l| *l)
     }
 
-    pub fn connect_change(&self, cb: impl Fn() + 'static) {
-        self.state.connect_change(cb);
+    /// The observers of this service's state.
+    pub fn changes(&self) -> &Changes {
+        self.state.changes()
     }
 
     /// Mute or unmute the default output (the Helm's speaker glyph).
@@ -1048,8 +1050,8 @@ fn start_meter(
             loop {
                 let more = match stream.peek() {
                     Ok(PeekResult::Data(data)) => {
-                        for bytes in data.chunks_exact(4) {
-                            let v = f32::from_ne_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]);
+                        for bytes in data.as_chunks::<4>().0 {
+                            let v = f32::from_ne_bytes(*bytes);
                             peak = peak.max(v.abs());
                         }
                         true

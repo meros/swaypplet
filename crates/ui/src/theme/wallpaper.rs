@@ -592,7 +592,7 @@ pub fn follow_settings() {
     // The wallpaper only: the sample is the same at every tint setting.
     let signature = picked_wallpaper;
     let last = std::rc::Rc::new(std::cell::RefCell::new(signature()));
-    store::observe(move || {
+    store::observe_forever(move || {
         let now = signature();
         if *last.borrow() == now {
             return;

@@ -82,7 +82,15 @@ weakly.
 12. **Widget tests passed without running.** `gtk_test::run` skipped its
     body without a display, so in `nix flake check` every widget test was
     green, a failing one (`anim::a_slid_child_is_picked_where_it_is_drawn`)
-    included. Only two files used it before this branch.
+    included. Only two files used it before this branch. *Fixed:* that test
+    was right about a real bug. `SlideBin` installed a `BinLayout`, and GTK
+    allocates through a widget's layout manager *instead of* its
+    `size_allocate`, so the slide and scale transform of #30 never reached
+    the child: cards were drawn and picked at their layout position. The
+    bin now measures by hand and has no layout manager. (The test's hit
+    check also used `contains`, which is false for any unmapped widget; it
+    now checks the card's own box.) `checks.tests` runs every widget test
+    in a headless sway with the display required.
 13. **Signals exist but nobody looks.** RUST_LOG is error-only; frame stats
     are off in production; wakeups, idle CPU and RSS are not tracked; the
     memcheck restarted the panel six times in the four days the journal
@@ -154,12 +162,16 @@ order (alpha handle first) keeps holding.
 | Nightly (a timer on the laptop, results through the existing issue path) | cargo-fuzz on markup, bodies and IPC parsers; miri on the pure-Rust `unsafe`, ASan plus the soak for the FFI; a two-hour soak whose widget census and RSS slope must stay flat |
 | In production | one structured journal line a minute (RSS, anonymous memory, census top deltas, wakeups, late frames, idle CPU) as journald fields, so `journalctl -o json` is the time series; the census check at error level; a memcheck restart filed as a crash-class event with the census attached, so a leak lands in the Quality tab instead of blinking the bar; full-size cores; 30 days of journal |
 
-The headless check needs a committed sway config (render.sh reads the
-user's own today) and a software renderer in the sandbox
-(`WLR_RENDERER=gles2` with `WLR_RENDERER_ALLOW_SOFTWARE=1` on llvmpipe,
-GTK on ngl; not cairo, which leaks on its own), with a NixOS VM test as the
-fallback; frame timings are then gated relative to a baseline from main in
-the same job, not as absolute numbers.
+The headless check exists (`checks.tests`, nix/headless-session.sh): a
+committed sway config (nix/headless-sway.conf), wlroots' headless backend
+on `WLR_RENDERER=pixman`, GTK on `GSK_RENDERER=cairo`, a private session
+bus, `XDG_RUNTIME_DIR` and `HOME` in `$TMPDIR`, one pinned font. It runs in
+the ordinary Nix build sandbox: no GPU, no seat, no network, no VM. Cairo
+is fine for tests, which assert on widgets and geometry; the frame gate
+still wants a GPU-like renderer (`gles2` on llvmpipe with
+`WLR_RENDERER_ALLOW_SOFTWARE=1`, GTK on ngl), and frame timings are then
+gated relative to a baseline from main in the same job, not as absolute
+numbers.
 
 ## The order
 
@@ -173,10 +185,16 @@ Each step is shippable alone and makes the next cheaper.
    `SWAYPPLET_REQUIRE_DISPLAY`, docs/LEAKS.md.
 2. **Make leaks loud** (S): the memcheck restart files a crash-class issue
    with the census; the per-minute metric line; full cores; longer journal.
-3. **Make tests real** (S–M): fix or quarantine the anim test; a flake check
-   that runs `cargo test` and the soak in headless sway with the display
-   required; clippy, fmt and cargo-deny in the checks; CI on PRs and merge
-   refs.
+3. **Make tests real** (S–M). *Done:* the anim test (a real bug, finding
+   12); `checks.tests` runs `cargo test` in a headless sway inside the
+   sandbox with `SWAYPPLET_REQUIRE_DISPLAY=1`; `checks.soak` runs
+   `dev/leak-soak.sh --reps 10` against the package; `checks.clippy`
+   (`-D warnings`, with `[workspace.lints]`) and `checks.fmt`; the pre-push
+   hook requires the display when there is one and runs the soak before
+   the frame gate. *Left:* cargo-deny; CI on PRs and merge refs (the
+   checks are what it would run: `nix flake check`); the lints that do not
+   pass yet (Cargo.toml lists them with counts, `undocumented_unsafe_blocks`
+   first).
 4. **Subscription guards and handler helpers** (M, mechanical): the 56
    `connect_change` sites and the bespoke observer vectors onto
    `subscribe`/`watch`; a lint that rejects new raw `connect_change`.
@@ -187,7 +205,15 @@ Each step is shippable alone and makes the next cheaper.
    **settings on demand** (M).
 7. **Layering test and cargo-deny bans** (S), allow-listing today's
    violations; then split `base`, move `quality` out of `screenshot`, split
-   `ui` (L).
+   `ui` (L). *Done:* `crates/swaypplet/tests/layering.rs` reads README's
+   code layout table and every manifest, and fails on an upward edge, on
+   gtk4/gdk4/layer shell below `ui` (the Foundation crates before it and
+   the Services row), and on glib/gio in the crates before `ui`. Today's
+   violations are allow-listed (`bar` -> `label`; GTK in `base`, `system`,
+   `ambient`; glib in `base`, `model`), and an entry that stops happening
+   fails too, so the list only shrinks. It checks direct dependencies;
+   `idle` still links GTK through `base`. *Left:* cargo-deny (transitive
+   bans), and the splits.
 8. **Schema'd, versioned config** (M), then the guarded tables one by one.
 9. **Adversarial and nightly** (M): property tests and D-Bus contract tests
    on a private bus, golden screenshots from the render harness, fuzzing,

@@ -72,9 +72,24 @@ pub fn view() -> View {
     VIEW.with(|v| v.with(Clone::clone))
 }
 
-/// Run `cb` after the view changes.
-pub fn observe(cb: impl Fn() + 'static) {
-    VIEW.with(|v| v.connect_change(cb));
+/// Run `cb` after every change, until the guard drops.
+pub fn subscribe(cb: impl Fn() + 'static) -> swaypplet_base::service::Subscription {
+    VIEW.with(|v| v.subscribe(cb))
+}
+
+/// Run `cb` with `owner` after every change, while `owner` lives.
+pub fn watch<O: glib::prelude::IsA<glib::Object>>(owner: &O, cb: impl Fn(&O) + 'static) {
+    VIEW.with(|v| v.watch(owner, cb));
+}
+
+/// Run `cb` after every change, for the rest of the process.
+pub fn observe_forever(cb: impl Fn() + 'static) {
+    VIEW.with(|v| v.connect_change_forever(cb));
+}
+
+/// Observers registered now.
+pub fn slot_count() -> usize {
+    VIEW.with(|v| v.slot_count())
 }
 
 /// The name a density scale for unnamed outputs is sent under.
@@ -157,7 +172,7 @@ pub fn start(notify: impl Fn(&str, &str) + 'static) {
             }
         });
     }
-    store::observe_section(|s| s.displays(), move |_| engine.rematch());
+    store::observe_section_forever(|s| s.displays(), move |_| engine.rematch());
 }
 
 /// Sway reloaded its config and put its own `output` lines back: show the

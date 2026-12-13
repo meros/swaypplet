@@ -217,9 +217,9 @@ pub fn build(
     let (board, refresh) = bays_board(read, local, bar_root);
     {
         let refresh = refresh.clone();
-        sway.connect_change(move || refresh());
+        sway.changes().watch(&board, move |_| refresh());
     }
-    tasks.connect_change(move || refresh());
+    tasks.changes().watch(&board, move |_| refresh());
     board
 }
 
@@ -248,9 +248,9 @@ fn bays_board(
             popover.open(snapshot.task(n), skew);
         });
     }
-    // The services outlive a bar unplugged with its output and keep the
-    // refresh, so it holds the bays weakly; the board owns them, through a
-    // handler of its own.
+    // The services' slots hold the refresh until the board is disposed (a
+    // test holds it longer), so it holds the bays weakly; the board owns
+    // them, through a handler of its own.
     let bays = Rc::new(RefCell::new(bays));
     {
         let bays = bays.clone();
@@ -479,6 +479,23 @@ mod tests {
             refresh();
             swaypplet_ui::gtk_test::assert_freed("board", board);
             refresh();
+        });
+    }
+
+    /// The board built from the services, as each bar builds it: dropped,
+    /// it takes its subscriptions to them along.
+    #[test]
+    fn a_dropped_board_leaves_the_services_as_it_found_them() {
+        swaypplet_ui::gtk_test::run("board subscriptions", || {
+            let sway = SwayService::fixture(Default::default());
+            let tasks = TaskStateService::fixture(&sway, TaskSnapshot::default());
+            let root = gtk4::Box::new(gtk4::Orientation::Horizontal, 0);
+            let board = build(&sway, &tasks, Some("eDP-1".into()), &root);
+            assert_eq!((sway.changes().len(), tasks.changes().len()), (1, 1));
+            swaypplet_ui::gtk_test::assert_freed("board", board);
+            assert_eq!((sway.changes().len(), tasks.changes().len()), (0, 0));
+            sway.changes().fire();
+            tasks.changes().fire();
         });
     }
 

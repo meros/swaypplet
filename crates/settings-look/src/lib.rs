@@ -1184,8 +1184,10 @@ impl LookPane {
         {
             // A pick or a speed changed elsewhere (the CLI, a keybind)
             // reaches the rows that depend on it while the pane is open.
+            // Tied to the pane's root, which the state's widgets sit under
+            // but which the state does not hold.
             let weak = Rc::downgrade(&state);
-            store::observe(move || {
+            store::watch(&root, move |_| {
                 if let Some(state) = weak.upgrade() {
                     state.sync_video_rows();
                     state.sync_night_warning();
@@ -1212,7 +1214,7 @@ impl LookPane {
         }
         {
             let state = state.clone();
-            swaypplet_ui::theme::observe(move || {
+            swaypplet_ui::theme::watch_reloads(&root, move |_| {
                 state.strip.queue_draw();
                 state.sync_colours();
             });

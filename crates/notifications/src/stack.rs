@@ -157,17 +157,20 @@ impl PopupManager {
             last_screen: None,
         }));
 
+        // For good: the popup stack is one per process.
         {
             let st = state.clone();
             store
-                .borrow_mut()
-                .connect_notify(move |notif| show(&st, notif));
+                .borrow()
+                .connect_notify(move |notif| show(&st, notif))
+                .forever();
         }
         {
             let st = state.clone();
             store
-                .borrow_mut()
-                .connect_close(move |id, reason| dismiss(&st, id, reason));
+                .borrow()
+                .connect_close(move |id, reason| dismiss(&st, id, reason))
+                .forever();
         }
         Self { state }
     }

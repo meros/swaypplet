@@ -222,8 +222,10 @@ fn notification_from(
     // Paired action strings: [id, label, id, label, ...]; a trailing id
     // without its label is dropped.
     let actions = actions
-        .chunks_exact(2)
-        .map(|pair| (pair[0].clone(), pair[1].clone()))
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|[id, label]| (id.clone(), label.clone()))
         .collect();
 
     Notification {
@@ -470,15 +472,21 @@ pub fn start_server(store: Rc<RefCell<NotificationStore>>) {
     // Forward store close/action events to the D-Bus thread as outgoing signals.
     {
         let tx = signal_tx.clone();
-        store.borrow_mut().connect_close(move |id, reason| {
-            let _ = tx.send(SignalEvent::Closed(id, reason as u32));
-        });
+        store
+            .borrow_mut()
+            .connect_close(move |id, reason| {
+                let _ = tx.send(SignalEvent::Closed(id, reason as u32));
+            })
+            .forever();
     }
     {
         let tx = signal_tx.clone();
-        store.borrow_mut().connect_action(move |id, key| {
-            let _ = tx.send(SignalEvent::ActionInvoked(id, key.to_string()));
-        });
+        store
+            .borrow_mut()
+            .connect_action(move |id, key| {
+                let _ = tx.send(SignalEvent::ActionInvoked(id, key.to_string()));
+            })
+            .forever();
     }
     {
         // The same channel as the action, and fired before it, so the
@@ -488,12 +496,16 @@ pub fn start_server(store: Rc<RefCell<NotificationStore>>) {
             .borrow_mut()
             .connect_activation_token(move |id, token| {
                 let _ = tx.send(SignalEvent::ActivationToken(id, token.to_string()));
-            });
+            })
+            .forever();
     }
     {
-        store.borrow_mut().connect_reply(move |id, text| {
-            let _ = signal_tx.send(SignalEvent::Replied(id, text.to_string()));
-        });
+        store
+            .borrow_mut()
+            .connect_reply(move |id, text| {
+                let _ = signal_tx.send(SignalEvent::Replied(id, text.to_string()));
+            })
+            .forever();
     }
 
     // Apply each call on the GTK main thread as it arrives.

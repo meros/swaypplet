@@ -7,6 +7,8 @@ use swaypplet_system::brightness;
 use swaypplet_ui::ui;
 use swaypplet_ui::ui::icons;
 
+type OnBacklight = Rc<RefCell<Vec<Box<dyn Fn(bool)>>>>;
+
 // ── BrightnessSection ─────────────────────────────────────────────────────────
 
 pub struct BrightnessSection {
@@ -21,7 +23,7 @@ pub struct BrightnessSection {
     none: gtk4::Label,
     /// Told whether there is a backlight, after each read (the Helm's
     /// brightness level, which gives way to "No backlight" too).
-    on_backlight: Rc<RefCell<Vec<Box<dyn Fn(bool)>>>>,
+    on_backlight: OnBacklight,
 }
 
 impl BrightnessSection {

@@ -33,9 +33,24 @@ pub fn banned<R>(f: impl FnOnce(&[Wired]) -> R) -> R {
     BANNED.with(|b| b.with(|banned| f(banned)))
 }
 
-/// Run `cb` after the banned set changes.
-pub fn observe(cb: impl Fn() + 'static) {
-    BANNED.with(|b| b.connect_change(cb));
+/// Run `cb` after every change, until the guard drops.
+pub fn subscribe(cb: impl Fn() + 'static) -> swaypplet_base::service::Subscription {
+    BANNED.with(|v| v.subscribe(cb))
+}
+
+/// Run `cb` with `owner` after every change, while `owner` lives.
+pub fn watch<O: glib::prelude::IsA<glib::Object>>(owner: &O, cb: impl Fn(&O) + 'static) {
+    BANNED.with(|v| v.watch(owner, cb));
+}
+
+/// Run `cb` after every change, for the rest of the process.
+pub fn observe_forever(cb: impl Fn() + 'static) {
+    BANNED.with(|v| v.connect_change_forever(cb));
+}
+
+/// Observers registered now.
+pub fn slot_count() -> usize {
+    BANNED.with(|v| v.slot_count())
 }
 
 /// Start following NM, once per process; later calls do nothing.

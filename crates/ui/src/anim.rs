@@ -1124,10 +1124,11 @@ mod imp {
         const NAME: &'static str = "SwayppletSlideBin";
         type Type = super::SlideBin;
         type ParentType = gtk4::Widget;
-
-        fn class_init(klass: &mut Self::Class) {
-            klass.set_layout_manager_type::<gtk4::BinLayout>();
-        }
+        // No layout manager: GTK hands allocation to a widget's layout
+        // manager *instead of* its `size_allocate`, so with a BinLayout here
+        // the transform below was never applied and the card was drawn and
+        // picked at its layout position (the picking test failed as soon as
+        // it ran with a display). Measure is passed through by hand instead.
     }
 
     impl ObjectImpl for SlideBin {
@@ -1137,6 +1138,30 @@ mod imp {
     }
 
     impl WidgetImpl for SlideBin {
+        // What BinLayout did: the children's request mode and the largest
+        // of their sizes, so the bin measures exactly as its child does.
+        fn request_mode(&self) -> gtk4::SizeRequestMode {
+            self.obj()
+                .first_child()
+                .map_or(gtk4::SizeRequestMode::ConstantSize, |c| c.request_mode())
+        }
+
+        fn measure(&self, orientation: gtk4::Orientation, for_size: i32) -> (i32, i32, i32, i32) {
+            let (mut min, mut nat, mut min_base, mut nat_base) = (0, 0, -1, -1);
+            let mut child = self.obj().first_child();
+            while let Some(c) = child {
+                if c.should_layout() {
+                    let (cm, cn, cmb, cnb) = c.measure(orientation, for_size);
+                    min = min.max(cm);
+                    nat = nat.max(cn);
+                    min_base = min_base.max(cmb);
+                    nat_base = nat_base.max(cnb);
+                }
+                child = c.next_sibling();
+            }
+            (min, nat, min_base, nat_base)
+        }
+
         // The offset and the scale are the child's allocation transform, not
         // a paint-time translate: GTK picks a pointer's target through the
         // same transforms it draws with, so the card takes clicks where it
@@ -1164,7 +1189,9 @@ mod imp {
             let widget = self.obj();
             let mut child = widget.first_child();
             while let Some(c) = child {
-                c.allocate(width, height, baseline, Some(transform.clone()));
+                if c.should_layout() {
+                    c.allocate(width, height, baseline, Some(transform.clone()));
+                }
                 child = c.next_sibling();
             }
         }
@@ -1379,7 +1406,8 @@ mod tests {
 
     /// A slid child is hit where it is drawn, not where layout put it: a
     /// notification slotted down its column took no clicks while the bin
-    /// only moved the pixels. Needs a display; without one it passes.
+    /// only moved the pixels. Needs a display; without one it is skipped
+    /// (a failure under SWAYPPLET_REQUIRE_DISPLAY).
     #[test]
     fn a_slid_child_is_picked_where_it_is_drawn() {
         crate::gtk_test::run("SlideBin picking", a_slid_child_is_picked);
@@ -1393,13 +1421,20 @@ mod tests {
         card.set_halign(gtk4::Align::End);
         bin.set_child(&card);
         bin.jump_to(300.0);
+        // The bin measures as its child does: the slide is no size.
+        assert_eq!(bin.measure(gtk4::Orientation::Horizontal, -1).1, 100);
+        assert_eq!(bin.measure(gtk4::Orientation::Vertical, 400).1, 50);
         bin.allocate(400, 700, -1, None);
         // What `pick` does on the way down: the point through the child's
-        // transform, then the child's own hit test (`pick` itself needs a
-        // mapped window).
+        // transform, then the child's own hit test, which for a plain box is
+        // its own rectangle. Not `pick` or `contains`: both answer no for a
+        // widget that is not mapped, and mapping wants a window.
         let hit = |x: f32, y: f32| {
             bin.compute_point(&card, &graphene::Point::new(x, y))
-                .is_some_and(|p| card.contains(f64::from(p.x()), f64::from(p.y())))
+                .is_some_and(|p| {
+                    (0.0..card.width() as f32).contains(&p.x())
+                        && (0.0..card.height() as f32).contains(&p.y())
+                })
         };
         assert!(hit(350.0, 320.0));
         assert!(!hit(350.0, 20.0));

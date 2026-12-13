@@ -16,6 +16,7 @@ mod battery;
 mod board;
 mod clock;
 mod decision;
+mod fyr;
 mod hazards;
 mod look_mode;
 mod media;
@@ -27,7 +28,6 @@ mod pins;
 mod popover;
 mod presence;
 mod start;
-mod fyr;
 mod tray;
 mod workspaces;
 
@@ -304,21 +304,15 @@ fn build_bar_window(bar: &BarManager, monitor: &gdk::Monitor) -> (Surface, decis
     (surface, decision)
 }
 
-/// Show `widget` while `wanted` says so, now and on every settings change.
-/// A weak ref, so a bar whose output was unplugged does not keep its
-/// segments alive through the observer list.
-fn follow_setting<W: IsA<gtk4::Widget>>(
+/// Show `widget` while `wanted` says so, now and on every settings change,
+/// for as long as `widget` lives.
+fn follow_setting<W: IsA<gtk4::Widget> + IsA<glib::Object>>(
     widget: W,
     wanted: fn(&swaypplet_model::store::Bar) -> bool,
 ) -> W {
     let shown = move || swaypplet_model::store::with(|s| wanted(&s.bar()));
     widget.set_visible(shown());
-    let weak = widget.downgrade();
-    swaypplet_model::store::observe(move || {
-        if let Some(widget) = weak.upgrade() {
-            widget.set_visible(shown());
-        }
-    });
+    swaypplet_model::store::watch(&widget, move |widget| widget.set_visible(shown()));
     widget
 }
 

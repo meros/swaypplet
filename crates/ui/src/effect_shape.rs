@@ -651,8 +651,10 @@ mod tests {
         let bytes = pack(&[s, s]);
         assert_eq!(bytes.len(), 2 * 8 * 4);
         let words: Vec<i32> = bytes
-            .chunks_exact(4)
-            .map(|c| i32::from_ne_bytes(c.try_into().unwrap()))
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|c| i32::from_ne_bytes(*c))
             .collect();
         assert_eq!(&words[..8], &[256, 512, 768, 1024, 128, 64, 0, 256]);
         assert_eq!(words[..8], words[8..]);

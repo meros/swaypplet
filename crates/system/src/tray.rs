@@ -19,7 +19,7 @@ use system_tray::menu::TrayMenu;
 use tokio::sync::broadcast::error::RecvError;
 
 use swaypplet_base::clients::{SniPresence, SniStatus, client_for_sni};
-use swaypplet_base::service::{Observed, reconnect_async};
+use swaypplet_base::service::{Changes, Observed, reconnect_async};
 
 /// One SNI item as the bar renders it.
 #[derive(Debug, Clone, serde::Serialize)]
@@ -65,14 +65,15 @@ impl TrayService {
         service
     }
 
-    pub fn connect_change(&self, cb: impl Fn() + 'static) {
-        self.items.connect_change(cb);
+    /// The observers of this service's state.
+    pub fn changes(&self) -> &Changes {
+        self.items.changes()
     }
 
-    /// Call `cb` when a messaging client's tray item appears, goes, or
-    /// changes its status or tool tip.
-    pub fn connect_presence_change(&self, cb: impl Fn() + 'static) {
-        self.presence.connect_change(cb);
+    /// Fires when a messaging client's tray item appears, goes, or changes
+    /// its status or tool tip.
+    pub fn presence_changes(&self) -> &Changes {
+        self.presence.changes()
     }
 
     /// The messaging clients' tray items, any status.

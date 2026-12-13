@@ -6796,7 +6796,7 @@ rec {
           "serde" = [ "dep:serde_core" ];
           "std" = [ "alloc" "serde_core?/std" ];
         };
-        resolvedDefaultFeatures = [ "alloc" "std" ];
+        resolvedDefaultFeatures = [ "alloc" "serde" "std" ];
       };
       "sha1" = rec {
         crateName = "sha1";
@@ -7118,6 +7118,12 @@ rec {
           {
             name = "swaypplet-switch-user";
             packageId = "swaypplet-switch-user";
+          }
+        ];
+        devDependencies = [
+          {
+            name = "toml";
+            packageId = "toml";
           }
         ];
 
@@ -10201,7 +10207,7 @@ rec {
           "serde" = [ "dep:serde_core" "toml_datetime/serde" "serde_spanned/serde" ];
           "std" = [ "indexmap?/std" "serde_core?/std" "toml_parser?/std" "toml_writer?/std" "toml_datetime/std" "serde_spanned/std" ];
         };
-        resolvedDefaultFeatures = [ "parse" "std" ];
+        resolvedDefaultFeatures = [ "default" "display" "parse" "serde" "std" ];
       };
       "toml_datetime" = rec {
         crateName = "toml_datetime";
@@ -10222,7 +10228,7 @@ rec {
           "serde" = [ "dep:serde_core" ];
           "std" = [ "alloc" "serde_core?/std" ];
         };
-        resolvedDefaultFeatures = [ "alloc" "default" "std" ];
+        resolvedDefaultFeatures = [ "alloc" "default" "serde" "std" ];
       };
       "toml_edit" = rec {
         crateName = "toml_edit";

@@ -103,8 +103,9 @@ pub fn follow<T: 'static>(set: &std::rc::Rc<super::PerMonitor<T>>, kind: Kind) {
     set.only(move |connector, connected| shows(kind.allowed(), connector, connected));
     let weak = std::rc::Rc::downgrade(set);
     // Any settings change lands here; a reconciliation that changes nothing
-    // builds and drops nothing.
-    store::observe(move || {
+    // builds and drops nothing. For good: every set this follows is one per
+    // process (the bars, the OSD, the key sheet, the workspace names).
+    store::observe_forever(move || {
         if let Some(set) = weak.upgrade() {
             set.refresh();
         }

@@ -165,8 +165,7 @@ pub fn build() -> gtk4::Button {
     };
 
     {
-        let (state, busy, error, show) =
-            (state.clone(), busy.clone(), error.clone(), show.clone());
+        let (state, busy, error, show) = (state.clone(), busy.clone(), error.clone(), show.clone());
         btn.connect_clicked(move |_| {
             let Some(verb) = state.borrow().click() else {
                 return;
@@ -192,11 +191,9 @@ pub fn build() -> gtk4::Button {
     // The segment follows the Bar tab's switch itself, as the tray does:
     // `follow_setting` would show it on a host that has no such unit.
     {
-        let (weak, state) = (btn.downgrade(), state.clone());
-        store::observe(move || {
-            if let Some(btn) = weak.upgrade() {
-                btn.set_visible(wanted() && *state.borrow() != State::Absent);
-            }
+        let state = state.clone();
+        store::watch(&btn, move |btn| {
+            btn.set_visible(wanted() && *state.borrow() != State::Absent);
         });
     }
 

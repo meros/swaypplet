@@ -155,11 +155,11 @@ pub fn build(service: &Rc<PrebuiltService>, notifications: Option<StoreRef>) -> 
     // The file changes under the service; the Bar tab's switch changes here.
     {
         let render = render.clone();
-        service.connect_change(move || render());
+        service.changes().watch(&btn, move |_| render());
     }
     {
         let render = render.clone();
-        store::observe(move || render());
+        store::watch(&btn, move |_| render());
     }
     render();
 

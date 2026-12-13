@@ -107,7 +107,7 @@ fn follow<W: IsA<gtk4::glib::Object>>(w: &W, motion: Motion, set: fn(&W, u32)) {
         })
     });
     if !HOOKED.replace(true) {
-        crate::theme::observe(refresh);
+        crate::theme::observe_reloads_forever(refresh);
         if let Some(settings) = gtk4::Settings::default() {
             settings.connect_gtk_enable_animations_notify(|_| refresh());
         }

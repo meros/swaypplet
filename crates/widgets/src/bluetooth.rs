@@ -411,7 +411,7 @@ pub struct BluetoothSection {
     widgets: Rc<Widgets>,
     service: Rc<BluetoothService>,
     /// The Helm's Bluetooth tile's status line, told on every draw.
-    tile_status: RefCell<Option<Box<dyn Fn(&str, Option<bool>)>>>,
+    tile_status: crate::TileStatus,
 }
 
 impl BluetoothSection {
@@ -549,15 +549,16 @@ impl BluetoothSection {
                 }
             });
         }
-        let redraw: Rc<dyn Fn()> = {
+        {
             let weak = Rc::downgrade(&this);
-            Rc::new(move || {
-                if let Some(this) = weak.upgrade() {
-                    this.draw();
-                }
-            })
-        };
-        this.service.connect_change(move || redraw());
+            this.service
+                .changes()
+                .watch(&this.widgets.section.root, move |_| {
+                    if let Some(this) = weak.upgrade() {
+                        this.draw();
+                    }
+                });
+        }
         this.draw();
         this
     }
@@ -633,6 +634,14 @@ impl BluetoothSection {
             );
         }
 
+        // The rows only while they can be seen. A scan (a phone companion's
+        // BLE agent starts one every couple of minutes) changes the nearby
+        // list every few seconds, and rebuilding rows nobody sees costs
+        // allocations all day. The map hook's `look` draws them on arrival.
+        if !w.section.root.is_mapped() {
+            return;
+        }
+
         // A look that has run its time with nobody new is a look that
         // found nothing.
         let looked_long = w.look_from.get().is_some_and(|t| t.elapsed() >= LOOK_FOR);
@@ -701,7 +710,7 @@ impl BluetoothSection {
 
     /// The page's default (spec §4.2): the first device row's verb, which
     /// Enter presses only when it is Connect: Disconnect never acts on Enter.
-    pub fn first_device(&self) -> Option<(gtk4::Widget, Option<Rc<dyn Fn()>>)> {
+    pub fn first_device(&self) -> Option<crate::PageDefault> {
         let w = &self.widgets;
         let members = w.members.borrow();
         let rows = w.rows.borrow();
@@ -821,6 +830,48 @@ mod tests {
                     "the row's {what} outlived the row"
                 );
             }
+        });
+    }
+
+    /// A scan changes the list every few seconds whether or not the page is
+    /// open; rows are built only once the section is on screen.
+    #[test]
+    fn an_unseen_section_builds_its_rows_only_once_shown() {
+        swaypplet_ui::gtk_test::run("rows wait for the map", || {
+            let state = BtState {
+                snapshot: Snapshot {
+                    available: true,
+                    powered: true,
+                    discovering: false,
+                    devices: vec![
+                        dev("00:00:00:00:00:01", "Keyboard", true, true, None),
+                        dev("00:00:00:00:00:02", "Phone", false, false, Some(-40)),
+                    ],
+                    adapter: None,
+                },
+                ops: Default::default(),
+            };
+            let section = BluetoothSection::new(BluetoothService::fixture(state));
+            assert!(
+                section.widgets.rows.borrow().is_empty(),
+                "rows built while unmapped"
+            );
+            assert_eq!(
+                section.widgets.section.summary.label(),
+                "Keyboard",
+                "the summary still follows"
+            );
+            let window = gtk4::Window::new();
+            window.set_child(Some(section.widget()));
+            window.present();
+            let ctx = glib::MainContext::default();
+            let until = std::time::Instant::now() + std::time::Duration::from_secs(5);
+            while !section.widget().is_mapped() && std::time::Instant::now() < until {
+                ctx.iteration(true);
+            }
+            assert!(section.widget().is_mapped(), "the window never mapped");
+            assert_eq!(section.widgets.rows.borrow().len(), 2, "rows drawn on map");
+            window.destroy();
         });
     }
 

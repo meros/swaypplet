@@ -158,7 +158,8 @@ cargo test --release
 ## Development
 
 - `dev/render.sh --mode <surface>` renders one surface in a nested headless sway and saves a PNG. `SWPP_LOOK=live` takes the look of the running session's sway config, `SWPP_BEFORE` opens windows behind the glass, and `SWPP_SCALE=2` renders at HiDPI. `dev/render-all.sh capture DIR` renders every surface in dark and light over two backdrops.
-- `dev/frame-bench.sh` measures frame timing; `--gate` is what `.githooks/pre-push` runs (`git config core.hooksPath .githooks`).
+- `dev/frame-bench.sh` measures frame timing; `--gate` is what `.githooks/pre-push` runs (`git config core.hooksPath .githooks`), after the tests and `dev/leak-soak.sh --reps 10`.
+- `nix flake check` runs the gates: `tests` (every test, the widget tests in a headless sway inside the sandbox), `clippy` (`-D warnings`), `fmt`, `soak` (the leak soak against the package) and `build`. `nix build .#checks.x86_64-linux.<name>` runs one.
 - The harness never touches the running session: it starts its own compositor, its own cache and its own D-Bus session.
 
 ### Code layout

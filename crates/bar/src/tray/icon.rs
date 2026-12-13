@@ -78,7 +78,7 @@ fn texture(px: &IconPixmap) -> gdk::MemoryTexture {
 /// [A,R,G,B] — which is already GDK's A8R8G8B8 byte layout; only the
 /// alpha premultiply is missing.
 fn premultiply(mut pixels: Vec<u8>) -> Vec<u8> {
-    for px in pixels.chunks_exact_mut(4) {
+    for px in pixels.as_chunks_mut::<4>().0 {
         let a = u16::from(px[0]);
         for c in &mut px[1..] {
             *c = ((u16::from(*c) * a) / 255) as u8;

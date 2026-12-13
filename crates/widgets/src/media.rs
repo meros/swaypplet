@@ -284,16 +284,14 @@ impl MediaSection {
 
         // Pushed by the players themselves: nothing runs while nothing
         // changes.
+        // Tied to the root, which the service outlives; the widgets held
+        // are its children, not the root.
         {
-            let weak = root.downgrade();
             let w = widgets.clone();
             let pt = progress_timer.clone();
             let mpris_c = mpris.clone();
-            mpris.connect_change(move || {
-                // The service outlives a panel that is torn down.
-                if let Some(root) = weak.upgrade() {
-                    Self::apply_state(&root, &w, &mpris_c, &pt);
-                }
+            mpris.changes().watch(&root, move |root| {
+                Self::apply_state(root, &w, &mpris_c, &pt)
             });
         }
 
@@ -483,7 +481,7 @@ impl MediaSection {
         });
         {
             let weak = Rc::downgrade(&line);
-            self.mpris.connect_change(move || {
+            self.mpris.changes().watch(&line.root, move |_| {
                 if let Some(l) = weak.upgrade()
                     && l.latched.get()
                 {
@@ -496,7 +494,7 @@ impl MediaSection {
 
     /// The page's default: Play/Pause, which Enter presses; none with no
     /// player.
-    pub fn play_pause(&self) -> Option<(gtk4::Widget, Option<Rc<dyn Fn()>>)> {
+    pub fn play_pause(&self) -> Option<crate::PageDefault> {
         if !self.widgets.player.is_visible() {
             return None;
         }

@@ -431,7 +431,8 @@ impl Osd {
     pub fn set_audio(&self, audio: Rc<swaypplet_audio::AudioService>) {
         *self.audio.borrow_mut() = Some(audio.clone());
         let osd = self.clone();
-        audio.connect_change(move || osd.reconcile());
+        // The OSD is one per process.
+        audio.changes().forever(move || osd.reconcile());
     }
 
     /// Redraw a volume card from the server's own number.

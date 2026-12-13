@@ -516,18 +516,24 @@ impl AudioSection {
         section.connect_signals();
         section.refresh();
 
+        // The Helm's sound section is built once per process (`Panel::new`),
+        // and these hold its widgets strongly: for good, deliberately.
         {
             let (w, updating, audio_c) = (widgets.clone(), section.updating.clone(), audio.clone());
-            audio.connect_change(move || Self::apply(&w, &updating, &audio_c, &audio_c.snapshot()));
+            audio
+                .changes()
+                .forever(move || Self::apply(&w, &updating, &audio_c, &audio_c.snapshot()));
         }
         {
             // A rename lands in the settings, not in the server's state.
             let (w, updating, audio_c) = (widgets.clone(), section.updating.clone(), audio.clone());
-            devices::observe(move || Self::apply(&w, &updating, &audio_c, &audio_c.snapshot()));
+            devices::observe_forever(move || {
+                Self::apply(&w, &updating, &audio_c, &audio_c.snapshot())
+            });
         }
         {
             let (w, audio_c) = (widgets.clone(), audio.clone());
-            audio.connect_level(move || {
+            audio.level_changes().forever(move || {
                 if w.metering.get() {
                     w.meter.set_fraction(f64::from(audio_c.level()).sqrt());
                 }
@@ -779,31 +785,27 @@ pub fn output_picker(audio: &Rc<AudioService>) -> gtk4::Box {
         DevicePicker::new(move |id| audio.send(Command::SetDefaultSink(id)))
     };
     root.append(&picker.container);
-    // The service's and the device names' observers outlive any one bar
-    // (a bar is built again when its monitor comes back), so they hold the
-    // picker and its root weakly; the root's own destroy handler is what
-    // keeps the picker alive, for exactly as long as the root.
+    // A bar is built again when its monitor comes back, so both observers
+    // are tied to the root: they hold the picker (which the root does not
+    // own back) and leave with the root.
+    let picker = Rc::new(picker);
     let draw = {
-        let (root, weak, audio) = (root.downgrade(), Rc::downgrade(&picker), audio.clone());
-        move || {
-            let (Some(root), Some(picker)) = (root.upgrade(), weak.upgrade()) else {
-                return;
-            };
+        let audio = audio.clone();
+        move |root: &gtk4::Box, picker: &DevicePicker| {
             let s = audio.snapshot();
             root.set_visible(s.connected && s.sinks.len() > 1);
             picker.update(&s.sinks);
         }
     };
-    root.connect_destroy(move |_| {
-        let _ = &picker;
-    });
-    draw();
+    draw(&root, &picker);
     let draw = Rc::new(draw);
-    audio.connect_change({
-        let draw = draw.clone();
-        move || draw()
-    });
-    devices::observe(move || draw());
+    {
+        let (draw, picker) = (draw.clone(), picker.clone());
+        audio
+            .changes()
+            .watch(&root, move |root| draw(root, &picker));
+    }
+    devices::watch(&root, move |root| draw(root, &picker));
     root
 }
 
@@ -914,7 +916,14 @@ mod tests {
                 sinks: vec![sink("a", "Speakers"), sink("b", "Dock")],
                 ..AudioState::default()
             });
+            let (sound, names) = (audio.changes().len(), swaypplet_model::store::slot_count());
             swaypplet_ui::gtk_test::assert_freed("output picker", output_picker(&audio));
+            assert_eq!(audio.changes().len(), sound, "the sound service's slot");
+            assert_eq!(
+                swaypplet_model::store::slot_count(),
+                names,
+                "the device names' slot (on the settings)"
+            );
             drop(audio);
         });
     }

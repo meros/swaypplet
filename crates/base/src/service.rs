@@ -3,29 +3,260 @@
 //! the GTK side, and the reconnect loop with its backoff ladder that their
 //! worker threads share.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::fmt::Display;
-use std::rc::Rc;
+use std::rc::{Rc, Weak};
 use std::time::{Duration, Instant};
+
+use glib::prelude::*;
+
+// ── Slots: the observer list every service shares ─────────────────────
+
+/// One registered callback. `alive` goes false the moment its
+/// [`Subscription`] is dropped, so a dispatch already under way skips it.
+struct Slot<F: ?Sized> {
+    id: u64,
+    alive: Cell<bool>,
+    f: Rc<F>,
+}
+
+struct SlotList<F: ?Sized> {
+    next: Cell<u64>,
+    slots: RefCell<Vec<Rc<Slot<F>>>>,
+}
+
+impl<F: ?Sized> SlotList<F> {
+    fn remove(&self, id: u64) {
+        let mut slots = self.slots.borrow_mut();
+        if let Some(i) = slots.iter().position(|s| s.id == id) {
+            slots.remove(i).alive.set(false);
+        }
+    }
+}
+
+/// An observer list whose entries can leave: every way in hands back a
+/// [`Subscription`] or ties the callback to an owner, so a widget built
+/// more than once does not leave a closure behind per build.
+///
+/// `F` is the callback type (`dyn Fn()`, `dyn Fn(&str)`, …); [`Changes`]
+/// is the common one. Dispatch fires a snapshot taken outside the borrow:
+/// a callback may subscribe, drop a subscription (its own or another's,
+/// which then does not fire), or drop the owner of one, without a
+/// `RefCell` panic.
+pub struct Slots<F: ?Sized> {
+    list: Rc<SlotList<F>>,
+}
+
+/// The plain "something changed" list.
+pub type Changes = Slots<dyn Fn()>;
+
+impl<F: ?Sized> Default for Slots<F> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl<F: ?Sized> Slots<F> {
+    pub fn new() -> Self {
+        Self {
+            list: Rc::new(SlotList {
+                next: Cell::new(0),
+                slots: RefCell::new(Vec::new()),
+            }),
+        }
+    }
+
+    /// Register `f`; it stays until the returned [`Subscription`] drops.
+    pub fn add(&self, f: Rc<F>) -> Subscription
+    where
+        F: 'static,
+    {
+        let id = self.list.next.get();
+        self.list.next.set(id + 1);
+        self.list.slots.borrow_mut().push(Rc::new(Slot {
+            id,
+            alive: Cell::new(true),
+            f,
+        }));
+        let list: Weak<SlotList<F>> = Rc::downgrade(&self.list);
+        Subscription {
+            remove: Some(Box::new(move || {
+                if let Some(list) = list.upgrade() {
+                    list.remove(id);
+                }
+            })),
+        }
+    }
+
+    /// Call every live callback through `call`.
+    pub fn emit(&self, call: impl Fn(&F)) {
+        let snapshot: Vec<_> = self.list.slots.borrow().clone();
+        for slot in &snapshot {
+            if slot.alive.get() {
+                call(&slot.f);
+            }
+        }
+    }
+
+    /// The callbacks registered now, to fire later: for a store that
+    /// collects its notifications under a borrow and fires them after
+    /// releasing it. One whose subscription goes in between does not fire.
+    pub fn pending(&self) -> Vec<Pending<F>> {
+        self.list
+            .slots
+            .borrow()
+            .iter()
+            .cloned()
+            .map(Pending)
+            .collect()
+    }
+
+    /// Callbacks registered now. Tests use it to check that a dropped
+    /// widget took its subscriptions with it.
+    pub fn len(&self) -> usize {
+        self.list.slots.borrow().len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+}
+
+impl Slots<dyn Fn()> {
+    /// Call `f` on every change until the returned guard drops.
+    pub fn subscribe(&self, f: impl Fn() + 'static) -> Subscription {
+        self.add(Rc::new(f))
+    }
+
+    /// Call `f` with `owner` on every change while `owner` lives. The slot
+    /// holds `owner` weakly and leaves the list when it is finalized.
+    pub fn watch<O: IsA<glib::Object>>(&self, owner: &O, f: impl Fn(&O) + 'static) {
+        let weak = owner.downgrade();
+        self.subscribe(move || {
+            if let Some(owner) = weak.upgrade() {
+                f(&owner);
+            }
+        })
+        .bind(owner);
+    }
+
+    /// Call `f` on every change for the rest of the process. For
+    /// subscribers built once at startup; anything built twice watches.
+    pub fn forever(&self, f: impl Fn() + 'static) {
+        self.subscribe(f).forever();
+    }
+
+    pub fn fire(&self) {
+        self.emit(|f| f());
+    }
+}
+
+impl<A: ?Sized + 'static> Slots<dyn Fn(&A)> {
+    /// [`Slots::<dyn Fn()>::subscribe`] for a callback with an argument.
+    pub fn subscribe(&self, f: impl Fn(&A) + 'static) -> Subscription {
+        self.add(Rc::new(f))
+    }
+
+    /// [`Slots::<dyn Fn()>::watch`] for a callback with an argument.
+    pub fn watch<O: IsA<glib::Object>>(&self, owner: &O, f: impl Fn(&O, &A) + 'static) {
+        let weak = owner.downgrade();
+        self.subscribe(move |a: &A| {
+            if let Some(owner) = weak.upgrade() {
+                f(&owner, a);
+            }
+        })
+        .bind(owner);
+    }
+
+    pub fn forever(&self, f: impl Fn(&A) + 'static) {
+        self.subscribe(f).forever();
+    }
+
+    pub fn fire(&self, a: &A) {
+        self.emit(|f| f(a));
+    }
+}
+
+/// One callback taken by [`Slots::pending`].
+pub struct Pending<F: ?Sized>(Rc<Slot<F>>);
+
+impl<F: ?Sized> Pending<F> {
+    /// The callback, unless its subscription has gone since.
+    pub fn get(&self) -> Option<&F> {
+        self.0.alive.get().then_some(&*self.0.f)
+    }
+}
+
+/// A registered callback; dropping it removes the callback.
+#[must_use = "dropping a Subscription unsubscribes at once; keep it, bind it, or call forever()"]
+pub struct Subscription {
+    remove: Option<Box<dyn FnOnce()>>,
+}
+
+impl Subscription {
+    /// Keep the callback for the rest of the process: a visible decision,
+    /// for subscribers that are themselves built once.
+    pub fn forever(mut self) {
+        self.remove = None;
+    }
+
+    /// Tie the callback to `owner`: it leaves the list when `owner` is
+    /// disposed. The callback must not hold `owner` strongly, or `owner`
+    /// owns itself through the service and never goes.
+    pub fn bind(self, owner: &impl IsA<glib::Object>) {
+        // The notify runs once at dispose; dropping the handle leaves it
+        // registered.
+        let _ = owner.add_weak_ref_notify_local(move || drop(self));
+    }
+}
+
+impl Drop for Subscription {
+    fn drop(&mut self) {
+        if let Some(remove) = self.remove.take() {
+            remove();
+        }
+    }
+}
 
 /// State cell plus observer list for a service living on the GTK main
 /// thread behind `Rc`. The recv loop spawned by the service's `start`
 /// holds a strong ref to the service, so it persists for the process.
 pub struct Observed<T> {
     state: RefCell<T>,
-    on_change: RefCell<Vec<Rc<dyn Fn()>>>,
+    on_change: Changes,
 }
 
 impl<T> Observed<T> {
     pub fn new(initial: T) -> Self {
         Self {
             state: RefCell::new(initial),
-            on_change: RefCell::new(Vec::new()),
+            on_change: Changes::new(),
         }
     }
 
-    pub fn connect_change(&self, cb: impl Fn() + 'static) {
-        self.on_change.borrow_mut().push(Rc::new(cb));
+    /// The observer list, for a service that hands it out whole.
+    pub fn changes(&self) -> &Changes {
+        &self.on_change
+    }
+
+    /// [`Changes::subscribe`].
+    pub fn subscribe(&self, cb: impl Fn() + 'static) -> Subscription {
+        self.on_change.subscribe(cb)
+    }
+
+    /// [`Changes::watch`].
+    pub fn watch<O: IsA<glib::Object>>(&self, owner: &O, cb: impl Fn(&O) + 'static) {
+        self.on_change.watch(owner, cb);
+    }
+
+    /// [`Changes::forever`]: for a subscriber built once at startup.
+    pub fn connect_change_forever(&self, cb: impl Fn() + 'static) {
+        self.on_change.forever(cb);
+    }
+
+    /// Observers registered now.
+    pub fn slot_count(&self) -> usize {
+        self.on_change.len()
     }
 
     /// Read the state without handing out the `RefCell` guard.
@@ -38,10 +269,7 @@ impl<T> Observed<T> {
     /// connect another observer.
     pub fn set(&self, value: T) {
         *self.state.borrow_mut() = value;
-        let callbacks: Vec<_> = self.on_change.borrow().clone();
-        for cb in &callbacks {
-            cb();
-        }
+        self.on_change.fire();
     }
 
     /// [`Self::set`] that drops snapshots equal to the current state, so
@@ -206,10 +434,10 @@ mod tests {
         let obs = Rc::new(Observed::new(0));
         let fired = Rc::new(Cell::new(0));
         let (for_cb, fired_outer) = (obs.clone(), fired.clone());
-        obs.connect_change(move || {
+        obs.connect_change_forever(move || {
             fired_outer.set(fired_outer.get() + 1);
             let fired_inner = fired_outer.clone();
-            for_cb.connect_change(move || fired_inner.set(fired_inner.get() + 100));
+            for_cb.connect_change_forever(move || fired_inner.set(fired_inner.get() + 100));
         });
         obs.set(1);
         assert_eq!(fired.get(), 1);
@@ -217,11 +445,99 @@ mod tests {
     }
 
     #[test]
+    fn a_watch_leaves_the_list_when_its_owner_is_finalized() {
+        let obs = Observed::new(0);
+        let fired = Rc::new(Cell::new(0));
+        let owner = glib::Object::new::<glib::Object>();
+        let f = fired.clone();
+        obs.watch(&owner, move |_| f.set(f.get() + 1));
+        assert_eq!(obs.slot_count(), 1);
+        obs.set(1);
+        assert_eq!(fired.get(), 1);
+        drop(owner);
+        assert_eq!(obs.slot_count(), 0);
+        obs.set(2);
+        assert_eq!(fired.get(), 1);
+    }
+
+    #[test]
+    fn dropping_a_subscription_removes_it() {
+        let obs = Observed::new(0);
+        let fired = Rc::new(Cell::new(0));
+        let f = fired.clone();
+        let sub = obs.subscribe(move || f.set(f.get() + 1));
+        obs.set(1);
+        assert_eq!(obs.slot_count(), 1);
+        drop(sub);
+        assert_eq!(obs.slot_count(), 0);
+        obs.set(2);
+        assert_eq!(fired.get(), 1);
+    }
+
+    #[test]
+    fn a_subscription_outliving_its_list_drops_quietly() {
+        let obs = Observed::new(0);
+        let sub = obs.subscribe(|| {});
+        drop(obs);
+        drop(sub);
+    }
+
+    #[test]
+    fn a_callback_may_drop_its_own_subscription_and_the_others_still_fire() {
+        let obs = Rc::new(Observed::new(0));
+        let own: Rc<RefCell<Option<Subscription>>> = Rc::default();
+        let (fired_self, fired_after) = (Rc::new(Cell::new(0)), Rc::new(Cell::new(0)));
+        let (own_c, f) = (own.clone(), fired_self.clone());
+        *own.borrow_mut() = Some(obs.subscribe(move || {
+            f.set(f.get() + 1);
+            own_c.borrow_mut().take();
+        }));
+        let f = fired_after.clone();
+        obs.connect_change_forever(move || f.set(f.get() + 1));
+        obs.set(1);
+        obs.set(2);
+        assert_eq!((fired_self.get(), fired_after.get()), (1, 2));
+        assert_eq!(obs.slot_count(), 1);
+    }
+
+    #[test]
+    fn a_callback_that_drops_another_owner_keeps_that_one_from_firing() {
+        let obs = Rc::new(Observed::new(0));
+        let victim: Rc<RefCell<Option<glib::Object>>> =
+            Rc::new(RefCell::new(Some(glib::Object::new())));
+        let victim_fired = Rc::new(Cell::new(0));
+        let v = victim.clone();
+        obs.connect_change_forever(move || drop(v.borrow_mut().take()));
+        let f = victim_fired.clone();
+        let owner = victim.borrow().clone().expect("victim");
+        obs.watch(&owner, move |_| f.set(f.get() + 1));
+        drop(owner);
+        assert_eq!(obs.slot_count(), 2);
+        obs.set(1);
+        assert_eq!(victim_fired.get(), 0);
+        assert_eq!(obs.slot_count(), 1);
+    }
+
+    #[test]
+    fn slots_with_an_argument_pass_it_and_unsubscribe_alike() {
+        let slots: Slots<dyn Fn(&str)> = Slots::new();
+        let seen = Rc::new(RefCell::new(Vec::new()));
+        let owner = glib::Object::new::<glib::Object>();
+        let s = seen.clone();
+        slots.watch(&owner, move |_, v: &str| s.borrow_mut().push(v.to_string()));
+        slots.fire("a");
+        drop(owner);
+        slots.fire("b");
+        assert_eq!(*seen.borrow(), ["a"]);
+        assert!(slots.is_empty());
+    }
+
+    #[test]
     fn set_if_changed_skips_no_op_snapshots() {
         let obs = Observed::new(7);
         let fired = Rc::new(Cell::new(0));
         let f = fired.clone();
-        obs.connect_change(move || f.set(f.get() + 1));
+        obs.connect_change_forever(move || f.set(f.get() + 1));
         obs.set_if_changed(7);
         assert_eq!(fired.get(), 0);
         obs.set_if_changed(8);
@@ -345,7 +661,7 @@ mod tests {
             let obs = Rc::new(Observed::new(0));
             let fired = Rc::new(Cell::new(0));
             let f = fired.clone();
-            obs.connect_change(move || f.set(f.get() + 1));
+            obs.connect_change_forever(move || f.set(f.get() + 1));
             let (tx, rx) = async_channel::unbounded();
             obs.follow(rx);
             for v in [1, 1, 2] {

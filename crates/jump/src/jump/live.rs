@@ -834,8 +834,10 @@ impl Dispatch<ExtImageCopyCaptureSessionV1, (usize, u32)> for State {
             }
             Event::DmabufFormat { format, modifiers } => {
                 let modifiers = modifiers
-                    .chunks_exact(8)
-                    .map(|b| u64::from_ne_bytes(b.try_into().expect("8 bytes")))
+                    .as_chunks::<8>()
+                    .0
+                    .iter()
+                    .map(|b| u64::from_ne_bytes(*b))
                     .collect();
                 s.pending_dmabuf.push((format, modifiers));
             }
