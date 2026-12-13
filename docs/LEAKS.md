@@ -127,7 +127,7 @@ updated, then dropped), `crates/notifications/src/card.rs`, and
 
 `dev/leak-soak.sh` boots a headless sway on a private bus, starts the panel
 with a Bluetooth scan that never settles (`SWAYPPLET_FAKE_BLUETOOTH`), and
-repeats each scenario N times between two censuses (with the Helm and
+repeats each scenario N times between censuses (with the Helm and
 settings dropped 300 ms after they close, so every open is a new build):
 the Helm, every page and every settings pane,
 the omnibox search, the launcher, notifications (normal, low, replaced
