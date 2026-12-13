@@ -3,7 +3,7 @@
 //! The section used to read a snapshot when the panel opened and poll it
 //! every 2 s while a scan ran, so headphones that connected on their own
 //! showed up only on the next open, and a scan was ten seconds of timers.
-//! This holds one system-bus connection on its own thread instead: every
+//! This holds one system-bus connection on the shared runtime instead: every
 //! `PropertiesChanged`, `InterfacesAdded` and `InterfacesRemoved` BlueZ
 //! sends marks the picture dirty, a burst settles for [`SETTLE`], and one
 //! `GetManagedObjects` re-reads it. Nothing polls; with the panel closed
@@ -117,7 +117,7 @@ impl BluetoothService {
         }
         let (state_tx, state_rx) = async_channel::unbounded::<BtState>();
         let (cmd_tx, cmd_rx) = async_channel::unbounded::<Command>();
-        swaypplet_base::spawn::spawn_tokio_thread("bluetooth", run(state_tx, cmd_rx));
+        swaypplet_base::spawn::spawn_tokio("bluetooth", run(state_tx, cmd_rx));
         let service = Rc::new(BluetoothService {
             state: Rc::new(Observed::new(BtState::default())),
             commands: Some(cmd_tx),

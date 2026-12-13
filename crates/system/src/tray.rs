@@ -1,4 +1,4 @@
-//! SNI host service — `system-tray`'s tokio client on a dedicated thread
+//! SNI host service — `system-tray`'s tokio client on the shared runtime
 //! (same runtime pattern as `idle/logind.rs`), mirroring the item map to
 //! the GTK thread the way `sway::ipc` does: full snapshots per event, not
 //! deltas, so a lagged broadcast receiver can never leave the cache stale.
@@ -55,7 +55,7 @@ impl TrayService {
         });
 
         let (tx, rx) = async_channel::unbounded::<Snap>();
-        swaypplet_base::spawn::spawn_tokio_thread("tray", run(tx, cmd_rx));
+        swaypplet_base::spawn::spawn_tokio("tray", run(tx, cmd_rx));
         // The worker already drops repeats (`send_changed`).
         let presence = service.presence.clone();
         service.items.follow_with(rx, move |items, (shown, seen)| {
@@ -130,7 +130,7 @@ impl TrayService {
     }
 }
 
-// ── Worker (tokio thread) ───────────────────────────────────────────────
+// ── Worker (tokio task) ─────────────────────────────────────────────────
 
 /// What the worker ships: the attention list the bar tray draws, and the
 /// messaging clients' items.

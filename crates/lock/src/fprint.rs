@@ -23,7 +23,7 @@ use swaypplet_fp::{EngineEvent, Flow, verify_engine};
 /// drops).
 pub fn start() -> async_channel::Receiver<EngineEvent> {
     let (tx, rx) = async_channel::unbounded();
-    swaypplet_base::spawn::spawn_tokio_thread("fprint", run(tx));
+    swaypplet_base::spawn::spawn_tokio("fprint", run(tx));
     rx
 }
 

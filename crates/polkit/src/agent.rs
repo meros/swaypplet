@@ -155,7 +155,7 @@ impl Agent {
 pub fn start() -> async_channel::Receiver<AgentEvent> {
     let (sender, rx) = async_channel::unbounded::<AgentEvent>();
 
-    swaypplet_base::spawn::spawn_tokio_thread("polkit-agent", async move {
+    swaypplet_base::spawn::spawn_tokio("polkit-agent", async move {
         if let Err(e) = run(sender).await {
             log::error!("polkit agent thread exited: {e}");
         }

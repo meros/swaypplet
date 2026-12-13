@@ -396,7 +396,7 @@ pub fn start_server(store: Rc<RefCell<NotificationStore>>) {
 
     let server = NotificationServer { events: tx };
 
-    swaypplet_base::spawn::spawn_tokio_thread("notify-dbus", async move {
+    swaypplet_base::spawn::spawn_tokio("notify-dbus", async move {
         // Headroom over zbus's 64-message default: this connection is the
         // session bus's notification daemon, so it sees bursts (a batch of
         // notify calls, name churn) that a busy GTK main thread can briefly

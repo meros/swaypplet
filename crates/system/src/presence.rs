@@ -368,7 +368,7 @@ pub fn serve() -> Option<async_channel::Receiver<Event>> {
     let sensor = Presence::detect()?;
     let (tx, rx) = async_channel::unbounded();
 
-    swaypplet_base::spawn::spawn_tokio_thread("presence", async move {
+    swaypplet_base::spawn::spawn_tokio("presence", async move {
         // Own it, or fall in behind whoever already does, or read it here.
         // A second idle manager losing the name race must not leave this one
         // blind to presence for the rest of the session — that would stop
@@ -377,7 +377,7 @@ pub fn serve() -> Option<async_channel::Receiver<Event>> {
             log::warn!("presence: could not own the sensor ({e}); following instead");
             if let Err(e) = follow(&tx).await {
                 log::info!("presence: no owner to follow either ({e}); reading the device here");
-                fallback(&tx);
+                read_here(tx);
             }
         }
     });
@@ -473,14 +473,14 @@ trait PresenceOwner {
 ///
 /// Falls back to reading the device here when no owner answers, which is the
 /// greeter's situation: it runs as a different user with no idle manager
-/// behind it. The fallback still keeps the reads on this thread rather than
-/// the caller's, so a UI thread is never parked either way.
+/// behind it. The fallback reads on a thread of its own rather than the
+/// caller's, so a UI thread is never parked either way.
 pub fn subscribe() -> async_channel::Receiver<Event> {
     let (tx, rx) = async_channel::unbounded();
-    swaypplet_base::spawn::spawn_tokio_thread("presence-sub", async move {
+    swaypplet_base::spawn::spawn_tokio("presence-sub", async move {
         if let Err(e) = follow(&tx).await {
             log::info!("presence: no owner on the bus ({e}); reading the device here");
-            fallback(&tx);
+            read_here(tx);
         }
     });
     rx
@@ -531,6 +531,12 @@ async fn follow(events: &async_channel::Sender<Event>) -> zbus::Result<()> {
 
 /// Read the device here, for want of an owner. Same edge semantics as the
 /// bus path, so a caller cannot tell which one it got.
+/// [`fallback`] on a thread of its own: it sleeps between reads, and the
+/// runtime the followers run on is shared and must never be blocked.
+fn read_here(events: async_channel::Sender<Event>) {
+    swaypplet_base::spawn::spawn_thread("presence-read", move || fallback(&events));
+}
+
 fn fallback(events: &async_channel::Sender<Event>) {
     let Some(mut sensor) = Presence::detect() else {
         return;

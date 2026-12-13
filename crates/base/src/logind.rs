@@ -136,7 +136,7 @@ async fn find_session(manager: &ManagerProxy<'_>) -> zbus::Result<OwnedObjectPat
 /// says anything.
 pub fn watch_locked_hint() -> async_channel::Receiver<bool> {
     let (tx, rx) = async_channel::unbounded::<bool>();
-    crate::spawn::spawn_tokio_thread("logind-locked-hint", async move {
+    crate::spawn::spawn_tokio("logind-locked-hint", async move {
         if let Err(e) = follow_locked_hint(&tx).await {
             log::debug!("logind: not following the lock state: {e}");
         }

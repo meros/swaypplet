@@ -391,7 +391,7 @@ fn reconnect_with<E: Display>(
 }
 
 /// [`reconnect`] for a session that is a future, on a tokio worker
-/// (`spawn::spawn_tokio_thread`). A plain closure returning the future
+/// (`spawn::spawn_tokio`). A plain closure returning the future
 /// rather than an async closure: the latter's future is not inferred
 /// `Send`, which the worker thread needs.
 pub async fn reconnect_async<E: Display, F: Future<Output = Result<(), E>>>(
