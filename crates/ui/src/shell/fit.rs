@@ -260,6 +260,17 @@ pub fn install_monitor_fit(
         move |window| refresh_monitor_fit(window, &top_spacer, &card, &fit, &tracked)
     });
 
+    // The watch goes with the surface: a window built again on every open
+    // (the Helm) would otherwise leave one handler on the monitor per build.
+    window.connect_unrealize({
+        let tracked = tracked.clone();
+        move |_| {
+            if let Some((monitor, handler)) = tracked.borrow_mut().take() {
+                monitor.disconnect(handler);
+            }
+        }
+    });
+
     window.connect_realize({
         let top_spacer = top_spacer.clone();
         let card = card.clone();
@@ -270,13 +281,19 @@ pub fn install_monitor_fit(
                 return;
             };
             surface.connect_enter_monitor({
+                // Weak: the surface is not the window's to drop.
                 let window = window.downgrade();
-                let top_spacer = top_spacer.clone();
-                let card = card.clone();
-                let fit = fit.clone();
+                let top_spacer = top_spacer.downgrade();
+                let card = card.downgrade();
+                let fit = Rc::downgrade(&fit);
                 let tracked = tracked.clone();
                 move |_, _| {
-                    if let Some(window) = window.upgrade() {
+                    if let (Some(window), Some(top_spacer), Some(card), Some(fit)) = (
+                        window.upgrade(),
+                        top_spacer.upgrade(),
+                        card.upgrade(),
+                        fit.upgrade(),
+                    ) {
                         refresh_monitor_fit(&window, &top_spacer, &card, &fit, &tracked);
                     }
                 }
@@ -289,13 +306,19 @@ pub fn install_monitor_fit(
             // output the surface just left. `Fit::fitted_to` is what keeps
             // this from becoming a resize loop.
             surface.connect_layout({
+                // Weak: the surface is not the window's to drop.
                 let window = window.downgrade();
-                let top_spacer = top_spacer.clone();
-                let card = card.clone();
-                let fit = fit.clone();
+                let top_spacer = top_spacer.downgrade();
+                let card = card.downgrade();
+                let fit = Rc::downgrade(&fit);
                 let tracked = tracked.clone();
                 move |_, _, _| {
-                    if let Some(window) = window.upgrade() {
+                    if let (Some(window), Some(top_spacer), Some(card), Some(fit)) = (
+                        window.upgrade(),
+                        top_spacer.upgrade(),
+                        card.upgrade(),
+                        fit.upgrade(),
+                    ) {
                         refresh_monitor_fit(&window, &top_spacer, &card, &fit, &tracked);
                     }
                 }
@@ -326,19 +349,22 @@ fn refresh_monitor_fit(
         if let Some((previous, handler)) = tracked.borrow_mut().take() {
             previous.disconnect(handler);
         }
-        // Weak on the widgets, because the monitor outlives the window and a
-        // strong capture would keep a closed launcher alive for the session.
+        // Weak on the widgets and the fit, because the monitor outlives the
+        // window: a strong capture kept a closed launcher alive for the
+        // session, and the fit's own callback holds the Helm's field and
+        // stage, which kept a dropped Helm.
         let handler = monitor.connect_geometry_notify({
             let window = window.downgrade();
             let top_spacer = top_spacer.downgrade();
             let card = card.downgrade();
-            let fit = fit.clone();
+            let fit = Rc::downgrade(fit);
             let tracked = Rc::downgrade(tracked);
             move |_| {
-                if let (Some(window), Some(top_spacer), Some(card), Some(tracked)) = (
+                if let (Some(window), Some(top_spacer), Some(card), Some(fit), Some(tracked)) = (
                     window.upgrade(),
                     top_spacer.upgrade(),
                     card.upgrade(),
+                    fit.upgrade(),
                     tracked.upgrade(),
                 ) {
                     refresh_monitor_fit(&window, &top_spacer, &card, &fit, &tracked);

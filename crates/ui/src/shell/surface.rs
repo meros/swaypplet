@@ -61,10 +61,12 @@ struct Inner {
     slide: Option<SlideBin>,
     /// Present exactly when `card` is.
     reveal: Option<anim::Reveal>,
+    /// Set once [`Surface::teardown`] has run: the window is gone already.
+    torn: std::cell::Cell<bool>,
 }
 
-impl Drop for Inner {
-    fn drop(&mut self) {
+impl Inner {
+    fn destroy(&self) {
         // Order is load-bearing (module docs): the alpha handle and the
         // namespace's glass count go while the `wl_surface` still exists,
         // and the window follows.
@@ -72,6 +74,14 @@ impl Drop for Inner {
             reveal.release();
         }
         layer::destroy_window(&self.window);
+    }
+}
+
+impl Drop for Inner {
+    fn drop(&mut self) {
+        if !self.torn.get() {
+            self.destroy();
+        }
     }
 }
 
@@ -207,6 +217,25 @@ impl Surface {
             Some(reveal) => reveal.hide(),
             None => self.inner.window.set_visible(false),
         }
+    }
+
+    /// Destroy the surface now, whoever still holds a handle, and dispose
+    /// every widget on it: for a surface dropped when it closes (the Helm,
+    /// settings) and built again on the next open.
+    ///
+    /// Cutting every handler on the tree (`teardown::cut`) is what frees a
+    /// tree whose handlers hold their own widgets or the state that owns
+    /// them (docs/LEAKS.md). What it cannot let go of is a holder outside
+    /// the tree: a service subscription kept `forever`, a thread-local, a
+    /// repeating timer. The drop test says whether there is one
+    /// (`gtk_test::assert_freed` after a cut). The handles that are left
+    /// point at a destroyed window; dropping them is all they are for.
+    pub fn teardown(&self) {
+        if self.inner.torn.replace(true) {
+            return;
+        }
+        self.inner.destroy();
+        crate::teardown::cut_window(&self.inner.window);
     }
 
     /// Run `f` once a hide has finished and the surface is unmapped: the
@@ -499,6 +528,7 @@ impl<'a> Builder<'a> {
                 card,
                 slide: slide.map(|(bin, _)| bin),
                 reveal,
+                torn: std::cell::Cell::new(false),
             }),
         }
     }

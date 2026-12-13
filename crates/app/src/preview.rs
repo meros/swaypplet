@@ -52,7 +52,7 @@ pub fn run(component: &str) {
             let panel = Panel::new(
                 crate::panel_surface(app),
                 store.clone(),
-                swaypplet_audio::AudioService::start(),
+                &swaypplet_panel::HelmServices::start(swaypplet_audio::AudioService::start()),
                 // The harness shows the Helm alone; settings has its own
                 // component (`settings`).
                 Rc::new(|_| {}),

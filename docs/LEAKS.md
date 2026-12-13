@@ -61,6 +61,36 @@ how long it stays:
 A drop test for something that subscribes also checks the service's
 `len()` / `slot_count()` is back where it was once the widget is freed.
 
+### Surfaces dropped on close
+
+The Helm and settings are built when they open and dropped once they have
+stayed closed for 45 s (`crates/app/src/surfaces.rs`); together they were
+5 300 of the 5 700 widgets a panel kept, built at startup and never let go.
+Settings builds each pane the first time it is shown. A dropped surface is
+torn down (`Surface::teardown`): its window is destroyed and every signal
+handler and controller on its tree is cut (`swaypplet_ui::teardown::cut`),
+which frees a tree whose handlers hold their own widgets or a pane's
+`Rc<State>`, the shapes in the table above.
+
+What the cut cannot reach is a holder outside the tree:
+
+- a subscription that does not leave: `forever` on anything a surface
+  builds is a leak per open; `watch(&owner, …)` or `.subscribe(…).bind(&w)`
+  leaves when the owner goes.
+- work in flight: a `spawn_work` completion or a timer holds what it
+  captures until it runs. Hold widgets weakly in them, as the Look pane's
+  thumbnail decode does.
+- a thread-local or a service field that stores an `Rc` into the surface
+  (the Helm's pager is held weakly for this).
+- a service started per build: the surface's services are started once and
+  handed to each build (`HelmServices`), or every open would start its
+  threads again.
+
+Not dispose: GTK 4 widgets are disposed once, at their last unref, and
+some (`GtkScrollbar`) crash on a second dispose. Rows rebuilt inside a
+surface that stays (the bar, a list while it is open) get no teardown, so
+the rule above still holds there.
+
 ## The tests
 
 `swaypplet_ui::gtk_test` (crates/ui/src/gtk_test.rs). The tests build real
@@ -71,7 +101,11 @@ session has a display.
 
 - `run(what, || …)`: every widget test runs its body on the one GTK thread.
 - `assert_freed(what, root)`: drops `root` and fails, naming the surviving
-  types, if it or anything under it is still alive.
+  types and the top of each surviving tree (its type, classes and text,
+  usually enough to find the builder), if it or anything under it is still
+  alive.
+- `settle(ms)`: runs the main loop, for work a widget started off the
+  thread, whose completion holds what it updates until it runs.
 - `watch(&root)` / `Watched::assert_gone(what)`: for a list that rebuilds,
   watch it before the update and check after that the rows it let go of went
   too. `watch_children(&container)` watches only the rows of a container
@@ -81,7 +115,10 @@ session has a display.
 rebuilds, a card, a sheet built per open. Build it with the real builder
 (services have `fixture` constructors), drop it, assert. The test must
 hold no other handle itself (`let ui::Row { root, .. } = ui::row(…)`), or it
-reports its own handle as a leak. See `crates/widgets/src/bluetooth.rs`
+reports its own handle as a leak. A surface dropped on close gets one too, through
+its teardown: `crates/panel/src/lib.rs` (`a_dropped_helm_is_freed`, every
+page opened) and `crates/settings/src/lib.rs`
+(`every_pane_is_freed_with_settings`). See `crates/widgets/src/bluetooth.rs`
 (`a_dropped_device_row_is_freed`), `crates/widgets/src/audio.rs` (a picker,
 updated, then dropped), `crates/notifications/src/card.rs`, and
 `crates/ui/src/ui/leak_tests.rs` for the building blocks.
@@ -90,7 +127,9 @@ updated, then dropped), `crates/notifications/src/card.rs`, and
 
 `dev/leak-soak.sh` boots a headless sway on a private bus, starts the panel
 with a Bluetooth scan that never settles (`SWAYPPLET_FAKE_BLUETOOTH`), and
-repeats each scenario N times between two censuses: the Helm, every page,
+repeats each scenario N times between two censuses (with the Helm and
+settings dropped 300 ms after they close, so every open is a new build):
+the Helm, every page and every settings pane,
 the omnibox search, the launcher, notifications (normal, low, replaced
 progress), the OSD, the keybind sheet, workspace switches, windows coming
 and going, and the Bluetooth churn. A widget type that grows by N/2 or more
@@ -117,10 +156,13 @@ Helm page, and text that is not a prefix is typed into the omnibox.
 
 `crates/base/src/census.rs` counts live widgets per type in the panel: it
 wraps GtkWidget's `constructed`, so every widget built after startup is
-counted and carries a weak reference that uncounts it when it is finalized.
+counted and carries a mark whose destroy notify uncounts it when it is
+finalized (not a weak reference: GObject notifies those at dispose).
 (GObject's own counts need a debug GLib, which nixpkgs does not ship.)
 
-- `swaypplet census` prints the running panel's count, most first.
+- `swaypplet census` prints the running panel's count, most first;
+  `swaypplet census windows` counts per window instead, hidden or visible,
+  which says which surface holds them.
 - The panel takes a census ten minutes after start and every hour after,
   and logs at **error** level when the widget count has grown by more than
   10 000 since: `census: 12034 more live widgets than at start …; a leak.
