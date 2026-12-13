@@ -958,6 +958,8 @@ impl Reveal {
         if let Some(f) = hook {
             f();
         }
+        // What the surface held is free now; give it back.
+        swaypplet_base::process_tune::trim_soon();
     }
 
     /// Drive pane, content and settle from their *current* values toward the
