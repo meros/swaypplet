@@ -1,4 +1,7 @@
 fn main() {
+    // Allocator arenas and the Vulkan drivers to load, while the process is
+    // still one thread (crates/base/src/process_tune.rs).
+    swaypplet_base::process_tune::init();
     // The commit this binary was built from (crates/base/src/build.rs). Read
     // here, in the one small crate, so a new commit rebuilds only this crate.
     swaypplet_base::build::set_rev(option_env!("SWAYPPLET_REV"));

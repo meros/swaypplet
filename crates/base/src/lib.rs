@@ -14,6 +14,7 @@ pub mod logind;
 pub mod naming;
 pub mod paths;
 pub mod pid;
+pub mod process_tune;
 pub mod service;
 pub mod spawn;
 pub mod sway;
