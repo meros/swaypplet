@@ -49,6 +49,11 @@ pub fn install_panic_hook() {
             .name()
             .unwrap_or("unnamed")
             .to_string();
+        // The services share one runtime thread; the task says which.
+        let thread = match swaypplet_base::spawn::task_name() {
+            Some(task) => format!("{thread}/{task}"),
+            None => thread,
+        };
         let args: Vec<String> = std::env::args().collect();
         let note = panic_note(
             &message,
