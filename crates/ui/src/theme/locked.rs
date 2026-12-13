@@ -1,39 +1,20 @@
-//! Whether the session is locked, from logind's LockedHint.
-//!
-//! The lock runs in its own process; logind is where it says so. The theme
-//! reads it to time a sun-driven mode switch for when nobody is looking
-//! (docs/design-system.md §2.1). Followed as a property stream, not polled.
-
-use std::cell::Cell;
-
-use swaypplet_base::service::Changes;
-
-thread_local! {
-    static LOCKED: Cell<bool> = const { Cell::new(false) };
-    /// Called on the main thread when LockedHint moves.
-    static ON_CHANGE: Changes = Changes::new();
-}
+//! Whether the session is locked: `swaypplet_base::locked`, which follows
+//! logind's LockedHint for the whole process. The theme reads it to time a
+//! sun-driven mode switch for when nobody is looking
+//! (docs/design-system.md §2.1).
 
 /// Run `cb` whenever the lock state changes, for the rest of the process:
 /// a sun switch waits for the lock, so the lock is one of the theme's
 /// triggers.
 pub(super) fn on_change(cb: impl Fn() + 'static) {
-    ON_CHANGE.with(|c| c.forever(cb));
+    swaypplet_base::locked::on_change(cb);
 }
 
 pub(super) fn is_locked() -> bool {
-    LOCKED.with(Cell::get)
+    swaypplet_base::locked::is_locked()
 }
 
-/// Start following LockedHint (`base::logind::watch_locked_hint`), for as
-/// long as this process lives.
+/// Start following LockedHint, for as long as this process lives.
 pub(super) fn follow() {
-    let rx = swaypplet_base::logind::watch_locked_hint();
-    glib::spawn_future_local(async move {
-        while let Ok(locked) = rx.recv().await {
-            if LOCKED.with(|l| l.replace(locked)) != locked {
-                ON_CHANGE.with(Changes::fire);
-            }
-        }
-    });
+    swaypplet_base::locked::follow();
 }

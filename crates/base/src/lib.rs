@@ -10,6 +10,7 @@ pub mod fs;
 pub mod glib_unix;
 pub mod handoff;
 pub mod lock_proto;
+pub mod locked;
 pub mod logind;
 pub mod naming;
 pub mod paths;
