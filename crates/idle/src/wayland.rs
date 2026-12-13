@@ -9,10 +9,15 @@
 //! [`Timeouts`] down the channel `start` returns when the settings file
 //! changes (`lib.rs`), and the thread destroys its notifications and
 //! creates them again at the new lengths. That is why the loop below polls
-//! the socket with a timeout instead of `blocking_dispatch`: a thread parked
-//! in a blocking read has no way to notice the channel.
+//! two descriptors instead of `blocking_dispatch`: the compositor's socket
+//! and the read end of a socketpair that [`Rearm::send`] writes a byte to.
+//! It used to poll the socket alone with a 500 ms timeout so it could look
+//! at the channel, which woke the process twice a second all day for an
+//! edit that happens a few times a month.
 
+use std::io::{Read, Write};
 use std::os::fd::AsRawFd;
+use std::os::unix::net::UnixStream;
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::time::Duration;
 
@@ -26,11 +31,6 @@ use wayland_protocols::ext::idle_notify::v1::client::{
 
 use super::Ev;
 use swaypplet_model::store::Idle;
-
-/// How long the socket poll waits before checking the channel. The only
-/// latency it adds is between a settings edit and the re-arm, on top of the
-/// main loop's own file poll.
-const POLL_MS: i32 = 500;
 
 /// How long after input stops the activity detector reports idle.
 ///
@@ -146,20 +146,49 @@ impl Dispatch<ExtIdleNotificationV1, Timeout> for App {
 wayland_client::delegate_noop!(App: ignore WlSeat);
 wayland_client::delegate_noop!(App: ignore ExtIdleNotifierV1);
 
-/// Start watching at `initial`. The returned sender re-arms the tiers; a
-/// send that fails means the thread is gone, which it only is after a
-/// fatal error the main loop has already been told about.
-pub fn start(tx: Sender<Ev>, initial: Timeouts) -> Sender<Timeouts> {
+/// The handle that re-arms the tiers: the new lengths go down a channel and
+/// a byte down a socketpair wakes the thread to read them.
+pub struct Rearm {
+    updates: Sender<Timeouts>,
+    wake: UnixStream,
+}
+
+impl Rearm {
+    /// Hand the thread new lengths. An error means the thread is gone, which
+    /// it only is after a fatal error the main loop has already been told
+    /// about.
+    pub fn send(&self, timeouts: Timeouts) -> Result<(), mpsc::SendError<Timeouts>> {
+        self.updates.send(timeouts)?;
+        // Non-blocking: a full buffer already holds a wake-up the thread has
+        // not read yet, and that one is enough to find every queued update.
+        let _ = (&self.wake).write(&[1]);
+        Ok(())
+    }
+}
+
+/// Start watching at `initial`, and hand back the [`Rearm`] that changes the
+/// tiers' lengths.
+pub fn start(tx: Sender<Ev>, initial: Timeouts) -> Rearm {
     let (update_tx, update_rx) = mpsc::channel();
+    let (wake_tx, wake_rx) = UnixStream::pair().expect("idle-wayland socketpair");
+    wake_tx
+        .set_nonblocking(true)
+        .expect("idle-wayland socketpair non-blocking");
+    wake_rx
+        .set_nonblocking(true)
+        .expect("idle-wayland socketpair non-blocking");
     std::thread::Builder::new()
         .name("idle-wayland".into())
         .spawn(move || {
-            if let Err(e) = watch(tx.clone(), initial, update_rx) {
+            if let Err(e) = watch(tx.clone(), initial, update_rx, wake_rx) {
                 let _ = tx.send(Ev::Fatal(format!("idle notify watcher: {e}")));
             }
         })
         .expect("spawn idle-wayland thread");
-    update_tx
+    Rearm {
+        updates: update_tx,
+        wake: wake_tx,
+    }
 }
 
 impl App {
@@ -194,6 +223,7 @@ fn watch(
     tx: Sender<Ev>,
     initial: Timeouts,
     updates: Receiver<Timeouts>,
+    mut wake: UnixStream,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let conn = Connection::connect_to_env()?;
     let mut queue = conn.new_event_queue();
@@ -217,6 +247,11 @@ fn watch(
     app.arm(&qh, &initial);
 
     loop {
+        // Empty the wake-up pipe before reading the channel, so a send that
+        // lands between the two still leaves a byte for the next poll.
+        let mut sink = [0u8; 64];
+        while matches!(wake.read(&mut sink), Ok(n) if n > 0) {}
+
         // Only the newest re-arm matters; a burst of edits is one rebuild.
         let mut latest = None;
         while let Ok(t) = updates.try_recv() {
@@ -233,16 +268,30 @@ fn watch(
         // will see them on the next pass; there is nothing to wait for.
         if let Some(guard) = queue.prepare_read() {
             let fd = guard.connection_fd();
-            let mut pfd = libc::pollfd {
-                fd: fd.as_raw_fd(),
-                events: libc::POLLIN | libc::POLLERR,
-                revents: 0,
-            };
-            // SAFETY: `pfd` is a valid, initialised pollfd for the whole
-            // call, and the fd is borrowed from the guard, which keeps the
-            // connection open for as long as the borrow lives.
-            let ready = unsafe { libc::poll(&mut pfd, 1, POLL_MS) };
-            if ready > 0 {
+            let mut pfds = [
+                libc::pollfd {
+                    fd: fd.as_raw_fd(),
+                    events: libc::POLLIN | libc::POLLERR,
+                    revents: 0,
+                },
+                libc::pollfd {
+                    fd: wake.as_raw_fd(),
+                    events: libc::POLLIN,
+                    revents: 0,
+                },
+            ];
+            // SAFETY: `pfds` is a valid, initialised pollfd array for the
+            // whole call; the first fd is borrowed from the guard, which
+            // keeps the connection open for as long as the borrow lives, and
+            // the second is owned by `wake` for the life of this function.
+            // No timeout: the compositor or a re-arm is what wakes us.
+            let ready = unsafe { libc::poll(pfds.as_mut_ptr(), 2, -1) };
+            if pfds[1].revents & (libc::POLLHUP | libc::POLLERR) != 0 {
+                // The `Rearm` is gone, which means the main loop is: without
+                // this the hung-up pipe would make every poll return at once.
+                return Err("re-arm handle dropped".into());
+            }
+            if ready > 0 && pfds[0].revents != 0 {
                 match guard.read() {
                     Ok(_) => {}
                     Err(WaylandError::Io(e)) if e.kind() == std::io::ErrorKind::WouldBlock => {}
@@ -254,7 +303,7 @@ fn watch(
                     return Err(err.into());
                 }
             }
-            // A timeout drops the guard unread, which cancels the read.
+            // A wake-up alone drops the guard unread, which cancels the read.
         }
         queue.dispatch_pending(&mut app)?;
     }
