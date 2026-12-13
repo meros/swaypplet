@@ -72,6 +72,11 @@ export WAYLAND_DISPLAY="$WD"
 # Never the real thing (see dev/render.sh), and the one output is a screen.
 export SWAYPPLET_DRY_SESSION=1 SWAYPPLET_SCREENS=HEADLESS-1
 export SWAYPPLET_FAKE_BLUETOOTH=1
+# The Helm and settings are dropped once they stay closed (crates/app/src/
+# surfaces.rs). Here after 300 ms rather than 45 s, so every open in a
+# scenario builds them again, and a tree that a close does not free shows
+# as growth.
+export SWAYPPLET_DROP_AFTER_MS=300
 # No screen reader here, and the a11y bus would only time out.
 export GTK_A11Y=none
 "$BIN" >"$WORK/app.log" 2>&1 &
@@ -93,13 +98,16 @@ PAGES=(:wifi :bt :disp :audio :clip :notif :power :media
 # One repetition of each scenario. Every one ends where it began.
 step() {
   case "$1" in
-    helm) quiet toggle; sleep 0.4; quiet toggle; sleep 0.4 ;;
+    helm) quiet toggle; sleep 0.4; quiet toggle; sleep 0.8 ;;
+    # The settings prefixes among them open settings (`swaypplet page`),
+    # and the Helm prefix after them puts it away; the last one is
+    # settings', which the closing toggle puts away.
     pages) for p in "${PAGES[@]}"; do quiet page "$p"; sleep 0.25; done
-           quiet toggle; sleep 0.4 ;;
+           quiet toggle; sleep 0.8 ;;
     # Text that is not a prefix goes into the Helm's omnibox as typed, and
     # the results under it are rebuilt for every query.
     search) for q in fi term set blue vol scr; do quiet page "$q"; sleep 0.3; done
-            quiet toggle; sleep 0.4 ;;
+            quiet toggle; sleep 0.8 ;;
     launcher) quiet launcher; sleep 0.4; quiet launcher; sleep 0.4 ;;
     workspaces) swaymsg -q workspace 2; sleep 0.3; swaymsg -q workspace 3; sleep 0.3
                 swaymsg -q workspace 1; sleep 0.3 ;;

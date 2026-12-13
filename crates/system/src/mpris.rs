@@ -189,6 +189,16 @@ impl MprisService {
         service
     }
 
+    /// A service that never touches the bus: `state` is what it reports,
+    /// and every control is dropped. For tests.
+    pub fn fixture(state: Option<MediaState>) -> Rc<MprisService> {
+        Rc::new(MprisService {
+            state: Observed::new(state),
+            controls: async_channel::unbounded().0,
+            read_at: Cell::new(Instant::now()),
+        })
+    }
+
     pub fn snapshot(&self) -> Option<MediaState> {
         self.state.with(Clone::clone)
     }

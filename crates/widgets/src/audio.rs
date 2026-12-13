@@ -516,25 +516,40 @@ impl AudioSection {
         section.connect_signals();
         section.refresh();
 
-        // The Helm's sound section is built once per process (`Panel::new`),
-        // and these hold its widgets strongly: for good, deliberately.
+        // Tied to the section's root, and holding its widgets weakly: the
+        // Helm is dropped while it is closed and built again on open.
+        let owner = section.widgets.section.root.clone();
         {
-            let (w, updating, audio_c) = (widgets.clone(), section.updating.clone(), audio.clone());
-            audio
-                .changes()
-                .forever(move || Self::apply(&w, &updating, &audio_c, &audio_c.snapshot()));
-        }
-        {
-            // A rename lands in the settings, not in the server's state.
-            let (w, updating, audio_c) = (widgets.clone(), section.updating.clone(), audio.clone());
-            devices::observe_forever(move || {
-                Self::apply(&w, &updating, &audio_c, &audio_c.snapshot())
+            let (w, updating, audio_c) = (
+                Rc::downgrade(&widgets),
+                section.updating.clone(),
+                audio.clone(),
+            );
+            audio.changes().watch(&owner, move |_| {
+                if let Some(w) = w.upgrade() {
+                    Self::apply(&w, &updating, &audio_c, &audio_c.snapshot());
+                }
             });
         }
         {
-            let (w, audio_c) = (widgets.clone(), audio.clone());
-            audio.level_changes().forever(move || {
-                if w.metering.get() {
+            // A rename lands in the settings, not in the server's state.
+            let (w, updating, audio_c) = (
+                Rc::downgrade(&widgets),
+                section.updating.clone(),
+                audio.clone(),
+            );
+            devices::watch(&owner, move |_| {
+                if let Some(w) = w.upgrade() {
+                    Self::apply(&w, &updating, &audio_c, &audio_c.snapshot());
+                }
+            });
+        }
+        {
+            let (w, audio_c) = (Rc::downgrade(&widgets), audio.clone());
+            audio.level_changes().watch(&owner, move |_| {
+                if let Some(w) = w.upgrade()
+                    && w.metering.get()
+                {
                     w.meter.set_fraction(f64::from(audio_c.level()).sqrt());
                 }
             });

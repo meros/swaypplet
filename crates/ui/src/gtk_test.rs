@@ -56,6 +56,18 @@ pub fn run(what: &str, body: impl FnOnce() + Send + 'static) {
     }
 }
 
+/// Run the main loop for `ms`: work a widget started off the thread
+/// (`spawn_work`) holds what it will update until its completion has run
+/// here, which a test that never iterates would report as a leak.
+pub fn settle(ms: u64) {
+    let until = std::time::Instant::now() + std::time::Duration::from_millis(ms);
+    let ctx = gtk4::glib::MainContext::default();
+    while std::time::Instant::now() < until {
+        while ctx.iteration(false) {}
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+}
+
 /// Drop `root` and assert that it, and every widget under it, is freed:
 /// the check every widget built again and again (a row a list rebuilds, a
 /// card, a page) owes. Run inside [`run`]. Hand over the only handle: a
@@ -103,6 +115,42 @@ pub fn watch_children(parent: &impl gtk4::prelude::IsA<gtk4::Widget>) -> Watched
     Watched(all)
 }
 
+/// A widget as a survivor list names it: its type, its CSS classes, and
+/// its text if it shows any, which is usually enough to find the builder.
+fn describe(w: &gtk4::Widget) -> String {
+    use gtk4::prelude::*;
+    let classes = w.css_classes().join(".");
+    let text = w
+        .downcast_ref::<gtk4::Label>()
+        .map(|l| l.label().to_string())
+        .or_else(|| {
+            w.downcast_ref::<gtk4::Button>()
+                .and_then(|b| b.label().map(|s| s.to_string()))
+        })
+        .or_else(|| {
+            // The first label under it.
+            let mut child = w.first_child();
+            while let Some(c) = child {
+                if let Some(l) = c.downcast_ref::<gtk4::Label>() {
+                    return Some(l.label().to_string());
+                }
+                child = c.next_sibling();
+            }
+            None
+        })
+        .map(|t| format!(" {:?}", t.chars().take(40).collect::<String>()))
+        .unwrap_or_default();
+    format!(
+        "{}{}{text}",
+        w.type_().name(),
+        if classes.is_empty() {
+            String::new()
+        } else {
+            format!(".{classes}")
+        }
+    )
+}
+
 /// Widgets held weakly by [`watch`].
 pub struct Watched(Vec<(String, gtk4::glib::WeakRef<gtk4::Widget>)>);
 
@@ -116,6 +164,38 @@ impl Watched {
         self.0.is_empty()
     }
 
+    /// The survivors whose parent did not survive (or that have none):
+    /// the top of each tree something still holds, at most twenty.
+    pub fn tops(&self) -> Vec<String> {
+        use gtk4::prelude::*;
+        let alive: Vec<gtk4::Widget> = self.0.iter().filter_map(|(_, w)| w.upgrade()).collect();
+        alive
+            .iter()
+            .filter(|w| w.parent().is_none_or(|p| !alive.contains(&p)))
+            .take(20)
+            .map(|w| {
+                let mut path = vec![describe(w)];
+                if let Some(p) = w.parent() {
+                    path.push(format!("under {}", describe(&p)));
+                }
+                format!("  {}", path.join(" "))
+            })
+            .collect()
+    }
+
+    /// [`Self::assert_gone`], once the main loop has run until they went
+    /// or `ms` passed: for a tree whose widgets started work off the
+    /// thread (`spawn_work`), whose completions hold them until they run,
+    /// later on a loaded machine.
+    pub fn assert_gone_within(&self, what: &str, ms: u64) {
+        let until = std::time::Instant::now() + std::time::Duration::from_millis(ms);
+        while std::time::Instant::now() < until && self.0.iter().any(|(_, w)| w.upgrade().is_some())
+        {
+            settle(20);
+        }
+        self.assert_gone(what);
+    }
+
     /// Assert none of the watched widgets is still alive, naming the types
     /// of the ones that are.
     pub fn assert_gone(&self, what: &str) {
@@ -127,9 +207,12 @@ impl Watched {
         }
         assert!(
             survivors.is_empty(),
-            "{what}: {} of {} widgets outlived their last handle: {survivors:?}",
+            "{what}: {} of {} widgets outlived their last handle: {survivors:?}\n\
+             what holds them is in the handlers of one of these (each the top of a \
+             surviving tree):\n{}",
             survivors.values().sum::<usize>(),
-            self.0.len()
+            self.0.len(),
+            self.tops().join("\n")
         );
     }
 }

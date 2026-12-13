@@ -9,7 +9,7 @@
 //! in a GLib built with its debug option, which nixpkgs' is not, and
 //! `notify` takes no emission hooks. So the census wraps GtkWidget's
 //! `constructed`: every widget built after [`install`] is counted under its
-//! type and carries a weak reference whose notify takes it off the count
+//! type and carries a mark whose destroy notify takes it off the count
 //! when it is finalized. Classes that already exist are patched where they
 //! still hold GTK's own `constructed`; classes made later copy the wrapper
 //! from their parent, and a class with its own chains up to it.
@@ -95,14 +95,18 @@ unsafe extern "C" fn counted(obj: *mut gobject_ffi::GObject) {
         if obj.is_null() || !gobject_ffi::g_object_get_qdata(obj, mark()).is_null() {
             return;
         }
-        gobject_ffi::g_object_set_qdata(obj, mark(), 1 as gpointer);
         let t = (*(*obj).g_type_instance.g_class).g_type;
         LIVE.with(|l| *l.borrow_mut().entry(t).or_insert(0) += 1);
-        gobject_ffi::g_object_weak_ref(obj, Some(on_finalize), t as gpointer);
+        // Uncounted when the mark is freed, which is at finalize. Not a
+        // weak ref: GObject notifies those at *dispose*, and a surface torn
+        // down on close (`swaypplet_ui::teardown`) disposes its tree first,
+        // so a widget something still held would have left the count while
+        // its memory stayed.
+        gobject_ffi::g_object_set_qdata_full(obj, mark(), t as gpointer, Some(on_finalize));
     }
 }
 
-unsafe extern "C" fn on_finalize(data: gpointer, _obj: *mut gobject_ffi::GObject) {
+unsafe extern "C" fn on_finalize(data: gpointer) {
     let t = data as GType;
     LIVE.with(|l| {
         if let Some(n) = l.borrow_mut().get_mut(&t) {
@@ -253,6 +257,44 @@ impl Watch {
             top.join(", ")
         ))
     }
+}
+
+/// Live widgets per toplevel window: `count label visible|hidden` per line,
+/// most first, then what no window holds. `label` names a window (the app
+/// passes its layer namespace). What a surface keeps while it is closed is
+/// the line to read: a hidden window with thousands is a tree that could
+/// have been dropped.
+pub fn render_by_window(label: impl Fn(&gtk4::Window) -> String) -> String {
+    use gtk4::prelude::*;
+    fn count(w: &gtk4::Widget) -> u64 {
+        let mut n = 1;
+        let mut child = w.first_child();
+        while let Some(c) = child {
+            n += count(&c);
+            child = c.next_sibling();
+        }
+        n
+    }
+    let mut rows: Vec<(u64, String)> = gtk4::Window::list_toplevels()
+        .into_iter()
+        .filter_map(|w| w.downcast::<gtk4::Window>().ok())
+        .map(|w| {
+            let state = if w.is_visible() { "visible" } else { "hidden" };
+            (count(w.upcast_ref()), format!("{} {state}", label(&w)))
+        })
+        .collect();
+    rows.sort_by_key(|r| std::cmp::Reverse(r.0));
+    let in_windows: u64 = rows.iter().map(|r| r.0).sum();
+    let mut s = String::new();
+    for (n, l) in rows {
+        s.push_str(&format!("{n} {l}\n"));
+    }
+    let all = widgets(&snapshot());
+    s.push_str(&format!(
+        "{} in no window\n",
+        all.saturating_sub(in_windows)
+    ));
+    s
 }
 
 #[cfg(test)]

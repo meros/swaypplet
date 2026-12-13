@@ -29,6 +29,8 @@
 mod index_tests;
 pub mod window;
 
+use std::cell::OnceCell;
+
 use gtk4::prelude::*;
 
 /// Which sidebar group a pane sits in.
@@ -229,31 +231,26 @@ pub struct SettingsSection {
     /// marked while the file changes it from the system's
     /// (`mark_changed`).
     marks: std::cell::RefCell<Vec<Mark>>,
-    look: swaypplet_settings_look::LookPane,
-    idle: swaypplet_settings_idle::IdlePane,
-    bar: swaypplet_settings_bar::BarPane,
-    input: swaypplet_settings_input::InputPane,
-    alerts: swaypplet_settings_alerts::AlertsPane,
-    launcher: swaypplet_settings_launcher::LauncherPane,
-    displays: swaypplet_settings_displays::DisplaysPane,
-    glass: swaypplet_settings_glass::GlassPane,
-    system: swaypplet_settings_system::SystemPane,
-    quality: swaypplet_settings_quality::QualityPane,
+    /// Itself, for the handlers a pane gets when it is built.
+    me: std::rc::Weak<SettingsSection>,
+    // Each pane is built the first time it is shown: all ten at once were
+    // about 4 000 widgets, kept for the life of the process, for a surface
+    // that is open a few minutes a week and on one pane at a time.
+    look: OnceCell<swaypplet_settings_look::LookPane>,
+    idle: OnceCell<swaypplet_settings_idle::IdlePane>,
+    bar: OnceCell<swaypplet_settings_bar::BarPane>,
+    input: OnceCell<swaypplet_settings_input::InputPane>,
+    alerts: OnceCell<swaypplet_settings_alerts::AlertsPane>,
+    launcher: OnceCell<swaypplet_settings_launcher::LauncherPane>,
+    displays: OnceCell<swaypplet_settings_displays::DisplaysPane>,
+    glass: OnceCell<swaypplet_settings_glass::GlassPane>,
+    system: OnceCell<swaypplet_settings_system::SystemPane>,
+    quality: OnceCell<swaypplet_settings_quality::QualityPane>,
 }
 
 impl SettingsSection {
     pub fn new() -> std::rc::Rc<Self> {
         install_search();
-        let look = swaypplet_settings_look::LookPane::new();
-        let idle = swaypplet_settings_idle::IdlePane::new();
-        let bar = swaypplet_settings_bar::BarPane::new();
-        let input = swaypplet_settings_input::InputPane::new();
-        let alerts = swaypplet_settings_alerts::AlertsPane::new();
-        let launcher = swaypplet_settings_launcher::LauncherPane::new();
-        let displays = swaypplet_settings_displays::DisplaysPane::new();
-        let glass = swaypplet_settings_glass::GlassPane::new();
-        let system = swaypplet_settings_system::SystemPane::new();
-        let quality = swaypplet_settings_quality::QualityPane::new();
 
         let stack = swaypplet_ui::ui::page_stack(
             gtk4::StackTransitionType::Crossfade,
@@ -261,16 +258,6 @@ impl SettingsSection {
         );
         stack.set_vhomogeneous(false);
         stack.set_hexpand(true);
-        stack.add_named(look.widget(), Some("look"));
-        stack.add_named(glass.widget(), Some("glass"));
-        stack.add_named(idle.widget(), Some("idle"));
-        stack.add_named(bar.widget(), Some("bar"));
-        stack.add_named(input.widget(), Some("input"));
-        stack.add_named(alerts.widget(), Some("alerts"));
-        stack.add_named(launcher.widget(), Some("launcher"));
-        stack.add_named(displays.widget(), Some("displays"));
-        stack.add_named(system.widget(), Some("system"));
-        stack.add_named(quality.widget(), Some("quality"));
 
         // ── The sidebar: search over the panes' rows, then the panes ─────────
         let search = gtk4::SearchEntry::new();
@@ -338,7 +325,7 @@ impl SettingsSection {
         root.append(&swaypplet_ui::ui::separator(gtk4::Orientation::Vertical));
         root.append(&content);
 
-        let this = std::rc::Rc::new(SettingsSection {
+        let this = std::rc::Rc::new_cyclic(|me| SettingsSection {
             root,
             search,
             nav,
@@ -352,16 +339,17 @@ impl SettingsSection {
             title,
             on_page: OnPage::default(),
             marks: std::cell::RefCell::default(),
-            look,
-            idle,
-            bar,
-            input,
-            alerts,
-            launcher,
-            displays,
-            glass,
-            system,
-            quality,
+            me: me.clone(),
+            look: OnceCell::new(),
+            idle: OnceCell::new(),
+            bar: OnceCell::new(),
+            input: OnceCell::new(),
+            alerts: OnceCell::new(),
+            launcher: OnceCell::new(),
+            displays: OnceCell::new(),
+            glass: OnceCell::new(),
+            system: OnceCell::new(),
+            quality: OnceCell::new(),
         });
         this.wire();
         this.install_marks();
@@ -374,10 +362,23 @@ impl SettingsSection {
     /// right-click that puts the system's back, for that row alone. The
     /// pane's Reset does the same for all of it.
     fn install_marks(self: &std::rc::Rc<Self>) {
+        // Weak: the section holds the root the slot is tied to.
+        let weak = std::rc::Rc::downgrade(self);
+        swaypplet_model::store::watch(&self.root, move |_| {
+            if let Some(this) = weak.upgrade() {
+                this.mark_changed();
+            }
+        });
+    }
+
+    /// [`Self::install_marks`] for the pane `name`, once it is built.
+    fn mark_pane(&self, name: &str) {
         let mut marks = Vec::new();
         for swaypplet_settings_kit::search::Tab {
             name: tab, entries, ..
         } in swaypplet_settings_kit::search::tabs()
+            .iter()
+            .filter(|t| t.name == name)
         {
             let Some(page) = self.stack.child_by_name(tab) else {
                 continue;
@@ -400,7 +401,7 @@ impl SettingsSection {
                 let keys = e.keys;
                 let click = gtk4::GestureClick::new();
                 click.set_button(gtk4::gdk::BUTTON_SECONDARY);
-                let weak = std::rc::Rc::downgrade(self);
+                let weak = self.me.clone();
                 click.connect_released(move |_, _, _, _| {
                     reset_keys(keys);
                     // The panes read the store when told to, not on every
@@ -413,15 +414,82 @@ impl SettingsSection {
                 marks.push(Mark { label, keys });
             }
         }
-        *self.marks.borrow_mut() = marks;
-        // Weak: the section holds the root the slot is tied to.
-        let weak = std::rc::Rc::downgrade(self);
-        swaypplet_model::store::watch(&self.root, move |_| {
-            if let Some(this) = weak.upgrade() {
-                this.mark_changed();
-            }
-        });
+        self.marks.borrow_mut().extend(marks);
         self.mark_changed();
+    }
+
+    /// Build the pane `name` if it is not yet, and say whether there is
+    /// such a pane.
+    fn ensure_pane(&self, name: &str) -> bool {
+        if self.stack.child_by_name(name).is_some() {
+            return true;
+        }
+        let widget: gtk4::Widget = match name {
+            "look" => self
+                .look
+                .get_or_init(swaypplet_settings_look::LookPane::new)
+                .widget()
+                .clone()
+                .upcast(),
+            "glass" => self
+                .glass
+                .get_or_init(swaypplet_settings_glass::GlassPane::new)
+                .widget()
+                .clone()
+                .upcast(),
+            "idle" => self
+                .idle
+                .get_or_init(swaypplet_settings_idle::IdlePane::new)
+                .widget()
+                .clone()
+                .upcast(),
+            "bar" => self
+                .bar
+                .get_or_init(swaypplet_settings_bar::BarPane::new)
+                .widget()
+                .clone()
+                .upcast(),
+            "input" => self
+                .input
+                .get_or_init(swaypplet_settings_input::InputPane::new)
+                .widget()
+                .clone()
+                .upcast(),
+            "alerts" => self
+                .alerts
+                .get_or_init(swaypplet_settings_alerts::AlertsPane::new)
+                .widget()
+                .clone()
+                .upcast(),
+            "launcher" => self
+                .launcher
+                .get_or_init(swaypplet_settings_launcher::LauncherPane::new)
+                .widget()
+                .clone()
+                .upcast(),
+            "displays" => self
+                .displays
+                .get_or_init(swaypplet_settings_displays::DisplaysPane::new)
+                .widget()
+                .clone()
+                .upcast(),
+            "system" => self
+                .system
+                .get_or_init(swaypplet_settings_system::SystemPane::new)
+                .widget()
+                .clone()
+                .upcast(),
+            "quality" => self
+                .quality
+                .get_or_init(swaypplet_settings_quality::QualityPane::new)
+                .widget()
+                .clone()
+                .upcast(),
+            _ => return false,
+        };
+        self.stack.add_named(&widget, Some(name));
+        self.mark_pane(name);
+        true
     }
 
     /// Mark each row the settings file changes from the system's: a 6px
@@ -458,6 +526,7 @@ impl SettingsSection {
                     return;
                 };
                 if let Some((name, _)) = this.rows.iter().find(|(_, r)| r == row) {
+                    this.ensure_pane(name);
                     // A pane opens at its top. The scroller is shared, so
                     // the next pane opened where the last was left, its
                     // first group out of view. A search hit scrolls to
@@ -692,6 +761,7 @@ impl SettingsSection {
     /// Switch to a pane by its stack name. Unknown names are ignored.
     pub fn show(&self, name: &str) {
         if let Some((_, row)) = self.rows.iter().find(|(n, _)| *n == name) {
+            self.ensure_pane(name);
             // Selecting the row drives the stack through its handler, so the
             // sidebar and the pane cannot disagree.
             self.nav.select_row(Some(row));
@@ -727,50 +797,54 @@ impl SettingsSection {
 
     /// The Displays pane's apply, for the render harness.
     pub fn demo_displays(&self) {
-        self.displays.demo_apply();
+        self.ensure_pane("displays");
+        if let Some(d) = self.displays.get() {
+            d.demo_apply();
+        }
     }
 
     /// Every Displays dropdown choice in turn, for the stall script.
     pub fn demo_displays_cycle(&self) {
-        self.displays.demo_cycle();
+        self.ensure_pane("displays");
+        if let Some(d) = self.displays.get() {
+            d.demo_cycle();
+        }
     }
 
     /// The Input pane's layout picker, open on `query`, for the render
     /// harness.
     pub fn demo_layout_pick(&self, query: &str) {
-        self.input.demo_pick(query);
-    }
-
-    /// Re-read one pane from what it edits, by its stack name.
-    fn refresh_pane(&self, name: &str) {
-        match name {
-            "look" => self.look.refresh(),
-            "idle" => self.idle.refresh(),
-            "bar" => self.bar.refresh(),
-            "input" => self.input.refresh(),
-            "alerts" => self.alerts.refresh(),
-            "launcher" => self.launcher.refresh(),
-            "displays" => self.displays.refresh(),
-            "glass" => self.glass.refresh(),
-            "system" => self.system.refresh(),
-            "quality" => self.quality.refresh(),
-            _ => {}
+        self.ensure_pane("input");
+        if let Some(i) = self.input.get() {
+            i.demo_pick(query);
         }
     }
 
-    /// Re-read every pane from what it edits. Settings refreshes every pane
-    /// when it opens.
+    /// Re-read one pane from what it edits, by its stack name.
+    /// Re-read one pane from what it edits, by its stack name, if it is
+    /// built (one that is not reads it when it is).
+    fn refresh_pane(&self, name: &str) {
+        match name {
+            "look" => self.look.get().map(|p| p.refresh()),
+            "idle" => self.idle.get().map(|p| p.refresh()),
+            "bar" => self.bar.get().map(|p| p.refresh()),
+            "input" => self.input.get().map(|p| p.refresh()),
+            "alerts" => self.alerts.get().map(|p| p.refresh()),
+            "launcher" => self.launcher.get().map(|p| p.refresh()),
+            "displays" => self.displays.get().map(|p| p.refresh()),
+            "glass" => self.glass.get().map(|p| p.refresh()),
+            "system" => self.system.get().map(|p| p.refresh()),
+            "quality" => self.quality.get().map(|p| p.refresh()),
+            _ => None,
+        };
+    }
+
+    /// Re-read every built pane from what it edits. Settings refreshes
+    /// them when it opens.
     pub fn refresh(&self) {
-        self.look.refresh();
-        self.idle.refresh();
-        self.bar.refresh();
-        self.input.refresh();
-        self.alerts.refresh();
-        self.launcher.refresh();
-        self.displays.refresh();
-        self.glass.refresh();
-        self.system.refresh();
-        self.quality.refresh();
+        for pane in &PANES {
+            self.refresh_pane(pane.name);
+        }
     }
 }
 
@@ -877,6 +951,12 @@ fn keep_gutter(scroller: &gtk4::ScrolledWindow, content: &gtk4::Stack) {
         let (Some(bar), Some(content)) = (bar.upgrade(), content.upgrade()) else {
             return;
         };
+        // A scrollbar its scroller has let go of is being torn down
+        // (`Surface::teardown`): the adjustment outlives it by a moment,
+        // and a disposed scrollbar has no range to measure.
+        if bar.parent().is_none() {
+            return;
+        }
         let scrolls = adj.upper() > adj.page_size() + 0.5;
         let gutter = if scrolls {
             0
@@ -1067,6 +1147,67 @@ mod tests {
             let hits = swaypplet_ui::gtk_test::watch_children(&section.results);
             section.search_for("");
             hits.assert_gone("search hits after the query is cleared");
+        });
+    }
+
+    /// Settings is dropped once it stays closed and built again on the
+    /// next open (the app's `surfaces.rs`): each pane, built, goes with it,
+    /// and so do the subscriptions it took.
+    #[test]
+    fn every_pane_is_freed_with_settings() {
+        swaypplet_ui::gtk_test::run("settings panes freed", || {
+            let slots = swaypplet_model::store::slot_count();
+            let mut failures = Vec::new();
+            for pane in &PANES {
+                let section = SettingsSection::new();
+                section.show(pane.name);
+                assert!(
+                    section.stack.child_by_name(pane.name).is_some(),
+                    "{} was not built",
+                    pane.name
+                );
+                // The panes' file scans finish off the thread.
+                swaypplet_ui::gtk_test::settle(300);
+                let root = section.widget().clone();
+                let watched = swaypplet_ui::gtk_test::watch(&root);
+                // What the window's teardown does to the tree
+                // (`Surface::teardown`).
+                swaypplet_ui::teardown::cut(root.upcast_ref());
+                drop(section);
+                drop(root);
+                if let Err(e) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    watched.assert_gone_within(pane.name, 10_000)
+                })) {
+                    failures.push(
+                        e.downcast_ref::<String>()
+                            .cloned()
+                            .unwrap_or_else(|| pane.name.to_string()),
+                    );
+                }
+            }
+            assert!(failures.is_empty(), "{}", failures.join("\n\n"));
+            assert_eq!(
+                swaypplet_model::store::slot_count(),
+                slots,
+                "the settings store's subscriptions"
+            );
+        });
+    }
+
+    /// A pane is built the first time it is shown, not before.
+    #[test]
+    fn panes_are_built_when_shown() {
+        swaypplet_ui::gtk_test::run("panes built on show", || {
+            let section = SettingsSection::new();
+            let built = |s: &SettingsSection| {
+                PANES
+                    .iter()
+                    .filter(|p| s.stack.child_by_name(p.name).is_some())
+                    .count()
+            };
+            assert_eq!(built(&section), 1, "only the first pane, on open");
+            section.show("quality");
+            assert_eq!(built(&section), 2);
         });
     }
 

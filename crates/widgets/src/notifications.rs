@@ -86,33 +86,54 @@ impl NotificationsSection {
             on_activate: Rc::new(RefCell::new(None)),
         };
 
-        // Subscribe to changes for live updates
-        let list_box_c = notifications.list_box.clone();
-        let empty_label_c = notifications.empty_label.clone();
-        let section_c = notifications.section.clone();
-        let store_change = store.clone();
-        let on_activate_c = notifications.on_activate.clone();
-        let clear_c = clear_btn.clone();
-        // For good: the Helm's notification list is built once per process
-        // (`Panel::new`), and this holds its section, root included.
+        // Live updates, for as long as the section lives. Everything held
+        // weakly: the store outlives the section, and the click-through
+        // callback holds the Helm's surface, so a strong capture kept the
+        // whole Helm alive after it was dropped. The slot leaves with the
+        // root.
+        let list_box_c = notifications.list_box.downgrade();
+        let empty_label_c = notifications.empty_label.downgrade();
+        let section_c = Rc::downgrade(&notifications.section);
+        let store_change = Rc::downgrade(&store);
+        let on_activate_c = Rc::downgrade(&notifications.on_activate);
+        let clear_c = clear_btn.downgrade();
+        let owner = notifications.section.root.clone();
         store
             .borrow()
             .connect_change(move || {
+                let (
+                    Some(list_box),
+                    Some(empty_label),
+                    Some(section),
+                    Some(store),
+                    Some(on_activate),
+                    Some(clear),
+                ) = (
+                    list_box_c.upgrade(),
+                    empty_label_c.upgrade(),
+                    section_c.upgrade(),
+                    store_change.upgrade(),
+                    on_activate_c.upgrade(),
+                    clear_c.upgrade(),
+                )
+                else {
+                    return;
+                };
                 let has_notifications = rebuild_list(
-                    &list_box_c,
-                    &empty_label_c,
-                    &section_c.summary,
-                    &store_change,
-                    &on_activate_c,
+                    &list_box,
+                    &empty_label,
+                    &section.summary,
+                    &store,
+                    &on_activate,
                 );
                 // Nothing to clear: Clear all says so (R2-19).
-                clear_c.set_sensitive(has_notifications);
+                clear.set_sensitive(has_notifications);
                 // Auto-expand when new notifications arrive
-                if has_notifications && !section_c.revealer.reveals_child() {
-                    section_c.set_open(true);
+                if has_notifications && !section.revealer.reveals_child() {
+                    section.set_open(true);
                 }
             })
-            .forever();
+            .bind(&owner);
 
         notifications.rebuild();
         notifications

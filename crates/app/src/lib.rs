@@ -1,6 +1,7 @@
 mod command;
 pub mod preview;
 pub mod settings_cli;
+mod surfaces;
 use std::cell::RefCell;
 use std::fs;
 use std::rc::Rc;
@@ -8,7 +9,6 @@ use std::rc::Rc;
 use gio::prelude::*;
 use gtk4::Application;
 use gtk4::glib;
-use gtk4::prelude::*;
 
 use command::{JumpAction, KeybindsAction, PanelCommand, PinAction};
 use swaypplet_bar::BarManager;
@@ -20,7 +20,6 @@ use swaypplet_notifications::stack::PopupManager;
 use swaypplet_notifyd::dbus;
 use swaypplet_notifyd::store::NotificationStore;
 use swaypplet_osd::{Osd, OsdCommand};
-use swaypplet_panel::Panel;
 use swaypplet_ui::shell::{Namespace, Surface};
 use swaypplet_ui::theme;
 
@@ -44,9 +43,12 @@ pub(crate) fn panel_surface(app: &gtk4::Application) -> Surface {
 }
 
 struct AppState {
-    panel: Option<Panel>,
-    /// Settings' own surface; shown instead of the Helm, never with it.
-    settings: Option<Rc<swaypplet_settings::window::SettingsWindow>>,
+    /// The first activation has built the process's surfaces.
+    built: bool,
+    /// The Helm and settings, built on open and dropped once closed
+    /// (`surfaces.rs`); settings is shown instead of the Helm, never with
+    /// it.
+    surfaces: Option<Rc<surfaces::Surfaces>>,
     osd: Option<Osd>,
     launcher: Option<Launcher>,
     keybinds: Option<Rc<Keybinds>>,
@@ -58,15 +60,19 @@ struct AppState {
     _bar: Option<Rc<BarManager>>,
 }
 
-/// The Helm's key: it closes settings when settings is what is open (one
-/// key, one surface to put away), else shows or hides the panel. Nothing
-/// before the panel is built.
-fn toggle_panel(st: &AppState) {
-    let Some(ref panel) = st.panel else { return };
-    match st.settings.as_ref().filter(|s| s.is_shown()) {
-        Some(settings) => settings.hide(),
-        None => panel.toggle(),
+/// The Helm's key (`Surfaces::toggle_panel`). Nothing before the first
+/// activation.
+fn toggle_panel(state: &RefCell<AppState>) {
+    if let Some(surfaces) = surfaces(state) {
+        surfaces.toggle_panel();
     }
+}
+
+/// The Helm and settings, once the first activation has made the holder.
+/// Cloned out, so nothing holds the state's borrow while a surface is
+/// built or shown.
+fn surfaces(state: &RefCell<AppState>) -> Option<Rc<surfaces::Surfaces>> {
+    state.borrow().surfaces.clone()
 }
 
 /// Build the panel's surfaces if `built` says this one is not there yet:
@@ -154,7 +160,11 @@ fn trigger_osd(st: &AppState, cmd: OsdCommand) {
     if let Some(ref osd) = st.osd {
         osd.trigger(&cmd);
     }
-    let Some(ref panel) = st.panel else { return };
+    // Only a Helm that is built: one that is not reads the levels when
+    // it is.
+    let Some(panel) = st.surfaces.as_ref().and_then(|s| s.panel_if_built()) else {
+        return;
+    };
     match cmd {
         OsdCommand::OutputVolumeRaise
         | OsdCommand::OutputVolumeLower
@@ -266,8 +276,8 @@ pub fn run() {
         .build();
 
     let state: Rc<RefCell<AppState>> = Rc::new(RefCell::new(AppState {
-        panel: None,
-        settings: None,
+        built: false,
+        surfaces: None,
         osd: None,
         launcher: None,
         keybinds: None,
@@ -350,7 +360,7 @@ pub fn run() {
         // SIGUSR1 toggles panel visibility
         let s = state_clone.clone();
         swaypplet_base::glib_unix::signal_add_local(10 /* SIGUSR1 */, move || {
-            toggle_panel(&s.borrow());
+            toggle_panel(&s);
             glib::ControlFlow::Continue
         });
 
@@ -375,11 +385,12 @@ pub fn run() {
     let state_clone = state.clone();
     let store_activate = store.clone();
     app.connect_activate(move |app| {
-        let mut st = state_clone.borrow_mut();
-        if st.panel.is_some() {
-            toggle_panel(&st);
+        if state_clone.borrow().built {
+            toggle_panel(&state_clone);
             return;
         }
+        let mut st = state_clone.borrow_mut();
+        st.built = true;
 
         // ── Main panel window ────────────────────────────────────────────────
 
@@ -388,68 +399,15 @@ pub fn run() {
         // lane's microphone glyph reads the same snapshot.
         let audio = swaypplet_audio::AudioService::start();
 
-        // Settings, and the one way into it: the Helm puts itself away and
-        // settings opens where it was asked to.
-        let settings = swaypplet_settings::window::SettingsWindow::new(app);
-        settings.window().present();
-        settings.window().set_visible(false);
-        let on_settings: swaypplet_panel::OnSettings = {
-            let state = Rc::downgrade(&state_clone);
-            let settings = Rc::downgrade(&settings);
-            Rc::new(move |open| {
-                if let Some(state) = state.upgrade()
-                    && let Ok(st) = state.try_borrow()
-                    && let Some(panel) = st.panel.as_ref()
-                {
-                    panel.hide();
-                }
-                if let Some(settings) = settings.upgrade() {
-                    settings.open(open);
-                }
-            })
-        };
-        {
-            // A Helm page among settings' search hits: the other way round.
-            let state = Rc::downgrade(&state_clone);
-            let weak = Rc::downgrade(&settings);
-            settings.set_on_page(move |prefix| {
-                if let Some(settings) = weak.upgrade() {
-                    settings.hide();
-                }
-                let prefix = prefix.to_string();
-                let state = state.clone();
-                // After the hide has let go of the keyboard.
-                glib::idle_add_local_once(move || {
-                    if let Some(state) = state.upgrade()
-                        && let Ok(st) = state.try_borrow()
-                        && let Some(panel) = st.panel.as_ref()
-                    {
-                        panel.open_page(&prefix);
-                    }
-                });
-            });
-        }
-        st.settings = Some(settings);
-
-        let panel = Panel::new(
-            panel_surface(app),
+        // The Helm and settings are built when they first open, and
+        // dropped once they stay closed (`surfaces.rs`); the services the
+        // Helm reads start now, once.
+        let surfaces = surfaces::Surfaces::new(
+            app,
             store_activate.clone(),
-            audio.clone(),
-            on_settings,
+            swaypplet_panel::HelmServices::start(audio.clone()),
         );
-        panel.window().present();
-        panel.window().set_visible(false);
-        {
-            // Never both: the Helm opened by any door (the bar's start
-            // button, a notification's card, a page from settings' search)
-            // puts settings away, so two surfaces never hold the keyboard.
-            let settings = st.settings.as_ref().map(Rc::downgrade);
-            panel.window().connect_map(move |_| {
-                if let Some(settings) = settings.as_ref().and_then(|w| w.upgrade()) {
-                    settings.hide();
-                }
-            });
-        }
+        st.surfaces = Some(surfaces.clone());
 
         // ── Popup manager ────────────────────────────────────────────────────
         let popups = PopupManager::register(app, store_activate.clone());
@@ -464,12 +422,10 @@ pub fn run() {
         // A settings row found from the launcher card opens in the panel,
         // which holds the settings.
         {
-            let state = Rc::downgrade(&state_clone);
+            let surfaces = Rc::downgrade(&surfaces);
             launcher.set_on_setting(move |id| {
-                let Some(state) = state.upgrade() else { return };
-                let Ok(st) = state.try_borrow() else { return };
-                if let Some(panel) = st.panel.as_ref() {
-                    panel.open_setting(id);
+                if let Some(surfaces) = surfaces.upgrade() {
+                    surfaces.panel().open_setting(id);
                 }
             });
         }
@@ -506,12 +462,14 @@ pub fn run() {
         if std::env::var_os("SWAYPPLET_NO_BAR").is_none_or(|v| v != "1") {
             // In-process hosting: the start button toggles the panel
             // directly instead of the standalone bar's SIGUSR1 fallback.
-            let s = state_clone.clone();
-            let toggle: Rc<dyn Fn()> = Rc::new(move || {
-                if let Some(ref panel) = s.borrow().panel {
-                    panel.toggle();
-                }
-            });
+            let toggle: Rc<dyn Fn()> = {
+                let surfaces = Rc::downgrade(&surfaces);
+                Rc::new(move || {
+                    if let Some(surfaces) = surfaces.upgrade() {
+                        surfaces.panel().toggle();
+                    }
+                })
+            };
             let sway = SwayService::start();
             sway_model = Some(sway.clone());
             pins.set_sway(sway.clone());
@@ -553,10 +511,10 @@ pub fn run() {
             // The extra-screen hazard's click: the Helm on its Displays
             // page, where the running cast's Stop is.
             let open_displays: Rc<dyn Fn()> = {
-                let s = state_clone.clone();
+                let surfaces = Rc::downgrade(&surfaces);
                 Rc::new(move || {
-                    if let Some(ref panel) = s.borrow().panel {
-                        panel.open_page(":disp");
+                    if let Some(surfaces) = surfaces.upgrade() {
+                        surfaces.panel().open_page(":disp");
                     }
                 })
             };
@@ -606,12 +564,14 @@ pub fn run() {
         // Quiet by context: popups held while a screen is shared, mirrored
         // or fullscreen, and one card at the end if anything was held.
         {
-            let s = state_clone.clone();
-            let open_centre: Rc<dyn Fn()> = Rc::new(move || {
-                if let Some(ref panel) = s.borrow().panel {
-                    panel.show_notifications();
-                }
-            });
+            let open_centre: Rc<dyn Fn()> = {
+                let surfaces = Rc::downgrade(&surfaces);
+                Rc::new(move || {
+                    if let Some(surfaces) = surfaces.upgrade() {
+                        surfaces.panel().show_notifications();
+                    }
+                })
+            };
             let capture = swaypplet_system::capture::CaptureService::start();
             let read = {
                 let (sway, capture, audio) = (sway_model.clone(), capture.clone(), audio.clone());
@@ -657,7 +617,6 @@ pub fn run() {
             osd.set_hold(move || store.borrow().context().holds_osd());
         }
 
-        st.panel = Some(panel);
         st.osd = Some(osd);
         st.launcher = Some(launcher);
         st.keybinds = Some(keybinds);
@@ -766,18 +725,35 @@ pub fn run() {
             }
             PanelCommand::Screenshot(kind) => {
                 let shot = swaypplet_screenshot::screenshot::Shot::parse(kind.as_deref());
-                ensure_built(app, &state_clone, |st| st.panel.is_some());
+                ensure_built(app, &state_clone, |st| st.built);
                 swaypplet_screenshot::screenshot::take(app, &store_cmdline, shot);
             }
             PanelCommand::Report(area) => {
                 // A screenshot and a description, on their way to an issue.
                 let area = swaypplet_screenshot::quality::report::Area::parse(area.as_deref());
-                ensure_built(app, &state_clone, |st| st.panel.is_some());
+                ensure_built(app, &state_clone, |st| st.built);
                 swaypplet_screenshot::quality::report::start(app, &store_cmdline, area);
             }
-            PanelCommand::Census => {
+            PanelCommand::Census { windows } => {
                 // Printed to the caller's terminal, not the journal.
-                if swaypplet_base::census::counting() {
+                if windows && swaypplet_base::census::counting() {
+                    print_to(
+                        cmdline,
+                        &swaypplet_base::census::render_by_window(|w| {
+                            use gtk4_layer_shell::LayerShell;
+                            let ns = w
+                                .namespace()
+                                .map(|n| n.to_string())
+                                .unwrap_or_else(|| w.type_().name().to_string());
+                            // The Helm and settings share a namespace: the
+                            // card's class tells them apart.
+                            match swaypplet_ui::ui::card::own_class(w.upcast_ref()) {
+                                Some(card) => format!("{ns}/{card}"),
+                                None => ns,
+                            }
+                        }),
+                    );
+                } else if swaypplet_base::census::counting() {
                     let counts = swaypplet_base::census::snapshot();
                     if let Some(line) = swaypplet_base::census::since_start() {
                         print_to(cmdline, &format!("{line}\n"));
@@ -795,9 +771,14 @@ pub fn run() {
                 }
             }
             PanelCommand::Page(prefix) => {
-                ensure_built(app, &state_clone, |st| st.panel.is_some());
-                if let Some(ref panel) = state_clone.borrow().panel {
-                    panel.open_page(&prefix);
+                ensure_built(app, &state_clone, |st| st.built);
+                // A settings prefix opens settings, as Enter on it in the
+                // omnibox does; anything else goes to the Helm.
+                if let Some(surfaces) = surfaces(&state_clone) {
+                    match swaypplet_panel::settings_route(&prefix) {
+                        Some(open) => surfaces.open_settings(open),
+                        None => surfaces.panel().open_page(&prefix),
+                    }
                 }
             }
             PanelCommand::Keybinds(action) => {
