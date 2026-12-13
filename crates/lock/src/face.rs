@@ -287,7 +287,8 @@ fn run(user: &str, tx: &async_channel::Sender<EngineEvent>) {
     // just never does so from someone walking up to it. Say that once and
     // carry on rather than ending the worker, which is what used to happen and
     // what would now silently take the lid with it.
-    if Presence::detect().is_none() {
+    // Asked without opening it: the idle manager owns the device.
+    if !Presence::exists() {
         let _ = tx.send_blocking(EngineEvent::Unavailable(
             "no presence sensor — face unlock waits for a resume".to_string(),
         ));

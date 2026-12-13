@@ -176,6 +176,14 @@ impl AuthField {
         crate::ui::set_field_state(&self.root, crate::ui::FieldState::Armed, armed);
     }
 
+    /// Hold the armed pulse on its resting frame, or let it breathe again.
+    /// The field still reads as armed either way; only the loop stops, so a
+    /// lock screen nobody is in front of stops drawing frames. Taking it off
+    /// restarts the loop at the frame it held, so neither edge jumps.
+    pub fn set_fp_still(&self, still: bool) {
+        crate::ui::set_field_state(&self.root, crate::ui::FieldState::Still, still);
+    }
+
     /// PAM is working. A border and a word, not a card-wide dimming: greying
     /// the whole card for a field-scale event reads as a fault on a card this
     /// small.

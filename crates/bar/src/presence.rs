@@ -25,9 +25,11 @@ const ICON_PRESENT: &str = "󰈈";
 const ICON_AWAY: &str = "󰈉";
 
 pub fn build() -> Option<gtk4::Button> {
-    // Detection is one read at startup, off the hot path, and it decides
-    // whether the segment exists at all.
-    presence::Presence::detect()?;
+    // Whether the segment exists at all: a directory listing at startup.
+    // Not `detect`, which opens the device the idle manager owns.
+    if !presence::Presence::exists() {
+        return None;
+    }
 
     let label = gtk4::Label::new(Some(ICON_PRESENT));
     let btn = gtk4::Button::builder()
