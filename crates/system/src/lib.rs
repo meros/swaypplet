@@ -27,4 +27,5 @@ pub mod status;
 pub mod systemd;
 pub mod task_state;
 pub mod tray;
+pub mod uevent;
 pub mod wallpaper;
