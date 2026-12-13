@@ -26,7 +26,7 @@ pub fn start() -> (
 ) {
     let (cmd_tx, cmd_rx) = tokio::sync::mpsc::unbounded_channel();
     let (ev_tx, ev_rx) = async_channel::unbounded();
-    swaypplet_base::spawn::spawn_tokio_thread("fp-agent-client", run(cmd_rx, ev_tx));
+    swaypplet_base::spawn::spawn_tokio("fp-agent-client", run(cmd_rx, ev_tx));
     (cmd_tx, ev_rx)
 }
 

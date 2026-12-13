@@ -82,7 +82,7 @@ use swaypplet_system::{
 /// mistake presence made.
 fn watch_resume() -> mpsc::Receiver<()> {
     let (tx, rx) = mpsc::channel();
-    swaypplet_base::spawn::spawn_tokio_thread("lock-resume", async move {
+    swaypplet_base::spawn::spawn_tokio("lock-resume", async move {
         let conn = match zbus::Connection::system().await {
             Ok(c) => c,
             Err(e) => {

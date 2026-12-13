@@ -77,7 +77,7 @@ pub fn start() -> bool {
     STATE.with(|s| s.set(power::read_battery(&path)));
 
     let (tx, rx) = async_channel::unbounded::<Option<BatteryState>>();
-    swaypplet_base::spawn::spawn_tokio_thread("battery-upower", async move {
+    swaypplet_base::spawn::spawn_tokio("battery-upower", async move {
         if let Err(e) = follow(&path, &tx).await {
             log::info!("battery: UPower not followed ({e}); reading sysfs every 60 s");
             loop {

@@ -247,7 +247,7 @@ fn warm_and_wait() {
 fn follow_unlock(on_unlock: impl Fn() + 'static) {
     use zbus::export::futures_util::StreamExt;
     let (tx, rx) = async_channel::unbounded::<()>();
-    swaypplet_base::spawn::spawn_tokio_thread("lock-unlock-signal", async move {
+    swaypplet_base::spawn::spawn_tokio("lock-unlock-signal", async move {
         let run = async {
             let conn = zbus::Connection::system().await?;
             let manager = swaypplet_base::logind::ManagerProxy::new(&conn).await?;

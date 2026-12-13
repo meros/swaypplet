@@ -173,7 +173,7 @@ impl MprisService {
             read_at: Cell::new(Instant::now()),
         });
         let (tx, rx) = async_channel::unbounded::<Option<MediaState>>();
-        swaypplet_base::spawn::spawn_tokio_thread("mpris", async move {
+        swaypplet_base::spawn::spawn_tokio("mpris", async move {
             if let Err(e) = follow(&tx, &control_rx).await {
                 log::warn!("mpris: {e}");
             }

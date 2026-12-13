@@ -38,7 +38,7 @@ impl Logind {
 
 pub fn start(ev: Sender<Ev>) -> Logind {
     let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
-    swaypplet_base::spawn::spawn_tokio_thread("idle-logind", async move {
+    swaypplet_base::spawn::spawn_tokio("idle-logind", async move {
         if let Err(e) = run(ev.clone(), rx).await {
             let _ = ev.send(Ev::Fatal(format!("logind: {e}")));
         }
