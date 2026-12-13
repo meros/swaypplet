@@ -127,16 +127,26 @@ updated, then dropped), `crates/notifications/src/card.rs`, and
 
 `dev/leak-soak.sh` boots a headless sway on a private bus, starts the panel
 with a Bluetooth scan that never settles (`SWAYPPLET_FAKE_BLUETOOTH`), and
-repeats each scenario N times between two censuses (with the Helm and
+repeats each scenario N times between censuses (with the Helm and
 settings dropped 300 ms after they close, so every open is a new build):
 the Helm, every page and every settings pane,
 the omnibox search, the launcher, notifications (normal, low, replaced
 progress), the OSD, the keybind sheet, workspace switches, windows coming
 and going, and the Bluetooth churn. A widget type that grows by N/2 or more
-over N repetitions, while the total grows by N/2 or more too, grows with
-the repetitions; the run names it and fails. A type that grows while the
-total stays flat is churn (the fake scan swaps which rows exist) and is
-shown but not counted.
+over N repetitions, in both halves (a third census is taken halfway), while
+the total grows by N/2 or more too, grows with the repetitions; the run
+names it and fails. A type that grows while the total stays flat is churn
+(the fake scan swaps which rows exist), and one that grows in one half only
+is a step (a list that filled or emptied once, late): both are shown but
+not counted.
+
+The panel in the soak never talks to the host's elephant
+(`SWAYPPLET_ELEPHANT_SOCKET` points at nothing), so the omnibox does not
+depend on the host's daemon, its index or its load. Its replies race the
+next query, and under load `pages` and `search` used to fail on one late
+burst (`GtkLabel +6, GtkBox +6`) that never grew again. Such a burst can
+still come from another late fill; the halves rule is what keeps it from
+failing the gate.
 
 It runs in two places: the pre-push hook, against the debug binary the
 tests just built (`--reps 10`, skipped with `SWPP_SKIP_GATE=1` like the

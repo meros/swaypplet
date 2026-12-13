@@ -5,9 +5,11 @@
 # does), starts the panel in it with a Bluetooth scan that never settles
 # (SWAYPPLET_FAKE_BLUETOOTH), and runs each scenario below N times between
 # two censuses (`swaypplet census`, crates/base/src/census.rs: live widgets
-# per type). A type that grows by N/2 or more over N repetitions, while the
-# total grows by N/2 or more as well, grows with the repetitions: that is a
-# leak, it is named, and the run fails.
+# per type), with a third census halfway. A type that grows by N/2 or more
+# over N repetitions, in both halves, while the total grows by N/2 or more
+# as well, grows with the repetitions: that is a leak, it is named, and the
+# run fails. Growth in one half only is a one-time step (a list that filled
+# or emptied once), shown but not counted.
 #
 # The leak this exists for: every Bluetooth row the list rebuilt during a
 # scan stayed alive through its own handlers, and the panel grew by hundreds
@@ -77,6 +79,15 @@ export SWAYPPLET_FAKE_BLUETOOTH=1
 # scenario builds them again, and a tree that a close does not free shows
 # as growth.
 export SWAYPPLET_DROP_AFTER_MS=300
+# Never the host's elephant either: what the omnibox shows would depend on
+# the host's daemon, its index and its load. Its replies race the next query
+# (the local pass narrows the last remote rows), and under load a reply that
+# usually loses landed and moved `pages` or `search` by one burst of rows
+# (GtkLabel +6, GtkBox +6, or a whole result set) that never grew again.
+# Down, it answers at once; the rows still come from frecency, apps,
+# settings and actions. A late fill can still come from elsewhere, which is
+# what the halves below are for.
+export SWAYPPLET_ELEPHANT_SOCKET="$WORK/no-elephant.sock"
 # No screen reader here, and the a11y bus would only time out.
 export GTK_A11Y=none
 "$BIN" >"$WORK/app.log" 2>&1 &
@@ -137,6 +148,9 @@ before_scenario() {
 }
 after_scenario() { [ "$1" = bluetooth ] && quiet toggle; sleep 1; }
 
+# The verdict lines of one kind, as one comma-separated list.
+verdict() { awk -v k="$1" '$1 == k { sub(/^[a-z]+ /, ""); printf "%s%s", n++ ? ", " : "", $0 }'; }
+
 leaked=0
 printf '%-15s %8s %8s  %s\n' scenario before after grew >&2
 for s in "${SCENARIOS[@]}"; do
@@ -145,14 +159,27 @@ for s in "${SCENARIOS[@]}"; do
   # Warm up first: the first time anything opens it builds what it keeps.
   step "$s"; step "$s"; sleep 1
   census > "$WORK/before"; wb=$(widgets)
-  for _ in $(seq "$REPS"); do step "$s"; done
+  half=$(( REPS / 2 ))
+  for _ in $(seq "$half"); do step "$s"; done
   sleep 2  # let exits finish their fades and be dropped
+  census > "$WORK/mid"
+  for _ in $(seq $(( REPS - half ))); do step "$s"; done
+  sleep 2
   census > "$WORK/after"; wa=$(widgets)
   after_scenario "$s"
-  grew="$(awk -v reps="$REPS" '
-    NR == FNR { before[$2] = $1; next }
-    { d = $1 - before[$2]; if (d * 2 >= reps) printf "%s +%d, ", $2, d }
-  ' "$WORK/before" "$WORK/after")"
+  # A leak grows with every repetition, so in each half too, by at least a
+  # quarter of what it needs over the whole run. A list that fills or
+  # empties once, late (an async answer landing after the warm-up), grows
+  # in one half and not the other.
+  verdicts="$(awk -v reps="$REPS" '
+    FILENAME == ARGV[1] { before[$2] = $1; next }
+    FILENAME == ARGV[2] { mid[$2] = $1; next }
+    { d = $1 - before[$2]; a = mid[$2] - before[$2]; b = $1 - mid[$2]
+      if (d * 2 < reps) next
+      if (a * 8 >= reps && b * 8 >= reps) printf "grew %s +%d\n", $2, d
+      else printf "step %s +%d (%+d, %+d)\n", $2, d, a, b }
+  ' "$WORK/before" "$WORK/mid" "$WORK/after")"
+  grew="$(verdict grew <<<"$verdicts")"; step_note="$(verdict step <<<"$verdicts")"
   # A leak raises the total too. A type that grew while the total did not
   # is churn: the fake scan reshuffles which rows exist, and one census can
   # catch more label rows and fewer of something else (GtkLabel +6 with
@@ -163,6 +190,8 @@ for s in "${SCENARIOS[@]}"; do
     continue
   fi
   printf '%-15s %8s %8s  %s\n' "$s" "$wb" "$wa" "${grew%, }" >&2
+  [ -n "$step_note" ] &&
+    printf '%-15s %8s %8s  %s\n' "" "" "" "$step_note (one half only: a step, not counted)" >&2
   [ -n "$grew" ] && leaked=1
 done
 
