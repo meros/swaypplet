@@ -79,13 +79,14 @@ export SWAYPPLET_FAKE_BLUETOOTH=1
 # scenario builds them again, and a tree that a close does not free shows
 # as growth.
 export SWAYPPLET_DROP_AFTER_MS=300
-# Never the host's elephant either: its replies race the next query, and
-# the one that wins decides which result rows the omnibox keeps (the local
-# pass narrows the last remote rows). Under load a reply that usually loses
-# lands, and `pages` or `search` grew by one burst of rows (GtkLabel +6,
-# GtkBox +6, or a whole result set) that never grew again. Down, it answers
-# at once and the same way every time; the rows still come from frecency,
-# apps, settings and actions.
+# Never the host's elephant either: what the omnibox shows would depend on
+# the host's daemon, its index and its load. Its replies race the next query
+# (the local pass narrows the last remote rows), and under load a reply that
+# usually loses landed and moved `pages` or `search` by one burst of rows
+# (GtkLabel +6, GtkBox +6, or a whole result set) that never grew again.
+# Down, it answers at once; the rows still come from frecency, apps,
+# settings and actions. A late fill can still come from elsewhere, which is
+# what the halves below are for.
 export SWAYPPLET_ELEPHANT_SOCKET="$WORK/no-elephant.sock"
 # No screen reader here, and the a11y bus would only time out.
 export GTK_A11Y=none

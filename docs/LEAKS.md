@@ -141,10 +141,12 @@ is a step (a list that filled or emptied once, late): both are shown but
 not counted.
 
 The panel in the soak never talks to the host's elephant
-(`SWAYPPLET_ELEPHANT_SOCKET` points at nothing). Its replies race the next
-query, and which one wins decides the omnibox rows that stay: under load,
-`pages` and `search` used to fail on one late burst (`GtkLabel +6, GtkBox
-+6`) that never grew again.
+(`SWAYPPLET_ELEPHANT_SOCKET` points at nothing), so the omnibox does not
+depend on the host's daemon, its index or its load. Its replies race the
+next query, and under load `pages` and `search` used to fail on one late
+burst (`GtkLabel +6, GtkBox +6`) that never grew again. Such a burst can
+still come from another late fill; the halves rule is what keeps it from
+failing the gate.
 
 It runs in two places: the pre-push hook, against the debug binary the
 tests just built (`--reps 10`, skipped with `SWPP_SKIP_GATE=1` like the
