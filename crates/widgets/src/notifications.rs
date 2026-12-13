@@ -373,3 +373,44 @@ fn go_to_source(
         hide();
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The list rebuilds every entry on every change to the store: an entry
+    /// and a group's disclosure must be freed with their last handle.
+    #[test]
+    fn a_dropped_entry_is_freed() {
+        swaypplet_ui::gtk_test::run("notification entry freed", || {
+            let store = Rc::new(RefCell::new(NotificationStore::new()));
+            let on_activate: OnActivate = Rc::new(RefCell::new(None));
+            let notif = swaypplet_notifyd::Notification {
+                id: 3,
+                app_name: "Chat".into(),
+                summary: "Ada".into(),
+                body: "Are the slides up?".into(),
+                actions: vec![("later".into(), "Later".into())],
+                progress: Some(50),
+                timestamp: SystemTime::now(),
+                ..Default::default()
+            };
+            swaypplet_ui::gtk_test::assert_freed(
+                "entry",
+                build_entry(&notif, &store, &on_activate),
+            );
+            let list = ui::vbox(2);
+            let empty = gtk4::Label::new(None);
+            list.append(&empty);
+            let summary = gtk4::Label::new(None);
+            store.borrow_mut().add(notif.clone());
+            store.borrow_mut().add(swaypplet_notifyd::Notification {
+                id: 4,
+                ..notif.clone()
+            });
+            rebuild_list(&list, &empty, &summary, &store, &on_activate);
+            drop((empty, summary));
+            swaypplet_ui::gtk_test::assert_freed("rebuilt list", list);
+        });
+    }
+}

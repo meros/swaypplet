@@ -37,9 +37,14 @@ impl Expander {
         revealer.set_child(Some(&body));
         root.append(&header);
         root.append(&revealer);
+        // Weak: the header lives inside `root`, so a strong handle here made
+        // every section and disclosure hold itself for good.
         {
-            let (root, revealer) = (root.clone(), revealer.clone());
+            let (root, revealer) = (root.downgrade(), revealer.downgrade());
             header.connect_clicked(move |_| {
+                let (Some(root), Some(revealer)) = (root.upgrade(), revealer.upgrade()) else {
+                    return;
+                };
                 let open = !revealer.reveals_child();
                 revealer.set_reveal_child(open);
                 toggle(&root, "open", open);

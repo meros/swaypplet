@@ -39,24 +39,31 @@ pub fn build(tray: &Rc<TrayService>) -> gtk4::Box {
     container.set_visible(false);
 
     let items: Rc<RefCell<HashMap<String, ItemUi>>> = Rc::new(RefCell::new(HashMap::new()));
+    // The tray service and the settings store outlive a bar unplugged with
+    // its output and cannot drop an observer, so their observers hold the
+    // container and the items weakly (as the bar's `follow_setting` does).
+    // The container owns the items instead, through a handler of its own.
+    {
+        let items = items.clone();
+        container.connect_destroy(move |_| items.borrow_mut().clear());
+    }
 
     let sync = {
-        let (container, items, tray) = (container.clone(), items.clone(), tray.clone());
-        move || sync_items(&container, &items, &tray)
+        let (container, items, tray) = (container.downgrade(), Rc::downgrade(&items), tray.clone());
+        move || {
+            if let (Some(container), Some(items)) = (container.upgrade(), items.upgrade()) {
+                sync_items(&container, &items, &tray);
+            }
+        }
     };
-    tray.connect_change({
-        let sync = sync.clone();
-        move || sync()
-    });
     sync();
+    tray.connect_change(sync);
 
-    // A weak ref, as in the bar's `follow_setting`, so a bar whose output was
-    // unplugged does not keep its tray alive through the observer list.
     let weak = container.downgrade();
-    let items_seen = items.clone();
+    let items_seen = Rc::downgrade(&items);
     swaypplet_model::store::observe(move || {
-        if let Some(container) = weak.upgrade() {
-            show_if_wanted(&container, !items_seen.borrow().is_empty());
+        if let (Some(container), Some(items)) = (weak.upgrade(), items_seen.upgrade()) {
+            show_if_wanted(&container, !items.borrow().is_empty());
         }
     });
 

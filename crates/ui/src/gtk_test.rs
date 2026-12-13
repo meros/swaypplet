@@ -19,6 +19,10 @@ pub fn run(what: &str, body: impl FnOnce() + Send + 'static) {
         let (jobs, inbox) = mpsc::channel::<Job>();
         let (ready, up) = mpsc::channel();
         std::thread::spawn(move || {
+            // GTK's init sets the process locale from the environment, which
+            // would turn every locale-sensitive test in the same binary
+            // Swedish on this machine ("sön 2 aug" for "Sun 2 Aug").
+            gtk4::disable_setlocale();
             let ok = gtk4::init().is_ok();
             let _ = ready.send(ok);
             if ok {
@@ -27,10 +31,15 @@ pub fn run(what: &str, body: impl FnOnce() + Send + 'static) {
                 }
             }
         });
-        up.recv()
-            .unwrap_or(false)
-            .then(|| Mutex::new(jobs))
+        up.recv().unwrap_or(false).then(|| Mutex::new(jobs))
     }) else {
+        // A run that is meant to exercise widgets (a headless sway around
+        // `cargo test`) says so, and a missing display is then a failure:
+        // skipped, every widget test passes without running, which is how a
+        // red test stayed green in `nix flake check`.
+        if std::env::var_os("SWAYPPLET_REQUIRE_DISPLAY").is_some() {
+            panic!("no display, and SWAYPPLET_REQUIRE_DISPLAY is set: {what} cannot run");
+        }
         eprintln!("no display: {what} not exercised");
         return;
     };
@@ -44,5 +53,83 @@ pub fn run(what: &str, body: impl FnOnce() + Send + 'static) {
         .expect("the GTK test thread is gone");
     if let Err(panic) = result.recv().expect("the GTK test thread is gone") {
         std::panic::resume_unwind(panic);
+    }
+}
+
+/// Drop `root` and assert that it, and every widget under it, is freed:
+/// the check every widget built again and again (a row a list rebuilds, a
+/// card, a page) owes. Run inside [`run`]. Hand over the only handle: a
+/// clone kept by the test would keep the tree alive by itself.
+///
+/// A survivor is almost always a handler holding its own widget or one up
+/// its tree (`b.connect_clicked(move |_| b.…)`, or a closure stored on a
+/// child holding the row); hold those weakly (`downgrade`) or reach the
+/// widget through the handler's own arguments.
+pub fn assert_freed(what: &str, root: impl gtk4::prelude::IsA<gtk4::Widget>) {
+    let watched = watch(&root);
+    drop(root);
+    watched.assert_gone(what);
+}
+
+/// Every widget in `root`'s tree as it is now, held weakly: for a list that
+/// rebuilds, watch it before the update and check after that the rows it
+/// let go of went too (`assert_gone`), not only the ones still on screen.
+pub fn watch(root: &impl gtk4::prelude::IsA<gtk4::Widget>) -> Watched {
+    use gtk4::prelude::*;
+    fn collect(w: &gtk4::Widget, out: &mut Vec<(String, gtk4::glib::WeakRef<gtk4::Widget>)>) {
+        out.push((w.type_().name().to_string(), w.downgrade()));
+        let mut child = w.first_child();
+        while let Some(c) = child {
+            collect(&c, out);
+            child = c.next_sibling();
+        }
+    }
+    let mut all = Vec::new();
+    collect(root.upcast_ref(), &mut all);
+    Watched(all)
+}
+
+/// [`watch`] over what `parent` holds now, not `parent` itself: for a
+/// container a pane keeps and fills again (`clear_children`, then new
+/// rows), whose old rows must go while it stays.
+pub fn watch_children(parent: &impl gtk4::prelude::IsA<gtk4::Widget>) -> Watched {
+    use gtk4::prelude::*;
+    let mut all = Vec::new();
+    let mut child = parent.first_child();
+    while let Some(c) = child {
+        all.extend(watch(&c).0);
+        child = c.next_sibling();
+    }
+    Watched(all)
+}
+
+/// Widgets held weakly by [`watch`].
+pub struct Watched(Vec<(String, gtk4::glib::WeakRef<gtk4::Widget>)>);
+
+impl Watched {
+    /// How many widgets are watched: a check over none proves nothing.
+    pub fn len(&self) -> usize {
+        self.0.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    /// Assert none of the watched widgets is still alive, naming the types
+    /// of the ones that are.
+    pub fn assert_gone(&self, what: &str) {
+        let mut survivors: std::collections::BTreeMap<&str, usize> = Default::default();
+        for (t, w) in &self.0 {
+            if w.upgrade().is_some() {
+                *survivors.entry(t.as_str()).or_default() += 1;
+            }
+        }
+        assert!(
+            survivors.is_empty(),
+            "{what}: {} of {} widgets outlived their last handle: {survivors:?}",
+            survivors.values().sum::<usize>(),
+            self.0.len()
+        );
     }
 }

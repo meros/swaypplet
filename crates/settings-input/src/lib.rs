@@ -1085,6 +1085,34 @@ mod tests {
         let got = reported(&[kb(&["Swedish", "Klingon"])], &catalogue);
         assert_eq!(got.layouts, None);
     }
+
+    /// The layout rows and the device rows are built again on every sync
+    /// and every device report: the rows they replace must go.
+    #[test]
+    fn rebuilt_layout_and_device_rows_are_freed() {
+        swaypplet_ui::gtk_test::run("input rows freed", || {
+            let pane = InputPane::new();
+            let state = pane.state.clone();
+            let codes = ["us".to_string(), "se".to_string()];
+            state.fill_layouts(&codes);
+            let layouts = swaypplet_ui::gtk_test::watch_children(&state.layouts);
+            assert!(!layouts.is_empty());
+            state.fill_layouts(&codes);
+            layouts.assert_gone("replaced layout rows");
+
+            let devices = vec![Device {
+                identifier: "1:1:kbd".into(),
+                name: "Keyboard".into(),
+                kind: "keyboard".into(),
+                ..Device::default()
+            }];
+            state.take_devices(devices.clone());
+            let rows = swaypplet_ui::gtk_test::watch_children(&state.devices);
+            assert!(!rows.is_empty());
+            state.take_devices(devices);
+            rows.assert_gone("replaced device rows");
+        });
+    }
 }
 
 #[cfg(test)]

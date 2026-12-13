@@ -46,7 +46,7 @@ use gtk4::prelude::*;
 use swaypplet_base::sway::workspace::{generic_label, switch_command, task_label};
 use swaypplet_base::sway::{
     ipc,
-    ipc::{OutputInfo, SwayService, WorkspaceInfo},
+    ipc::{OutputInfo, SwayService, SwayState, WorkspaceInfo},
 };
 use swaypplet_system::task_state::{Activity, TaskSnapshot, TaskStateService, task_of_name};
 use swaypplet_ui::ui;
@@ -55,17 +55,6 @@ use swaypplet_ui::ui;
 const PIN_MARK_CLASS: &str = "bar-ws-pin-glyph";
 
 pub fn build(sway: &Rc<SwayService>, tasks: &Rc<TaskStateService>) -> gtk4::Box {
-    // Holder for the per-screen group pills; the fused-segment styling
-    // lives on the groups inside it. The gap is wide enough to read as
-    // separate pills, narrow enough that the strip stays one cluster.
-    let container = ui::hbox(3);
-    container.add_css_class("bar-ws-groups");
-
-    let pills: Rc<RefCell<Vec<Pill>>> = Rc::new(RefCell::new(Vec::new()));
-    let weak = container.downgrade();
-    let sway_cb = sway.clone();
-    let tasks_cb = tasks.clone();
-    let pills_cb = pills.clone();
     // Read at hover time, for the peek: a workspace already on a screen gets
     // none.
     let sway_peek = sway.clone();
@@ -76,18 +65,52 @@ pub fn build(sway: &Rc<SwayService>, tasks: &Rc<TaskStateService>) -> gtk4::Box 
             .iter()
             .any(|w| w.name == name && w.visible)
     });
-    let sync = Rc::new(move || {
+    let (sway_cb, tasks_cb) = (sway.clone(), tasks.clone());
+    let (container, sync) = strip(
+        move || sway_cb.snapshot(),
+        move || tasks_cb.snapshot(),
+        on_screen,
+    );
+    let sync_cb = sync.clone();
+    sway.connect_change(move || sync_cb());
+    tasks.connect_change(move || sync());
+    container
+}
+
+/// The strip, and what brings it up to date: `sway` and `tasks` read the
+/// state, and the caller calls the returned function on every change.
+fn strip(
+    sway: impl Fn() -> SwayState + 'static,
+    tasks: impl Fn() -> TaskSnapshot + 'static,
+    on_screen: Rc<dyn Fn(&str) -> bool>,
+) -> (gtk4::Box, Rc<dyn Fn()>) {
+    // Holder for the per-screen group pills; the fused-segment styling
+    // lives on the groups inside it. The gap is wide enough to read as
+    // separate pills, narrow enough that the strip stays one cluster.
+    let container = ui::hbox(3);
+    container.add_css_class("bar-ws-groups");
+
+    let pills: Rc<RefCell<Vec<Pill>>> = Rc::new(RefCell::new(Vec::new()));
+    // The pills hold every segment, so the container owns them, through a
+    // handler of its own, and the update below holds both weakly.
+    {
+        let pills = pills.clone();
+        container.connect_destroy(move |_| pills.borrow_mut().clear());
+    }
+    let weak = container.downgrade();
+    let pills_cb = Rc::downgrade(&pills);
+    let sync: Rc<dyn Fn()> = Rc::new(move || {
         // The observer outlives the widget when its output is unplugged
         // (the service has no disconnect); a dead weak ref makes the
         // leftover callback a no-op.
-        let Some(container) = weak.upgrade() else {
+        let (Some(container), Some(pills_cb)) = (weak.upgrade(), pills_cb.upgrade()) else {
             return;
         };
-        let snap = sway_cb.snapshot();
+        let snap = sway();
         let mut workspaces = snap.workspaces;
         sort_workspaces(&mut workspaces);
         let groups = group_by_output(&workspaces, &snap.outputs);
-        let plans = ribbon_plans(&tasks_cb.snapshot());
+        let plans = ribbon_plans(&tasks());
 
         let mut pills = pills_cb.borrow_mut();
         // Widgets are recreated only when the *shape* changes: workspaces
@@ -101,10 +124,6 @@ pub fn build(sway: &Rc<SwayService>, tasks: &Rc<TaskStateService>) -> gtk4::Box 
         apply(&pills, &groups, &plans);
     });
     sync();
-    let sync_cb = sync.clone();
-    sway.connect_change(move || sync_cb());
-    let sync_cb = sync.clone();
-    tasks.connect_change(move || sync_cb());
     // A name is saved or removed, here or by another process.
     let weak_names = Rc::downgrade(&pills);
     swaypplet_label::connect_changed(move || {
@@ -132,7 +151,7 @@ pub fn build(sway: &Rc<SwayService>, tasks: &Rc<TaskStateService>) -> gtk4::Box 
         }
     });
 
-    container
+    (container, sync)
 }
 
 /// One screen's pill and its live segment widgets.
@@ -161,10 +180,7 @@ impl Segment {
     /// it was, and only the one you are on says what it is for.
     fn set_name(&self) {
         let text = swaypplet_label::name_of(&self.workspace).unwrap_or_default();
-        let on_screen = matches!(
-            self.view.get().state,
-            WsState::Current | WsState::Focused
-        );
+        let on_screen = matches!(self.view.get().state, WsState::Current | WsState::Focused);
         self.name.set_label(&text);
         self.name.set_visible(on_screen && !text.is_empty());
     }
@@ -554,6 +570,50 @@ mod tests {
                 )
             })
             .collect()
+    }
+
+    /// The strip raises its segments again whenever workspaces appear,
+    /// vanish or move screen. The ones it let go of, peek and name editor
+    /// included, must be freed.
+    #[test]
+    fn a_rebuilt_strip_frees_the_old_segments() {
+        swaypplet_ui::gtk_test::run("workspace strip rebuild", || {
+            let container = ui::hbox(3);
+            let on_screen: Rc<dyn Fn(&str) -> bool> = Rc::new(|_| false);
+            let groups = group_by_output(
+                &[shown(1, "1", "eDP-1", true), ws(2, "2"), ws(11, "11")],
+                &[],
+            );
+            let before = {
+                let pills = raise(&container, &groups, &on_screen);
+                apply(&pills, &groups, &ribbon_plans(&TaskSnapshot::default()));
+                swaypplet_ui::gtk_test::watch(&pills[0].widget)
+            };
+            let groups = group_by_output(&[shown(3, "3", "eDP-1", true)], &[]);
+            let after = raise(&container, &groups, &on_screen);
+            before.assert_gone("segments of the old strip");
+            drop(after);
+            swaypplet_ui::gtk_test::assert_freed("workspace strip", container);
+        });
+    }
+
+    /// The sway and task services outlive a bar unplugged with its output
+    /// and keep its update function: that must not keep the strip.
+    #[test]
+    fn a_dropped_strip_is_freed_while_its_update_lives_on() {
+        swaypplet_ui::gtk_test::run("workspace strip freed", || {
+            let state = SwayState {
+                workspaces: vec![shown(1, "1", "eDP-1", true), ws(2, "2")],
+                ..SwayState::default()
+            };
+            let (container, sync) = strip(
+                move || state.clone(),
+                TaskSnapshot::default,
+                Rc::new(|_| false),
+            );
+            swaypplet_ui::gtk_test::assert_freed("workspace strip", container);
+            sync();
+        });
     }
 
     #[test]

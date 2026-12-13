@@ -580,19 +580,24 @@ fn reply_field(
     // The surface is already on-demand by the time a card with this field
     // is on screen (see sync_keyboard_mode); the click only has to move
     // GTK's own focus onto the entry.
+    // Both controllers reach the entry through themselves: a handle to the
+    // entry in its own controller is the entry holding itself.
     let click = gtk4::GestureClick::new();
-    let entry_c = entry.clone();
-    click.connect_pressed(move |_, _, _, _| {
-        entry_c.grab_focus();
+    click.connect_pressed(move |g, _, _, _| {
+        if let Some(entry) = g.widget() {
+            entry.grab_focus();
+        }
     });
     entry.add_controller(click);
 
     // Escape hands the keyboard straight back, so the surface can never
     // be left holding focus with no obvious way out.
     let keys = gtk4::EventControllerKey::new();
-    let entry_c = entry.clone();
-    keys.connect_key_pressed(move |_, key, _, _| {
+    keys.connect_key_pressed(move |keys, key, _, _| {
         if key == gtk4::gdk::Key::Escape {
+            let Some(entry_c) = keys.widget().and_downcast::<gtk4::Entry>() else {
+                return gtk4::glib::Propagation::Stop;
+            };
             // Give the keyboard back by dropping the field's focus. The
             // surface stays on-demand until the card itself goes, which
             // costs nothing: on-demand never takes focus unasked.
@@ -772,6 +777,44 @@ fn click_gesture(
 mod tests {
     use super::*;
     use std::time::Duration;
+
+    /// Every notification builds a card, and a `replaces_id` update builds
+    /// it again: a card must be freed with its last handle, `⋯` menu and
+    /// reply field included. The menu's items once held their own popover,
+    /// and the reply field its own entry.
+    #[test]
+    fn a_dropped_card_is_freed() {
+        swaypplet_ui::gtk_test::run("notification card freed", || {
+            let store = Rc::new(RefCell::new(NotificationStore::new()));
+            let st = Rc::new(RefCell::new(State {
+                app: gtk4::Application::builder().build(),
+                cards: Vec::new(),
+                store: store.clone(),
+                hovered: false,
+                age_timer: None,
+                sway: None,
+                last_screen: None,
+            }));
+            let notif = Notification {
+                id: 7,
+                app_name: "Chat".into(),
+                summary: "Ada".into(),
+                body: "x".repeat(400),
+                actions: vec![
+                    ("default".into(), "Open".into()),
+                    ("inline-reply".into(), "Reply".into()),
+                    ("later".into(), "Later".into()),
+                ],
+                progress: Some(40),
+                timestamp: std::time::SystemTime::now(),
+                ..Default::default()
+            };
+            let card = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+            let age = populate_card(&card, &notif, &store, &st, std::slice::from_ref(&notif));
+            drop(age);
+            swaypplet_ui::gtk_test::assert_freed("notification card", card);
+        });
+    }
 
     #[test]
     fn a_sender_keeps_one_accent_and_senders_spread_across_them() {

@@ -135,25 +135,41 @@ pub fn tile_split(icon: &str, title: &str) -> SplitTile {
 
     root.append(&toggle);
     root.append(&detail);
-    let r = root.clone();
-    toggle.connect_toggled(move |b| toggle_class(&r, b.is_active()));
+    // The tile is the body's parent: reached through it, never held, or
+    // the handler would keep the whole tile alive.
+    toggle.connect_toggled(|b| {
+        if let Some(root) = b.parent().and_downcast::<gtk4::Box>() {
+            toggle_class(&root, b.is_active());
+        }
+    });
 
     // The body's name says what it is, whether it is on, and why: "Wi-Fi,
     // on, Home-5G" (H-K7). Kept in step with the toggle and the status.
+    // The status sits inside the body, so each handler reaches the other
+    // widget weakly: a strong one would make a cycle through its own tree.
     {
-        let (title, status_c) = (title.to_string(), status.clone());
-        let name = move |b: &gtk4::ToggleButton| {
+        let title = title.to_string();
+        let name = move |b: &gtk4::ToggleButton, status: &gtk4::Label| {
             b.update_property(&[gtk4::accessible::Property::Label(&body_name(
                 &title,
                 b.is_active(),
-                &status_c.label(),
+                &status.label(),
             ))]);
         };
-        name(&toggle);
+        name(&toggle, &status);
         let n = name.clone();
-        toggle.connect_toggled(move |b| n(b));
-        let b = toggle.clone();
-        status.connect_label_notify(move |_| name(&b));
+        let status_w = status.downgrade();
+        toggle.connect_toggled(move |b| {
+            if let Some(status) = status_w.upgrade() {
+                n(b, &status);
+            }
+        });
+        let body = toggle.downgrade();
+        status.connect_label_notify(move |status| {
+            if let Some(b) = body.upgrade() {
+                name(&b, status);
+            }
+        });
     }
     SplitTile {
         root,

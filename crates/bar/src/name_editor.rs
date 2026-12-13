@@ -19,7 +19,7 @@ use gtk4::gdk;
 use gtk4::prelude::*;
 use gtk4_layer_shell::{KeyboardMode, LayerShell as _};
 
-use super::popover;
+use super::popover::{self, close_card};
 use swaypplet_base::sway::workspace::label_for_name;
 use swaypplet_label::Mode;
 use swaypplet_ui::ui;
@@ -75,18 +75,24 @@ fn ensure_request_handler() {
         let on_output = editors
             .iter()
             .find(|e| e.workspace == workspace && e.output().as_deref() == Some(output));
-        let any = editors
-            .iter()
-            .find(|e| e.workspace == workspace && e.button.is_mapped());
+        let any = editors.iter().find(|e| {
+            e.workspace == workspace && e.button.upgrade().is_some_and(|b| b.is_mapped())
+        });
         if let Some(editor) = on_output.or(any) {
             editor.open();
         }
     });
 }
 
+/// Every handler here hangs off the segment or the card, and the card is a
+/// child of the segment, so none of them may hold either strongly: the
+/// segment holds the editor (through its right-click), the editor holds the
+/// segment only weakly, and the card's own buttons find the card through
+/// their ancestors. A strong hold either way kept every segment the strip
+/// rebuilt, card and all.
 struct Editor {
     workspace: String,
-    button: gtk4::Button,
+    button: glib::WeakRef<gtk4::Button>,
     popover: gtk4::Popover,
     entry: gtk4::Entry,
     title: gtk4::Label,
@@ -113,7 +119,11 @@ impl Editor {
         ui::entry::adopt(&entry, ui::FieldSize::Normal);
         body.append(&entry);
 
-        let remove = ui::button_with(ui::Face::Label("Remove name"), ui::Kind::Flat, ui::Size::Small);
+        let remove = ui::button_with(
+            ui::Face::Label("Remove name"),
+            ui::Kind::Flat,
+            ui::Size::Small,
+        );
         let save = ui::button_with(ui::Face::Label("Save"), ui::Kind::Primary, ui::Size::Small);
         let spacer = gtk4::Box::builder().hexpand(true).build();
         let actions = ui::hbox(3);
@@ -131,7 +141,7 @@ impl Editor {
 
         let editor = Editor {
             workspace: workspace.to_string(),
-            button: button.clone(),
+            button: button.downgrade(),
             popover,
             entry,
             title,
@@ -144,21 +154,13 @@ impl Editor {
     }
 
     fn wire(&self, save: &gtk4::Button) {
-        let popover = self.popover.clone();
+        self.entry.connect_activate(close_card);
+        save.connect_clicked(close_card);
         {
-            let popover = popover.clone();
-            self.entry.connect_activate(move |_| popover.popdown());
-        }
-        {
-            let popover = popover.clone();
-            save.connect_clicked(move |_| popover.popdown());
-        }
-        {
-            let popover = popover.clone();
             let entry = self.entry.clone();
-            self.remove.connect_clicked(move |_| {
+            self.remove.connect_clicked(move |remove| {
                 entry.set_text("");
-                popover.popdown();
+                close_card(remove);
             });
         }
         {
@@ -178,17 +180,18 @@ impl Editor {
         let cancelled = Rc::new(Cell::new(false));
         {
             let cancelled = cancelled.clone();
-            let popover = popover.clone();
-            esc.connect_key_pressed(move |_, key, _, _| {
+            esc.connect_key_pressed(move |esc, key, _, _| {
                 if key == gdk::Key::Escape {
                     cancelled.set(true);
-                    popover.popdown();
+                    if let Some(popover) = esc.widget().and_downcast::<gtk4::Popover>() {
+                        popover.popdown();
+                    }
                     return glib::Propagation::Stop;
                 }
                 glib::Propagation::Proceed
             });
         }
-        popover.add_controller(esc);
+        self.popover.add_controller(esc);
         self.save_on_close(&cancelled);
     }
 
@@ -196,7 +199,7 @@ impl Editor {
     fn save_on_close(&self, flag: &Rc<Cell<bool>>) {
         let workspace = self.workspace.clone();
         let entry = self.entry.clone();
-        let button = self.button.downgrade();
+        let button = self.button.clone();
         let flag = flag.clone();
         self.popover.connect_closed(move |_| {
             let dropped = flag.replace(false);
@@ -211,8 +214,9 @@ impl Editor {
 
     /// The output this segment's bar is on.
     fn output(&self) -> Option<String> {
-        let surface = self.button.native()?.surface()?;
-        let monitor = self.button.display().monitor_at_surface(&surface)?;
+        let button = self.button.upgrade()?;
+        let surface = button.native()?.surface()?;
+        let monitor = button.display().monitor_at_surface(&surface)?;
         monitor.connector().map(|c| c.to_string())
     }
 
@@ -220,13 +224,17 @@ impl Editor {
         if self.popover.is_visible() {
             return;
         }
+        let Some(button) = self.button.upgrade() else {
+            return;
+        };
         let mark = label_for_name(&self.workspace);
         self.title.set_label(&format!("Name workspace {mark}"));
         let current = swaypplet_label::name_of(&self.workspace).unwrap_or_default();
         self.entry.set_text(&current);
         self.remove.set_visible(!current.is_empty());
-        self.pop_up.set_active(swaypplet_label::mode() == Mode::Auto);
-        if let Some(window) = self.button.root().and_downcast::<gtk4::Window>()
+        self.pop_up
+            .set_active(swaypplet_label::mode() == Mode::Auto);
+        if let Some(window) = button.root().and_downcast::<gtk4::Window>()
             && window.is_layer_window()
         {
             if self.keyboard.get().is_none() {
@@ -248,5 +256,22 @@ fn restore_keyboard(button: &gtk4::Button) {
         && window.is_layer_window()
     {
         window.set_keyboard_mode(KeyboardMode::None);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A workspace segment is rebuilt whenever the strip changes shape, and
+    /// each one gets an editor. Dropping the segment must free it and the
+    /// editor's card with it.
+    #[test]
+    fn a_dropped_segment_frees_its_editor() {
+        swaypplet_ui::gtk_test::run("name editor freed", || {
+            let button = gtk4::Button::with_label("1");
+            attach(&button, "1", 1);
+            swaypplet_ui::gtk_test::assert_freed("segment with a name editor", button);
+        });
     }
 }

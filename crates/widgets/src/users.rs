@@ -117,3 +117,35 @@ fn user_row(u: &SwitchUser) -> gtk4::Button {
 
     btn
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn user(name: &str, current: bool) -> SwitchUser {
+        SwitchUser {
+            user: name.into(),
+            current,
+            logged_in: current,
+            fingerprint: Some(true),
+            icon: None,
+            vt: None,
+            session: None,
+        }
+    }
+
+    /// The rows are rebuilt on every panel open: the old ones must go.
+    #[test]
+    fn user_rows_the_list_drops_are_freed() {
+        swaypplet_ui::gtk_test::run("user rows freed", || {
+            let list = ui::vbox(1);
+            rebuild_rows(&list, &[user("alice", true), user("bob", false)]);
+            let current = swaypplet_ui::gtk_test::watch(&list.first_child().expect("a row"));
+            let other = swaypplet_ui::gtk_test::watch(&list.last_child().expect("a row"));
+            rebuild_fallback(&list);
+            current.assert_gone("the current user's row");
+            other.assert_gone("another user's row");
+            swaypplet_ui::gtk_test::assert_freed("user list", list);
+        });
+    }
+}

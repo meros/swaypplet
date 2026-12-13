@@ -111,19 +111,25 @@ impl WifiRow {
             activate: Rc::new(|| {}),
         };
 
-        // Join from the field: the button and Enter.
+        // Join from the field: the button and Enter. The entry is passed in,
+        // not held: Enter's handler holding its own entry was a cycle that
+        // kept every row out of range alive.
         {
-            let (net, entry, ask) = (this.net.clone(), this.pw_entry.clone(), ask.clone());
-            let go: Rc<dyn Fn()> = Rc::new(move || {
+            let (net, ask) = (this.net.clone(), ask.clone());
+            let go: Rc<dyn Fn(&PasswordEntry)> = Rc::new(move |entry| {
                 let n = net.borrow().clone();
                 let password = entry.text().to_string();
                 if !password.is_empty() {
                     ask(Ask::Join(n.ssid, password, n.security));
                 }
             });
-            let g = go.clone();
-            join.connect_clicked(move |_| g());
-            this.pw_entry.connect_activate(move |_| go());
+            let (g, entry) = (go.clone(), this.pw_entry.downgrade());
+            join.connect_clicked(move |_| {
+                if let Some(entry) = entry.upgrade() {
+                    g(&entry);
+                }
+            });
+            this.pw_entry.connect_activate(move |e| go(e));
         }
 
         // A click on the row: a saved or open network joins at once, a
@@ -242,5 +248,30 @@ impl WifiRow {
         if net.in_use || busy {
             self.pw.set_reveal_child(false);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A network that goes out of range loses its row (`draw_list`): the
+    /// row, its password field included, must go with it.
+    #[test]
+    fn a_dropped_wifi_row_is_freed() {
+        swaypplet_ui::gtk_test::run("wifi row freed", || {
+            let net = WifiNetwork {
+                ssid: "Cafe".into(),
+                signal: 70,
+                security: "WPA2".into(),
+                in_use: false,
+                is_known: false,
+                freq_mhz: Some(2412),
+            };
+            let row = WifiRow::new(&net, &Snapshot::default(), Rc::new(|_| {}));
+            let list_row = row.list_row.clone();
+            drop(row);
+            swaypplet_ui::gtk_test::assert_freed("wifi row", list_row);
+        });
     }
 }

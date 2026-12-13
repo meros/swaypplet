@@ -553,8 +553,10 @@ impl State {
                         Some(group) => button.set_group(Some(group)),
                         None => first = Some(button.clone()),
                     }
-                    let state = self.clone();
+                    // Weak: the state owns the box this swatch sits in.
+                    let state = Rc::downgrade(self);
                     button.connect_toggled(move |b| {
+                        let Some(state) = state.upgrade() else { return };
                         if state.updating.get() || !b.is_active() {
                             return;
                         }
@@ -669,9 +671,11 @@ impl State {
                 .as_deref(),
         );
         {
-            let this = self.clone();
+            // Weak: the state owns the grid this thumbnail sits in.
+            let this = Rc::downgrade(self);
             let path = path.clone();
             button.connect_clicked(move |_| {
+                let Some(this) = this.upgrade() else { return };
                 if this.updating.get() {
                     return;
                 }

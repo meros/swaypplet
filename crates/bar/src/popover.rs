@@ -114,12 +114,13 @@ impl TaskPopover {
             }
             // Row activation (click or Enter) focuses the session's
             // workspace — the same act that acks the wait (P10).
+            // The card is found from the list, not held: a handler inside
+            // the card holding it would keep it, and the bay, forever.
             let targets: Vec<String> = task.sessions.iter().map(|s| s.workspace.clone()).collect();
-            let popover = self.inner.popover.clone();
-            list.connect_row_activated(move |_, row| {
+            list.connect_row_activated(move |list, row| {
                 if let Some(workspace) = targets.get(row.index() as usize) {
                     ipc::run_command(&focus_command(workspace));
-                    popover.popdown();
+                    close_card(list);
                 }
             });
             body.append(&list);
@@ -128,14 +129,23 @@ impl TaskPopover {
         let actions = ui::hbox(3);
         for (label, cmd) in [("Find", "task-find"), ("Rename", "task-rename")] {
             let btn = ui::button_with(ui::Face::Label(label), ui::Kind::Secondary, ui::Size::Small);
-            let popover = self.inner.popover.clone();
-            btn.connect_clicked(move |_| {
-                popover.popdown();
+            btn.connect_clicked(move |btn| {
+                close_card(btn);
                 run_task_command(cmd);
             });
             actions.append(&btn);
         }
         body.append(&actions);
+    }
+}
+
+/// Close the popover `inside` sits in.
+pub fn close_card(inside: &impl IsA<gtk4::Widget>) {
+    if let Some(popover) = inside
+        .ancestor(gtk4::Popover::static_type())
+        .and_downcast::<gtk4::Popover>()
+    {
+        popover.popdown();
     }
 }
 
@@ -293,6 +303,30 @@ mod tests {
         // No suspend ever detected: never approximate.
         let s = session(Activity::Waiting, Some(Duration::from_secs(9 * 3600)), now);
         assert_eq!(meta_line(&s, now, None), "waiting 9h");
+    }
+
+    /// A bay dropped with its bar must take its task card along, after the
+    /// card has rendered its rows and buttons.
+    #[test]
+    fn a_dropped_bay_frees_its_task_card() {
+        swaypplet_ui::gtk_test::run("task card freed", || {
+            let bay = gtk4::Button::new();
+            {
+                let card = TaskPopover::new(&bay, 2);
+                let now = SystemTime::now();
+                let task = TaskState {
+                    sessions: vec![session(
+                        Activity::Waiting,
+                        Some(Duration::from_secs(60)),
+                        now,
+                    )],
+                    manual: None,
+                };
+                card.render(&task, None);
+                card.render(&task, None);
+            }
+            swaypplet_ui::gtk_test::assert_freed("bay with a task card", bay);
+        });
     }
 
     #[test]

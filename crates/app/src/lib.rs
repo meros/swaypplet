@@ -82,6 +82,42 @@ fn ensure_built(
     }
 }
 
+/// Write `text` to the terminal of the process that sent the command.
+/// (`print_literal` is gio 2.80's; this is the same call through `%s`.)
+fn print_to(cmdline: &gio::ApplicationCommandLine, text: &str) {
+    use glib::translate::ToGlibPtr;
+    let Ok(text) = std::ffi::CString::new(text) else {
+        return;
+    };
+    // SAFETY: a live command line, a constant format and a C string that
+    // outlives the call.
+    unsafe {
+        gio::ffi::g_application_command_line_print(
+            cmdline.to_glib_none().0,
+            c"%s".as_ptr(),
+            text.as_ptr(),
+        );
+    }
+}
+
+/// The leak check: a census once the panel has settled, then one an hour,
+/// logged at error level when the live widget count has grown past what any
+/// open surface explains (`census::Watch`). The journal then names the type
+/// that leaks, hours before the memory would.
+fn watch_census() {
+    /// Every surface open at once is a few thousand widgets; a leak passes
+    /// this within the hour it starts.
+    const LIMIT: u64 = 10_000;
+    let watch = Rc::new(RefCell::new(swaypplet_base::census::Watch::new(LIMIT)));
+    glib::timeout_add_seconds_local_once(600, move || {
+        watch.borrow_mut().tick();
+        glib::timeout_add_seconds_local(3600, move || {
+            watch.borrow_mut().tick();
+            glib::ControlFlow::Continue
+        });
+    });
+}
+
 /// Show `cmd` on the OSD, and bring the panel's slider for it up to date.
 fn trigger_osd(st: &AppState, cmd: OsdCommand) {
     if let Some(ref osd) = st.osd {
@@ -221,6 +257,9 @@ pub fn run() {
         theme::own_mode();
         theme::load_css();
         swaypplet_base::frame_stats::init();
+        // Count live widgets per type (`swaypplet census`, the leak check).
+        swaypplet_base::census::install();
+        watch_census();
 
         // The settings file into its live copy, before anything that observes
         // it (the bar's clock, the OSD route) is built; then followed, so a
@@ -703,6 +742,28 @@ pub fn run() {
                 let area = swaypplet_screenshot::quality::report::Area::parse(area.as_deref());
                 ensure_built(app, &state_clone, |st| st.panel.is_some());
                 swaypplet_screenshot::quality::report::start(app, &store_cmdline, area);
+            }
+            PanelCommand::Census => {
+                // Printed to the caller's terminal, not the journal.
+                if swaypplet_base::census::counting() {
+                    let counts = swaypplet_base::census::snapshot();
+                    print_to(
+                        cmdline,
+                        &format!(
+                            "{} live widgets\n{}",
+                            swaypplet_base::census::widgets(&counts),
+                            swaypplet_base::census::render(&counts)
+                        ),
+                    );
+                } else {
+                    print_to(cmdline, "the census is not installed in this process\n");
+                }
+            }
+            PanelCommand::Page(prefix) => {
+                ensure_built(app, &state_clone, |st| st.panel.is_some());
+                if let Some(ref panel) = state_clone.borrow().panel {
+                    panel.open_page(&prefix);
+                }
             }
             PanelCommand::Keybinds(action) => {
                 ensure_built(app, &state_clone, |st| st.keybinds.is_some());

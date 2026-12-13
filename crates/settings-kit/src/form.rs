@@ -487,8 +487,11 @@ impl ResetButtons {
             }
         }
         {
-            let (pending, undo) = (self.pending.clone(), self.undo.clone());
+            // Weak: the store keeps its observers for good, and a strong
+            // one would keep the button for good with them.
+            let (pending, undo) = (self.pending.clone(), self.undo.downgrade());
             swaypplet_model::store::observe(move || {
+                let Some(undo) = undo.upgrade() else { return };
                 let stale = pending
                     .borrow()
                     .as_ref()
@@ -675,6 +678,47 @@ pub fn time_row(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Every row a pane is made of is freed with its last handle, wired
+    /// as a pane wires it.
+    #[test]
+    fn every_form_row_is_freed() {
+        use swaypplet_ui::gtk_test::assert_freed;
+        swaypplet_ui::gtk_test::run("form rows freed", || {
+            let (row, _) = switch_row("Tap", "A tap is a click", true);
+            assert_freed("switch_row", row);
+            let (row, _) = dropdown_row("Mode", "How", &["a", "b"]);
+            assert_freed("dropdown_row", row);
+            let row = {
+                let (row, scale) =
+                    scale_row("Speed", "How fast", (0.0, 1.0, 0.1), |v| format!("{v:.1}"));
+                scale.set_value(0.5);
+                row
+            };
+            assert_freed("scale_row", row);
+            let (row, ..) = time_row("From", "When", 30);
+            assert_freed("time_row", row);
+            let row = {
+                let row = kind_row("Kind", &dropdown(&["a"]));
+                subtitle(&row, "More words");
+                row
+            };
+            assert_freed("kind_row", row);
+            assert_freed("section_box", section_box("Title", "Hint"));
+            let footer = {
+                let reset = ResetButtons::new("Hint");
+                reset.connect(|| {}, || {});
+                reset_footer(&reset, "Copy", &["bar"]).0
+            };
+            assert_freed("reset_footer", footer);
+            let footer = {
+                let reset = ResetButtons::new("Hint").asking("Sure?");
+                reset.connect(|| {}, || {});
+                reset_footer(&reset, "Copy", &["bar"]).0
+            };
+            assert_freed("asking reset_footer", footer);
+        });
+    }
 
     #[test]
     fn the_copy_holds_every_section_in_order_or_nothing() {

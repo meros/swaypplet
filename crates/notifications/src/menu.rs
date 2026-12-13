@@ -23,6 +23,17 @@ pub(super) fn card_menu(
     swaypplet_ui::ui::card::adopt(&list, swaypplet_ui::ui::Card::Solid);
     let popover = swaypplet_ui::ui::popover(&list, gtk4::PositionType::Bottom);
 
+    // Each item reaches its popover through its own ancestors: a handle to
+    // the popover in an item's handler is the popover holding itself, and
+    // every card rebuilt left its menu behind.
+    let close = |b: &gtk4::Button| {
+        if let Some(p) = b
+            .ancestor(gtk4::Popover::static_type())
+            .and_downcast::<gtk4::Popover>()
+        {
+            p.popdown();
+        }
+    };
     let item = |label: &str| {
         let b = swaypplet_ui::ui::menu_item(label, "", false);
         b.set_halign(gtk4::Align::Fill);
@@ -33,9 +44,8 @@ pub(super) fn card_menu(
         let b = item(label);
         let notif_c = notif.clone();
         let store_c = store.clone();
-        let pop = popover.clone();
-        b.connect_clicked(move |_| {
-            pop.popdown();
+        b.connect_clicked(move |b| {
+            close(b);
             snooze(&store_c, &notif_c, Duration::from_secs(mins * 60));
         });
         list.append(&b);
@@ -53,9 +63,8 @@ pub(super) fn card_menu(
         let app = notif.app_name.clone();
         let id = notif.id;
         let store_c = store.clone();
-        let pop = popover.clone();
-        b.connect_clicked(move |_| {
-            pop.popdown();
+        b.connect_clicked(move |b| {
+            close(b);
             if muted {
                 store_c.borrow_mut().unmute_app(&app);
             } else {
@@ -70,9 +79,8 @@ pub(super) fn card_menu(
 
     let b = item("Dismiss all");
     let st_c = st.clone();
-    let pop = popover.clone();
-    b.connect_clicked(move |_| {
-        pop.popdown();
+    b.connect_clicked(move |b| {
+        close(b);
         dismiss_all(&st_c);
     });
     list.append(&b);

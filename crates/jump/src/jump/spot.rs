@@ -237,21 +237,26 @@ fn wire(session: &Rc<Session>, index: usize) {
         }
     });
 
-    // Follow the pointer; a screen it left shows no outline.
+    // Follow the pointer; a screen it left shows no outline. The area is
+    // reached through each controller: a handler on the area holding the
+    // area kept it after its sheet closed, one per move.
     let motion = gtk4::EventControllerMotion::new();
     {
-        let (ghost, area) = (sheet.ghost.clone(), sheet.area.clone());
-        motion.connect_motion(move |_, x, y| {
+        let ghost = sheet.ghost.clone();
+        motion.connect_motion(move |motion, x, y| {
+            let Some(area) = motion.widget() else { return };
             let screen = (f64::from(area.width()), f64::from(area.height()));
             ghost.set(Some(ghost_at((x, y), size, screen)));
             area.queue_draw();
         });
     }
     {
-        let (ghost, area) = (sheet.ghost.clone(), sheet.area.clone());
-        motion.connect_leave(move |_| {
+        let ghost = sheet.ghost.clone();
+        motion.connect_leave(move |motion| {
             ghost.set(None);
-            area.queue_draw();
+            if let Some(area) = motion.widget() {
+                area.queue_draw();
+            }
         });
     }
     sheet.area.add_controller(motion);
@@ -260,16 +265,13 @@ fn wire(session: &Rc<Session>, index: usize) {
     let click = gtk4::GestureClick::new();
     click.set_button(0);
     {
-        let (ghost, area, output) = (
-            sheet.ghost.clone(),
-            sheet.area.clone(),
-            sheet.output.clone(),
-        );
+        let (ghost, output) = (sheet.ghost.clone(), sheet.output.clone());
         click.connect_released(move |g, _, x, y| {
             if g.current_button() != gdk::BUTTON_PRIMARY {
                 finish(Choice::Cancel);
                 return;
             }
+            let Some(area) = g.widget() else { return };
             let screen = (f64::from(area.width()), f64::from(area.height()));
             // A click with no motion before it still lands where it is.
             let at = ghost

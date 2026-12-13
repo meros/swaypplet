@@ -867,9 +867,15 @@ fn sidebar_scroller(list: &gtk4::ListBox) -> gtk4::ScrolledWindow {
 /// when there is something to scroll, and a short pane's controls stood
 /// further right than a long one's.
 fn keep_gutter(scroller: &gtk4::ScrolledWindow, content: &gtk4::Stack) {
-    let bar = scroller.vscrollbar();
-    let content = content.clone();
+    // Both held weakly: the scrollbar holds the adjustment this handler
+    // sits on, so a strong one would keep the scrollbar, and the pane
+    // with it, alive for good.
+    let bar = scroller.vscrollbar().downgrade();
+    let content = content.downgrade();
     scroller.vadjustment().connect_changed(move |adj| {
+        let (Some(bar), Some(content)) = (bar.upgrade(), content.upgrade()) else {
+            return;
+        };
         let scrolls = adj.upper() > adj.page_size() + 0.5;
         let gutter = if scrolls {
             0
@@ -1030,6 +1036,38 @@ fn scroll_to(row: &gtk4::Widget) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The gutter's handler sits on the scroller's adjustment, which the
+    /// scrollbar holds: it must not hold the scrollbar back.
+    #[test]
+    fn a_kept_gutter_lets_its_scroller_go() {
+        swaypplet_ui::gtk_test::run("gutter freed", || {
+            let scroller = {
+                let stack = gtk4::Stack::new();
+                let scroller = gtk4::ScrolledWindow::builder().child(&stack).build();
+                keep_gutter(&scroller, &stack);
+                scroller
+            };
+            swaypplet_ui::gtk_test::assert_freed("kept gutter", scroller);
+        });
+    }
+
+    /// The search hits are built again on every keystroke: the rows a new
+    /// query replaces go.
+    #[test]
+    fn replaced_search_hits_are_freed() {
+        swaypplet_ui::gtk_test::run("search hits freed", || {
+            let section = SettingsSection::new();
+            section.search_for("scroll");
+            let hits = swaypplet_ui::gtk_test::watch_children(&section.results);
+            assert!(!hits.is_empty());
+            section.search_for("wallpaper");
+            hits.assert_gone("replaced search hits");
+            let hits = swaypplet_ui::gtk_test::watch_children(&section.results);
+            section.search_for("");
+            hits.assert_gone("search hits after the query is cleared");
+        });
+    }
 
     #[test]
     fn every_prefix_is_claimed_by_one_pane() {

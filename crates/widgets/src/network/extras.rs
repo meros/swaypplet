@@ -219,3 +219,53 @@ fn wire_forget(b: &gtk4::Button, id: String, ask: Rc<dyn Fn(SavedAsk)>) {
         ask(SavedAsk::Forget(id.clone()));
     });
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn saved(id: &str) -> SavedNetwork {
+        SavedNetwork {
+            id: id.into(),
+            ssid: id.into(),
+            autoconnect: true,
+            last_used: 0,
+        }
+    }
+
+    /// The saved networks are rebuilt on every change to them: the rows let
+    /// go of, and the group, must be freed.
+    #[test]
+    fn saved_rows_the_list_drops_are_freed() {
+        swaypplet_ui::gtk_test::run("saved rows freed", || {
+            let s = Saved::new(Rc::new(|_| {}));
+            s.update(&[saved("Home"), saved("Office")]);
+            let first = swaypplet_ui::gtk_test::watch(&s.list.first_child().expect("a row"));
+            s.update(&[saved("Office")]);
+            first.assert_gone("the rows the update let go of");
+            let root = s.disclosure.root.clone();
+            drop(s);
+            swaypplet_ui::gtk_test::assert_freed("saved networks", root);
+        });
+    }
+
+    #[test]
+    fn the_tailscale_group_is_freed() {
+        swaypplet_ui::gtk_test::run("tailscale group freed", || {
+            let t = Tailscale::new(Rc::new(|_| {}));
+            t.update(Some(&Status {
+                state: "Running".into(),
+                tailnet: Some("tail".into()),
+                self_ip: Some("100.64.0.1".into()),
+                self_name: None,
+                exit_node: None,
+                exit_options: vec![],
+                peers_online: 1,
+                peers_total: 2,
+            }));
+            let root = t.root.clone();
+            drop(t);
+            swaypplet_ui::gtk_test::assert_freed("tailscale group", root);
+        });
+    }
+}

@@ -44,7 +44,7 @@ pub struct Messages {
     sway: Rc<SwayService>,
     tray: Rc<TrayService>,
     missed: RefCell<Missed>,
-    chips: Observed<Vec<Chip>>,
+    chips: Rc<Observed<Vec<Chip>>>,
 }
 
 impl Messages {
@@ -59,7 +59,7 @@ impl Messages {
             sway: sway.clone(),
             tray: tray.clone(),
             missed: RefCell::new(Missed::default()),
-            chips: Observed::new(Vec::new()),
+            chips: Rc::new(Observed::new(Vec::new())),
         });
 
         let refresh = |weak: std::rc::Weak<Self>| {
@@ -220,8 +220,25 @@ struct ChipUi {
     badge: gtk4::Label,
 }
 
+/// What a click on a client's mark does.
+type Activate = Rc<dyn Fn(&'static Client)>;
+
 /// The cluster for one bar window, following the shared model.
 pub fn build(model: &Rc<Messages>, _tray: &Rc<TrayService>) -> gtk4::Box {
+    // Weak: this ends up in an observer on the model itself.
+    let activate: Activate = {
+        let model = Rc::downgrade(model);
+        Rc::new(move |client| {
+            if let Some(model) = model.upgrade() {
+                model.activate(client);
+            }
+        })
+    };
+    cluster(&model.chips, activate)
+}
+
+/// The cluster's widgets, following `chips`.
+fn cluster(chips: &Rc<Observed<Vec<Chip>>>, activate: Activate) -> gtk4::Box {
     let container = ui::hbox(1);
     ui::segment::adopt(&container, false);
     container.add_css_class("bar-messages");
@@ -231,22 +248,36 @@ pub fn build(model: &Rc<Messages>, _tray: &Rc<TrayService>) -> gtk4::Box {
     container.set_visible(false);
 
     let marks: Rc<RefCell<HashMap<&'static str, ChipUi>>> = Rc::new(RefCell::new(HashMap::new()));
+    // The model and the settings store outlive this bar and cannot drop an
+    // observer, so their observers hold the container and the marks weakly.
+    // The container owns the marks instead, through a handler of its own.
+    {
+        let marks = marks.clone();
+        container.connect_destroy(move |_| marks.borrow_mut().clear());
+    }
 
     let sync = {
-        let (container, marks, model) = (container.clone(), marks.clone(), model.clone());
-        move || sync_marks(&container, &marks, &model)
+        let (container, marks, chips) = (
+            container.downgrade(),
+            Rc::downgrade(&marks),
+            Rc::downgrade(chips),
+        );
+        move || {
+            if let (Some(container), Some(marks), Some(chips)) =
+                (container.upgrade(), marks.upgrade(), chips.upgrade())
+            {
+                sync_marks(&container, &marks, &chips, &activate);
+            }
+        }
     };
-    model.chips.connect_change({
-        let sync = sync.clone();
-        move || sync()
-    });
     sync();
+    chips.connect_change(sync);
 
     let weak = container.downgrade();
-    let marks_seen = marks.clone();
+    let marks_seen = Rc::downgrade(&marks);
     swaypplet_model::store::observe(move || {
-        if let Some(container) = weak.upgrade() {
-            show_if_wanted(&container, !marks_seen.borrow().is_empty());
+        if let (Some(container), Some(marks)) = (weak.upgrade(), marks_seen.upgrade()) {
+            show_if_wanted(&container, !marks.borrow().is_empty());
         }
     });
 
@@ -263,9 +294,10 @@ fn show_if_wanted(container: &gtk4::Box, has_marks: bool) {
 fn sync_marks(
     container: &gtk4::Box,
     marks: &Rc<RefCell<HashMap<&'static str, ChipUi>>>,
-    model: &Rc<Messages>,
+    chips: &Observed<Vec<Chip>>,
+    activate: &Activate,
 ) {
-    let chips = model.chips();
+    let chips = chips.with(Clone::clone);
     let mut map = marks.borrow_mut();
 
     map.retain(|id, ui| {
@@ -280,7 +312,7 @@ fn sync_marks(
     for chip in &chips {
         let ui = map
             .entry(chip.client.id)
-            .or_insert_with(|| new_mark(container, model, chip.client));
+            .or_insert_with(|| new_mark(container, activate, chip.client));
         update_mark(ui, chip);
         container.reorder_child_after(&ui.button, prev.as_ref());
         prev = Some(ui.button.clone());
@@ -289,7 +321,7 @@ fn sync_marks(
     show_if_wanted(container, !chips.is_empty());
 }
 
-fn new_mark(container: &gtk4::Box, model: &Rc<Messages>, client: &'static Client) -> ChipUi {
+fn new_mark(container: &gtk4::Box, activate: &Activate, client: &'static Client) -> ChipUi {
     let image = gtk4::Image::new();
     set_icon(&image, client);
     let badge = ui::badge("", ui::BadgeTone::Neutral);
@@ -302,8 +334,8 @@ fn new_mark(container: &gtk4::Box, model: &Rc<Messages>, client: &'static Client
     button.add_css_class("bar-messages-item");
     container.append(&button);
     button.connect_clicked({
-        let model = model.clone();
-        move |_| model.activate(client)
+        let activate = activate.clone();
+        move |_| activate(client)
     });
     ChipUi { button, badge }
 }
@@ -411,5 +443,39 @@ mod tests {
             tooltip(&gone),
             "Teams · not running. Click to start it · something unread"
         );
+    }
+
+    /// The model is the process's and outlives every bar: a bar dropped
+    /// with its output must take its cluster and marks with it.
+    #[test]
+    fn a_dropped_cluster_is_freed() {
+        swaypplet_ui::gtk_test::run("messages cluster freed", || {
+            let chips = Rc::new(Observed::new(vec![
+                chip("slack", Presence::Gone, Unread::Count(2)),
+                chip("teams", Presence::Gone, Unread::None),
+            ]));
+            let container = cluster(&chips, Rc::new(|_| {}));
+            assert_eq!(container.observe_children().n_items(), 2);
+            swaypplet_ui::gtk_test::assert_freed("messages cluster", container);
+            // A model change after the bar went must not bring it back.
+            chips.set(vec![chip("discord", Presence::Gone, Unread::None)]);
+        });
+    }
+
+    /// A client that goes takes its mark with it.
+    #[test]
+    fn a_mark_whose_client_goes_is_freed() {
+        swaypplet_ui::gtk_test::run("messages mark freed", || {
+            let chips = Rc::new(Observed::new(vec![chip(
+                "slack",
+                Presence::Gone,
+                Unread::None,
+            )]));
+            let container = cluster(&chips, Rc::new(|_| {}));
+            let mark = swaypplet_ui::gtk_test::watch(&container.first_child().unwrap());
+            chips.set(Vec::new());
+            mark.assert_gone("slack's mark");
+            drop(container);
+        });
     }
 }

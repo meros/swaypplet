@@ -97,3 +97,32 @@ impl VpnList {
         self.syncing.set(false);
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn vpn(name: &str) -> VpnConnection {
+        VpnConnection {
+            name: name.into(),
+            active: false,
+            vpn_type: "wireguard".into(),
+        }
+    }
+
+    /// The rows are rebuilt when the set of VPNs changes: the ones let go
+    /// of, and the list itself, must be freed.
+    #[test]
+    fn vpn_rows_the_list_drops_are_freed() {
+        swaypplet_ui::gtk_test::run("vpn rows freed", || {
+            let vpns = VpnList::new(Rc::new(|_, _| {}));
+            vpns.update(&[vpn("work"), vpn("home")]);
+            let first = swaypplet_ui::gtk_test::watch(&vpns.list.first_child().expect("a row"));
+            vpns.update(&[vpn("home"), vpn("lab")]);
+            first.assert_gone("the rows the update let go of");
+            let list = vpns.list.clone();
+            drop(vpns);
+            swaypplet_ui::gtk_test::assert_freed("vpn list", list);
+        });
+    }
+}

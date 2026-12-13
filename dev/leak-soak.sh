@@ -1,0 +1,151 @@
+#!/usr/bin/env bash
+# Leak soak: does anything the panel builds again and again stay alive?
+#
+# Boots a nested headless sway under its own dbus session (as dev/render.sh
+# does), starts the panel in it with a Bluetooth scan that never settles
+# (SWAYPPLET_FAKE_BLUETOOTH), and runs each scenario below N times between
+# two censuses (`swaypplet census`, crates/base/src/census.rs: live widgets
+# per type). A type that grows by N/2 or more over N repetitions grows with
+# the repetitions: that is a leak, it is named, and the run fails.
+#
+# The leak this exists for: every Bluetooth row the list rebuilt during a
+# scan stayed alive through its own handlers, and the panel grew by hundreds
+# of MB an hour. heaptrack showed it as `g_malloc0`; a census shows it as
+# `GtkEntry +769`.
+#
+# Usage:
+#   dev/leak-soak.sh [--bin PATH] [--reps N] [--only NAME[,NAME…]]
+#   dev/leak-soak.sh --list
+#
+# Exit 0: nothing grew. 1: something leaked (named on stderr). 2: harness.
+set -uo pipefail
+
+SCENARIOS=(helm pages search launcher notify notify-low notify-replace osd keybinds
+           workspaces windows bluetooth)
+
+if [ "${1:-}" = --list ]; then printf '%s\n' "${SCENARIOS[@]}"; exit 0; fi
+
+if [ -z "${SWPP_DBUS:-}" ]; then
+  exec env SWPP_DBUS=1 dbus-run-session -- "$0" "$@"
+fi
+
+BIN="${SWAYPPLET_BIN:-swaypplet}"; REPS=20; ONLY=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --bin) BIN="$2"; shift 2;; --reps) REPS="$2"; shift 2;;
+    --only) ONLY="$2"; shift 2;;
+    *) echo "unknown arg: $1" >&2; exit 2;;
+  esac
+done
+
+RUNTIME="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+WORK="$(mktemp -d /tmp/swpp-soak-XXXX)"
+SOCK="$RUNTIME/sway-soak-$$.sock"
+printf 'output HEADLESS-1 resolution 1600x1000 position 0 0 scale 1\nxwayland disable\n' > "$WORK/sway.conf"
+
+cleanup() {
+  [ -n "${APP_PID:-}" ] && kill "$APP_PID" 2>/dev/null
+  [ -n "${SWAY_PID:-}" ] && kill "$SWAY_PID" 2>/dev/null
+  wait 2>/dev/null
+  rm -rf "$WORK"
+}
+trap cleanup EXIT
+
+export SWAYSOCK="$SOCK"
+unset I3SOCK  # the nested socket only (see dev/render.sh)
+WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 sway -d --config "$WORK/sway.conf" >"$WORK/sway.log" 2>&1 &
+SWAY_PID=$!
+for _ in $(seq 80); do swaymsg -t get_version >/dev/null 2>&1 && break; sleep 0.1; done
+WD=""
+for _ in $(seq 40); do
+  WD="$(grep -oE "wayland display '[^']+'" "$WORK/sway.log" | head -1 | sed "s/.*'\(.*\)'/\1/")"
+  [ -n "$WD" ] && break; sleep 0.1
+done
+[ -n "$WD" ] || { echo "sway never came up" >&2; cat "$WORK/sway.log" >&2; exit 2; }
+export WAYLAND_DISPLAY="$WD"
+
+# Never the real thing (see dev/render.sh), and the one output is a screen.
+export SWAYPPLET_DRY_SESSION=1 SWAYPPLET_SCREENS=HEADLESS-1
+export SWAYPPLET_FAKE_BLUETOOTH=1
+# No screen reader here, and the a11y bus would only time out.
+export GTK_A11Y=none
+"$BIN" >"$WORK/app.log" 2>&1 &
+APP_PID=$!
+for _ in $(seq 100); do "$BIN" census >/dev/null 2>&1 && break; sleep 0.2; done
+"$BIN" census >/dev/null 2>&1 || { echo "the panel never answered" >&2; tail -20 "$WORK/app.log" >&2; exit 2; }
+
+case "$("$BIN" census 2>&1 | head -1)" in
+  *"live widgets") ;;
+  *) echo "the panel is not counting widgets: $("$BIN" census 2>&1 | head -1)" >&2; exit 2 ;;
+esac
+census() { "$BIN" census 2>/dev/null | tail -n +2; }
+widgets() { "$BIN" census 2>/dev/null | head -1 | cut -d' ' -f1; }
+quiet() { "$BIN" "$@" >/dev/null 2>&1; }
+
+PAGES=(:wifi :bt :disp :audio :clip :notif :power :media
+       :look :glass :idle :bar :input :alerts :launch :monitor :nixos :quality)
+
+# One repetition of each scenario. Every one ends where it began.
+step() {
+  case "$1" in
+    helm) quiet toggle; sleep 0.4; quiet toggle; sleep 0.4 ;;
+    pages) for p in "${PAGES[@]}"; do quiet page "$p"; sleep 0.25; done
+           quiet toggle; sleep 0.4 ;;
+    # Text that is not a prefix goes into the Helm's omnibox as typed, and
+    # the results under it are rebuilt for every query.
+    search) for q in fi term set blue vol scr; do quiet page "$q"; sleep 0.3; done
+            quiet toggle; sleep 0.4 ;;
+    launcher) quiet launcher; sleep 0.4; quiet launcher; sleep 0.4 ;;
+    workspaces) swaymsg -q workspace 2; sleep 0.3; swaymsg -q workspace 3; sleep 0.3
+                swaymsg -q workspace 1; sleep 0.3 ;;
+    windows) swaymsg -q exec "alacritty --class soak -e sleep 30"; sleep 1.2
+             swaymsg -q '[app_id="soak"] kill'; sleep 0.8 ;;
+    notify) notify-send -t 400 -a "Soak$((RANDOM % 4))" "soak $RANDOM" "body"; sleep 0.6 ;;
+    notify-low) notify-send -u low -a Soak "soak low $RANDOM" "body"; sleep 0.3 ;;
+    notify-replace) notify-send -r 4242 -t 2000 -a Soak -h "int:value:$((RANDOM % 100))" \
+                      "copying" "$RANDOM files"; sleep 0.3 ;;
+    osd) quiet osd --caps-lock; sleep 0.3 ;;
+    keybinds) quiet keybinds show; sleep 0.4; quiet keybinds hide; sleep 0.4 ;;
+    # The fake scan reshuffles every 0.5 s; one step is one reshuffle, with
+    # the page on screen and then off it.
+    bluetooth) sleep 0.5 ;;
+  esac
+}
+
+before_scenario() {
+  case "$1" in
+    bluetooth) quiet page :bt ;;
+    # The store keeps the last 50 (notifyd MAX_NOTIFICATIONS): fill it, so
+    # history entries the soak adds replace old ones instead of growing a
+    # list that is allowed to grow.
+    notify*) for i in $(seq 55); do notify-send -u low -a Fill "fill $i" x; done ;;
+  esac
+  sleep 1
+}
+after_scenario() { [ "$1" = bluetooth ] && quiet toggle; sleep 1; }
+
+leaked=0
+printf '%-15s %8s %8s  %s\n' scenario before after grew >&2
+for s in "${SCENARIOS[@]}"; do
+  if [ -n "$ONLY" ] && ! [[ ",$ONLY," == *",$s,"* ]]; then continue; fi
+  before_scenario "$s"
+  # Warm up first: the first time anything opens it builds what it keeps.
+  step "$s"; step "$s"; sleep 1
+  census > "$WORK/before"; wb=$(widgets)
+  for _ in $(seq "$REPS"); do step "$s"; done
+  sleep 2  # let exits finish their fades and be dropped
+  census > "$WORK/after"; wa=$(widgets)
+  after_scenario "$s"
+  grew="$(awk -v reps="$REPS" '
+    NR == FNR { before[$2] = $1; next }
+    { d = $1 - before[$2]; if (d * 2 >= reps) printf "%s +%d, ", $2, d }
+  ' "$WORK/before" "$WORK/after")"
+  printf '%-15s %8s %8s  %s\n' "$s" "$wb" "$wa" "${grew%, }" >&2
+  [ -n "$grew" ] && leaked=1
+done
+
+if [ "$leaked" = 1 ]; then
+  echo "LEAK: the types above grew with the repetitions ($REPS each)" >&2
+  exit 1
+fi
+echo "no leak over $REPS repetitions of each scenario" >&2

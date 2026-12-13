@@ -775,6 +775,21 @@ fn section_widget(section: Section, rows: &[Row]) -> gtk4::Box {
 mod tests {
     use super::*;
 
+    /// A reload prints the sheet again into every card: the sections it
+    /// replaced must be freed.
+    #[test]
+    fn a_refilled_sheet_frees_the_old_sections() {
+        swaypplet_ui::gtk_test::run("key sheet refill", || {
+            let config = "bindsym $mod+Return exec foot\nbindsym $mod+1 workspace number 1\nbindsym $mod+Left focus left\n";
+            let body = swaypplet_ui::ui::hbox(7);
+            fill(&body, &sheet(&parse(config)));
+            let before = swaypplet_ui::gtk_test::watch(&body.first_child().unwrap());
+            fill(&body, &sheet(&parse(config)));
+            before.assert_gone("sections of the old sheet");
+            swaypplet_ui::gtk_test::assert_freed("key sheet", body);
+        });
+    }
+
     #[test]
     fn parses_flags_modifiers_and_command() {
         let b = parse_bindsym("bindsym --release Mod4+Shift+q kill").unwrap();

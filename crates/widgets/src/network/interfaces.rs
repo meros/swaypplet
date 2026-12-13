@@ -148,3 +148,38 @@ impl Adapters {
         b
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn iface(device: &str, banned: bool) -> NetworkInterface {
+        NetworkInterface {
+            device: device.into(),
+            iface_type: "ethernet".into(),
+            enabled: true,
+            banned,
+            label: "Ethernet".into(),
+            chipset: Some("Realtek RTL8153".into()),
+            mac: Some("00:11:22:33:44:55".into()),
+        }
+    }
+
+    /// Plugging or unplugging an adapter rebuilds every row, Rename and
+    /// Block included: the old rows and the list must be freed.
+    #[test]
+    fn adapter_rows_the_list_drops_are_freed() {
+        swaypplet_ui::gtk_test::run("adapter rows freed", || {
+            let adapters = Adapters::new(Rc::new(|_| {}));
+            adapters.update(&[iface("enp1", false), iface("enp2", true)]);
+            let first = swaypplet_ui::gtk_test::watch(&adapters.list.first_child().expect("a row"));
+            let second = swaypplet_ui::gtk_test::watch(&adapters.list.last_child().expect("a row"));
+            adapters.update(&[iface("enp3", false)]);
+            first.assert_gone("the switch row the update let go of");
+            second.assert_gone("the blocked row the update let go of");
+            let list = adapters.list.clone();
+            drop(adapters);
+            swaypplet_ui::gtk_test::assert_freed("adapter list", list);
+        });
+    }
+}

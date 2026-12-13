@@ -237,3 +237,23 @@ impl View {
         self.shown = Shown::Nothing;
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A view is made for every peek and every pin: dropped, it and its
+    /// picture and footer must be freed.
+    #[test]
+    fn a_dropped_view_is_freed() {
+        swaypplet_ui::gtk_test::run("workspace view freed", || {
+            let root = {
+                let mut view = View::new("3", "click to go");
+                let _ = view.action(PIN_GLYPH, "Pin");
+                view.show_scene(None, 0);
+                view.widget().clone()
+            };
+            swaypplet_ui::gtk_test::assert_freed("workspace view", root);
+        });
+    }
+}

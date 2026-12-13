@@ -35,7 +35,7 @@ use zbus::{Connection, MatchRule, MessageStream, Proxy};
 use swaypplet_base::service::{Observed, reconnect_async};
 
 pub mod blocking;
-use blocking::{Managed, Snapshot};
+use blocking::{Device, Managed, Snapshot};
 
 const SERVICE: &str = "org.bluez";
 const IFACE_ADAPTER: &str = "org.bluez.Adapter1";
@@ -110,6 +110,11 @@ pub struct BluetoothService {
 
 impl BluetoothService {
     pub fn start() -> Rc<Self> {
+        // dev/leak-soak.sh: a scan that never settles, so the section
+        // rebuilds its rows as it does beside a busy street.
+        if std::env::var_os("SWAYPPLET_FAKE_BLUETOOTH").is_some() {
+            return Self::churning();
+        }
         let (state_tx, state_rx) = async_channel::unbounded::<BtState>();
         let (cmd_tx, cmd_rx) = async_channel::unbounded::<Command>();
         swaypplet_base::spawn::spawn_tokio_thread("bluetooth", run(state_tx, cmd_rx));
@@ -128,6 +133,23 @@ impl BluetoothService {
             state: Rc::new(Observed::new(state)),
             commands: None,
         })
+    }
+
+    /// A fixture whose nearby devices come, go and reorder twice a second:
+    /// every group the section draws changes, so every row is rebuilt.
+    pub fn churning() -> Rc<Self> {
+        let service = Self::fixture(churn_state(0));
+        let weak = Rc::downgrade(&service);
+        let mut tick = 0u32;
+        glib::timeout_add_local(std::time::Duration::from_millis(500), move || {
+            let Some(service) = weak.upgrade() else {
+                return glib::ControlFlow::Break;
+            };
+            tick += 1;
+            service.state.set(churn_state(tick));
+            glib::ControlFlow::Continue
+        });
+        service
     }
 
     pub fn connect_change(&self, cb: impl Fn() + 'static) {
@@ -465,6 +487,42 @@ where
 /// A BlueZ error in words for a person. BlueZ's names are precise and its
 /// messages are for a log (`br-connection-page-timeout`); the row says what
 /// happened and, where there is one, what to do.
+/// The churning fixture at `tick`: two paired devices, one connected, and a
+/// nearby crowd whose members and signal order change every tick.
+fn churn_state(tick: u32) -> BtState {
+    let dev = |n: u32, name: &str, connected: bool, paired: bool, rssi: Option<i16>| Device {
+        path: format!("/org/bluez/hci0/dev_00_00_00_00_00_{n:02X}"),
+        mac: format!("00:00:00:00:00:{n:02X}"),
+        name: name.to_string(),
+        icon_hint: None,
+        connected,
+        paired,
+        trusted: paired,
+        battery: None,
+        rssi,
+        named: true,
+    };
+    let mut devices = vec![
+        dev(1, "Keyboard", true, true, None),
+        dev(2, "Headphones", false, true, None),
+    ];
+    for i in 0..6u32 {
+        let n = 16 + (tick + i) % 12;
+        let rssi = -30 - ((tick * 7 + i * 13) % 60) as i16;
+        devices.push(dev(n, &format!("Phone {n}"), false, false, Some(rssi)));
+    }
+    BtState {
+        snapshot: Snapshot {
+            available: true,
+            powered: true,
+            discovering: true,
+            devices,
+            ..Default::default()
+        },
+        ops: Default::default(),
+    }
+}
+
 pub fn reason(name: &str, message: &str) -> String {
     let short = name.rsplit('.').next().unwrap_or_default();
     let m = message.to_ascii_lowercase();

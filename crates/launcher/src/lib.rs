@@ -266,9 +266,15 @@ impl LauncherView {
         view.on_activate.borrow_mut().state = Rc::downgrade(&view.state);
         // The pointer picks the row under it, once it has really moved.
         {
+            // The list is reached through the controller: a handler on the
+            // list holding the list would keep it forever.
             let motion = gtk4::EventControllerMotion::new();
-            let (state, results_box) = (view.state.clone(), view.results_box.clone());
-            motion.connect_motion(move |_, x, y| pointer_moved(&state, &results_box, x, y));
+            let state = view.state.clone();
+            motion.connect_motion(move |motion, x, y| {
+                if let Some(results_box) = motion.widget().and_downcast::<gtk4::Box>() {
+                    pointer_moved(&state, &results_box, x, y);
+                }
+            });
             let state = view.state.clone();
             motion.connect_leave(move |_| {
                 let mut s = state.borrow_mut();
@@ -432,11 +438,14 @@ impl LauncherView {
         let view_state = self.state.clone();
         let results_box = self.results_box.clone();
         let scroller = self.scroller.clone();
-        let entry = self.entry.clone();
         let on_activate = self.on_activate.clone();
         let intercept = self.intercept.clone();
 
-        key_controller.connect_key_pressed(move |_, key, _, mods| {
+        // The field is reached through the controller, which it owns.
+        key_controller.connect_key_pressed(move |keys, key, _, mods| {
+            let Some(entry) = keys.widget().and_downcast::<gtk4::SearchEntry>() else {
+                return glib::Propagation::Proceed;
+            };
             let first = intercept.borrow().clone();
             if let Some(first) = first
                 && first(key, mods) == glib::Propagation::Stop
@@ -1445,17 +1454,20 @@ fn build_result_row(
         r.end.append(&badge);
     }
 
-    // Click to activate.
+    // Click to activate. The field is held weakly: its own handlers hold
+    // the list these rows sit in, and a row holding it back would keep the
+    // field, the list and every row.
     let gesture = gtk4::GestureClick::new();
     let item = result.clone();
-    let entry = entry.clone();
+    let entry = entry.downgrade();
     let on_activate = on_activate.clone();
-    let row_weak = row.downgrade();
-    gesture.connect_released(move |_, _, _, _| {
-        if let Some(row) = row_weak.upgrade() {
-            hand_off_launch(&item.provider, row.upcast_ref());
+    gesture.connect_released(move |gesture, _, _, _| {
+        if let Some(row) = gesture.widget() {
+            hand_off_launch(&item.provider, &row);
         }
-        activate(&item, &entry, &on_activate);
+        if let Some(entry) = entry.upgrade() {
+            activate(&item, &entry, &on_activate);
+        }
     });
     row.add_controller(gesture);
 
@@ -1593,6 +1605,83 @@ mod tests {
         assert_eq!(provider_label(sources::ACTION), "do");
         assert_eq!(provider_label(sources::SETTING), "setting");
         assert_eq!(provider_label("desktopapplications"), "desktopapplications");
+    }
+
+    fn result(provider: &str, identifier: &str, text: &str) -> SearchResult {
+        SearchResult {
+            identifier: identifier.into(),
+            text: text.into(),
+            subtext: "sub".into(),
+            icon: String::new(),
+            provider: provider.into(),
+            score: 0,
+            actions: Vec::new(),
+        }
+    }
+
+    /// The rows are rebuilt on every keystroke: the ones a rebuild lets go
+    /// of, a running window's picture included, must be freed.
+    #[test]
+    fn rows_a_keystroke_replaces_are_freed() {
+        swaypplet_ui::gtk_test::run("launcher rows freed", || {
+            let view = LauncherView::new();
+            view.install_key_controller(|| {});
+            view.state.borrow_mut().results = vec![
+                result(WINDOW_PROVIDER, "firefox 42", "Firefox"),
+                result("desktopapplications", "firefox.desktop", "Firefox"),
+                result(sources::SETTING, "look", "Appearance › Mode"),
+                result(sources::CALC, "2", "1+1"),
+            ];
+            rebuild_results_ui(
+                &view.results_box,
+                &view.state,
+                &view.on_activate,
+                &view.entry,
+            );
+            let rows: Vec<_> = {
+                let mut rows = Vec::new();
+                let mut child = view.results_box.first_child();
+                while let Some(c) = child {
+                    rows.push(swaypplet_ui::gtk_test::watch(&c));
+                    child = c.next_sibling();
+                }
+                rows
+            };
+            assert_eq!(rows.len(), 4);
+            view.state.borrow_mut().results =
+                vec![result("desktopapplications", "foot.desktop", "Foot")];
+            rebuild_results_ui(
+                &view.results_box,
+                &view.state,
+                &view.on_activate,
+                &view.entry,
+            );
+            for row in &rows {
+                row.assert_gone("a row the keystroke replaced");
+            }
+        });
+    }
+
+    /// The view is built once per host, but its handlers still must not
+    /// hold their own widgets: a dropped view, rows and all, is freed.
+    #[test]
+    fn a_dropped_view_is_freed() {
+        swaypplet_ui::gtk_test::run("launcher view freed", || {
+            let root = {
+                let view = LauncherView::new();
+                view.install_key_controller(|| {});
+                view.state.borrow_mut().results =
+                    vec![result("desktopapplications", "foot.desktop", "Foot")];
+                rebuild_results_ui(
+                    &view.results_box,
+                    &view.state,
+                    &view.on_activate,
+                    &view.entry,
+                );
+                view.root.clone()
+            };
+            swaypplet_ui::gtk_test::assert_freed("launcher view", root);
+        });
     }
 
     #[test]

@@ -282,6 +282,61 @@ pub fn present_picker(
     container.add_css_class("launcher-container");
     container.add_css_class("dmenu");
 
+    let (view, picker) = card(placeholder, items, on_done);
+    container.append(&view);
+    surface.set_content(&view);
+    *picker.surface.borrow_mut() = Some(surface.clone());
+
+    // Click on the backdrop (not the card) cancels.
+    {
+        let picker = picker.clone();
+        surface.connect_backdrop_click(move || picker.finish(None));
+    }
+
+    // Capture-phase keys on the window: Esc cancels, arrows move the
+    // selection, Enter accepts (before the SearchEntry can swallow it).
+    let key = gtk4::EventControllerKey::new();
+    key.set_propagation_phase(gtk4::PropagationPhase::Capture);
+    {
+        let picker = picker.clone();
+        key.connect_key_pressed(move |_, keyval, _, _| match keyval {
+            gdk4::Key::Escape => {
+                picker.finish(None);
+                glib::Propagation::Stop
+            }
+            gdk4::Key::Down | gdk4::Key::Tab => {
+                picker.move_selection(1);
+                glib::Propagation::Stop
+            }
+            gdk4::Key::Up | gdk4::Key::ISO_Left_Tab => {
+                picker.move_selection(-1);
+                glib::Propagation::Stop
+            }
+            gdk4::Key::Return | gdk4::Key::KP_Enter => {
+                picker.accept();
+                glib::Propagation::Stop
+            }
+            _ => glib::Propagation::Proceed,
+        });
+    }
+    window.add_controller(key);
+
+    // Enter transition (motion on glass, anim.rs). The exit stays instant by
+    // design: finish() drops the surface, which destroys the window so the
+    // exclusive keyboard grab releases immediately.
+    surface.show();
+    window.present();
+    picker.entry.grab_focus();
+    picker
+}
+
+/// The card's contents and the picker that runs them, before any window:
+/// the title, the field and the filtered list.
+fn card(
+    placeholder: &str,
+    items: Vec<String>,
+    on_done: impl FnOnce(Option<String>) + 'static,
+) -> (gtk4::Box, Rc<Picker>) {
     let view = gtk4::Box::builder()
         .orientation(gtk4::Orientation::Vertical)
         .build();
@@ -323,11 +378,9 @@ pub fn present_picker(
     view.append(&header);
     view.append(&entry);
     view.append(&scroller);
-    container.append(&view);
-    surface.set_content(&view);
 
     let picker = Rc::new(Picker {
-        surface: RefCell::new(Some(surface.clone())),
+        surface: RefCell::new(None),
         entry: entry.clone(),
         results_box,
         state: RefCell::new(State {
@@ -339,54 +392,20 @@ pub fn present_picker(
         done: RefCell::new(Some(Box::new(on_done))),
     });
 
-    // Click on the backdrop (not the card) cancels.
+    // Live filtering — local list, no debounce needed. The picker holds the
+    // field and the list, so the handlers inside the card hold it weakly; the
+    // window's handlers own it, until `finish` destroys the window.
     {
-        let picker = picker.clone();
-        surface.connect_backdrop_click(move || picker.finish(None));
-    }
-
-    // Live filtering — local list, no debounce needed.
-    {
-        let picker = picker.clone();
-        entry.connect_search_changed(move |entry| picker.refilter(&entry.text()));
-    }
-
-    // Capture-phase keys on the window: Esc cancels, arrows move the
-    // selection, Enter accepts (before the SearchEntry can swallow it).
-    let key = gtk4::EventControllerKey::new();
-    key.set_propagation_phase(gtk4::PropagationPhase::Capture);
-    {
-        let picker = picker.clone();
-        key.connect_key_pressed(move |_, keyval, _, _| match keyval {
-            gdk4::Key::Escape => {
-                picker.finish(None);
-                glib::Propagation::Stop
+        let picker = Rc::downgrade(&picker);
+        entry.connect_search_changed(move |entry| {
+            if let Some(picker) = picker.upgrade() {
+                picker.refilter(&entry.text());
             }
-            gdk4::Key::Down | gdk4::Key::Tab => {
-                picker.move_selection(1);
-                glib::Propagation::Stop
-            }
-            gdk4::Key::Up | gdk4::Key::ISO_Left_Tab => {
-                picker.move_selection(-1);
-                glib::Propagation::Stop
-            }
-            gdk4::Key::Return | gdk4::Key::KP_Enter => {
-                picker.accept();
-                glib::Propagation::Stop
-            }
-            _ => glib::Propagation::Proceed,
         });
     }
-    window.add_controller(key);
 
     picker.refilter("");
-    // Enter transition (motion on glass, anim.rs). The exit stays instant by
-    // design: finish() drops the surface, which destroys the window so the
-    // exclusive keyboard grab releases immediately.
-    surface.show();
-    window.present();
-    entry.grab_focus();
-    picker
+    (view, picker)
 }
 
 impl Picker {
@@ -449,8 +468,12 @@ impl Picker {
             // Click on a row accepts it directly.
             let click = gtk4::GestureClick::new();
             let text = s.items[idx].clone();
-            let picker = self.clone();
-            click.connect_released(move |_, _, _, _| picker.finish(Some(text.clone())));
+            let picker = Rc::downgrade(self);
+            click.connect_released(move |_, _, _, _| {
+                if let Some(picker) = picker.upgrade() {
+                    picker.finish(Some(text.clone()));
+                }
+            });
             row.add_controller(click);
             self.results_box.append(&row);
         }
@@ -497,6 +520,27 @@ fn build_row(text: &str, selected: bool) -> gtk4::Box {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A picker is made for every dmenu request. Once it has answered and
+    /// its window is gone, the card, the field and the rows must be freed.
+    #[test]
+    fn an_answered_picker_frees_its_card() {
+        swaypplet_ui::gtk_test::run("dmenu card freed", || {
+            let (view, rows_before) = {
+                let (view, picker) = card(
+                    "Pick:",
+                    vec!["alpha".into(), "beta".into(), "gamma".into()],
+                    |_| {},
+                );
+                let rows = swaypplet_ui::gtk_test::watch(&picker.results_box);
+                picker.set_query("a");
+                picker.finish(Some("alpha".into()));
+                (view, rows)
+            };
+            swaypplet_ui::gtk_test::assert_freed("dmenu card", view);
+            rows_before.assert_gone("dmenu rows");
+        });
+    }
 
     fn state(items: &[&str]) -> State {
         let mut s = State {

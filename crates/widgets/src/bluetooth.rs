@@ -133,10 +133,15 @@ impl DeviceRow {
         // Rename writes BlueZ's alias, which every Bluetooth UI on the
         // machine (and the audio page's name for it) then shows.
         let rename = {
-            let (service, mac, title) = (service.clone(), d.mac.clone(), row.title.clone());
+            let (service, mac, title) = (service.clone(), d.mac.clone(), row.title.downgrade());
             crate::rename::button(
                 &row.title,
-                move || title.label().to_string(),
+                move || {
+                    title
+                        .upgrade()
+                        .map(|t| t.label().to_string())
+                        .unwrap_or_default()
+                },
                 "The device's own name",
                 move |alias| {
                     service.send(Command::Rename {
@@ -182,26 +187,39 @@ impl DeviceRow {
             ui::Kind::Flat,
             ui::Size::Small,
         );
+        // Weak throughout: `set_open` lives in handlers on `more` and inside
+        // `fold`, so strong handles here made the row hold itself, and every
+        // row the list rebuilt stayed alive for the life of the process.
         let set_open = {
-            let (fold, more) = (fold.clone(), more.clone());
+            let (fold, more) = (fold.downgrade(), more.downgrade());
             Rc::new(move |open: bool| {
-                fold.set_reveal_child(open);
-                if open {
-                    more.add_css_class("open");
-                } else {
-                    more.remove_css_class("open");
+                if let Some(fold) = fold.upgrade() {
+                    fold.set_reveal_child(open);
+                }
+                if let Some(more) = more.upgrade() {
+                    if open {
+                        more.add_css_class("open");
+                    } else {
+                        more.remove_css_class("open");
+                    }
                 }
             })
         };
         {
-            let (set_open, fold) = (set_open.clone(), fold.clone());
-            more.connect_clicked(move |_| set_open(!fold.reveals_child()));
+            let (set_open, fold) = (set_open.clone(), fold.downgrade());
+            more.connect_clicked(move |_| {
+                if let Some(fold) = fold.upgrade() {
+                    set_open(!fold.reveals_child());
+                }
+            });
         }
         {
-            let (set_open, rename) = (set_open.clone(), rename.clone());
+            let (set_open, rename) = (set_open.clone(), rename.downgrade());
             rename_item.connect_clicked(move |_| {
                 set_open(false);
-                rename.emit_clicked();
+                if let Some(rename) = rename.upgrade() {
+                    rename.emit_clicked();
+                }
             });
         }
         {
@@ -219,13 +237,15 @@ impl DeviceRow {
         // ladder's second step); an armed Forget takes Esc first.
         {
             let keys = gtk4::EventControllerKey::new();
-            let (set_open, more) = (set_open.clone(), more.clone());
+            let (set_open, more) = (set_open.clone(), more.downgrade());
             keys.connect_key_pressed(move |_, key, _, _| {
                 if key != gtk4::gdk::Key::Escape {
                     return glib::Propagation::Proceed;
                 }
                 set_open(false);
-                more.grab_focus();
+                if let Some(more) = more.upgrade() {
+                    more.grab_focus();
+                }
                 glib::Propagation::Stop
             });
             fold_line.add_controller(keys);
@@ -754,6 +774,54 @@ mod tests {
             rssi,
             named: true,
         }
+    }
+
+    /// The list rebuilds every row of a group whose members or order
+    /// changed, which during a scan is every few seconds: a row it lets go
+    /// of must be freed. Its fold and Rename once held themselves through
+    /// their own handlers, and the panel grew by hundreds of MB an hour.
+    #[test]
+    fn a_dropped_device_row_is_freed() {
+        swaypplet_ui::gtk_test::run("device row freed", || {
+            let service = BluetoothService::fixture(BtState::default());
+            let row = DeviceRow::new(
+                &service,
+                &dev("00:00:00:00:00:02", "Headphones", false, true, None),
+            );
+            let watched: Vec<(&str, gtk4::glib::WeakRef<gtk4::Widget>)> = vec![
+                (
+                    "root",
+                    row.root.clone().upcast::<gtk4::Widget>().downgrade(),
+                ),
+                (
+                    "title",
+                    row.row.title.clone().upcast::<gtk4::Widget>().downgrade(),
+                ),
+                (
+                    "more",
+                    row.more.clone().upcast::<gtk4::Widget>().downgrade(),
+                ),
+                (
+                    "rename item",
+                    row.rename_item.clone().upcast::<gtk4::Widget>().downgrade(),
+                ),
+                (
+                    "forget item",
+                    row.forget_item.clone().upcast::<gtk4::Widget>().downgrade(),
+                ),
+                (
+                    "primary",
+                    row.primary.clone().upcast::<gtk4::Widget>().downgrade(),
+                ),
+            ];
+            drop(row);
+            for (what, weak) in watched {
+                assert!(
+                    weak.upgrade().is_none(),
+                    "the row's {what} outlived the row"
+                );
+            }
+        });
     }
 
     #[test]
