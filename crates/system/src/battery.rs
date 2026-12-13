@@ -44,9 +44,24 @@ pub fn current() -> Option<BatteryState> {
     STATE.with(|s| s.with(Clone::clone))
 }
 
-/// Call `cb` on the main thread after every change.
-pub fn observe(cb: impl Fn() + 'static) {
-    STATE.with(|s| s.connect_change(cb));
+/// Run `cb` after every change, until the guard drops.
+pub fn subscribe(cb: impl Fn() + 'static) -> swaypplet_base::service::Subscription {
+    STATE.with(|v| v.subscribe(cb))
+}
+
+/// Run `cb` with `owner` after every change, while `owner` lives.
+pub fn watch<O: glib::prelude::IsA<glib::Object>>(owner: &O, cb: impl Fn(&O) + 'static) {
+    STATE.with(|v| v.watch(owner, cb));
+}
+
+/// Run `cb` after every change, for the rest of the process.
+pub fn observe_forever(cb: impl Fn() + 'static) {
+    STATE.with(|v| v.connect_change_forever(cb));
+}
+
+/// Observers registered now.
+pub fn slot_count() -> usize {
+    STATE.with(|v| v.slot_count())
 }
 
 /// Start following the battery, once per process. Returns whether this

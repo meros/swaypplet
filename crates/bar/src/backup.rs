@@ -63,7 +63,7 @@ pub fn build(service: &Rc<BackupStatusService>) -> gtk4::Box {
     };
 
     render();
-    service.connect_change(render);
+    service.changes().watch(&segment, move |_| render());
     segment
 }
 
@@ -76,7 +76,9 @@ mod tests {
     fn a_dropped_backup_segment_is_freed() {
         swaypplet_ui::gtk_test::run("backup segment freed", || {
             let service = swaypplet_system::backup::BackupStatusService::start();
+            let before = service.changes().len();
             swaypplet_ui::gtk_test::assert_freed("backup segment", super::build(&service));
+            assert_eq!(service.changes().len(), before);
         });
     }
 }

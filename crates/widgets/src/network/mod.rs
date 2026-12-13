@@ -136,7 +136,7 @@ struct Current {
 
 struct Inner {
     /// The Helm's Wi-Fi tile's status line, told on every draw.
-    tile_status: RefCell<Option<Box<dyn Fn(&str, Option<bool>)>>>,
+    tile_status: crate::TileStatus,
     /// The Helm is shown: the watch runs (R3-11), for the tile's status;
     /// the page's rows and scan still wait for the page.
     helm_shown: Cell<bool>,
@@ -432,7 +432,7 @@ impl NetworkSection {
         this.refresh();
         {
             let weak = Rc::downgrade(&this.0);
-            swaypplet_devices::observe(move || {
+            swaypplet_devices::watch(&i.section.root, move |_| {
                 if let Some(i) = weak.upgrade() {
                     NetworkSection(i).names_changed();
                 }
@@ -1136,7 +1136,7 @@ impl NetworkSection {
 
     /// The page's default (spec §4.2): the first network row shown, and
     /// what Enter does there, which is something only when its verb is Join.
-    pub fn first_network(&self) -> Option<(gtk4::Widget, Option<Rc<dyn Fn()>>)> {
+    pub fn first_network(&self) -> Option<crate::PageDefault> {
         let i = &self.0;
         let order = i.order.borrow();
         let rows = i.rows.borrow();

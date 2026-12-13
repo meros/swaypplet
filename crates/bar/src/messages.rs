@@ -69,15 +69,21 @@ impl Messages {
                 }
             }
         };
-        sway.connect_client_windows(refresh(Rc::downgrade(&this)));
-        tray.connect_presence_change(refresh(Rc::downgrade(&this)));
+        // One per process, shared by every bar.
+        sway.client_window_changes()
+            .forever(refresh(Rc::downgrade(&this)));
+        tray.presence_changes()
+            .forever(refresh(Rc::downgrade(&this)));
         if let Some(store) = notifications {
             let weak = Rc::downgrade(&this);
-            store.borrow_mut().connect_notify(move |n| {
-                if let Some(this) = weak.upgrade() {
-                    this.notified(n.id, &n.app_name, n.desktop_entry.as_deref());
-                }
-            });
+            store
+                .borrow()
+                .connect_notify(move |n| {
+                    if let Some(this) = weak.upgrade() {
+                        this.notified(n.id, &n.app_name, n.desktop_entry.as_deref());
+                    }
+                })
+                .forever();
         }
         this.refresh();
         this
@@ -271,13 +277,12 @@ fn cluster(chips: &Rc<Observed<Vec<Chip>>>, activate: Activate) -> gtk4::Box {
         }
     };
     sync();
-    chips.connect_change(sync);
+    chips.watch(&container, move |_| sync());
 
-    let weak = container.downgrade();
     let marks_seen = Rc::downgrade(&marks);
-    swaypplet_model::store::observe(move || {
-        if let (Some(container), Some(marks)) = (weak.upgrade(), marks_seen.upgrade()) {
-            show_if_wanted(&container, !marks.borrow().is_empty());
+    swaypplet_model::store::watch(&container, move |container| {
+        if let Some(marks) = marks_seen.upgrade() {
+            show_if_wanted(container, !marks.borrow().is_empty());
         }
     });
 
@@ -454,9 +459,13 @@ mod tests {
                 chip("slack", Presence::Gone, Unread::Count(2)),
                 chip("teams", Presence::Gone, Unread::None),
             ]));
+            let settings = swaypplet_model::store::slot_count();
             let container = cluster(&chips, Rc::new(|_| {}));
             assert_eq!(container.observe_children().n_items(), 2);
+            assert_eq!(chips.slot_count(), 1);
             swaypplet_ui::gtk_test::assert_freed("messages cluster", container);
+            assert_eq!(chips.slot_count(), 0);
+            assert_eq!(swaypplet_model::store::slot_count(), settings);
             // A model change after the bar went must not bring it back.
             chips.set(vec![chip("discord", Presence::Gone, Unread::None)]);
         });

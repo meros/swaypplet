@@ -73,7 +73,9 @@ impl BackupSection {
         let rows = section.rows.clone();
         let target = section.target.clone();
         let run_now = section.run_now.clone();
-        section.service.connect_change(move || {
+        // Tied to the root: the slot holds the root's children, not the
+        // root, and leaves with it.
+        section.service.changes().watch(&section.root, move |_| {
             draw(&service, &verdict, &rows, &target, &run_now);
         });
 

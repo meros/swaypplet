@@ -272,17 +272,10 @@ pub fn build() -> gtk4::Box {
     }
 
     group.sync();
-    {
-        let group = Rc::downgrade(&group);
-        store::observe(move || {
-            if let Some(g) = group.upgrade() {
-                g.sync();
-            }
-        });
-    }
-    // Held by the handlers' weak references only; the section owns the
-    // widgets, so the group lives as long as the tab.
-    std::mem::forget(group);
+    // The slot is the group's owner: the handlers hold it weakly, and it
+    // holds the section's rows but not the section, so it goes with the
+    // section.
+    store::watch(&section, move |_| group.sync());
     section
 }
 

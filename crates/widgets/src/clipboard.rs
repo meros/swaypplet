@@ -67,11 +67,14 @@ impl ClipboardSection {
             }
             // Rows follow the ring: a copy made while the panel is open
             // lands in the list without an open/close cycle.
+            // For good: the Helm's clipboard section is built once per
+            // process (`Panel::new`), and this holds its widgets.
             {
                 let svc = svc.clone();
                 let w = widgets.clone();
                 svc.clone()
-                    .connect_change(move || Self::render(&w, Some(&svc.entries())));
+                    .changes()
+                    .forever(move || Self::render(&w, Some(&svc.entries())));
             }
         } else {
             widgets.clear_btn.set_sensitive(false);
@@ -166,7 +169,7 @@ impl ClipboardSection {
     }
 
     /// The page's default: the newest entry; Enter copies it again.
-    pub fn first_entry(&self) -> Option<(gtk4::Widget, Option<Rc<dyn Fn()>>)> {
+    pub fn first_entry(&self) -> Option<crate::PageDefault> {
         let first = self
             .widgets
             .entry_list

@@ -183,7 +183,7 @@ pub fn run() {
     // The settings live copy, so `elevate_settings` reads the user's choices
     // and follows the file for the life of the process.
     store::init();
-    store::watch();
+    store::follow_file();
 
     let app = Application::builder()
         .application_id(APP_ID)

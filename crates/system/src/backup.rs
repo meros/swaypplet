@@ -25,7 +25,7 @@ use gio::prelude::*;
 use serde::Deserialize;
 
 use swaypplet_base::fmt::{self, Ago, bytes};
-use swaypplet_base::service::Observed;
+use swaypplet_base::service::{Changes, Observed};
 
 const DIR: &str = "/var/lib/backup-status";
 /// Read order, which is also display order: the big one first.
@@ -276,8 +276,9 @@ impl BackupStatusService {
         service
     }
 
-    pub fn connect_change(&self, cb: impl Fn() + 'static) {
-        self.state.connect_change(cb);
+    /// The observers of this service's state.
+    pub fn changes(&self) -> &Changes {
+        self.state.changes()
     }
 
     pub fn snapshot(&self) -> Snapshot {

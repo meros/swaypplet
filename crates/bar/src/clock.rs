@@ -63,7 +63,7 @@ pub fn build() -> gtk4::Button {
     }
     {
         let update = update.clone();
-        store::observe(move || {
+        store::watch(&btn, move |_| {
             update();
         });
     }

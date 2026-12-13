@@ -257,7 +257,12 @@ fn to_rgba(src: &[u8], width: u32, height: u32, format: wl_shm::Format) -> Vec<u
     let opaque = matches!(format, wl_shm::Format::Xrgb8888 | wl_shm::Format::Xbgr8888);
     let swap = matches!(format, wl_shm::Format::Xrgb8888 | wl_shm::Format::Argb8888);
 
-    for (dst, px) in out.chunks_exact_mut(4).zip(src.chunks_exact(4)) {
+    for (dst, px) in out
+        .as_chunks_mut::<4>()
+        .0
+        .iter_mut()
+        .zip(src.as_chunks::<4>().0)
+    {
         let a = if opaque { 0xff } else { px[3] };
         let un = |c: u8| {
             if a == 0 || a == 255 {
@@ -672,7 +677,13 @@ mod live {
         let name = std::env::var("CAPTURE_OUTPUT").unwrap_or_else(|_| "eDP-1".into());
         let img = super::output(&name).expect("capture");
         let mut ppm = format!("P6\n{} {}\n255\n", img.width, img.height).into_bytes();
-        ppm.extend(img.pixels.chunks_exact(4).flat_map(|p| [p[0], p[1], p[2]]));
+        ppm.extend(
+            img.pixels
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .flat_map(|p| [p[0], p[1], p[2]]),
+        );
         std::fs::write("/tmp/capture.ppm", ppm).unwrap();
         println!("captured {}x{}", img.width, img.height);
     }

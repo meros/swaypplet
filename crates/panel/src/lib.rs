@@ -25,6 +25,9 @@ use swaypplet_widgets::{
     network::NetworkSection, notifications::NotificationsSection, power, power::PowerSection,
     tiles, users::UserSection,
 };
+// A page's default control (spec §4.1) and what Enter does there, if it
+// acts on Enter at all.
+use swaypplet_widgets::PageDefault;
 
 /// What the Helm card asks for on a screen with room for it: a launcher's
 /// width, room for the four switches at their natural widths on one line,
@@ -365,13 +368,15 @@ impl Panel {
         // ── Bottom Action Flight Deck ─────────────────────────────────────────
         // Each deck tile is kept beside its spec so `refresh` can re-read it
         // when the menu opens.
-        let mut tile_pairs: Vec<TileEntry> = Vec::new();
-        let mut dnd_tile = None;
-        let (flight_deck, fold, narrow) = build_flight_deck(
+        let FlightDeck {
+            root: flight_deck,
+            fold,
+            narrow,
+            tiles: tile_pairs,
+            dnd: dnd_tile,
+        } = build_flight_deck(
             &window,
             &store,
-            &mut tile_pairs,
-            &mut dnd_tile,
             &deck_stack,
             &on_settings,
             &levels,
@@ -612,7 +617,7 @@ impl Panel {
             backup,
             tiles: RefCell::new(tile_pairs),
             armed: std::cell::Cell::new(None),
-            dnd: RefCell::new(dnd_tile.map(|t| (t, store.clone()))),
+            dnd: RefCell::new(Some((dnd_tile, store.clone()))),
         });
 
         // ── Keys ─────────────────────────────────────────────────────────────
@@ -996,17 +1001,28 @@ fn flip(stack: &gtk4::Stack, page: &str) {
     }
 }
 
+/// The Helm's deck as [`build_flight_deck`] hands it over.
+struct FlightDeck {
+    root: gtk4::Box,
+    fold: Rc<tiles::DurationFold>,
+    /// Lays the actions out for a narrow card, or back.
+    narrow: Rc<dyn Fn(bool)>,
+    /// Each deck tile beside its spec, for `refresh` to re-read on open.
+    tiles: Vec<TileEntry>,
+    /// The Quiet split tile, which follows the notification store.
+    dnd: ui::SplitTile,
+}
+
 fn build_flight_deck(
     window: &gtk4::Window,
     store: &Rc<RefCell<NotificationStore>>,
-    tile_pairs: &mut Vec<TileEntry>,
-    dnd_tile: &mut Option<ui::SplitTile>,
     deck_stack: &gtk4::Stack,
     on_settings: &OnSettings,
     levels: &gtk4::Box,
     network: &NetworkSection,
     bluetooth: &Rc<BluetoothSection>,
-) -> (gtk4::Box, Rc<tiles::DurationFold>, Rc<dyn Fn(bool)>) {
+) -> FlightDeck {
+    let mut tile_pairs: Vec<TileEntry> = Vec::new();
     // The switches: one line of the grid, at equal widths; the actions and
     // the session take the next.
     // Six split tiles, 3 × 2 at equal widths (spec §3.4): Wi-Fi,
@@ -1040,7 +1056,7 @@ fn build_flight_deck(
         ui::set_detail(&tile, ui::Detail::Page("Wi-Fi & network"));
         let (status, body) = (tile.status.clone(), tile.toggle.clone());
         network.connect_tile_status(move |text, on| tile_follow("Wi-Fi", &body, &status, text, on));
-        push_tile(tile, spec, tile_pairs, &add_switch);
+        push_tile(tile, spec, &mut tile_pairs, &add_switch);
     }
     {
         let spec = tiles::bluetooth_spec();
@@ -1051,7 +1067,7 @@ fn build_flight_deck(
         bluetooth.connect_tile_status(move |text, on| {
             tile_follow("Bluetooth", &body, &status, text, on)
         });
-        push_tile(tile, spec, tile_pairs, &add_switch);
+        push_tile(tile, spec, &mut tile_pairs, &add_switch);
     }
 
     // The durations for the timed switches fold out under the deck; one
@@ -1113,7 +1129,7 @@ fn build_flight_deck(
                         },
                     );
                 }
-                push_tile(tile, spec, tile_pairs, &add_switch);
+                push_tile(tile, spec, &mut tile_pairs, &add_switch);
                 continue;
             }
             // Night Light: the chevron is how warm, which is a setting; the
@@ -1131,7 +1147,7 @@ fn build_flight_deck(
         };
         let tile = tiles::build_split(&spec, detail);
         ui::set_detail(&tile, ui::Detail::Leave("Night Light"));
-        push_tile(tile, spec, tile_pairs, &add_switch);
+        push_tile(tile, spec, &mut tile_pairs, &add_switch);
     }
 
     // DND: the chevron opens the notification centre.
@@ -1144,8 +1160,6 @@ fn build_flight_deck(
     dnd.root.add_css_class("deck-tile-btn");
     ui::set_detail(&dnd, ui::Detail::Page("Notifications"));
     add_switch(&dnd.root);
-
-    *dnd_tile = Some(dnd);
 
     // The actions line (spec §3.6): quiet verbs, no fill strip. Left: the
     // three shots and Clipboard ›; right: Settings ↗, Lock and Power ›.
@@ -1243,7 +1257,13 @@ fn build_flight_deck(
             gtk4::Align::Fill
         });
     });
-    (deck, fold, narrow)
+    FlightDeck {
+        root: deck,
+        fold,
+        narrow,
+        tiles: tile_pairs,
+        dnd,
+    }
 }
 
 /// Where focus is, for the foot's hints (spec §3.7).
@@ -1454,8 +1474,9 @@ fn build_levels(
         adj.connect_value_changed(move |a| show(a));
     }
     {
+        // For good: the band is built once, in `Panel::new`.
         let (show, adj) = (show_volume, adj.clone());
-        service.connect_change(move || show(&adj));
+        service.changes().forever(move || show(&adj));
     }
     {
         let stack = stack.clone();
@@ -1797,9 +1818,8 @@ enum Door {
     Outside,
 }
 
-/// A page's default control (spec §4.1) and what Enter does there, if it
-/// acts on Enter at all.
-type PageDefault = (gtk4::Widget, Option<Rc<dyn Fn()>>);
+/// Each page's default, by page name.
+type Defaults = Rc<dyn Fn(&str) -> Option<PageDefault>>;
 
 /// The Helm's placeholder when no ghost stands in it.
 const FIELD_PLACEHOLDER: &str = "Search";
@@ -1816,7 +1836,7 @@ struct Pager {
     /// The default a typed door marked with the selection fill.
     marked: RefCell<Option<gtk4::Widget>>,
     /// Each page's default, read when the page shows.
-    defaults: RefCell<Option<Rc<dyn Fn(&str) -> Option<PageDefault>>>>,
+    defaults: RefCell<Option<Defaults>>,
     /// Each page's Back, which reads Close on a page reached from outside.
     backs: RefCell<Vec<(&'static str, gtk4::Button)>>,
 }
@@ -1952,7 +1972,7 @@ impl Pager {
     /// The field's Enter or ↓ on a page: act on the default when the page
     /// was typed and its default acts on Enter and `enter` is the key; else
     /// move real focus to it (or into the page).
-    fn into_page(&self, enter: bool) {
+    fn enter_page(&self, enter: bool) {
         let default = self.default();
         if enter
             && self.door.get() == Door::Typed
@@ -2077,11 +2097,11 @@ fn install_keys(
                     // typed door only); else it, ↓, Tab, Ctrl ↓ and F6 move
                     // into the page, at its default (spec §4.1, §6.2).
                     Key::Return | Key::KP_Enter => {
-                        pager.into_page(true);
+                        pager.enter_page(true);
                         Propagation::Stop
                     }
                     _ if into_controls || matches!(key, Key::Down | Key::Tab) => {
-                        pager.into_page(false);
+                        pager.enter_page(false);
                         Propagation::Stop
                     }
                     // Nothing above the field to go to, and no search

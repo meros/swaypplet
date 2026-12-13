@@ -76,12 +76,7 @@ pub fn build() -> gtk4::Button {
     });
 
     // The Look tab, the CLI and another bar all change the setting too.
-    let weak = label.downgrade();
-    store::observe(move || {
-        if let Some(label) = weak.upgrade() {
-            label.set_label(icon(setting()));
-        }
-    });
+    store::watch(&label, |label| label.set_label(icon(setting())));
 
     btn
 }

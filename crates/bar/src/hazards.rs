@@ -73,16 +73,26 @@ pub fn build(
     audio: &Rc<AudioService>,
     open_displays: Option<Rc<dyn Fn()>>,
 ) -> gtk4::Box {
+    let lane = following(sway, audio, open_displays);
+    // A bar without a panel beside it never sees a toggle, so ask once.
+    inhibit::prime();
+    inhibit::watch_external();
+    network::blocked::start();
+    lane
+}
+
+/// [`build`] without starting the sources it reads.
+fn following(
+    sway: &Rc<SwayService>,
+    audio: &Rc<AudioService>,
+    open_displays: Option<Rc<dyn Fn()>>,
+) -> gtk4::Box {
     let mode = {
         let sway = sway.clone();
         move || sway.snapshot().binding_mode
     };
     let (lane, refresh_mode) = lane(audio, mode, open_displays);
-    sway.connect_change(refresh_mode);
-    // A bar without a panel beside it never sees a toggle, so ask once.
-    inhibit::prime();
-    inhibit::watch_external();
-    network::blocked::start();
+    sway.changes().watch(&lane, move |_| refresh_mode());
     lane
 }
 
@@ -93,8 +103,8 @@ fn lane(
     mode: impl Fn() -> String + 'static,
     open_displays: Option<Rc<dyn Fn()>>,
 ) -> (gtk4::Box, impl Fn() + 'static) {
-    // Every source below outlives a bar unplugged with its output and none
-    // can drop an observer, so each observer holds its glyphs weakly.
+    // Every source below outlives a bar unplugged with its output, so each
+    // observer is tied to the lane and leaves with it.
     let lane = gtk4::Box::builder()
         .orientation(gtk4::Orientation::Horizontal)
         .build();
@@ -106,7 +116,7 @@ fn lane(
         inhibit::observed(which, |cell| {
             revealer.set_reveal_child(cell.with(|armed| *armed));
             let revealer = revealer.downgrade();
-            cell.connect_change(move || {
+            cell.watch(&lane, move |_| {
                 if let Some(revealer) = revealer.upgrade() {
                     inhibit::observed(which, |cell| {
                         revealer.set_reveal_child(cell.with(|armed| *armed))
@@ -139,12 +149,12 @@ fn lane(
         wired.set_reveal_child(!banned.is_empty());
     });
     apply_wired();
-    network::blocked::observe({
+    network::blocked::watch(&lane, {
         let apply = apply_wired.clone();
-        move || apply()
+        move |_| apply()
     });
     // A rename shows in the tooltip without waiting for the next ban.
-    swaypplet_devices::observe(move || apply_wired());
+    swaypplet_devices::watch(&lane, move |_| apply_wired());
 
     let (rec, rec_glyph) = hazard("󰑋");
     // Recording is the one hazard in red: it is capturing now, and the
@@ -170,9 +180,9 @@ fn lane(
     lane.append(&rec);
 
     swaypplet_screenshot::screenshot::record::RECORDING_OBSERVED.with(|r| {
-        r.connect_change({
+        r.watch(&lane, {
             let rec = rec.downgrade();
-            move || {
+            move |_| {
                 if let Some(rec) = rec.upgrade() {
                     swaypplet_screenshot::screenshot::record::RECORDING_OBSERVED
                         .with(|r| rec.set_reveal_child(r.with(|v| *v)));
@@ -205,7 +215,7 @@ fn lane(
         }
     };
     apply_extra();
-    cast::observe(apply_extra);
+    cast::watch(&lane, move |_| apply_extra());
 
     let apply_mic = {
         let (mic, glyph, audio) = (mic.downgrade(), mic_glyph.downgrade(), audio.clone());
@@ -223,7 +233,7 @@ fn lane(
         }
     };
     apply_mic();
-    audio.connect_change(apply_mic);
+    audio.changes().watch(&lane, move |_| apply_mic());
 
     let apply_mode = {
         let (mark, glyph) = (mode_mark.downgrade(), mode_glyph.downgrade());
@@ -311,9 +321,30 @@ mod tests {
     fn a_dropped_hazard_lane_is_freed() {
         swaypplet_ui::gtk_test::run("hazard lane freed", || {
             let audio = AudioService::fixture(Default::default());
-            let (lane, refresh_mode) = lane(&audio, || "resize".into(), None);
+            let sway = SwayService::fixture(Default::default());
+            let counts = || {
+                let inhibitors: Vec<usize> = Inhibitor::ALL
+                    .into_iter()
+                    .map(|w| inhibit::observed(w, |c| c.slot_count()))
+                    .collect();
+                let recording = swaypplet_screenshot::screenshot::record::RECORDING_OBSERVED
+                    .with(|r| r.slot_count());
+                (
+                    sway.changes().len(),
+                    audio.changes().len(),
+                    cast::slot_count(),
+                    network::blocked::slot_count(),
+                    swaypplet_model::store::slot_count(),
+                    recording,
+                    inhibitors,
+                )
+            };
+            let before = counts();
+            let lane = following(&sway, &audio, None);
+            assert_ne!(counts(), before, "the lane follows its sources");
             swaypplet_ui::gtk_test::assert_freed("hazard lane", lane);
-            refresh_mode();
+            assert_eq!(counts(), before, "the lane's subscriptions left with it");
+            sway.changes().fire();
             inhibit::publish(Inhibitor::ALL[0], true);
             inhibit::publish(Inhibitor::ALL[0], false);
         });

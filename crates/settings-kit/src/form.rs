@@ -487,11 +487,9 @@ impl ResetButtons {
             }
         }
         {
-            // Weak: the store keeps its observers for good, and a strong
-            // one would keep the button for good with them.
-            let (pending, undo) = (self.pending.clone(), self.undo.downgrade());
-            swaypplet_model::store::observe(move || {
-                let Some(undo) = undo.upgrade() else { return };
+            // Tied to the button: the slot goes with it.
+            let pending = self.pending.clone();
+            swaypplet_model::store::watch(&self.undo, move |undo| {
                 let stale = pending
                     .borrow()
                     .as_ref()

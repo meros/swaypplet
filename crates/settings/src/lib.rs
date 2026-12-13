@@ -414,8 +414,9 @@ impl SettingsSection {
             }
         }
         *self.marks.borrow_mut() = marks;
+        // Weak: the section holds the root the slot is tied to.
         let weak = std::rc::Rc::downgrade(self);
-        swaypplet_model::store::observe(move || {
+        swaypplet_model::store::watch(&self.root, move |_| {
             if let Some(this) = weak.upgrade() {
                 this.mark_changed();
             }

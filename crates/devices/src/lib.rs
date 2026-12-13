@@ -68,8 +68,15 @@ pub fn rename(key: &DeviceKey, name: &str) {
 /// redraws its names on this. The settings notify on every edit (a slider
 /// drag is dozens), so this passes on only the edits that moved the
 /// `devices` section.
-pub fn observe(cb: impl Fn() + 'static) {
-    swaypplet_model::store::observe_section(|s| s.devices.clone(), move |_| cb());
+///
+/// Held for as long as `owner` lives.
+pub fn watch<O: glib::prelude::IsA<glib::Object>>(owner: &O, cb: impl Fn(&O) + 'static) {
+    swaypplet_model::store::watch_section(owner, |s| s.devices.clone(), move |o, _| cb(o));
+}
+
+/// [`watch`] for the rest of the process.
+pub fn observe_forever(cb: impl Fn() + 'static) {
+    swaypplet_model::store::observe_section_forever(|s| s.devices.clone(), move |_| cb());
 }
 
 #[cfg(test)]

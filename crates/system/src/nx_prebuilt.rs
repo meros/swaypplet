@@ -31,7 +31,7 @@ use std::rc::Rc;
 
 use gio::prelude::*;
 
-use swaypplet_base::service::Observed;
+use swaypplet_base::service::{Changes, Observed};
 
 use crate::systemd::{Unit, Verb};
 
@@ -313,8 +313,9 @@ impl PrebuiltService {
         }
     }
 
-    pub fn connect_change(&self, cb: impl Fn() + 'static) {
-        self.state.connect_change(cb);
+    /// The observers of this service's state.
+    pub fn changes(&self) -> &Changes {
+        self.state.changes()
     }
 
     pub fn snapshot(&self) -> Option<Prebuilt> {

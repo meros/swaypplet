@@ -486,11 +486,9 @@ fn follow_inhibitor(btn: &gtk4::ToggleButton, spec: &TileSpec) {
     let Some(which) = Inhibitor::ALL.into_iter().find(|w| w.label() == spec.label) else {
         return;
     };
-    let weak = btn.downgrade();
     // One sync, used at build time and on every change. A tile built before
     // an outside change still shows the cell's value when the panel opens.
-    let sync = move || {
-        let Some(btn) = weak.upgrade() else { return };
+    let sync = move |btn: &gtk4::ToggleButton| {
         if btn.has_css_class("loading") {
             return;
         }
@@ -498,10 +496,10 @@ fn follow_inhibitor(btn: &gtk4::ToggleButton, spec: &TileSpec) {
         if btn.is_active() != armed {
             btn.set_active(armed);
         }
-        set_tooltip(&btn, armed, which.tooltip_on(), which.tooltip_off());
+        set_tooltip(btn, armed, which.tooltip_on(), which.tooltip_off());
     };
-    inhibit::observed(which, |cell| cell.connect_change(sync.clone()));
-    sync();
+    inhibit::observed(which, |cell| cell.watch(btn, sync));
+    sync(btn);
 }
 
 /// Read the initial state for a tile (on a background thread) and apply it.

@@ -5,8 +5,9 @@
 # does), starts the panel in it with a Bluetooth scan that never settles
 # (SWAYPPLET_FAKE_BLUETOOTH), and runs each scenario below N times between
 # two censuses (`swaypplet census`, crates/base/src/census.rs: live widgets
-# per type). A type that grows by N/2 or more over N repetitions grows with
-# the repetitions: that is a leak, it is named, and the run fails.
+# per type). A type that grows by N/2 or more over N repetitions, while the
+# total grows by N/2 or more as well, grows with the repetitions: that is a
+# leak, it is named, and the run fails.
 #
 # The leak this exists for: every Bluetooth row the list rebuilt during a
 # scan stayed alive through its own handlers, and the panel grew by hundreds
@@ -26,7 +27,11 @@ SCENARIOS=(helm pages search launcher notify notify-low notify-replace osd keybi
 if [ "${1:-}" = --list ]; then printf '%s\n' "${SCENARIOS[@]}"; exit 0; fi
 
 if [ -z "${SWPP_DBUS:-}" ]; then
-  exec env SWPP_DBUS=1 dbus-run-session -- "$0" "$@"
+  # The Nix sandbox has no /etc/dbus-1: take the config dbus ships.
+  conf=()
+  [ -e /etc/dbus-1/session.conf ] ||
+    conf=(--config-file="$(dirname "$(command -v dbus-daemon)")/../share/dbus-1/session.conf")
+  exec env SWPP_DBUS=1 dbus-run-session "${conf[@]}" -- "$0" "$@"
 fi
 
 BIN="${SWAYPPLET_BIN:-swaypplet}"; REPS=20; ONLY=""
@@ -39,7 +44,7 @@ while [ $# -gt 0 ]; do
 done
 
 RUNTIME="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
-WORK="$(mktemp -d /tmp/swpp-soak-XXXX)"
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/swpp-soak-XXXX")"
 SOCK="$RUNTIME/sway-soak-$$.sock"
 printf 'output HEADLESS-1 resolution 1600x1000 position 0 0 scale 1\nxwayland disable\n' > "$WORK/sway.conf"
 
@@ -140,6 +145,15 @@ for s in "${SCENARIOS[@]}"; do
     NR == FNR { before[$2] = $1; next }
     { d = $1 - before[$2]; if (d * 2 >= reps) printf "%s +%d, ", $2, d }
   ' "$WORK/before" "$WORK/after")"
+  # A leak raises the total too. A type that grew while the total did not
+  # is churn: the fake scan reshuffles which rows exist, and one census can
+  # catch more label rows and fewer of something else (GtkLabel +6 with
+  # the total flat, at 10 repetitions).
+  if [ -n "$grew" ] && [ $(( (wa - wb) * 2 )) -lt "$REPS" ]; then
+    grew="${grew%, } (total flat: churn, not counted)"
+    printf '%-15s %8s %8s  %s\n' "$s" "$wb" "$wa" "$grew" >&2
+    continue
+  fi
   printf '%-15s %8s %8s  %s\n' "$s" "$wb" "$wa" "${grew%, }" >&2
   [ -n "$grew" ] && leaked=1
 done

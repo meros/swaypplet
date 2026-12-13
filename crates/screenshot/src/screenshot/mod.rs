@@ -121,28 +121,31 @@ pub fn claim() -> Option<Claim> {
 pub fn install(app: &gtk4::Application, store: &StoreRef) {
     let app = app.clone();
     let store_for_actions = store.clone();
-    store.borrow_mut().connect_action(move |id, key| {
-        let Some(path) = CARDS.with(|c| c.borrow().paths.get(&id).cloned()) else {
-            return; // someone else's notification
-        };
-        match key {
-            "open" => deliver::open(&path),
-            "delete" => deliver::delete(&path),
-            "annotate" => match deliver::load_png(&path) {
-                Ok(image) => {
-                    let store = store_for_actions.clone();
-                    // The annotated version is a new shot, not an edit of
-                    // the old one: the original file stays where it is,
-                    // which is the only behaviour that cannot lose work.
-                    annotate::open(&app, image, move |edited| {
-                        keep(&store, edited);
-                    });
-                }
-                Err(e) => log::warn!("screenshot: {e}"),
-            },
-            _ => {}
-        }
-    });
+    store
+        .borrow()
+        .connect_action(move |id, key| {
+            let Some(path) = CARDS.with(|c| c.borrow().paths.get(&id).cloned()) else {
+                return; // someone else's notification
+            };
+            match key {
+                "open" => deliver::open(&path),
+                "delete" => deliver::delete(&path),
+                "annotate" => match deliver::load_png(&path) {
+                    Ok(image) => {
+                        let store = store_for_actions.clone();
+                        // The annotated version is a new shot, not an edit of
+                        // the old one: the original file stays where it is,
+                        // which is the only behaviour that cannot lose work.
+                        annotate::open(&app, image, move |edited| {
+                            keep(&store, edited);
+                        });
+                    }
+                    Err(e) => log::warn!("screenshot: {e}"),
+                },
+                _ => {}
+            }
+        })
+        .forever();
 }
 
 /// Take a shot or start a recording.

@@ -95,7 +95,7 @@ pub fn install(store: Rc<std::cell::RefCell<NotificationStore>>) {
 
     evaluate();
     schedule(evaluate.clone());
-    store::observe(move || evaluate());
+    store::observe_forever(move || evaluate());
 }
 
 #[cfg(test)]

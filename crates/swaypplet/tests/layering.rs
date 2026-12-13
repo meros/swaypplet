@@ -1,0 +1,267 @@
+//! The layering README.md writes down, checked against every crate's
+//! Cargo.toml (docs/ARCHITECTURE.md finding 8, "The order" step 7).
+//!
+//! Two rules:
+//!
+//! 1. A crate depends only on crates in earlier rows of the README's code
+//!    layout table, or earlier in its own row. The table is read from
+//!    README.md itself, so moving a crate is one edit to the document the
+//!    rule lives in. `settings-<pane>` stands for every `settings-*` crate
+//!    not named elsewhere; the panes share one place, so one pane using
+//!    another is an upward edge too.
+//! 2. No GTK below the view layer (`ui`): the crates before it in the
+//!    Foundation row and the whole Services row take no gtk4, gdk4 or layer
+//!    shell; the crates before `ui` take no glib or gio either (the pure
+//!    core, docs/ARCHITECTURE.md "Structure").
+//!
+//! The manifests are parsed directly instead of through `cargo metadata`,
+//! which would want the registry inside the Nix build sandbox.
+//!
+//! Today's violations are listed in `ALLOWED_*` below, so the test passes
+//! now and fails on any new one. An entry that no longer happens fails the
+//! test as well: delete it, and the ratchet holds the ground gained.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
+
+/// Upward edges that exist today: (from, to), crate names without the
+/// `swaypplet-` prefix.
+const ALLOWED_UPWARD: &[(&str, &str)] = &[
+    // The bar shows the workspace labels; `label` is later in the Surfaces
+    // row. Moving `label` before `bar` in the README is the fix.
+    ("bar", "label"),
+];
+
+/// GTK (gtk4, gdk4, layer shell) below the view layer, today.
+const ALLOWED_GTK: &[(&str, &str)] = &[
+    // handoff, the faced client, the layer-shell helpers and the census
+    // (docs/ARCHITECTURE.md finding 8): until `base` splits into
+    // `base-core` and `base-gtk`.
+    ("base", "gtk4"),
+    ("base", "gtk4-layer-shell"),
+    ("base", "gdk4"),
+    ("base", "gdk4-wayland"),
+    // the tray and the session actions reach for gtk4 directly.
+    ("system", "gtk4"),
+    // night light and the wallpaper on battery draw a surface: README
+    // already says "the services other than ambient".
+    ("ambient", "gtk4"),
+    ("ambient", "gtk4-layer-shell"),
+];
+
+/// glib or gio in the pure core (the crates before `ui`), today.
+const ALLOWED_GLIB_IN_CORE: &[(&str, &str)] = &[
+    ("base", "glib"),
+    ("base", "gio"),
+    // `glib::DateTime` in the settings store.
+    ("model", "glib"),
+];
+
+const GTK: &[&str] = &[
+    "gtk4",
+    "gdk4",
+    "gtk4-layer-shell",
+    "gtk4-session-lock",
+    "gdk4-wayland",
+    "gdk4-x11",
+];
+const GLIB: &[&str] = &["glib", "gio"];
+const PREFIX: &str = "swaypplet-";
+
+fn root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+/// One place per crate, from README.md's code layout table: (row, rank).
+/// The rank orders every crate in reading order; the panes share one.
+struct Layers {
+    place: BTreeMap<String, (String, usize)>,
+}
+
+impl Layers {
+    fn from_readme(readme: &str, crates: &BTreeSet<String>) -> Self {
+        let mut lines = readme
+            .lines()
+            .skip_while(|l| !l.starts_with("| Layer | Crates |"));
+        assert!(
+            lines.next().is_some(),
+            "README.md has no `| Layer | Crates |` table: the layering test reads the rule from it"
+        );
+        let mut place = BTreeMap::new();
+        let mut row = String::new();
+        let mut rank = 0;
+        let mut panes = false;
+        for line in lines.take_while(|l| l.starts_with('|')) {
+            let cells: Vec<&str> = line.split('|').map(str::trim).collect();
+            // ["", layer, crates, what, ""]
+            let (Some(layer), Some(names)) = (cells.get(1), cells.get(2)) else {
+                continue;
+            };
+            if layer.starts_with("---") {
+                continue;
+            }
+            if !layer.is_empty() {
+                row = layer.to_string();
+            }
+            for name in names.split('`').skip(1).step_by(2) {
+                rank += 1;
+                panes |= name == "settings-<pane>";
+                place.insert(name.to_string(), (row.clone(), rank));
+            }
+        }
+        if let Some(pane_place) = panes.then(|| place.remove("settings-<pane>")).flatten() {
+            for c in crates {
+                if c.starts_with("settings-") && !place.contains_key(c) {
+                    place.insert(c.clone(), pane_place.clone());
+                }
+            }
+        }
+        Self { place }
+    }
+}
+
+/// Every workspace crate (its directory name) and the dependencies its
+/// manifest names: (normal and build, dev).
+fn manifests() -> BTreeMap<String, (BTreeSet<String>, BTreeSet<String>)> {
+    let mut out = BTreeMap::new();
+    for entry in std::fs::read_dir(root().join("crates")).expect("crates/") {
+        let dir = entry.expect("crates/ entry").path();
+        let manifest = dir.join("Cargo.toml");
+        if !manifest.is_file() {
+            continue;
+        }
+        let name = dir.file_name().unwrap().to_string_lossy().into_owned();
+        let text = std::fs::read_to_string(&manifest).expect("Cargo.toml");
+        let toml: toml::Table = text
+            .parse()
+            .unwrap_or_else(|e| panic!("{}: {e}", manifest.display()));
+        let (mut normal, mut dev) = (BTreeSet::new(), BTreeSet::new());
+        let mut tables = vec![&toml];
+        if let Some(targets) = toml.get("target").and_then(|t| t.as_table()) {
+            tables.extend(targets.values().filter_map(|t| t.as_table()));
+        }
+        for t in tables {
+            for section in ["dependencies", "build-dependencies", "dev-dependencies"] {
+                let Some(deps) = t.get(section).and_then(|d| d.as_table()) else {
+                    continue;
+                };
+                let into = if section == "dev-dependencies" {
+                    &mut dev
+                } else {
+                    &mut normal
+                };
+                for (key, spec) in deps {
+                    // A renamed dependency names its package.
+                    let package = spec.get("package").and_then(|p| p.as_str()).unwrap_or(key);
+                    into.insert(package.to_string());
+                }
+            }
+        }
+        out.insert(name, (normal, dev));
+    }
+    out
+}
+
+fn check_allow_list(
+    what: &str,
+    found: &BTreeSet<(String, String)>,
+    allowed: &[(&str, &str)],
+    errors: &mut Vec<String>,
+) {
+    let allowed: BTreeSet<(String, String)> = allowed
+        .iter()
+        .map(|(a, b)| (a.to_string(), b.to_string()))
+        .collect();
+    for (from, to) in found.difference(&allowed) {
+        errors.push(format!("new {what}: {from} -> {to}"));
+    }
+    for (from, to) in allowed.difference(found) {
+        errors.push(format!(
+            "{what} {from} -> {to} is allow-listed but no longer happens: \
+             delete it from crates/swaypplet/tests/layering.rs"
+        ));
+    }
+}
+
+#[test]
+fn crates_depend_only_on_earlier_layers_and_gtk_stays_above_the_core() {
+    let manifests = manifests();
+    let crates: BTreeSet<String> = manifests.keys().cloned().collect();
+    let readme = std::fs::read_to_string(root().join("README.md")).expect("README.md");
+    let layers = Layers::from_readme(&readme, &crates);
+    let mut errors = Vec::new();
+
+    for c in &crates {
+        if !layers.place.contains_key(c) {
+            errors.push(format!(
+                "crate `{c}` is not in README.md's code layout table: give it a row"
+            ));
+        }
+    }
+    for listed in layers.place.keys() {
+        if !crates.contains(listed) {
+            errors.push(format!(
+                "README.md's code layout table names `{listed}`, which is not a crate in crates/"
+            ));
+        }
+    }
+
+    let (ui_row, ui_rank) = layers
+        .place
+        .get("ui")
+        .cloned()
+        .expect("`ui` in the README table");
+    let services_row = "Services";
+    let mut upward = BTreeSet::new();
+    let mut gtk = BTreeSet::new();
+    let mut glib = BTreeSet::new();
+    for (c, (normal, dev)) in &manifests {
+        let Some((row, rank)) = layers.place.get(c).cloned() else {
+            continue;
+        };
+        for dep in normal.iter().chain(dev) {
+            let Some(own) = dep.strip_prefix(PREFIX) else {
+                continue;
+            };
+            if layers.place.get(own).is_some_and(|(_, r)| *r >= rank) {
+                upward.insert((c.clone(), own.to_string()));
+            }
+        }
+        let core = row == ui_row && rank < ui_rank;
+        let below_view = core || row == services_row;
+        for dep in normal {
+            if below_view && GTK.contains(&dep.as_str()) {
+                gtk.insert((c.clone(), dep.clone()));
+            }
+            if core && GLIB.contains(&dep.as_str()) {
+                glib.insert((c.clone(), dep.clone()));
+            }
+        }
+    }
+
+    check_allow_list(
+        "upward dependency (a crate may use only earlier rows of README.md's code layout table, \
+         or earlier in its own row)",
+        &upward,
+        ALLOWED_UPWARD,
+        &mut errors,
+    );
+    check_allow_list(
+        "GTK dependency below the view layer (`ui`)",
+        &gtk,
+        ALLOWED_GTK,
+        &mut errors,
+    );
+    check_allow_list(
+        "glib/gio dependency in the pure core (the crates before `ui`)",
+        &glib,
+        ALLOWED_GLIB_IN_CORE,
+        &mut errors,
+    );
+
+    assert!(
+        errors.is_empty(),
+        "layering (README.md \"Code layout\", docs/ARCHITECTURE.md \"Structure\"):\n  {}",
+        errors.join("\n  ")
+    );
+}

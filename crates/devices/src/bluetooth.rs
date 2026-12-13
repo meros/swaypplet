@@ -32,7 +32,7 @@ use zbus::export::futures_util::StreamExt;
 use zbus::zvariant::{ObjectPath, OwnedObjectPath};
 use zbus::{Connection, MatchRule, MessageStream, Proxy};
 
-use swaypplet_base::service::{Observed, reconnect_async};
+use swaypplet_base::service::{Changes, Observed, reconnect_async};
 
 pub mod blocking;
 use blocking::{Device, Managed, Snapshot};
@@ -152,8 +152,9 @@ impl BluetoothService {
         service
     }
 
-    pub fn connect_change(&self, cb: impl Fn() + 'static) {
-        self.state.connect_change(cb);
+    /// The observers of this service's state.
+    pub fn changes(&self) -> &Changes {
+        self.state.changes()
     }
 
     pub fn state(&self) -> BtState {

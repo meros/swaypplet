@@ -15,7 +15,9 @@ use std::rc::Rc;
 
 use gtk4::prelude::*;
 
-use swaypplet_ui::auth_field::{AuthField, Caption, Tone, caps_lock_on, on_caps_lock_change};
+use swaypplet_ui::auth_field::{
+    AuthField, Caption, Tone, caps_lock_on, on_caps_lock_change_forever,
+};
 use swaypplet_ui::shell::{Namespace, Surface};
 use swaypplet_ui::ui;
 
@@ -440,7 +442,7 @@ impl PolkitDialog {
         // initial state is applied on each present().
         {
             let dialog_caps = dialog.clone();
-            on_caps_lock_change(move |on| {
+            on_caps_lock_change_forever(move |on| {
                 dialog_caps.caps.set(on);
                 if on {
                     dialog_caps.caption.caps_edge();

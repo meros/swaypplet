@@ -36,7 +36,9 @@
 use std::cell::RefCell;
 
 use gdk4::Display;
+use glib::prelude::IsA;
 use gtk4::CssProvider;
+use swaypplet_base::service::Changes;
 
 thread_local! {
     /// The provider this process installed, so an input change can reparse
@@ -46,7 +48,7 @@ thread_local! {
     /// tick where nothing moved.
     static LOADED: RefCell<Option<swaypplet_tokens::Inputs>> = const { RefCell::new(None) };
     /// Called after every reload that changed the stylesheet.
-    static WATCHERS: RefCell<Vec<Box<dyn Fn()>>> = const { RefCell::new(Vec::new()) };
+    static WATCHERS: Changes = Changes::new();
 }
 
 /// The rules, one file per surface, in cascade order.
@@ -292,18 +294,26 @@ pub fn reload() -> bool {
         }
     });
     LOADED.with(|l| *l.borrow_mut() = Some(inputs));
-    WATCHERS.with(|w| {
-        for cb in w.borrow().iter() {
-            cb();
-        }
-    });
+    WATCHERS.with(Changes::fire);
     true
 }
 
 /// Run `cb` after every reload that changed the stylesheet, for Cairo
 /// drawing that shows the tokens (the Look tab's scales, its accent dots).
-pub fn observe(cb: impl Fn() + 'static) {
-    WATCHERS.with(|w| w.borrow_mut().push(Box::new(cb)));
+///
+/// Held for as long as `owner` lives.
+pub fn watch_reloads<O: IsA<glib::Object>>(owner: &O, cb: impl Fn(&O) + 'static) {
+    WATCHERS.with(|w| w.watch(owner, cb));
+}
+
+/// [`watch_reloads`] for the rest of the process.
+pub fn observe_reloads_forever(cb: impl Fn() + 'static) {
+    WATCHERS.with(|w| w.forever(cb));
+}
+
+/// Observers of the stylesheet registered now.
+pub fn reload_slot_count() -> usize {
+    WATCHERS.with(Changes::len)
 }
 
 /// Follow the inputs for as long as this process lives, and keep what the
@@ -314,7 +324,7 @@ pub fn observe(cb: impl Fn() + 'static) {
 /// theme), so the theme does not reach up into the settings to do it.
 ///
 /// Nothing polls. The inputs move on four events, and each one calls
-/// [`changed`]: the settings (the live copy, which `settings::store::watch`
+/// [`changed`]: the settings (the live copy, which `settings::store::follow_file`
 /// follows by inotify), the wallpaper's palette (the sampler, in this same
 /// process), the lock state (logind's LockedHint, which a sun switch waits
 /// for), and the sun, checked once a minute and only while the mode is
@@ -328,7 +338,7 @@ pub fn watch(on_material: impl Fn(swaypplet_tokens::Inputs) + 'static) {
     sway::apply_borders(LOADED.with(|l| *l.borrow()).unwrap_or_else(inputs));
     ON_MATERIAL.with(|m| *m.borrow_mut() = Some(Box::new(on_material)));
     locked::on_change(changed);
-    swaypplet_model::store::observe(changed);
+    swaypplet_model::store::observe_forever(changed);
     follow_the_sun(changed);
     // The stylesheet was loaded before the settings were (`app::run`), so
     // it shows the defaults until the first event: catch up now, so the
@@ -378,7 +388,7 @@ pub fn publish_to_apps() {
     apps::start();
     let on_screen = || LOADED.with(|l| *l.borrow()).unwrap_or_else(shown);
     apps::publish(on_screen());
-    swaypplet_model::store::observe(move || apps::publish(on_screen()));
+    swaypplet_model::store::observe_forever(move || apps::publish(on_screen()));
 }
 
 /// Call `check` once a minute while the Look mode is automatic, and not at
@@ -400,7 +410,7 @@ fn follow_the_sun(check: fn()) {
         }
     };
     arm();
-    swaypplet_model::store::observe(arm);
+    swaypplet_model::store::observe_forever(arm);
 }
 
 /// Follow the owner's theme, for every process that does not own it (the

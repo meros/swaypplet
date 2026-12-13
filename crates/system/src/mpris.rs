@@ -26,7 +26,7 @@ use std::time::{Duration, Instant};
 
 use zbus::zvariant::OwnedValue;
 
-use swaypplet_base::service::Observed;
+use swaypplet_base::service::{Changes, Observed};
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum PlaybackStatus {
@@ -202,8 +202,9 @@ impl MprisService {
             .with(|state| state.as_ref().and_then(|s| position_after(s, elapsed)))
     }
 
-    pub fn connect_change(&self, cb: impl Fn() + 'static) {
-        self.state.connect_change(cb);
+    /// The observers of this service's state.
+    pub fn changes(&self) -> &Changes {
+        self.state.changes()
     }
 
     /// Send `control` to the player [`snapshot`](Self::snapshot) shows.

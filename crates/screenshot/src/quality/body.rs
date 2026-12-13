@@ -113,7 +113,13 @@ pub fn crash_body(c: &Crash, hash: u64) -> String {
     out.push_str(&format!("| revision | `{}` |\n|---|---|\n", c.rev));
     out.push_str(&format!("| signature | `{}` |\n", one_line(&c.signature)));
     if let Some(panic) = &c.panic {
-        out.push_str("\n### Panic\n\n");
+        // A leak report (`crash-report --leak`) carries the census here.
+        let heading = if c.signature.starts_with("leak ") {
+            "Live widgets (`swaypplet census`)"
+        } else {
+            "Panic"
+        };
+        out.push_str(&format!("\n### {heading}\n\n"));
         out.push_str(&fenced(panic.trim_end()));
         out.push('\n');
     }

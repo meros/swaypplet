@@ -25,7 +25,7 @@ use std::time::SystemTime;
 
 use gio::prelude::*;
 
-use swaypplet_base::service::Observed;
+use swaypplet_base::service::{Changes, Observed};
 
 /// How much an item asks of the owner. The same three steps as the lid
 /// dot's patterns (nixos users/modules/lid-dot.py), in rising order so
@@ -99,8 +99,9 @@ impl StatusService {
         service
     }
 
-    pub fn connect_change(&self, cb: impl Fn() + 'static) {
-        self.state.connect_change(cb);
+    /// The observers of this service's state.
+    pub fn changes(&self) -> &Changes {
+        self.state.changes()
     }
 
     /// Every item, the most urgent first.

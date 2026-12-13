@@ -70,14 +70,17 @@ thread_local! {
 
 /// Wire the notification's Open button. Called once, with the store.
 pub fn install(store: &StoreRef) {
-    store.borrow_mut().connect_action(|id, key| {
-        if key != "open-issue" {
-            return;
-        }
-        if let Some(url) = LINKS.with(|l| l.borrow().get(&id).cloned()) {
-            open_uri(&url);
-        }
-    });
+    store
+        .borrow()
+        .connect_action(|id, key| {
+            if key != "open-issue" {
+                return;
+            }
+            if let Some(url) = LINKS.with(|l| l.borrow().get(&id).cloned()) {
+                open_uri(&url);
+            }
+        })
+        .forever();
 }
 
 pub fn open_uri(url: &str) {

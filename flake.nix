@@ -135,7 +135,9 @@
               || rel == "crates"
               || (pkgs.lib.hasPrefix "crates/" rel && builtins.baseNameOf rel != "target")
               || rel == "docs"
-              || rel == "docs/design-system.md";
+              || rel == "docs/design-system.md"
+              # The layer table crates/swaypplet/tests/layering.rs checks.
+              || rel == "README.md";
           };
           commonArgs = {
             inherit src;
@@ -148,23 +150,81 @@
             ];
             buildInputs = runtimeDepsFor pkgs;
           };
+          cargoArtifacts = craneLib.buildDepsOnly commonArgs;
+          # What nix/headless-session.sh starts: a compositor for the widget
+          # tests and a session bus.
+          headlessInputs = with pkgs; [
+            sway
+            dbus
+          ];
+          # One known font, so text measures the same on every machine.
+          fontsConf = pkgs.makeFontsConf { fontDirectories = [ pkgs.dejavu_fonts ]; };
         in
         {
           build = self.packages.${system}.swaypplet;
 
-          # Every `#[test]` in the workspace, the way `cargo test` runs them.
+          # Every `#[test]` in the workspace, the way `cargo test` runs them,
+          # inside a headless sway (nix/headless-session.sh) with
+          # SWAYPPLET_REQUIRE_DISPLAY set: the widget tests build real
+          # widgets, and one that cannot reach the compositor fails instead
+          # of passing without running (docs/ARCHITECTURE.md finding 12).
           # The crates.io dependencies build once into their own derivation
           # (crane's buildDepsOnly) and stay cached across edits.
           #
-          # The `#[ignore]`d tests stay ignored: they want a live sway socket
-          # or a sound server, which a build sandbox has neither of.
+          # The `#[ignore]`d tests stay ignored: they want the session's sway
+          # (its windows and outputs) or a sound server.
           tests = craneLib.cargoTest (
             commonArgs
             // {
-              cargoArtifacts = craneLib.buildDepsOnly commonArgs;
+              inherit cargoArtifacts;
               cargoTestExtraArgs = "--workspace";
+              nativeBuildInputs = commonArgs.nativeBuildInputs ++ headlessInputs;
+              HEADLESS_SWAY_CONFIG = ./nix/headless-sway.conf;
+              FONTCONFIG_FILE = fontsConf;
+              preCheck = "source ${./nix/headless-session.sh}";
+              postCheck = "headless_session_stop";
             }
           );
+
+          # Lints as errors: a clippy warning fails the check. The lint set
+          # is Cargo.toml's [workspace.lints].
+          clippy = craneLib.cargoClippy (
+            commonArgs
+            // {
+              inherit cargoArtifacts;
+              cargoClippyExtraArgs = "--workspace --all-targets -- -D warnings";
+            }
+          );
+
+          # dev/leak-soak.sh against the package as the session runs it: every
+          # scenario ten times between two widget censuses; a type that grows
+          # with the repetitions fails the check (docs/LEAKS.md). Software
+          # rendering, like `tests`.
+          soak =
+            pkgs.runCommand "swaypplet-soak"
+              {
+                nativeBuildInputs = headlessInputs ++ [
+                  pkgs.libnotify
+                  self.packages.${system}.swaypplet
+                ];
+                FONTCONFIG_FILE = fontsConf;
+                HEADLESS_ENV_ONLY = 1;
+              }
+              ''
+                source ${./nix/headless-session.sh}
+                # It re-executes itself under dbus-run-session: a runnable
+                # copy with a shebang the sandbox has.
+                install -m755 ${./dev/leak-soak.sh} soak.sh
+                patchShebangs soak.sh
+                ./soak.sh --bin swaypplet --reps 10
+                touch $out
+              '';
+
+          fmt = craneLib.cargoFmt {
+            inherit src;
+            pname = "swaypplet";
+            version = "0.1.0";
+          };
         }
       );
     };

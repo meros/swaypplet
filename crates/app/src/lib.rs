@@ -116,6 +116,37 @@ fn watch_census() {
             glib::ControlFlow::Continue
         });
     });
+    // The time series: one line every five minutes under its own target
+    // (`RUST_LOG=…,swaypplet::metrics=info`), so `journalctl -t swaypplet
+    // -g metrics` shows the slope of memory and widgets without a debugger.
+    glib::timeout_add_seconds_local(300, || {
+        let (rss, anon) = memory_mb().unwrap_or_default();
+        let widgets = if swaypplet_base::census::counting() {
+            swaypplet_base::census::widgets(&swaypplet_base::census::snapshot())
+        } else {
+            0
+        };
+        let grown = swaypplet_base::census::since_start().unwrap_or_default();
+        log::info!(target: "swaypplet::metrics", "rss_mb={rss} anon_mb={anon} widgets={widgets} {grown}");
+        glib::ControlFlow::Continue
+    });
+}
+
+/// Resident and anonymous memory of this process in MB, from
+/// /proc/self/status (`VmRSS`, `RssAnon`).
+fn memory_mb() -> Option<(u64, u64)> {
+    let status = std::fs::read_to_string("/proc/self/status").ok()?;
+    let kb = |key: &str| -> Option<u64> {
+        status
+            .lines()
+            .find_map(|l| l.strip_prefix(key))?
+            .trim()
+            .trim_end_matches("kB")
+            .trim()
+            .parse()
+            .ok()
+    };
+    Some((kb("VmRSS:")? / 1024, kb("RssAnon:")? / 1024))
 }
 
 /// Show `cmd` on the OSD, and bring the panel's slider for it up to date.
@@ -265,7 +296,7 @@ pub fn run() {
         // it (the bar's clock, the OSD route) is built; then followed, so a
         // `swaypplet settings set` from a keybind lands here too.
         swaypplet_model::store::init();
-        swaypplet_model::store::watch();
+        swaypplet_model::store::follow_file();
 
         // Put the saved glass override and the saved wallpaper back on the
         // compositor. The sway config has already applied the system material
@@ -491,7 +522,7 @@ pub fn run() {
             {
                 let last = std::cell::Cell::new(0);
                 let watched = sway.clone();
-                sway.connect_change(move || {
+                sway.changes().forever(move || {
                     let reloads = watched.snapshot().reloads;
                     if reloads != last.replace(reloads) {
                         swaypplet_ui::glass::apply_saved();
@@ -601,16 +632,17 @@ pub fn run() {
                     }
                 }
             };
+            // The quiet context lives as long as the panel: for good.
             let mut on_change: Vec<swaypplet_notifyd::context::OnChange> = vec![
-                Box::new(move |f: Rc<dyn Fn()>| capture.connect_change(move || f())),
+                Box::new(move |f: Rc<dyn Fn()>| capture.changes().forever(move || f())),
                 {
                     let audio = audio.clone();
-                    Box::new(move |f: Rc<dyn Fn()>| audio.connect_change(move || f()))
+                    Box::new(move |f: Rc<dyn Fn()>| audio.changes().forever(move || f()))
                 },
             ];
             if let Some(sway) = sway_model {
                 on_change.push(Box::new(move |f: Rc<dyn Fn()>| {
-                    sway.connect_change(move || f())
+                    sway.changes().forever(move || f())
                 }));
             }
             swaypplet_notifyd::context::install(
@@ -747,6 +779,9 @@ pub fn run() {
                 // Printed to the caller's terminal, not the journal.
                 if swaypplet_base::census::counting() {
                     let counts = swaypplet_base::census::snapshot();
+                    if let Some(line) = swaypplet_base::census::since_start() {
+                        print_to(cmdline, &format!("{line}\n"));
+                    }
                     print_to(
                         cmdline,
                         &format!(

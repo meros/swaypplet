@@ -7,7 +7,21 @@ version = "0.1.0"
 edition = "2024"
 license = "MIT"
 
+# Cheap lints that pass today and stay passing: `nix flake check` runs
+# clippy with -D warnings (flake.nix `checks.clippy`), so a warning here is
+# a failed check. Candidates that do not pass yet, with today's count:
+# unused_qualifications (130), clippy::undocumented_unsafe_blocks (53),
+# clippy::mem_forget (12), trivial_casts (7).
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "warn"
+missing_unsafe_on_extern = "warn"
+
 [workspace.lints.clippy]
+dbg_macro = "warn"
+todo = "warn"
+unimplemented = "warn"
+lossy_float_literal = "warn"
+rc_mutex = "warn"
 # A section's `new()` builds its GTK widgets; a `Default` that did the same
 # would read as a plain value.
 new_without_default = "allow"

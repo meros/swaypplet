@@ -569,7 +569,8 @@ pub fn run() -> ! {
                 swaypplet_system::status::claude::ClaudeSource::new(),
             )]);
             surfaces.set_sessions(&status.items());
-            status.connect_change({
+            // One lock screen per process.
+            status.changes().forever({
                 let (surfaces, status) = (surfaces.clone(), Rc::downgrade(&status));
                 move || {
                     if let Some(status) = status.upgrade() {

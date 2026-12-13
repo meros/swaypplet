@@ -16,6 +16,7 @@ use std::rc::Rc;
 
 use gio::prelude::*;
 use serde_json::{Value, json};
+use swaypplet_base::service::{Changes, Slots, Subscription};
 
 /// Whether the toast shows by itself when you switch to a named workspace.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -111,11 +112,14 @@ impl Data {
     }
 }
 
+/// Opens the name editor: the output with focus, the workspace to name.
+type EditFn = dyn Fn(&str, &str);
+
 struct Store {
     data: RefCell<Data>,
-    subscribers: RefCell<Vec<Rc<dyn Fn()>>>,
+    subscribers: Changes,
     /// Asks whoever draws the editor (the bar) to open it for a workspace.
-    editors: RefCell<Vec<Rc<dyn Fn(&str, &str)>>>,
+    editors: Slots<EditFn>,
     /// Held for its signal.
     _monitor: RefCell<Option<gio::FileMonitor>>,
 }
@@ -128,8 +132,8 @@ impl Store {
     fn new() -> Rc<Store> {
         let store = Rc::new(Store {
             data: RefCell::new(Data::load()),
-            subscribers: RefCell::new(Vec::new()),
-            editors: RefCell::new(Vec::new()),
+            subscribers: Changes::new(),
+            editors: Slots::new(),
             _monitor: RefCell::new(None),
         });
         let file = gio::File::for_path(Data::path());
@@ -151,10 +155,7 @@ impl Store {
     }
 
     fn notify(&self) {
-        let subscribers: Vec<_> = self.subscribers.borrow().clone();
-        for f in subscribers {
-            f();
-        }
+        self.subscribers.fire();
     }
 }
 
@@ -206,22 +207,35 @@ pub fn set_mode(mode: Mode) {
     });
 }
 
-/// Call `f` whenever a name or the mode changes, here or in another process.
-pub fn connect_changed(f: impl Fn() + 'static) {
-    with(|s| s.subscribers.borrow_mut().push(Rc::new(f)));
+/// Call `f` with `owner` whenever a name or the mode changes, here or in
+/// another process, while `owner` lives.
+pub fn watch<O: IsA<glib::Object>>(owner: &O, f: impl Fn(&O) + 'static) {
+    with(|s| s.subscribers.watch(owner, f));
+}
+
+/// [`watch`] for the rest of the process.
+pub fn observe_forever(f: impl Fn() + 'static) {
+    with(|s| s.subscribers.forever(f));
+}
+
+/// Observers of the names registered now.
+pub fn slot_count() -> usize {
+    with(|s| s.subscribers.len())
 }
 
 /// Register what opens the editor for a workspace's name: called with the
 /// output that has focus and the workspace to name.
-pub fn connect_edit(f: impl Fn(&str, &str) + 'static) {
-    with(|s| s.editors.borrow_mut().push(Rc::new(f)));
+pub fn connect_edit(f: impl Fn(&str, &str) + 'static) -> Subscription {
+    with(|s| s.editors.add(Rc::new(f)))
 }
 
 /// Ask every registered editor to open for `workspace` on `output`.
 pub(crate) fn request_edit(output: &str, workspace: &str) {
-    let editors: Vec<_> = with(|s| s.editors.borrow().clone());
-    for f in editors {
-        f(output, workspace);
+    let editors = with(|s| s.editors.pending());
+    for f in &editors {
+        if let Some(f) = f.get() {
+            f(output, workspace);
+        }
     }
 }
 

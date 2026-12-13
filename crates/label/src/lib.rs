@@ -40,7 +40,9 @@ use swaypplet_base::sway::workspace::label_for_name;
 use swaypplet_ui::shell::{Namespace, PerMonitor, Surface};
 use swaypplet_ui::ui;
 
-pub use store::{Mode, connect_changed, connect_edit, mode, name_of, set_mode, set_name};
+pub use store::{
+    Mode, connect_edit, mode, name_of, observe_forever, set_mode, set_name, slot_count, watch,
+};
 
 /// How long the toast stays.
 const TOAST_MS: u64 = 1800;
@@ -156,7 +158,7 @@ impl Labels {
         }
         {
             let weak = Rc::downgrade(&labels.inner);
-            sway.connect_change(move || {
+            sway.changes().forever(move || {
                 if let Some(inner) = weak.upgrade() {
                     Labels { inner }.on_sway();
                 }

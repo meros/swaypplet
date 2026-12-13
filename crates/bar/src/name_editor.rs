@@ -66,6 +66,7 @@ fn ensure_request_handler() {
     if HANDLER.with(|h| h.replace(true)) {
         return;
     }
+    // For good: one handler per process.
     swaypplet_label::connect_edit(|output, workspace| {
         let editors: Vec<_> = EDITORS.with(|all| {
             let mut all = all.borrow_mut();
@@ -81,7 +82,8 @@ fn ensure_request_handler() {
         if let Some(editor) = on_output.or(any) {
             editor.open();
         }
-    });
+    })
+    .forever();
 }
 
 /// Every handler here hangs off the segment or the card, and the card is a

@@ -24,7 +24,7 @@ use std::time::SystemTime;
 use swayipc::{Connection, EventType, Node, NodeType};
 
 use crate::clients::{ClientWindow, client_for_window};
-use crate::service::{Observed, reconnect};
+use crate::service::{Changes, Observed, reconnect};
 
 // ── Model ───────────────────────────────────────────────────────────────
 
@@ -160,7 +160,7 @@ pub struct SwayService {
     clients: Rc<Observed<Vec<ClientWindow>>>,
     /// [`windows_signature`] of the last snapshot.
     windows: Cell<u64>,
-    on_windows: RefCell<Vec<Rc<dyn Fn()>>>,
+    on_windows: Changes,
 }
 
 impl SwayService {
@@ -169,7 +169,7 @@ impl SwayService {
             state: Rc::new(Observed::new(SwayState::default())),
             clients: Rc::new(Observed::new(Vec::new())),
             windows: Cell::new(0),
-            on_windows: RefCell::default(),
+            on_windows: Changes::new(),
         });
 
         let (tx, rx) = async_channel::unbounded::<Snapshot>();
@@ -186,23 +186,32 @@ impl SwayService {
                 let changed = state.set_if_changed(snapshot);
                 let moved = for_events.windows.replace(windows) != windows;
                 if changed || moved {
-                    let callbacks: Vec<_> = for_events.on_windows.borrow().clone();
-                    for cb in &callbacks {
-                        cb();
-                    }
+                    for_events.on_windows.fire();
                 }
             });
         service
     }
 
-    pub fn connect_change(&self, cb: impl Fn() + 'static) {
-        self.state.connect_change(cb);
+    /// A service that holds `state` and follows nothing, for tests of the
+    /// widgets that observe it.
+    pub fn fixture(state: SwayState) -> Rc<Self> {
+        Rc::new(Self {
+            state: Rc::new(Observed::new(state)),
+            clients: Rc::new(Observed::new(Vec::new())),
+            windows: Cell::new(0),
+            on_windows: Changes::new(),
+        })
     }
 
-    /// Call `cb` when a messaging client's window opens, closes, moves,
-    /// gains or loses focus, or changes its title.
-    pub fn connect_client_windows(&self, cb: impl Fn() + 'static) {
-        self.clients.connect_change(cb);
+    /// Changes to [`SwayState`].
+    pub fn changes(&self) -> &Changes {
+        self.state.changes()
+    }
+
+    /// Fires when a messaging client's window opens, closes, moves, gains
+    /// or loses focus, or changes its title.
+    pub fn client_window_changes(&self) -> &Changes {
+        self.clients.changes()
     }
 
     /// The messaging clients' windows, from the last snapshot.
@@ -210,11 +219,11 @@ impl SwayService {
         self.clients.with(Clone::clone)
     }
 
-    /// Call `cb` on every change [`Self::connect_change`] reports, and also
-    /// when only the windows changed: one opened, closed or moved, resized,
-    /// or mapped again under a new identifier. A title change is not one.
-    pub fn connect_windows(&self, cb: impl Fn() + 'static) {
-        self.on_windows.borrow_mut().push(Rc::new(cb));
+    /// Fires on every change [`Self::changes`] reports, and also when only
+    /// the windows changed: one opened, closed or moved, resized, or mapped
+    /// again under a new identifier. A title change is not one.
+    pub fn window_changes(&self) -> &Changes {
+        &self.on_windows
     }
 
     /// Full state snapshot (cloned — the model is a handful of small rows).

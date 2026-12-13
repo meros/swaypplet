@@ -354,14 +354,17 @@ pub fn install(store: StoreRef, sources: Sources) {
     OPEN_CENTRE.with(|o| *o.borrow_mut() = Some(sources.open_centre.clone()));
 
     // The summary card's click and its button both open the centre.
-    store.borrow_mut().connect_action(move |id, key| {
-        if SUMMARY.with(|s| *s.borrow()) == Some(id)
-            && (key == "default" || key == "show")
-            && let Some(open) = OPEN_CENTRE.with(|o| o.borrow().clone())
-        {
-            open();
-        }
-    });
+    store
+        .borrow_mut()
+        .connect_action(move |id, key| {
+            if SUMMARY.with(|s| *s.borrow()) == Some(id)
+                && (key == "default" || key == "show")
+                && let Some(open) = OPEN_CENTRE.with(|o| o.borrow().clone())
+            {
+                open();
+            }
+        })
+        .forever();
 
     let evaluate: Rc<dyn Fn()> = {
         let store = store.clone();
@@ -389,7 +392,7 @@ pub fn install(store: StoreRef, sources: Sources) {
             update(&store, |c| c.set_switches(switches));
         };
         apply();
-        swaypplet_model::store::observe(apply);
+        swaypplet_model::store::observe_forever(apply);
     }
     evaluate();
 }

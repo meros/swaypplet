@@ -179,8 +179,8 @@ struct Inner {
 }
 
 /// Cheap handle, owned by the bar window. The TaskStateService observer
-/// holds it weakly: the service outlives a bar unplugged with its output,
-/// and its observer would otherwise keep the slot's widgets forever.
+/// is tied to the slot's widget and holds the slot weakly: the slot holds
+/// that widget, so a strong hold would keep both for good.
 #[derive(Clone)]
 pub struct DecisionSlot {
     inner: Rc<Inner>,
@@ -193,7 +193,8 @@ impl DecisionSlot {
             move || tasks.snapshot()
         };
         let slot = Self::new(Box::new(read));
-        tasks.connect_change(slot.observer());
+        let observer = slot.observer();
+        tasks.changes().watch(slot.widget(), move |_| observer());
         slot
     }
 
@@ -535,6 +536,18 @@ mod tests {
             critical,
             text: "13% · 1h 5m".into(),
         }
+    }
+
+    #[test]
+    fn a_dropped_slot_leaves_the_tasks_as_it_found_them() {
+        swaypplet_ui::gtk_test::run("decision slot subscriptions", || {
+            let sway = swaypplet_base::sway::ipc::SwayService::fixture(Default::default());
+            let tasks = TaskStateService::fixture(&sway, TaskSnapshot::default());
+            let widget = DecisionSlot::build(&tasks).widget().clone();
+            assert_eq!(tasks.changes().len(), 1);
+            swaypplet_ui::gtk_test::assert_freed("decision slot", widget);
+            assert_eq!(tasks.changes().len(), 0);
+        });
     }
 
     #[test]

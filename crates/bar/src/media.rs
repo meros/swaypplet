@@ -108,8 +108,7 @@ pub fn build(
     {
         let weak = Rc::downgrade(&ui);
         let mpris_c = mpris.clone();
-        mpris.connect_change(move || {
-            // The service outlives a bar unplugged with its output.
+        mpris.changes().watch(&root, move |_| {
             if let Some(ui) = weak.upgrade() {
                 apply(&ui, snapshot(&mpris_c));
             }
@@ -266,8 +265,11 @@ mod tests {
         swaypplet_ui::gtk_test::run("media mark freed", || {
             let mpris = swaypplet_system::mpris::MprisService::start();
             let audio = swaypplet_audio::AudioService::fixture(Default::default());
+            let before = (mpris.changes().len(), audio.changes().len());
             let mark = build(&mpris, &audio);
             swaypplet_ui::gtk_test::assert_freed("media mark", mark);
+            // The output picker inside follows the sound server too.
+            assert_eq!((mpris.changes().len(), audio.changes().len()), before);
         });
     }
 }

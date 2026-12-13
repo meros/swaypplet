@@ -1056,9 +1056,9 @@ pub fn follow(app: &gtk4::Application) {
     apply();
     {
         let apply = apply.clone();
-        battery::observe(move || apply());
+        battery::observe_forever(move || apply());
     }
-    swaypplet_model::store::observe(move || apply());
+    swaypplet_model::store::observe_forever(move || apply());
 }
 
 /// Tell the worker `look.video_speed` now and whenever it changes.
@@ -1072,7 +1072,7 @@ fn follow_speed(tx: mpsc::Sender<Msg>) {
         }
     };
     send();
-    swaypplet_model::store::observe(send);
+    swaypplet_model::store::observe_forever(send);
 }
 
 #[cfg(test)]

@@ -48,6 +48,7 @@ use super::live;
 use super::scene::{self, Scene};
 use super::spot::{self, Spot};
 use super::view::{self, PIN_GLYPH, UNPIN_GLYPH, View};
+use swaypplet_base::service::Changes;
 use swaypplet_base::sway::ipc::SwayService;
 use swaypplet_model::{store, store::Corner};
 use swaypplet_ui::shell::{Namespace, Surface, layer};
@@ -138,7 +139,7 @@ fn placement(corner: Corner) -> Placement {
 thread_local! {
     static PINNED: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
     static TUCKED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
-    static LISTENERS: RefCell<Vec<Box<dyn Fn()>>> = const { RefCell::new(Vec::new()) };
+    static LISTENERS: Changes = Changes::new();
     /// The one set of pins, for the bar to act on.
     static HANDLE: RefCell<Option<Pins>> = const { RefCell::new(None) };
 }
@@ -159,11 +160,7 @@ pub fn handle() -> Option<Pins> {
 }
 
 fn notify() {
-    LISTENERS.with(|l| {
-        for f in l.borrow().iter() {
-            f();
-        }
-    });
+    LISTENERS.with(Changes::fire);
 }
 
 /// Whether `workspace` is pinned right now.
@@ -171,9 +168,20 @@ pub fn is_pinned(workspace: &str) -> bool {
     PINNED.with(|p| p.borrow().iter().any(|w| w == workspace))
 }
 
-/// Call `f` whenever a workspace is pinned or unpinned.
-pub fn connect_changed(f: impl Fn() + 'static) {
-    LISTENERS.with(|l| l.borrow_mut().push(Box::new(f)));
+/// Call `f` with `owner` whenever a workspace is pinned or unpinned, while
+/// `owner` lives.
+pub fn watch<O: glib::prelude::IsA<glib::Object>>(owner: &O, f: impl Fn(&O) + 'static) {
+    LISTENERS.with(|l| l.watch(owner, f));
+}
+
+/// [`watch`] for the rest of the process.
+pub fn observe_forever(f: impl Fn() + 'static) {
+    LISTENERS.with(|l| l.forever(f));
+}
+
+/// Observers of the pins registered now.
+pub fn slot_count() -> usize {
+    LISTENERS.with(Changes::len)
 }
 
 fn publish(names: Vec<String>) {
@@ -286,7 +294,7 @@ impl Pins {
         }
         {
             let pins = pins.clone();
-            store::observe(move || pins.follow_setting());
+            store::observe_forever(move || pins.follow_setting());
         }
         HANDLE.with(|h| h.replace(Some(pins.clone())));
         pins
@@ -379,7 +387,7 @@ impl Pins {
     /// changed nothing in it, and the pin kept capturing the windows it had.
     pub fn set_sway(&self, sway: Rc<SwayService>) {
         let this = self.clone();
-        sway.connect_windows(move || this.refresh());
+        sway.window_changes().forever(move || this.refresh());
         self.inner.borrow_mut().sway = Some(sway);
         self.refresh();
     }

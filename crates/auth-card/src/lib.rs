@@ -20,7 +20,9 @@ use swaypplet_switch_user as switch_user;
 use swaypplet_system::status::{Severity, StatusItem};
 use swaypplet_system::{inhibit, inhibit::Inhibitor};
 use swaypplet_ui::anim::animations_enabled;
-use swaypplet_ui::auth_field::{AuthField, Caption, Tone, caps_lock_on, on_caps_lock_change};
+use swaypplet_ui::auth_field::{
+    AuthField, Caption, Tone, caps_lock_on, on_caps_lock_change_forever,
+};
 use swaypplet_ui::ui;
 use swaypplet_ui::ui::icons;
 
@@ -229,9 +231,9 @@ fn inhibitor_row() -> gtk4::Box {
             (which, glyph)
         })
         .collect();
-    let weak = row.downgrade();
-    let sync = Rc::new(move || {
-        let Some(row) = weak.upgrade() else { return };
+    // The glyphs are the row's children, held by the cells' slots, which
+    // the row does not own: no cycle, and the slots go with the row.
+    let sync = Rc::new(move |row: &gtk4::Box| {
         let mut any = false;
         for (which, glyph) in &glyphs {
             let armed = inhibit::observed(*which, |c| c.with(|a| *a));
@@ -242,9 +244,9 @@ fn inhibitor_row() -> gtk4::Box {
     });
     for which in Inhibitor::ALL {
         let sync = sync.clone();
-        inhibit::observed(which, |cell| cell.connect_change(move || sync()));
+        inhibit::observed(which, |cell| cell.watch(&row, move |row| sync(row)));
     }
-    sync();
+    sync(&row);
     row
 }
 
@@ -712,13 +714,14 @@ impl SurfaceSet {
         }
     }
 
-    /// Follow Caps Lock from here on: its state now, then every change the
-    /// keyboard reports. Call once, when the card should start saying so; a
-    /// key already latched at that moment counts as an edge.
+    /// Follow Caps Lock from here on, for the rest of the process: its state
+    /// now, then every change the keyboard reports. Call once, when the card
+    /// should start saying so; a key already latched at that moment counts
+    /// as an edge.
     pub fn follow_caps_lock(&self) {
         self.caps_changed(caps_lock_on());
         let set = self.clone();
-        on_caps_lock_change(move |on| set.caps_changed(on));
+        on_caps_lock_change_forever(move |on| set.caps_changed(on));
     }
 
     fn caps_changed(&self, on: bool) {

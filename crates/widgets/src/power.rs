@@ -205,7 +205,8 @@ impl PowerSection {
             let view = battery.clone().expect("checked");
             let icon = section.icon.clone();
             let summary = section.summary.clone();
-            swaypplet_system::battery::observe(move || {
+            // Tied to the section's root; holds widgets inside it only.
+            swaypplet_system::battery::watch(&section.root, move |_| {
                 if let Some(b) = swaypplet_system::battery::current() {
                     view.apply(&b);
                     icon.set_label(battery_icon(b.capacity, b.charging));
