@@ -12,8 +12,9 @@
 //! job, then reads the unit back, so a refused stop leaves the glyph as it
 //! was and puts the reason in the tooltip. The unit can also change without
 //! this bar (`systemctl`, a crash, `nx` restarting it), so a slow poll reads
-//! it every [`POLL_SECONDS`]. glib batches second-granularity timers with
-//! the others, and the read is one `systemctl show`.
+//! it every [`POLL_SECONDS`] while the segment can be seen: switched on and
+//! the session unlocked. glib batches second-granularity timers with the
+//! others, and the read is one `systemctl show`.
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -21,7 +22,7 @@ use std::rc::Rc;
 use gtk4::glib;
 use gtk4::prelude::*;
 
-use swaypplet_base::spawn::spawn_work;
+use swaypplet_base::spawn::{Timeout, spawn_work};
 use swaypplet_model::store;
 use swaypplet_system::systemd::{Unit, Verb};
 use swaypplet_ui::ui;
@@ -198,14 +199,41 @@ pub fn build() -> gtk4::Button {
     }
 
     refresh();
-    let weak = btn.downgrade();
-    glib::timeout_add_seconds_local(POLL_SECONDS, move || {
-        if weak.upgrade().is_none() {
-            return glib::ControlFlow::Break;
+    // The poll runs while someone can see the segment: shown in the Bar tab
+    // and the session unlocked. Each read is a `systemctl` process, so a
+    // locked night was thousands of them for nobody. Coming back reads at
+    // once, and the slot goes with the button.
+    let poll = Rc::new(Timeout::new());
+    let follow = {
+        let poll = poll.clone();
+        move || {
+            let want = wanted() && !swaypplet_base::locked::is_locked();
+            if want == poll.is_armed() {
+                return;
+            }
+            if want {
+                refresh();
+                let refresh = refresh.clone();
+                poll.every_seconds(POLL_SECONDS, move || {
+                    refresh();
+                    glib::ControlFlow::Continue
+                });
+            } else {
+                poll.cancel();
+            }
         }
-        refresh();
-        glib::ControlFlow::Continue
-    });
+    };
+    swaypplet_base::locked::follow();
+    let follow = Rc::new(follow);
+    {
+        let follow = follow.clone();
+        swaypplet_base::locked::watch(&btn, move |_| follow());
+    }
+    {
+        let follow = follow.clone();
+        store::watch(&btn, move |_| follow());
+    }
+    follow();
 
     btn
 }
