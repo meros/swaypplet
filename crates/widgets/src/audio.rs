@@ -456,10 +456,12 @@ impl AudioSection {
         };
         input_box.append(&inputs.container);
         let meter_line = ui::hbox(3);
+        // Normal, not Small: it ends the section's body, --space-2 in from
+        // its corner, where only a 32px capsule is concentric (§3.6).
         let meter_btn = ui::button_with(
             ui::Face::Label("Test microphone"),
             ui::Kind::Secondary,
-            ui::Size::Small,
+            ui::Size::Normal,
         );
         let meter = ui::progress(0.0);
         meter.set_hexpand(true);
