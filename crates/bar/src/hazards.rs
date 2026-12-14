@@ -159,7 +159,7 @@ fn lane(
     let (rec, rec_glyph) = hazard("󰑋");
     // Recording is the one hazard in red: it is capturing now, and the
     // owner may want to stop it now — so it is also the stop button.
-    ui::glyph::adopt(&rec_glyph, ui::Text::Body, ui::Tone::Danger);
+    ui::hazard::adopt(&rec_glyph, true);
     {
         use swaypplet_screenshot::screenshot::record;
         let click = gtk4::GestureClick::new();
@@ -293,15 +293,16 @@ fn banned_tooltip(banned: &[String]) -> Option<String> {
     }
 }
 
-/// One appear-only glyph: a warning-toned label (armed, not act-now: red
-/// stays "act now", vision P3) behind a 200 ms structural Revealer,
-/// collapsed to zero width when its condition is clear.
+/// One appear-only hazard capsule: a warning-tinted micro-pill (armed, not
+/// act-now: red stays "act now", vision P3) behind a 200 ms structural
+/// Revealer, collapsed to zero width when its condition is clear.
 fn hazard(glyph: &str) -> (gtk4::Revealer, gtk4::Label) {
     let label = gtk4::Label::builder()
         .label(glyph)
         .css_classes(["bar-hazard"])
         .build();
     ui::glyph::adopt(&label, ui::Text::Body, ui::Tone::Warning);
+    ui::hazard::adopt(&label, false);
     let revealer = ui::revealer(
         gtk4::RevealerTransitionType::SlideRight,
         swaypplet_tokens::motion::EXPAND,

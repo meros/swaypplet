@@ -221,22 +221,20 @@ fn build_bar_window(bar: &BarManager, monitor: &gdk::Monitor) -> (Surface, decis
     let right = gtk4::Box::builder()
         .orientation(gtk4::Orientation::Horizontal)
         .build();
-    // Right cluster order per the vision: media mark, tray, hazard lane,
-    // then the instrument track. The Bar tab's Segments group hides the
-    // ones it names; the hazard lane and the clock are not optional.
-    right.append(&follow_setting(media::build(mpris, audio), |bar| bar.media));
+    // Right cluster order per the vision: media mark, pins, messages, tray,
+    // hazard lane, then the instrument track. Media, messages and tray follow
+    // the Bar tab's switches themselves because they also hide while empty.
+    right.append(&media::build(mpris, audio));
     // Where pinned workspaces live when they are not floating (jump/pin.rs).
     right.append(&pins::build());
-    // Messages and the tray follow the Bar tab's switch themselves: each also
-    // hides while nothing is there to show, which `follow_setting` would
-    // override. Messages come first: Slack hides to the tray with an
-    // `Active` item that the tray below never shows.
+    // Messages come before the tray: Slack hides to the tray with an `Active`
+    // item that the tray below never shows.
     right.append(&messages::build(messages, tray));
     right.append(&tray::build(tray));
     right.append(&hazards::build(sway, audio, open_displays.clone()));
-    // Battery + board + clock fuse into one segmented track (waybar's
-    // group/right-track); a batteryless machine skips the segment so the
-    // board keeps the rounded left end.
+    // Battery + board + status instruments + clock sit in one unified glass
+    // tray, separated only at true semantic boundaries by subtle inset
+    // hairlines rather than per-icon table fences.
     let track = swaypplet_ui::ui::segmented();
     track.add_css_class("bar-track");
     if let Some(bat) = battery::build({
@@ -258,7 +256,13 @@ fn build_bar_window(bar: &BarManager, monitor: &gdk::Monitor) -> (Surface, decis
     // width, but the instrument may come back, and an invisible child costs
     // one layout skip. GTK gives no clicks to a hidden widget, so the bay
     // popovers are unreachable too.
+    track.append(&follow_setting(swaypplet_ui::ui::bar_divider(), |bar| {
+        bar.board
+    }));
     track.append(&follow_setting(board, |bar| bar.board));
+    track.append(&follow_setting(swaypplet_ui::ui::bar_divider(), |bar| {
+        bar.board
+    }));
     if let Some(presence) = presence::build() {
         track.append(&follow_setting(presence, |bar| bar.presence));
     }
@@ -268,6 +272,7 @@ fn build_bar_window(bar: &BarManager, monitor: &gdk::Monitor) -> (Surface, decis
     track.append(&fyr::build());
     track.append(&follow_setting(backup::build(backup), |bar| bar.backup));
     track.append(&follow_setting(look_mode::build(), |bar| bar.look_mode));
+    track.append(&swaypplet_ui::ui::bar_divider());
     track.append(&clock::build());
     right.append(&track);
 

@@ -79,11 +79,12 @@ impl State {
         }
     }
 
-    /// Running is plain ink and stopped is faint, the same rest tones as
-    /// the other instruments. A failed unit is the one amber state.
+    /// Running is muted (harmonised with the other resting instruments so
+    /// the clock stays the track's anchor; hover brings it up to ink) and
+    /// stopped is faint. A failed unit is the one amber state.
     fn tone(&self) -> ui::Tone {
         match self {
-            State::Up => ui::Tone::Fg,
+            State::Up => ui::Tone::Muted,
             State::Failed => ui::Tone::Warning,
             State::Down | State::Absent | State::Unknown => ui::Tone::Faint,
         }

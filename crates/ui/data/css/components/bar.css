@@ -1,10 +1,12 @@
 /* ══════════════════════════════════════════════════════════════════════
    Bar (crates/ui/src/ui/bar.rs).
 
-   The bar's pieces: the categorical tones, the receded group, the meter,
-   the segmented track and its segments, marks, the task bays and the rail.
+   The bar's pieces: the categorical tones, geometric dots, the receded
+   group, the meter, the segmented tray and its floating segments, inset
+   dividers, crisp overlaid ribbons, marks, hazard capsules, the task bays
+   and the rail.
 
-   owns: ui-cat-1 ui-cat-2 ui-cat-3 ui-cat-4 ui-cat-5 ui-cat-6 ui-receded ui-meter ui-segmented ui-segment ui-mark ui-bay ui-bay-chip ui-rail
+   owns: ui-cat-1 ui-cat-2 ui-cat-3 ui-cat-4 ui-cat-5 ui-cat-6 ui-dot ui-bar-divider ui-ribbon ui-hazard ui-receded ui-meter ui-segmented ui-segment ui-mark ui-bay ui-bay-chip ui-rail
    ══════════════════════════════════════════════════════════════════════ */
 
 /* Categorical tones: identity only (§3.2), never state. */
@@ -20,11 +22,61 @@
 
 .ui-cat-6 { color: var(--cat-6); }
 
+/* Precision 6 px geometric task pip: mathematically round and optically
+   centred at every DPI, without oversized glyph metrics. */
+.ui-dot {
+    min-width: 6px;
+    min-height: 6px;
+    border-radius: var(--radius-pill);
+    background-color: var(--fg-muted);
+    transition: background-color var(--motion-state);
+}
+
+.ui-dot.cat-1 { background-color: var(--cat-1); }
+
+.ui-dot.cat-2 { background-color: var(--cat-2); }
+
+.ui-dot.cat-3 { background-color: var(--cat-3); }
+
+.ui-dot.cat-4 { background-color: var(--cat-4); }
+
+.ui-dot.cat-5 { background-color: var(--cat-5); }
+
+.ui-dot.cat-6 { background-color: var(--cat-6); }
+
+/* Vertically inset 1 px hairline between distinct functional groups in a
+   segmented bar track (status cluster │ task board │ clock). */
+.ui-bar-divider {
+    min-width: 1px;
+    min-height: 12px;
+    margin: 0 var(--space-1);
+    background-color: var(--border-subtle);
+}
+
+/* Standing hazard capsule: zero width when its Revealer is collapsed,
+   concentric --radius-pill circle/capsule when armed so amber glyphs stay
+   crisp even over bright or warm light-mode wallpapers. */
+.ui-hazard {
+    min-height: 0;
+    border-radius: var(--radius-pill);
+    background-color: var(--warning-tint);
+    box-shadow: inset 0 0 0 1px var(--border-subtle);
+    color: var(--warning);
+    transition: background-color var(--motion-state),
+                color var(--motion-state);
+}
+
+.ui-hazard.danger {
+    background-color: var(--danger-bg);
+    box-shadow: none;
+    color: var(--on-status);
+}
+
 /* A group or a mark that steps back as a whole (the screen without input,
    a paused player). Opacity, not a colour, so everything inside keeps its
    own tone and the step reads the same over any backdrop. */
 .ui-receded {
-    opacity: 0.6;
+    opacity: 0.58;
 }
 
 /* A Cairo-drawn meter (a hairline, a bay's progress) takes its fill from
@@ -33,49 +85,52 @@
     color: var(--accent-bg);
 }
 
-/* ── Segment: a fill on thin glass; fused into a track, only the ends round.
-   One segmented control per track: its segments are mutually exclusive
-   (a screen's workspaces) or side by side (the instruments). The text
-   tone lives on the content, not the segment, so every segment in a track
-   carries the same fill (the fills are mixes of currentColor). */
+/* ── Segmented tray & floating inner segments ───────────────────────────
+   True concentric pill geometry: the 28 px tray uses --radius-pill
+   (R = 14 px) with 2 px padding (--space-1), and its 24 px inner capsules
+   also use --radius-pill (R = 12 px), giving exact R_outer - inset = R_inner
+   (14 - 2 = 12 px) concentricity at every point around the arc. */
 
 .ui-segmented {
-    border-radius: var(--radius-tile);
+    padding: var(--space-1);
+    border-radius: var(--radius-pill);
+    background-color: var(--fill-1);
+    box-shadow: inset 0 0 0 1px var(--border-subtle);
     transition: opacity var(--motion-state);
 }
 
+/* Standalone segment (start button, decision slot, messages, tray):
+   matches the tray's exact fill, stadium pill radius and hairline rim. */
 .ui-segment {
     min-width: 0;
     min-height: 0;
     border: none;
-    border-radius: var(--radius-tile);
+    border-radius: var(--radius-pill);
     background-color: var(--fill-1);
     background-image: none;
-    box-shadow: none;
+    box-shadow: inset 0 0 0 1px var(--border-subtle);
     color: var(--fg);
     font-weight: var(--w-regular);
     transition: background-color var(--motion-state),
                 background-image var(--motion-state),
                 color var(--motion-state),
-                border-color var(--motion-state);
+                box-shadow var(--motion-state);
 }
 
+/* Elevated standalone segment (center decision slot): one fill step up
+   so an active alert or OSD interjection carries clear presence over
+   both dark and bright light-mode wallpapers. */
+.ui-segment.elevated {
+    background-color: var(--fill-2);
+    box-shadow: inset 0 0 0 1px var(--border-subtle);
+}
+
+/* Segments inside a tray ride the tray's fill cleanly at rest and lift
+   into exact concentric inner pills (R = 12 px inside R = 14 px tray). */
 .ui-segmented > .ui-segment {
-    border-radius: 0;
-}
-
-.ui-segmented > .ui-segment:not(:first-child) {
-    border-left: 1px solid var(--border-subtle);
-}
-
-.ui-segmented > .ui-segment:first-child {
-    border-top-left-radius: var(--radius-tile);
-    border-bottom-left-radius: var(--radius-tile);
-}
-
-.ui-segmented > .ui-segment:last-child {
-    border-top-right-radius: var(--radius-tile);
-    border-bottom-right-radius: var(--radius-tile);
+    border-radius: var(--radius-pill);
+    background-color: transparent;
+    box-shadow: none;
 }
 
 /* Quiet: the label sits muted until it is the selection or under the
@@ -94,12 +149,29 @@ button.ui-segment:hover {
 button.ui-segment:hover,
 button.ui-segment:active {
     background-color: var(--fill-1);
+    box-shadow: inset 0 0 0 1px var(--border-subtle);
+}
+
+.ui-segmented > button.ui-segment:hover,
+.ui-segmented > button.ui-segment:active {
+    background-color: transparent;
     box-shadow: none;
 }
 
 button.ui-segment.current:hover,
-button.ui-segment.current:active {
+button.ui-segment.current:active,
+.ui-segmented > button.ui-segment.current:hover,
+.ui-segmented > button.ui-segment.current:active {
+    background-color: var(--fill-2);
+    box-shadow: none;
+}
+
+button.ui-segment.current.focused:hover,
+button.ui-segment.current.focused:active,
+.ui-segmented > button.ui-segment.current.focused:hover,
+.ui-segmented > button.ui-segment.current.focused:active {
     background-color: var(--fill-3);
+    box-shadow: inset 0 0 0 1px var(--border-subtle);
 }
 
 button.ui-segment:active {
@@ -121,30 +193,40 @@ button.ui-mark:hover .ui-faint {
 }
 
 /* Selection is a step on the fill ladder, achromatic: hue is spoken for by
-   task identity (the categorical tones). `current` is what a screen shows;
-   `focused` is current on the screen holding input, the fill doubled
-   (two layers of --fill-3, about 30 %) and the label strong. */
-.ui-segment.current {
-    background-color: var(--fill-3);
+   task identity (the categorical tones). `current` is what a screen shows
+   (a soft floating capsule); `focused` is current on the screen holding
+   input, stepped up with a crisp hairline rim and strong ink. */
+.ui-segment.current,
+.ui-segmented > .ui-segment.current {
+    background-color: var(--fill-2);
     color: var(--fg);
 }
 
-.ui-segment.current.focused {
-    background-image: linear-gradient(var(--fill-3), var(--fill-3));
+.ui-segment.current.focused,
+.ui-segmented > .ui-segment.current.focused {
+    background-color: var(--fill-3);
+    background-image: linear-gradient(var(--fill-1), var(--fill-1));
+    box-shadow: inset 0 0 0 1px var(--border-subtle);
+    color: var(--fg);
     font-weight: var(--w-strong);
 }
 
-button.ui-segment.current.focused:hover {
+button.ui-segment.current.focused:hover,
+.ui-segmented > button.ui-segment.current.focused:hover {
     background-image: linear-gradient(var(--state-hover), var(--state-hover)),
-                      linear-gradient(var(--fill-3), var(--fill-3));
+                      linear-gradient(var(--fill-1), var(--fill-1));
 }
 
 /* Act now: the one red. Text on it is --on-status, and so is any muted or
    faint text inside, which would otherwise go grey on red. */
 .ui-segment.danger,
 button.ui-segment.danger:hover,
-button.ui-segment.danger:active {
+button.ui-segment.danger:active,
+.ui-segmented > .ui-segment.danger,
+.ui-segmented > button.ui-segment.danger:hover,
+.ui-segmented > button.ui-segment.danger:active {
     background-color: var(--danger-bg);
+    box-shadow: none;
     color: var(--on-status);
 }
 
@@ -153,22 +235,26 @@ button.ui-segment.danger:active {
     color: inherit;
 }
 
-/* The ribbon lane: a 2 px bottom edge, transparent until a state lands, so
-   a segment never changes height. Working is a line; waiting is the task's
-   categorical tone. */
-.ui-segment.ribboned {
-    border-bottom: 2px solid transparent;
+/* ── Task ribbon: a razor-straight 2 px pill-capped bar overlaid along the
+   foot of a workspace pill, inset 8 px horizontally so it stays strictly
+   inside the flat bottom chord of the 12 px semicircular pill ends. */
+.ui-ribbon {
+    min-height: 2px;
+    margin: 0 var(--space-3) var(--space-1);
+    border-radius: var(--radius-pill);
+    background-color: transparent;
+    transition: background-color var(--motion-state);
 }
 
-.ui-segment.ribbon-working { border-bottom-color: var(--border-strong); }
+.ui-ribbon.ribbon-working { background-color: var(--border-strong); }
 
-.ui-segment.ribbon-cat-1   { border-bottom-color: var(--cat-1); }
+.ui-ribbon.ribbon-cat-1 { background-color: var(--cat-1); }
 
-.ui-segment.ribbon-cat-2   { border-bottom-color: var(--cat-2); }
+.ui-ribbon.ribbon-cat-2 { background-color: var(--cat-2); }
 
-.ui-segment.ribbon-cat-3   { border-bottom-color: var(--cat-3); }
+.ui-ribbon.ribbon-cat-3 { background-color: var(--cat-3); }
 
-.ui-segment.ribbon-cat-4   { border-bottom-color: var(--cat-4); }
+.ui-ribbon.ribbon-cat-4 { background-color: var(--cat-4); }
 
 /* ── Mark: a quiet glyph button straight on thin glass, no fill at rest. */
 
@@ -176,7 +262,7 @@ button.ui-mark {
     min-width: 0;
     min-height: 0;
     border: none;
-    border-radius: var(--radius-control);
+    border-radius: var(--radius-pill);
     background-color: transparent;
     background-image: none;
     box-shadow: none;
@@ -219,82 +305,91 @@ button.ui-mark.danger:active {
 
 /* ── Bay: one task's slot on the board. Position and numeral carry
    identity; every state stays distinct in grayscale, and hue (the task's
-   categorical tone) only reinforces. Flat on purpose: the thin glass is the
-   only thing with height, so state speaks through fill and hue, never
-   depth. The border is reserved, transparent until stale claims it. */
+   categorical tone) only reinforces. Uses inset box-shadow rings instead
+   of borders so every bay stays strictly 24 px tall inside the 28 px tray
+   with zero bar height change when toggled on. */
 
 button.ui-bay {
     min-height: 0;
-    border: 1px solid transparent;
-    border-radius: var(--radius-control);
+    border: none;
+    border-radius: var(--radius-pill);
     background-color: transparent;
     background-image: none;
     box-shadow: none;
     color: var(--fg-muted);
+    font-size: var(--type-label);
     font-weight: var(--w-regular);
     transition: background-color var(--motion-state),
                 color var(--motion-state),
-                border-color var(--motion-state),
                 box-shadow var(--motion-state);
 }
 
 /* Flat under the pointer and when pressed too: the state rules below give
    the fill, and a generic button:hover or :active must not. */
-button.ui-bay:hover,
+button.ui-bay:hover {
+    background-color: transparent;
+    background-image: linear-gradient(var(--state-hover), var(--state-hover));
+}
+
 button.ui-bay:active {
     background-color: transparent;
-    box-shadow: none;
+    background-image: linear-gradient(var(--state-pressed), var(--state-pressed));
 }
 
 button.ui-bay:focus-visible {
     outline: 2px solid var(--focus-ring);
-    outline-offset: 1px;
+    outline-offset: -2px;
 }
 
 .ui-bay-chip {
     font-size: var(--type-caption);
 }
 
-/* No session: the lowest step of the ladder, spoken as fill. */
+/* No session: hollow recessed socket, inset hairline and readable faint
+   numeral so empty bays stay crisp over both dark and light glass. */
 button.ui-bay.socket {
-    background-color: var(--fill-2);
-    color: var(--fg-disabled);
+    background-color: transparent;
+    box-shadow: inset 0 0 0 1px var(--border-subtle);
+    color: var(--fg-faint);
 }
 
-/* Working: a stronger neutral fill; busy needs nothing from the owner. */
+/* Working: a calm neutral filled capsule; busy needs nothing from the owner. */
 button.ui-bay.working {
-    background-color: var(--fill-3);
+    background-color: var(--fill-2);
+    box-shadow: none;
     color: var(--fg-muted);
 }
 
 /* Stopped: near-off; the slot is taken, the session done. */
 button.ui-bay.stopped {
-    color: var(--fg-disabled);
+    box-shadow: none;
+    color: var(--fg-faint);
 }
 
 /* Stale: data invalid, a hollow warning outline, never a filled state. */
 button.ui-bay.stale {
-    border-color: var(--warning);
+    background-color: transparent;
+    box-shadow: inset 0 0 0 1px var(--warning);
     color: var(--warning);
 }
 
 /* Waiting, acknowledged: the task's tint, seen but not yet served. */
-button.ui-bay.cat-1.waiting { background-color: var(--cat-1-tint); color: var(--fg); }
+button.ui-bay.cat-1.waiting { background-color: var(--cat-1-tint); box-shadow: none; color: var(--fg); }
 
-button.ui-bay.cat-2.waiting { background-color: var(--cat-2-tint); color: var(--fg); }
+button.ui-bay.cat-2.waiting { background-color: var(--cat-2-tint); box-shadow: none; color: var(--fg); }
 
-button.ui-bay.cat-3.waiting { background-color: var(--cat-3-tint); color: var(--fg); }
+button.ui-bay.cat-3.waiting { background-color: var(--cat-3-tint); box-shadow: none; color: var(--fg); }
 
-button.ui-bay.cat-4.waiting { background-color: var(--cat-4-tint); color: var(--fg); }
+button.ui-bay.cat-4.waiting { background-color: var(--cat-4-tint); box-shadow: none; color: var(--fg); }
 
 /* Waiting, unacknowledged: the task's full fill. */
-button.ui-bay.cat-1.waiting.unacked { background-color: var(--cat-1-bg); color: var(--on-status); }
+button.ui-bay.cat-1.waiting.unacked { background-color: var(--cat-1-bg); box-shadow: none; color: var(--on-status); font-weight: var(--w-strong); }
 
-button.ui-bay.cat-2.waiting.unacked { background-color: var(--cat-2-bg); color: var(--on-status); }
+button.ui-bay.cat-2.waiting.unacked { background-color: var(--cat-2-bg); box-shadow: none; color: var(--on-status); font-weight: var(--w-strong); }
 
-button.ui-bay.cat-3.waiting.unacked { background-color: var(--cat-3-bg); color: var(--on-status); }
+button.ui-bay.cat-3.waiting.unacked { background-color: var(--cat-3-bg); box-shadow: none; color: var(--on-status); font-weight: var(--w-strong); }
 
-button.ui-bay.cat-4.waiting.unacked { background-color: var(--cat-4-bg); color: var(--on-status); }
+button.ui-bay.cat-4.waiting.unacked { background-color: var(--cat-4-bg); box-shadow: none; color: var(--on-status); font-weight: var(--w-strong); }
 
 /* Overdue: one static luminance step over the fill, never a loop. */
 button.ui-bay.waiting.unacked.overdue {
@@ -306,15 +401,22 @@ button.ui-bay.blocked {
     font-weight: var(--w-heavy);
 }
 
-/* The bay of the task on this screen: a ring in the task's tone, zero blur
-   and offset, so it draws an outline and never a bevel. */
-button.ui-bay.cat-1.local { box-shadow: 0 0 0 1px var(--cat-1); }
+/* The bay of the task on this screen: a crisp inset ring in the task's
+   tone and stronger numeral, staying strictly inside the 24 px bay box. */
+button.ui-bay.cat-1.local { box-shadow: inset 0 0 0 1px var(--cat-1); color: var(--fg); font-weight: var(--w-strong); }
 
-button.ui-bay.cat-2.local { box-shadow: 0 0 0 1px var(--cat-2); }
+button.ui-bay.cat-2.local { box-shadow: inset 0 0 0 1px var(--cat-2); color: var(--fg); font-weight: var(--w-strong); }
 
-button.ui-bay.cat-3.local { box-shadow: 0 0 0 1px var(--cat-3); }
+button.ui-bay.cat-3.local { box-shadow: inset 0 0 0 1px var(--cat-3); color: var(--fg); font-weight: var(--w-strong); }
 
-button.ui-bay.cat-4.local { box-shadow: 0 0 0 1px var(--cat-4); }
+button.ui-bay.cat-4.local { box-shadow: inset 0 0 0 1px var(--cat-4); color: var(--fg); font-weight: var(--w-strong); }
+
+button.ui-bay.cat-1.waiting.unacked.local,
+button.ui-bay.cat-2.waiting.unacked.local,
+button.ui-bay.cat-3.waiting.unacked.local,
+button.ui-bay.cat-4.waiting.unacked.local {
+    color: var(--on-status);
+}
 
 /* A sender's identity as a thin pill down a card's leading edge. Inset
    rather than bled to the card edge: the card's radius would clip a

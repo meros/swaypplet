@@ -52,8 +52,9 @@ mod tile;
 
 pub use avatar::{avatar, set_avatar_active};
 pub use bar::{
-    BayState, CATEGORIES, Ribbon, Selection, bay, bay_chip, mark, meter, rail, segment, segmented,
-    set_bay_state, set_category, set_danger, set_quiet, set_receded, set_ribbon, set_selection,
+    BayState, CATEGORIES, Ribbon, Selection, bar_divider, bay, bay_chip, dot, hazard, mark, meter,
+    rail, ribbon, segment, segmented, set_bay_state, set_category, set_danger, set_dot_category,
+    set_quiet, set_receded, set_ribbon, set_selection,
 };
 pub use button::{
     ARMED, Face, Kind, Size, arm, arm_watched, button, button_with, set_armed, set_button_kind,

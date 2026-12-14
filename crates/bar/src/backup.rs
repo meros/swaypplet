@@ -38,11 +38,15 @@ fn tone(tier: Tier) -> ui::Tone {
 pub fn build(service: &Rc<BackupStatusService>) -> gtk4::Box {
     let segment = gtk4::Box::builder()
         .orientation(gtk4::Orientation::Horizontal)
+        .hexpand(false)
         .css_classes(["bar-seg"])
         .build();
     ui::segment::adopt(&segment, false);
 
-    let glyph = gtk4::Label::new(None);
+    let glyph = gtk4::Label::builder()
+        .halign(gtk4::Align::Center)
+        .hexpand(true)
+        .build();
     segment.append(&glyph);
 
     // Weak: the service outlives a bar unplugged with its output.

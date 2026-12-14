@@ -21,6 +21,48 @@ pub fn set_category(w: &impl IsA<gtk4::Widget>, n: usize) {
     swap(w, family.iter().map(String::as_str), one.as_deref());
 }
 
+/// A precision 6 px geometric indicator dot in a categorical tone (`n` in
+/// 1..=6; anything else falls back to the muted text tone). Optically
+/// centred at every DPI without carrying font-metric weight.
+pub fn dot(n: usize) -> gtk4::Box {
+    let d = gtk4::Box::builder()
+        .valign(Align::Center)
+        .halign(Align::Center)
+        .css_classes(["ui-dot"])
+        .build();
+    set_dot_category(&d, n);
+    d
+}
+
+/// Change a [`dot`]'s categorical slot (`n` in 1..=6; 0 clears it).
+pub fn set_dot_category(w: &impl IsA<gtk4::Widget>, n: usize) {
+    let family: Vec<String> = (1..=CATEGORIES).map(|i| format!("cat-{i}")).collect();
+    let one = (1..=CATEGORIES).contains(&n).then(|| format!("cat-{n}"));
+    swap(w, family.iter().map(String::as_str), one.as_deref());
+}
+
+/// A quiet, vertically inset hairline separating distinct functional groups
+/// inside a segmented bar track (never between sibling icons in one group).
+pub fn bar_divider() -> gtk4::Box {
+    gtk4::Box::builder()
+        .valign(Align::Center)
+        .css_classes(["ui-bar-divider"])
+        .build()
+}
+
+pub mod hazard {
+    use gtk4::prelude::*;
+
+    use super::toggle;
+
+    /// Make `w` a bar hazard capsule: warning-tinted pill at rest, solid
+    /// danger pill when `danger` is set (recording).
+    pub fn adopt(w: &impl IsA<gtk4::Widget>, danger: bool) {
+        w.add_css_class("ui-hazard");
+        toggle(w, "danger", danger);
+    }
+}
+
 /// Step a group back as a whole, or bring it forward.
 pub fn set_receded(w: &impl IsA<gtk4::Widget>, receded: bool) {
     toggle(w, "ui-receded", receded);
@@ -35,10 +77,10 @@ pub mod meter {
     }
 }
 
-/// A track of fused segments; only its ends round. No gap: the segments
-/// touch, and a divider separates them.
+/// A pill tray holding segments; each segment sits slightly inset so
+/// active selections float as rounded capsules instead of hard-edged cells.
 pub fn segmented() -> gtk4::Box {
-    let b = gtk4::Box::new(Orientation::Horizontal, 0);
+    let b = gtk4::Box::new(Orientation::Horizontal, swaypplet_tokens::space(1));
     b.add_css_class("ui-segmented");
     b
 }
@@ -51,6 +93,14 @@ pub mod segment {
     pub fn adopt(w: &impl IsA<gtk4::Widget>, quiet: bool) {
         w.add_css_class("ui-segment");
         super::set_quiet(w, quiet);
+    }
+
+    /// Make `w` an elevated standalone segment (the center decision slot),
+    /// stepped one level above resting glass trays so an active alert or
+    /// interjection reads unmistakably over any wallpaper.
+    pub fn adopt_elevated(w: &impl IsA<gtk4::Widget>) {
+        w.add_css_class("ui-segment");
+        w.add_css_class("elevated");
     }
 }
 
@@ -90,11 +140,22 @@ pub enum Ribbon {
     Category(usize),
 }
 
-/// What a segment's 2 px ribbon lane says. The first call gives the segment
-/// its lane, transparent at `Off`, so set it once when the segment is built
-/// and its height never changes after.
+/// A crisp 2 px pill-capped indicator bar overlaid along the foot of a
+/// workspace segment so task ribbons stay razor-straight and never curve
+/// around rounded capsule corners.
+pub fn ribbon() -> gtk4::Box {
+    gtk4::Box::builder()
+        .valign(Align::End)
+        .halign(Align::Fill)
+        .can_target(false)
+        .visible(false)
+        .css_classes(["ui-ribbon"])
+        .build()
+}
+
+/// Set what a [`ribbon`] bar says; [`Ribbon::Off`] hides it cleanly.
 pub fn set_ribbon(w: &impl IsA<gtk4::Widget>, r: Ribbon) {
-    w.add_css_class("ribboned");
+    w.set_visible(r != Ribbon::Off);
     toggle(w, "ribbon-working", r == Ribbon::Working);
     for n in 1..=4 {
         toggle(w, &format!("ribbon-cat-{n}"), r == Ribbon::Category(n));

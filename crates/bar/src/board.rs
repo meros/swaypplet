@@ -322,10 +322,12 @@ impl Bay {
             .css_classes(["bar-bay-marker"])
             .visible(false)
             .build();
+        ui::set_text_style(&marker, ui::Text::Caption, ui::Tone::Fg);
         let numeral = gtk4::Label::new(Some(&n.to_string()));
         // Waiting-age chip: revealed at the 2 min threshold, ticks 1/min
         // while a session waits (boundary-aimed timer in task_state.rs).
         let chip = ui::bay_chip();
+        ui::set_numeric(&chip, true);
         chip.add_css_class("bar-bay-chip");
         let chip_reveal = ui::revealer(
             gtk4::RevealerTransitionType::Crossfade,
@@ -341,11 +343,12 @@ impl Bay {
         content.append(&chip_reveal);
 
         let fill_shown = anim::Tween::default();
-        // Bottom 2 px N/M fill, painted in the bay's faint tone.
+        // Bottom 2 px N/M progress track, inset clear of any local ring.
         let fill = gtk4::DrawingArea::builder()
             .content_height(2)
             .halign(gtk4::Align::Fill)
             .valign(gtk4::Align::End)
+            .css_classes(["bar-bay-fill"])
             .visible(false)
             .build();
         ui::set_tone(&fill, ui::Tone::Faint);
@@ -356,14 +359,45 @@ impl Bay {
                 if f <= 0.0 {
                     return;
                 }
+                let (w, h) = (f64::from(w), f64::from(h));
+                let r = h / 2.0;
+                let pill = |cr: &gtk4::cairo::Context, len: f64| {
+                    let len = len.max(h);
+                    cr.new_sub_path();
+                    cr.arc(
+                        len - r,
+                        r,
+                        r,
+                        -std::f64::consts::FRAC_PI_2,
+                        std::f64::consts::FRAC_PI_2,
+                    );
+                    cr.arc(
+                        r,
+                        r,
+                        r,
+                        std::f64::consts::FRAC_PI_2,
+                        3.0 * std::f64::consts::FRAC_PI_2,
+                    );
+                    cr.close_path();
+                };
                 let c = area.color();
+                // Faint full-width track under the filled fraction so N/M
+                // reads immediately as progress rather than a stray underline.
+                cr.set_source_rgba(
+                    c.red().into(),
+                    c.green().into(),
+                    c.blue().into(),
+                    f64::from(c.alpha()) * 0.30,
+                );
+                pill(cr, w);
+                let _ = cr.fill();
                 cr.set_source_rgba(
                     c.red().into(),
                     c.green().into(),
                     c.blue().into(),
                     c.alpha().into(),
                 );
-                cr.rectangle(0.0, 0.0, f64::from(w) * f, f64::from(h));
+                pill(cr, w * f);
                 let _ = cr.fill();
             });
         }
