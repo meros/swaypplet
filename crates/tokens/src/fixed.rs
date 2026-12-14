@@ -107,9 +107,9 @@ pub const SURFACE_KEY: (Rgb, f64) = (Rgb::hex(0x32302f), 0.5);
 
 /// Component tokens (§3.9): `--<name>` in px.
 pub const COMPONENT: [(&str, u32); 10] = [
-    ("control-height", 30),
+    ("control-height", 32),
     ("control-height-small", 24),
-    ("field-height", 34),
+    ("field-height", 32),
     ("chip-height", 26),
     ("menu-item-height", 32),
     ("row-height", 40),
@@ -141,8 +141,12 @@ mod tests {
         assert_eq!(radius("tile") * 2, component("row-height"));
         // A fill nested in a tile.
         assert_eq!(radius("nested") + NEST, radius("tile"));
-        // A nested fill at its own menu-item height is a capsule too.
+        // A nested fill at its own menu-item height is a capsule too, and
+        // so is a control: a button --space-2 in from a tile's corner is
+        // concentric with it.
         assert_eq!(radius("nested") * 2, component("menu-item-height"));
+        assert_eq!(radius("nested") * 2, component("control-height"));
+        assert_eq!(radius("nested") * 2, component("field-height"));
         // The card around its corner fills.
         assert_eq!(radius("tile") + CARD_GUTTER + CARD_BORDER, radius("card"));
         // The bar: a capsule around 28px pill trays.

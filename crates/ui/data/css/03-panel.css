@@ -5,9 +5,17 @@
    buttons and the tile. Colour, type and shape come from there; this
    file only places things. */
 
-/* A fixed group's inset: the row's horizontal padding, a row's vertical. */
+/* A fixed group (users, backup, now playing): its fills (rows, a button)
+   sit --space-2 in from the group's edge, concentric with its corners at
+   --radius-nested (design-system §3.6). Words with no fill of their own
+   stand a row's inset further in, where a row's own content starts. */
 .section-group {
-    padding: var(--space-3) var(--space-4);
+    padding: var(--space-2);
+}
+
+.section-group > label:not(.section-empty),
+.section-group > box.section-group-line {
+    margin: var(--space-2) var(--space-4) 0;
 }
 
 /* An empty or unavailable list says so at a row's inset. */

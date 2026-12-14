@@ -31,6 +31,7 @@ impl BackupSection {
         root.add_css_class("section-group");
 
         let header = ui::hbox(3);
+        header.add_css_class("section-group-line");
         let title = ui::heading("Backup");
         title.set_hexpand(true);
         header.append(&title);

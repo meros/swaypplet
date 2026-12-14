@@ -118,13 +118,6 @@ button.ui-btn.deck-btn {
 }
 
 /* ── The component preview host (crates/app/src/preview.rs) ── */
-.startmenu-quick {
-    padding-left: var(--space-4);
-}
-
-.startmenu-tile-grid {
-    margin: var(--space-2) 0;
-}
 
 /* The preview host's tiles (crates/app/src/preview.rs, widgets/tiles.rs). */
 .startmenu-tile {

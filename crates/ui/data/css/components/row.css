@@ -114,10 +114,11 @@ list.ui-list > row:selected > .ui-row .ui-row-icon {
 .ui-row-icon.ui-warning { color: var(--warning); }
 .ui-row-icon.ui-danger  { color: var(--danger); }
 
-/* A row in a section's body sits --space-2 in from the section's fill
-   (the body's padding), so its corners are the nested radius: concentric
-   with the section's (§3.6). */
-.ui-section-body .ui-row {
+/* A row in a section's body, or in a fixed group, sits --space-2 in from
+   the fill around it, so its corners are the nested radius: concentric
+   with that fill's (§3.6). */
+.ui-section:not(.page) .ui-section-body .ui-row,
+.section-group .ui-row {
     border-radius: var(--radius-nested);
 }
 

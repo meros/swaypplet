@@ -124,6 +124,7 @@ impl MediaSection {
 
         // ── Section title row with player badge ──────────────────────────────
         let title_row = ui::hbox(2);
+        title_row.add_css_class("section-group-line");
 
         let section_title = ui::heading("Now Playing");
         section_title.set_hexpand(true);
@@ -145,6 +146,7 @@ impl MediaSection {
 
         // The player's parts, shown together.
         let player = ui::vbox(2);
+        player.add_css_class("section-group-line");
         root.append(&player);
 
         // ── Content row: album art + track info ──────────────────────────────

@@ -514,9 +514,9 @@ Only these, because no semantic token gives their value:
 
 | Token | Value | Why |
 |---|---|---|
-| `--control-height` | 30 px | buttons, segmented controls |
+| `--control-height` | 32 px | buttons, segmented controls: twice `--radius-nested`, so a control `--space-2` in from a tile's corner is concentric with it |
 | `--control-height-small` | 24 px | small buttons in dense places (a popover's actions) |
-| `--field-height` | 34 px | text fields: a caret needs more room than a label |
+| `--field-height` | 32 px | text fields: a control's height, so a field ending a row is concentric with its group like any control (§3.6) |
 | `--chip-height` | 26 px | chips |
 | `--menu-item-height` | 32 px | menu items |
 | `--row-height` | 40 px | list rows, so every list has one rhythm |
