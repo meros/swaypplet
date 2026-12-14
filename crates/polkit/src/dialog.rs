@@ -444,6 +444,7 @@ impl PolkitDialog {
             let dialog_caps = dialog.clone();
             on_caps_lock_change_forever(move |on| {
                 dialog_caps.caps.set(on);
+                dialog_caps.field.set_caps(on);
                 if on {
                     dialog_caps.caption.caps_edge();
                 }
@@ -471,7 +472,9 @@ impl PolkitDialog {
         ui::set_success(&self.card, false);
         self.field.set_busy(false);
         self.field.set_fp_armed(false);
-        self.caps.set(caps_lock_on());
+        let caps = caps_lock_on();
+        self.caps.set(caps);
+        self.field.set_caps(caps);
 
         // The field is the one thing decided per card rather than per
         // instant: a face check with no conversation behind it has nothing
