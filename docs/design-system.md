@@ -443,9 +443,18 @@ The rules that follow from it:
   its capsule is the card's radius less the gutter. A smaller control there
   stands further in, at `--radius-card` − its own radius (the
   notification's 24px menu button stands 21px in).
+- **A control nested in a tile is concentric with it.** Controls and
+  fields are 32px (`--control-height`, `--field-height`), twice
+  `--radius-nested`, so one `--space-2` in from a tile-radius fill's corner
+  is concentric with it. A group whose fills or controls reach its corners
+  (a fixed panel group, a settings group) pads `--space-2` and sets its
+  words a step further in; a shorter control ending a row stands as far in
+  from the side as it does from the foot (a settings group's 24px switch).
+  A row in a section's body or a fixed group takes `--radius-nested`; a row
+  flush with its fill keeps `--radius-tile`.
 - **Capsule in capsule** is concentric whenever the inset is even all
   round: the bar's trays and segments, the lock's switch-user capsule, the
-  auth field's submit button.
+  auth field's submit button, a switch's knob.
 - **Focus rings follow** with no work: GTK grows or shrinks an outline's
   radius by its offset.
 
