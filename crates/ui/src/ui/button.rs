@@ -45,6 +45,9 @@ pub enum Size {
     /// A dense place (a popover's footer, a notification's actions): label
     /// size, lower.
     Small,
+    /// A row's height: a button in a card's corner (a dialog's answers), so
+    /// its capsule is concentric with the card at the gutter (§3.6).
+    Large,
 }
 
 /// What the button shows.
@@ -92,8 +95,10 @@ pub fn adopt(b: &(impl IsA<gtk4::Button> + IsA<gtk4::Widget>), kind: Kind, size:
     if let Some(c) = kind.class() {
         b.add_css_class(c);
     }
-    if size == Size::Small {
-        b.add_css_class("small");
+    match size {
+        Size::Normal => {}
+        Size::Small => b.add_css_class("small"),
+        Size::Large => b.add_css_class("large"),
     }
 }
 
@@ -250,11 +255,6 @@ pub fn arm_watched(
 /// Arm a destructive button for its confirming second press, or disarm it.
 pub fn set_armed(b: &(impl IsA<gtk4::Button> + IsA<gtk4::Widget>), armed: bool) {
     toggle(b, "armed", armed);
-}
-
-/// Round a button into a full pill (`--radius-pill`).
-pub fn set_pill(b: &(impl IsA<gtk4::Button> + IsA<gtk4::Widget>), pill: bool) {
-    toggle(b, "pill", pill);
 }
 
 #[cfg(test)]

@@ -409,16 +409,49 @@ Box `spacing` in Rust takes the same values through `tokens::space(n)`.
 
 ### 3.6 Shape
 
-| Token | px | Use |
-|---|---|---|
-| `--radius-control` | 6 | buttons, fields, chips' square cousins, menu items |
-| `--radius-tile` | 10 | tiles, rows, sections, menus |
-| `--radius-thin` | 14 | thin glass: the bar, the OSD, the face cue |
-| `--radius-card` | 18 | every floating card: panel, launcher, notifications, polkit, keybinds, switcher, lock |
-| `--radius-pill` | 999 | pills, chips, switches, toggle tiles in the bar |
+**Concentric, always.** A rounded thing inside a rounded thing is
+concentric with it: its radius is the outer radius less the inset between
+their edges,
+
+    R_inner = R_outer − inset
+
+measured from edge to edge, borders included (a card's 1px border is part
+of the inset; a sheet that has to keep its inner fills at a clean inset
+draws its rim as an inset `box-shadow`, which takes no room). Two corners
+that are not concentric read as a mistake the eye cannot name, so the
+ladder below is derived from the insets rather than chosen, and
+`fixed.rs` `the_radius_ladder_is_concentric` holds it to the derivation.
+
+| Token | px | Derived as | Use |
+|---|---|---|---|
+| `--radius-pill` | 999 | half the height | every control: buttons, fields, the search field, dropdowns, chips, switches, sliders, the bar's segments |
+| `--radius-tile` | 20 | `--row-height` / 2 | rows, tiles, groups, wells, menus, sections; anything in a card's corner |
+| `--radius-nested` | 16 | tile − `--space-2` | a fill `--space-2` inside a tile-radius fill: a menu's items, a dropdown's rows, a row in a section's body, a picked thumbnail's picture |
+| `--radius-card` | 33 | tile + gutter (12) + border (1) | every floating and solid card: the Helm, launcher, notifications, polkit, keybinds, lock, settings, the workspace toast, popovers |
+| `--radius-thin` | 19 | `--bar-height` / 2 | thin glass: the bar (a capsule around its 28px trays, 5px in), the OSD, the face cue and the lock's capsules |
+| `--radius-mark` | 6 | nests in nothing | glyph-sized shapes: a check box, a keycap, the face brackets, a swatch |
+
+The rules that follow from it:
+
+- **One card gutter.** Every card puts what sits in its corners
+  `--space-4` (12px) in from its inner edge, 13px from its outer edge with
+  the border, so a row-tall capsule or a tile-radius fill there is
+  concentric with the card. A card may pad more where no fill reaches a
+  corner (the polkit card's top, over the shield; the keybind sheet), never
+  less: a compact card keeps its gutter and gives up spacing elsewhere.
+- **A control in a card's corner is a row tall** (`Size::Large`, 40px), so
+  its capsule is the card's radius less the gutter. A smaller control there
+  stands further in, at `--radius-card` − its own radius (the
+  notification's 24px menu button stands 21px in).
+- **Capsule in capsule** is concentric whenever the inset is even all
+  round: the bar's trays and segments, the lock's switch-user capsule, the
+  auth field's submit button.
+- **Focus rings follow** with no work: GTK grows or shrinks an outline's
+  radius by its offset.
 
 The `cornerRadius` of each glass surface in `glass-config.nix` reads these
-two values: thin 14, card 18. The cross-repo guard checks both.
+two values: thin 19, card 33. The cross-repo guard checks both, and the
+radius `ui::card::glass_radius` sends the compositor is the same token.
 
 ### 3.7 Elevation
 
@@ -490,6 +523,7 @@ Only these, because no semantic token gives their value:
 | `--row-height-dense` | 32 px | a row in a column of many (a settings row, the settings sidebar, a picker's hits, the prefix list): the same step for every one, so a group is a column of equal steps |
 | `--tile-height` | 52 px | quick-settings tiles, and every control on the Helm's deck beside them, so the deck is one grid |
 | `--track-height` | 6 px | slider and progress tracks |
+| `--bar-height` | 38 px | the bar; its card is a capsule (`--radius-thin` is half of it) |
 | `--knob` | dark `--neutral-12`, light white | the slider and switch knob |
 | `--on-accent-muted` | `--on-accent` at 80 % | the second line on an accent fill, a tile's state under its name |
 | `--fg-on-wallpaper` | `--on-status` (white) or a dark ink (`#1d2021`), from the wallpaper | text standing on bare wallpaper (the lock's switch-user button, the greeter's users, the switcher's caption); see below |
@@ -646,7 +680,7 @@ The API has three shapes (the module docs of `crates/ui/src/ui/mod.rs`):
 | Text (`text`) | `ui::text(s, Text, Tone)`, `ui::heading(s)`, `ui::overline(s, Tone)` | `ui::glyph::adopt(&l, Text, Tone)`, `ui::overline::adopt(&l)`, `ui::on_wallpaper::adopt(&w)`, `ui::on_shade::adopt(&w)`, `ui::live_caption::adopt(&l)` | `set_text_style`, `set_tone`, `set_weight(Weight)`, `set_numeric`, `set_mono` | `.ui-hero` … `.ui-caption`, `.ui-muted` … `.ui-danger`, `.ui-strong`, `.ui-glyph`, `.ui-mono`, `.ui-numeric`, `.ui-overline`, `.ui-on-wallpaper`, `.ui-on-shade`, `.ui-live-caption` |
 | Layout (`layout`) | `ui::vbox(n)`, `ui::hbox(n)`, `ui::stack(o, n)`, `ui::separator(Orientation)`, `ui::pill_group(n)`, `ui::toolbar(n)`; `ui::pad(&w, n)` | | | `.ui-separator(.vertical)`, `.ui-pill-group`, `.ui-toolbar` |
 | Card (`card`) | `ui::group(n)`, `ui::well()` | `ui::card::adopt(&w, Card)` (`Floating`, `Thin`, `Solid`) | `set_card_tint(CardTint, on)`, `set_success` | `.ui-card` (`.thin`, `.solid`, `.success`, `.danger`, `.recessed`), `.ui-group`, `.ui-well` |
-| Button (`button`) | `ui::button(label, Kind)`, `ui::button_with(Face, Kind, Size)`, `ui::toggle_button(Face, Kind, Size)`; `ui::arm(&b, question, act)` for an action that throws something away or ends the session: the first press asks, a second press within 3 s (`ui::ARMED`) acts, and a 2px bar drains along its foot for those 3 s; Esc takes the question back | `ui::button::adopt(&b, Kind, Size)` | `set_button_kind`, `set_armed` | `.ui-btn` (`.primary`, `.flat`, `.destructive`, `.small`, `.icon`, `.pill`, `.armed`) |
+| Button (`button`) | `ui::button(label, Kind)`, `ui::button_with(Face, Kind, Size)`, `ui::toggle_button(Face, Kind, Size)`; `ui::arm(&b, question, act)` for an action that throws something away or ends the session: the first press asks, a second press within 3 s (`ui::ARMED`) acts, and a 2px bar drains along its foot for those 3 s; Esc takes the question back | `ui::button::adopt(&b, Kind, Size)` | `set_button_kind`, `set_armed` | `.ui-btn` (`.primary`, `.flat`, `.destructive`, `.small`, `.large`, `.icon`, `.armed`) |
 | Chip, badge, key, status (`chip`) | `ui::chip(Face)`, `ui::toggle_chip(label)`, `ui::badge(text, BadgeTone)`, `ui::key(text)`, `ui::status(Status, label)` | | `set_status(Status)`, `set_handoff(Option<Handoff>)` | `.ui-chip` (`.rich`, `.picked`, `.dropped`), `.ui-badge(.neutral)`, `.ui-key`, `.ui-status` (`.success`, `.warning`, `.danger`, `.neutral`) |
 | Row (`row`) | `ui::row(icon, title, subtitle)` → `Row`, `ui::row_button(..)`, `ui::list()`, `ui::list_row(&content)`; `Row::set_icon_image` | | `set_selected`, `set_instant`, `set_busy` | `.ui-row` (`.activatable`, `.selected`, `.instant`, `.busy`) and its parts, `.ui-list` |
 | Expander (`expander`) | `ui::section(icon, title, summary)` → `Section`, `ui::disclosure(label)` → `Expander`; `set_open`, `Section::show_as_page` | | | `.ui-section` (`.open`, `.page`) and its parts, `.ui-disclosure(.open)`, `.ui-chevron` |
@@ -873,6 +907,6 @@ one before. The steps:
 | `alpha(black, …)` in a text-shadow on the desktop | `--scrim` |
 | `alpha(black, …)` as a shadow under glass | remove: the compositor frosts it |
 | a font size | the nearest `--type-*`; a glyph keeps the size, not the weight |
-| a radius | `--radius-control` 6, `--radius-tile` 10, `--radius-thin` 14, `--radius-card` 18, `--radius-pill` |
+| a radius | `--radius-mark` 6, `--radius-nested` 16, `--radius-thin` 19, `--radius-tile` 20, `--radius-card` 33, `--radius-pill`; concentric with what it sits in (§3.6) |
 | a padding, margin or spacing | the nearest `--space-*` |
 | a duration | the nearest `--dur-*` |

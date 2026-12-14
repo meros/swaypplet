@@ -8,22 +8,23 @@
 
 /* ── The polkit card ──
    The same breathing as the lock card below, because the two carry the same
-   kind of content: a title, a field, a reserved caption. The bottom is one
-   step lighter on purpose: the caption's reserved second line sits directly
-   above it, so the optical margin down there is the padding plus whatever
-   the caption did not use. */
+   kind of content: a title, a field, a reserved caption. The sides and the
+   bottom are the card gutter, because the answers sit in the bottom corner
+   as row-tall capsules, concentric with the card there (§3.6); the top,
+   where only the shield stands, keeps its breathing room. */
 .polkit-container {
-    padding: var(--space-6) var(--space-6) var(--space-5) var(--space-6);
+    padding: var(--space-6) var(--space-4) var(--space-4) var(--space-4);
 }
 
 /* ── The lock and greeter card ──
    A plain glass card, like the polkit one: nothing tints the wallpaper
-   under it. The bottom padding (--space-3, 8 px) plus the caption's reserved
-   second line (~16 px) equals the top padding (--space-6, 24 px), so on the
-   common one-line resting caption the card reads optically symmetric while
-   still holding constant height on two-line errors. */
+   under it. The field's capsule stands in the card's top corners at the
+   card gutter, so the two are concentric (§3.6). The bottom is lighter
+   (--space-2): the caption's reserved second line is slack under a
+   one-line caption, so the card still holds one height on a two-line
+   error. */
 .lock-card {
-    padding: var(--space-6) var(--space-5) var(--space-3) var(--space-5);
+    padding: var(--space-4) var(--space-4) var(--space-2) var(--space-4);
 }
 
 /* What stands under the card. The card is the same on the lock and on the
@@ -34,8 +35,8 @@
 .lock-user-row     { margin-top: var(--space-4); }
 
 /* Thin glass capsule holding the greeter's segmented user track or the
-   lock's switch-user pill: 4 px inset makes the inner corners concentric
-   with --radius-thin (14 px). */
+   lock's switch-user pill: a capsule inset evenly in a capsule is
+   concentric with it (§3.6). */
 .lock-switch-user,
 .lock-user-row {
     padding: var(--space-1);

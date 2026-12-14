@@ -82,8 +82,8 @@ fn decode_thumb(path: &Path) -> Option<Thumb> {
 /// Chip height; the strip is two rows of chips.
 const STRIP_H: i32 = 22;
 const STRIP_GAP: f64 = swaypplet_tokens::space(2) as f64;
-/// `--radius-control`: a chip's corners.
-const STRIP_RADIUS: f64 = swaypplet_tokens::RADIUS[0].1 as f64;
+/// `--radius-mark`: a swatch's corners.
+const STRIP_RADIUS: f64 = swaypplet_tokens::radius("mark") as f64;
 
 /// The two scales the tokens are built from, as the stylesheet on screen
 /// has them (`theme::shown`): neutral 1–12 above, accent 1–12 below. Mode,

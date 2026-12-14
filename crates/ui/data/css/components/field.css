@@ -18,7 +18,7 @@ searchentry.ui-entry {
     min-height: var(--field-height);
     padding: 0 var(--space-4);
     border: none;
-    border-radius: var(--radius-control);
+    border-radius: var(--radius-pill);
     background-color: var(--fill-1);
     background-image: none;
     box-shadow: inset 0 0 0 1px var(--border-subtle);
@@ -74,7 +74,7 @@ searchentry.ui-entry selection {
    inside draws nothing of its own. */
 scrolledwindow.ui-text-area {
     padding: var(--space-2) var(--space-3);
-    border-radius: var(--radius-control);
+    border-radius: var(--radius-tile);
     background-color: var(--fill-1);
     box-shadow: inset 0 0 0 1px var(--border-subtle);
     transition: box-shadow var(--motion-state);
@@ -105,7 +105,7 @@ dropdown.ui-dropdown > button {
     min-height: var(--control-height);
     padding: 0 var(--space-3);
     border: none;
-    border-radius: var(--radius-control);
+    border-radius: var(--radius-pill);
     background-color: var(--fill-1);
     background-image: none;
     box-shadow: inset 0 0 0 1px var(--border-subtle);
@@ -291,11 +291,13 @@ searchentry.ui-entry.large {
 
 dropdown.ui-dropdown popover > contents {
     padding: var(--space-2);
-    border: 1px solid var(--border-subtle);
+    border: none;
     border-radius: var(--radius-tile);
     background-color: var(--surface-raised);
     background-image: none;
-    box-shadow: var(--shadow-solid);
+    /* The rim inset, not a border: a border would add its 1px to the rows'
+       inset and break their concentric --radius-nested (§3.6). */
+    box-shadow: inset 0 0 0 1px var(--border-subtle), var(--shadow-solid);
     color: var(--fg);
 }
 
@@ -309,8 +311,9 @@ dropdown.ui-dropdown popover listview {
 }
 
 dropdown.ui-dropdown popover listview > row {
-    padding: var(--space-2) var(--space-3);
-    border-radius: var(--radius-control);
+    min-height: var(--menu-item-height);
+    padding: 0 var(--space-3);
+    border-radius: var(--radius-nested);
     background-color: transparent;
     background-image: none;
     color: var(--fg);

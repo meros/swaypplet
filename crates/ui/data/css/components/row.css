@@ -114,6 +114,13 @@ list.ui-list > row:selected > .ui-row .ui-row-icon {
 .ui-row-icon.ui-warning { color: var(--warning); }
 .ui-row-icon.ui-danger  { color: var(--danger); }
 
+/* A row in a section's body sits --space-2 in from the section's fill
+   (the body's padding), so its corners are the nested radius: concentric
+   with the section's (§3.6). */
+.ui-section-body .ui-row {
+    border-radius: var(--radius-nested);
+}
+
 /* ── Busy row ───────────────────────────
    `ui::set_busy`: a row waiting on something it asked for. */
 
@@ -139,5 +146,5 @@ list.ui-list > row:selected > .ui-row .ui-row-icon {
 list > row.ui-pick {
     background-color: var(--fill-2);
     background-image: none;
-    border-radius: var(--radius-control);
+    border-radius: var(--radius-tile);
 }

@@ -683,6 +683,7 @@ fn menu_button(
         swaypplet_ui::ui::Size::Small,
     );
     more_btn.set_valign(gtk4::Align::Start);
+    more_btn.add_css_class("notification-more");
     let menu = card_menu(notif, store, st);
     menu.set_parent(&more_btn);
     // GTK4 hands a popover's parent no ownership, so one that outlives
