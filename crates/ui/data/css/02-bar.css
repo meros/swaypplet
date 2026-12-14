@@ -5,30 +5,31 @@
    chassis. This file places them.
 
    Height budget: the window asks for 38 px, the card's border takes 1 px
-   each side, and every pill sits --space-2 in from the card's inner edge,
-   so a pill is 28 px tall. Nothing in the bar may measure taller than that,
-   or the whole bar grows (bar/mod.rs logs the offender at map time). */
+   each side, and every tray sits --space-2 (4 px) in from the card's inner
+   edge, so a tray is 28 px tall and its inset inner capsules are 24 px tall.
+   Nothing in the bar may measure taller than that, or the whole bar grows
+   (bar/lib.rs logs the offender at map time). */
 
 /* ── Left cluster: start button + workspaces ── */
 .bar-start {
-    margin: var(--space-2);
-    padding: 0 var(--space-3);
+    margin: var(--space-2) var(--space-1) var(--space-2) var(--space-2);
+    padding: 0;
+    min-width: 28px;
 }
 
-/* One fused pill per screen (crates/bar/src/workspaces.rs group_by_output),
-   ordered left-to-right as the monitors stand; the holder carries the
-   strip's margin so the gap between pills is the only thing separating
-   them. One screen = one pill = the pre-grouping look. The screen without
-   input focus recedes as a whole, the way iTerm2 dims unfocused split
-   panes; the focused step inside it is the second, redundant channel. */
+/* One floating capsule tray per screen (crates/bar/src/workspaces.rs
+   group_by_output), ordered left-to-right as the monitors stand; the holder
+   carries the strip's margin so the gap between trays is the only thing
+   separating them. Gestalt rhythm: 6 px from Start to the strip, 4 px
+   between sibling monitor trays inside it. */
 .bar-ws-groups {
-    margin: var(--space-2);
+    margin: var(--space-2) var(--space-2) var(--space-2) var(--space-2);
 }
 
-/* The bottom edge is the task ribbon's 2 px lane; the top padding is the
-   bottom's plus the lane, so the label stays centred. */
+/* Workspace pill inside its tray: generous horizontal padding keeps the
+   pip and numeral balanced inside the 12 px semicircular pill ends. */
 .bar-ws {
-    padding: var(--space-2) var(--space-4) var(--space-1);
+    padding: 0 var(--space-3);
 }
 
 /* ── Center: the decision slot (crates/bar/src/decision.rs) ── */
@@ -38,7 +39,7 @@
 }
 
 .bar-decision-osd-icon {
-    min-width: 20px;
+    min-width: 18px;
 }
 
 .bar-decision-osd-text {
@@ -51,16 +52,15 @@
    The label ellipsizes at 24 chars; the pill must not be able to push the
    clock off the bar. */
 .bar-media {
-    margin-right: var(--space-2);
+    margin: var(--space-2) var(--space-1);
+    padding: 0 var(--space-1);
 }
 
 .bar-media-mark {
-    margin: var(--space-2) var(--space-1);
     padding: 0 var(--space-2);
 }
 
 .bar-media-btn {
-    margin: var(--space-2) 0;
     padding: 0 var(--space-2);
 }
 
@@ -83,7 +83,7 @@
 
 /* Tray (crates/bar/src/tray/): NeedsAttention items only; zero width at rest. */
 .bar-tray {
-    margin: var(--space-2);
+    margin: var(--space-2) var(--space-1);
     padding: var(--space-1) var(--space-2);
 }
 
@@ -92,21 +92,27 @@
 }
 
 /* Hazard lane (crates/bar/src/hazards.rs): the lane owns no margins or padding,
-   so it is zero width when healthy; each glyph carries its own spacing
-   inside its Revealer. */
+   so it is zero width when healthy; each 28×28 squircle capsule carries its
+   own spacing inside its Revealer. */
 .bar-hazard {
     margin: var(--space-2) var(--space-1);
     padding: 0 var(--space-2);
+    min-width: 28px;
 }
 
-/* Battery, board, presence, backup and clock fused into one instrument
-   track; the right margin keeps the concentric gap at the card corner. */
+/* Battery, board, presence, backup, mode and clock fused into one instrument
+   tray; every status icon locks onto a 24 px square grid matching the bays. */
 .bar-track {
-    margin: var(--space-2);
+    margin: var(--space-2) var(--space-2) var(--space-2) var(--space-1);
 }
 
 .bar-track > .bar-seg {
-    padding: 0 var(--space-4);
+    padding: 0 var(--space-2);
+    min-width: 24px;
+}
+
+.bar-track > .bar-seg.bar-clock {
+    padding: 0 var(--space-3);
 }
 
 .bar-battery-pct,
@@ -116,20 +122,20 @@
 
 /* The board (crates/bar/src/board.rs). */
 .bar-track > .bar-seg.bar-board {
-    padding: 0 var(--space-2);
+    padding: 0;
 }
 
 .bar-bay {
-    margin: var(--space-1) 0;
+    margin: 0;
     padding: 0 var(--space-2);
-  /* a11y floor: a >= 24 px hit target per bay. */
+    /* a11y floor: a >= 24 px hit target per bay. */
     min-width: 24px;
 }
 
 /* The bay of this screen's task is a step wider as well as ringed:
    workspace hopping is the highest-frequency event, so no animation. */
 .bar-bay.local {
-    min-width: 30px;
+    min-width: 28px;
 }
 
 .bar-bay-marker {
@@ -137,7 +143,11 @@
 }
 
 .bar-bay-chip {
-    margin-left: var(--space-1);
+    margin-left: var(--space-2);
+}
+
+.bar-bay-fill {
+    margin: 0 var(--space-2) var(--space-1);
 }
 
 /* ── Read-layer popovers (crates/bar/src/popover.rs) ── */

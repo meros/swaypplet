@@ -74,12 +74,13 @@ pub fn build(
     let play_btn = control_button(&play);
     let next_btn = control_button(&gtk4::Label::new(Some(icons::MEDIA_NEXT)));
 
-    // Hidden until a player shows up.
+    // Hidden until a player shows up (and while the Bar tab's switch is off).
     let root = gtk4::Box::builder()
         .orientation(gtk4::Orientation::Horizontal)
         .css_classes(["bar-media"])
         .visible(false)
         .build();
+    ui::segment::adopt(&root, false);
     root.append(&btn);
     root.append(&prev_btn);
     root.append(&play_btn);
@@ -114,6 +115,14 @@ pub fn build(
             }
         });
     }
+    {
+        let weak = Rc::downgrade(&ui);
+        swaypplet_model::store::watch(&root, move |_| {
+            if let Some(ui) = weak.upgrade() {
+                sync_visibility(&ui);
+            }
+        });
+    }
 
     {
         let ui = ui.clone();
@@ -135,13 +144,23 @@ pub fn build(
     root
 }
 
+fn sync_visibility(ui: &Ui) {
+    let Some(root) = ui.root.upgrade() else {
+        return;
+    };
+    let wanted = swaypplet_model::store::with(|s| s.bar().media);
+    let present = ui.state.borrow().is_some();
+    root.set_visible(wanted && present);
+}
+
 fn apply(ui: &Ui, state: Option<MediaState>) {
     let Some(root) = ui.root.upgrade() else {
         return;
     };
+    let wanted = swaypplet_model::store::with(|s| s.bar().media);
     // Nothing to redraw for a state already on screen. Setting the art again
     // decodes the image from disk and lays the bar out anew.
-    if *ui.state.borrow() == state && root.is_visible() == state.is_some() {
+    if *ui.state.borrow() == state && root.is_visible() == (wanted && state.is_some()) {
         return;
     }
     let art_before = ui.state.borrow().as_ref().and_then(MediaState::art_path);
@@ -171,7 +190,7 @@ fn apply(ui: &Ui, state: Option<MediaState>) {
     }
 
     *ui.state.borrow_mut() = state;
-    root.set_visible(present);
+    root.set_visible(wanted && present);
     // A stopped player recedes without disappearing.
     ui::set_receded(&root, !playing);
     if !present {
