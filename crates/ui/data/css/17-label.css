@@ -20,7 +20,8 @@
 
 /* The mark: where you are, as the bar says it, on a fill (`ui::card::group`).
    A fixed square, so a one-character mark and a glyph mark are the same
-   size. */
+   size. It stands in the card's left corners at the card gutter, so its
+   --radius-tile is concentric with the card's --radius-card (§3.6). */
 .label-toast-mark {
     min-width: 44px;
     min-height: 44px;

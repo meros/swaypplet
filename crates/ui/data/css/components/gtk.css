@@ -45,7 +45,7 @@ button {
     min-height: 32px;
     padding: var(--space-3) var(--space-4);
     border: none;
-    border-radius: var(--radius-control);
+    border-radius: var(--radius-pill);
     background-color: var(--fill-2);
     background-image: none;
     box-shadow: none;

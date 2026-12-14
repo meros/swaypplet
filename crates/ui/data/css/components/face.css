@@ -33,7 +33,7 @@
 
 .ui-face-mouth {
     border-bottom: 2px solid var(--fg);
-    border-radius: 0 0 var(--radius-control) var(--radius-control);
+    border-radius: 0 0 var(--radius-mark) var(--radius-mark);
     opacity: 0.9;
     transition: border-color var(--motion-state);
 }
@@ -44,10 +44,10 @@
     transition: border-color var(--motion-state);
 }
 
-.ui-face-corner.tl { border-width: 2px 0 0 2px; border-top-left-radius: var(--radius-control); }
-.ui-face-corner.tr { border-width: 2px 2px 0 0; border-top-right-radius: var(--radius-control); }
-.ui-face-corner.bl { border-width: 0 0 2px 2px; border-bottom-left-radius: var(--radius-control); }
-.ui-face-corner.br { border-width: 0 2px 2px 0; border-bottom-right-radius: var(--radius-control); }
+.ui-face-corner.tl { border-width: 2px 0 0 2px; border-top-left-radius: var(--radius-mark); }
+.ui-face-corner.tr { border-width: 2px 2px 0 0; border-top-right-radius: var(--radius-mark); }
+.ui-face-corner.bl { border-width: 0 0 2px 2px; border-bottom-left-radius: var(--radius-mark); }
+.ui-face-corner.br { border-width: 0 2px 2px 0; border-bottom-right-radius: var(--radius-mark); }
 
 .ui-face-frame {
     transition: transform var(--motion-state);

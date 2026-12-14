@@ -159,7 +159,6 @@ impl View {
             swaypplet_ui::ui::Kind::Flat,
             swaypplet_ui::ui::Size::Normal,
         );
-        button.add_css_class("pill");
         button.add_css_class("small");
         button.add_css_class("jump-view-action");
         self.actions.append(&button);

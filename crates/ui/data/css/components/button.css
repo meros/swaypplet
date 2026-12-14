@@ -12,7 +12,7 @@ button.ui-btn {
     min-width: 0;
     padding: 0 var(--space-4);
     border: none;
-    border-radius: var(--radius-control);
+    border-radius: var(--radius-pill);
     background-color: var(--fill-2);
     background-image: none;
     box-shadow: none;
@@ -95,14 +95,22 @@ button.ui-btn.icon {
     font-size: var(--type-title-sm);
 }
 
-button.ui-btn.pill {
-    border-radius: var(--radius-pill);
-}
-
 button.ui-btn.small {
     min-height: var(--control-height-small);
     padding: 0 var(--space-3);
     font-size: var(--type-label);
+}
+
+/* A button in a card's corner: a row tall, so its capsule (R = 20) is the
+   card's radius less the gutter, concentric with the card (§3.6). */
+button.ui-btn.large {
+    min-height: var(--row-height);
+    padding: 0 var(--space-5);
+}
+
+button.ui-btn.large.icon {
+    min-width: var(--row-height);
+    padding: 0;
 }
 
 button.ui-btn.small.icon {

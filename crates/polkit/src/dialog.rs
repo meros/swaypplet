@@ -296,9 +296,9 @@ impl PolkitDialog {
         let actions = ui::hbox(3);
         actions.set_halign(gtk4::Align::End);
         actions.add_css_class("polkit-actions");
-        let cancel_btn = ui::button("Cancel", ui::Kind::Secondary);
+        let cancel_btn = ui::button_with(ui::Face::Label("Cancel"), ui::Kind::Secondary, ui::Size::Large);
         // The card's one primary action (principle 2).
-        let auth_btn = ui::button("Authenticate", ui::Kind::Primary);
+        let auth_btn = ui::button_with(ui::Face::Label("Authenticate"), ui::Kind::Primary, ui::Size::Large);
         actions.append(&cancel_btn);
         actions.append(&auth_btn);
 

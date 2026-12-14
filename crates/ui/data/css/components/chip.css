@@ -83,7 +83,7 @@ button.ui-chip:checked:disabled {
 
 .ui-key {
     padding: var(--space-1) var(--space-3);
-    border-radius: var(--radius-control);
+    border-radius: var(--radius-mark);
     background-color: var(--accent-tint);
     color: var(--accent);
     font-family: var(--mono);

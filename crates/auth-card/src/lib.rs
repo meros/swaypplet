@@ -332,7 +332,6 @@ impl StatusPill {
             ui::Kind::Flat,
             ui::Size::Small,
         );
-        ui::set_pill(&layout_btn, true);
         layout_btn.set_can_focus(false);
         layout_btn.add_css_class("lock-status-layout");
         layout_btn.set_tooltip_text(Some("Switch keyboard layout"));
@@ -1519,7 +1518,6 @@ fn build_switch_capsule(set: &SurfaceSet) -> gtk4::Box {
         ui::Kind::Flat,
         ui::Size::Small,
     );
-    ui::set_pill(&btn, true);
     btn.add_css_class("lock-switch-btn");
     let set = set.clone();
     btn.connect_clicked(move |_| {

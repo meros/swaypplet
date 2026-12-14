@@ -142,6 +142,11 @@ mod tests {
                     if !compound.contains(".ui-card") && !compound.contains(".ui-face-pill") {
                         continue;
                     }
+                    // A solid card is no glass: the compositor never sees its
+                    // radius (`glass_radius` is `None` for it).
+                    if compound.contains(".solid") {
+                        continue;
+                    }
                     for decl in body.split(';') {
                         if let Some((prop, value)) = decl.split_once(':')
                             && prop.trim().ends_with("radius")
@@ -172,7 +177,7 @@ mod tests {
             ],
             "a glass card's radius changed in CSS: teach ui::card::glass_radius the same"
         );
-        assert_eq!(radius("card"), Some(18.0));
-        assert_eq!(radius("thin"), Some(14.0));
+        assert_eq!(radius("card"), Some(f64::from(swaypplet_tokens::radius("card"))));
+        assert_eq!(radius("thin"), Some(f64::from(swaypplet_tokens::BAR_HEIGHT) / 2.0));
     }
 }

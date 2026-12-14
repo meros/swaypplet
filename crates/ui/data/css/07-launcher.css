@@ -3,7 +3,8 @@
    (ui::card, ui::search_entry / ui::entry, ui::row); this places them. */
 
 .launcher-container {
-    padding: var(--space-5);
+    /* The card gutter: the field in its corners is concentric (§3.6). */
+    padding: var(--space-4);
 }
 
 /* ── dmenu — the piped-list picker (`swaypplet dmenu`) ──

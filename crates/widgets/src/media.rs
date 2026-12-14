@@ -124,6 +124,7 @@ impl MediaSection {
 
         // ── Section title row with player badge ──────────────────────────────
         let title_row = ui::hbox(2);
+        title_row.add_css_class("section-group-line");
 
         let section_title = ui::heading("Now Playing");
         section_title.set_hexpand(true);
@@ -145,6 +146,7 @@ impl MediaSection {
 
         // The player's parts, shown together.
         let player = ui::vbox(2);
+        player.add_css_class("section-group-line");
         root.append(&player);
 
         // ── Content row: album art + track info ──────────────────────────────
@@ -223,7 +225,6 @@ impl MediaSection {
             ui::Kind::Flat,
             ui::Size::Normal,
         );
-        prev_btn.add_css_class("pill");
 
         let play_pause_btn = ui::button_with(
             ui::Face::Glyph {
@@ -233,7 +234,6 @@ impl MediaSection {
             ui::Kind::Secondary,
             ui::Size::Normal,
         );
-        play_pause_btn.add_css_class("pill");
 
         let next_btn = ui::button_with(
             ui::Face::Glyph {
@@ -243,7 +243,6 @@ impl MediaSection {
             ui::Kind::Flat,
             ui::Size::Normal,
         );
-        next_btn.add_css_class("pill");
 
         // The transport glyphs read at title size, not the button's body size.
         for b in [&prev_btn, &play_pause_btn, &next_btn] {

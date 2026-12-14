@@ -58,7 +58,7 @@ pub use bar::{
 };
 pub use button::{
     ARMED, Face, Kind, Size, arm, arm_watched, button, button_with, set_armed, set_button_kind,
-    set_pill, toggle_button,
+    toggle_button,
 };
 pub use card::{Card, CardTint, group, set_card_tint, set_success, well};
 pub use chip::{
