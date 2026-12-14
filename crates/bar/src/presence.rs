@@ -32,6 +32,11 @@ pub fn build() -> Option<gtk4::Button> {
     }
 
     let label = gtk4::Label::new(Some(ICON_PRESENT));
+    swaypplet_ui::ui::glyph::adopt(
+        &label,
+        swaypplet_ui::ui::Text::Body,
+        swaypplet_ui::ui::Tone::Muted,
+    );
     let btn = gtk4::Button::builder()
         .child(&label)
         .css_classes(["bar-seg"])
@@ -70,14 +75,14 @@ fn draw(btn: &gtk4::Button, label: &gtk4::Label, present: Option<bool>, attentio
     } else {
         ICON_AWAY
     });
-    // Away is quieter: nobody is at the keyboard, so the mark steps back to
-    // the faint level rather than just changing its glyph.
+    // Present sits muted with the rest of the passive instrument cluster
+    // (brightening to ink under the pointer); away steps back to faint.
     let tone = if present == Some(true) {
-        swaypplet_ui::ui::Tone::Fg
+        swaypplet_ui::ui::Tone::Muted
     } else {
         swaypplet_ui::ui::Tone::Faint
     };
-    swaypplet_ui::ui::set_tone(btn, tone);
+    swaypplet_ui::ui::set_tone(label, tone);
 
     let attention = attention
         .map(|a| format!(", attention {a}"))

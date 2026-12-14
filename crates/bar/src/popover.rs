@@ -52,11 +52,9 @@ pub fn chassis(parent: &impl IsA<gtk4::Widget>) -> (gtk4::Popover, gtk4::Box) {
     (popover, body)
 }
 
-/// A popover's heading: small, strong, muted, above what it names.
+/// A popover's heading: small, tracked uppercase overline above what it names.
 pub fn title(text: &str) -> gtk4::Label {
-    let l = ui::text(text, ui::Text::Caption, ui::Tone::Muted);
-    swaypplet_ui::ui::set_weight(&l, swaypplet_ui::ui::Weight::Strong);
-    l
+    ui::overline(text, ui::Tone::Muted)
 }
 
 // ── Task section (board bays) ───────────────────────────────────────────
@@ -102,7 +100,10 @@ impl TaskPopover {
             Some(manual) => format!("TASK {} · {manual}", self.inner.n),
             None => format!("TASK {}", self.inner.n),
         };
-        body.append(&self::title(&title));
+        let header = ui::hbox(2);
+        header.append(&ui::dot(self.inner.n as usize));
+        header.append(&self::title(&title));
+        body.append(&header);
 
         if task.sessions.is_empty() {
             body.append(&ui::text("No session", ui::Text::Label, ui::Tone::Muted));
@@ -213,7 +214,7 @@ fn run_task_command(cmd: &'static str) {
 
 /// Same target resolution as the workspace buttons: numbered workspaces
 /// switch by number, so the row and the keybinding land identically.
-fn focus_command(name: &str) -> String {
+pub(crate) fn focus_command(name: &str) -> String {
     let num = name
         .split(':')
         .next()

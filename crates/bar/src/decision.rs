@@ -82,6 +82,8 @@ enum Occ {
         pid: i32,
         task: u8,
         desc: String,
+        /// Workspace holding the waiting session, for click-to-jump.
+        workspace: String,
         /// Halted on a permission prompt rather than finished. Swaps the
         /// dot for the board's `!` marker; nothing else differs, because
         /// the slot's job is the description either way.
@@ -140,6 +142,7 @@ fn occupant(battery: Option<&BatteryView>, snap: &TaskSnapshot, now: SystemTime)
         pid: oldest.pid,
         task,
         desc: oldest.desc.clone(),
+        workspace: oldest.workspace.clone(),
         blocked: oldest.activity == Activity::Blocked,
         meta: match (chip, more) {
             (Some(c), Some(m)) => Some(format!("{c} {m}")),
@@ -155,9 +158,12 @@ struct Inner {
     /// Occupant page under the interjection page; crossfade between them.
     stack: gtk4::Stack,
     root: gtk4::Box,
-    dot: gtk4::Label,
+    dot: gtk4::Box,
+    marker: gtk4::Label,
     text: gtk4::Label,
     meta: gtk4::Label,
+    /// Workspace of the currently rendered waiting occupant, for click-to-jump.
+    target_ws: RefCell<Option<String>>,
     /// The tasks' state, read on every refresh.
     tasks: Box<dyn Fn() -> TaskSnapshot>,
     battery: RefCell<Option<BatteryView>>,
@@ -209,24 +215,33 @@ impl DecisionSlot {
     }
 
     fn new(tasks: Box<dyn Fn() -> TaskSnapshot>) -> Self {
-        // The dot takes the task's categorical tone: hue reinforces
-        // identity, the description carries it.
-        let dot = gtk4::Label::new(None);
+        // Precision 6 px geometric pip for waiting tasks; glyph marker for
+        // blocked (`!`) and critical battery (`󰂃`).
+        let dot = ui::dot(1);
+        dot.set_visible(false);
+        let marker = gtk4::Label::builder().visible(false).build();
+        ui::set_weight(&marker, ui::Weight::Strong);
         let text = gtk4::Label::builder()
             .ellipsize(gtk4::pango::EllipsizeMode::End)
             .max_width_chars(DESC_MAX_CHARS)
             .build();
-        // Waiting age + "+N more wait" suffix.
-        let meta = gtk4::Label::builder().visible(false).build();
-        ui::set_text_style(&meta, ui::Text::Caption, ui::Tone::Muted);
+        // Waiting age + "+N more wait" suffix, centred vertically as an 18 px
+        // tabular micro-pill inside the 28 px decision capsule.
+        let meta = ui::badge("", ui::BadgeTone::Neutral);
+        meta.set_valign(gtk4::Align::Center);
+        ui::set_numeric(&meta, true);
+        meta.set_visible(false);
         let root = ui::hbox(3);
-        ui::segment::adopt(&root, false);
+        ui::segment::adopt_elevated(&root);
         root.add_css_class("bar-decision");
         root.append(&dot);
+        root.append(&marker);
         root.append(&text);
         root.append(&meta);
 
-        // OSD interjection page: icon + center-anchored hairline + value.
+        let target_ws: RefCell<Option<String>> = RefCell::new(None);
+
+        // OSD interjection page: icon + pill-rounded hairline + value.
         // The same segment as the occupant, so the crossfade only swaps
         // content, not the pill.
         let osd_icon = gtk4::Label::builder()
@@ -240,17 +255,37 @@ impl DecisionSlot {
         let hair_shown = anim::Tween::default();
         let hairline = gtk4::DrawingArea::builder()
             .content_width(HAIRLINE_WIDTH)
-            .content_height(2)
+            .content_height(4)
             .valign(gtk4::Align::Center)
             .build();
-        // The draw func paints the track (a quarter of it) and the fill
-        // from the meter's colour, the accent.
+        // The draw func paints the pill-rounded track (a quarter of it) and
+        // the fill from the meter's colour, the accent.
         ui::meter::adopt(&hairline);
         {
             let shown = hair_shown.clone();
             hairline.set_draw_func(move |area, cr, w, h| {
                 let c = area.color();
                 let (w, h) = (f64::from(w), f64::from(h));
+                let r = h / 2.0;
+                let pill = |cr: &gtk4::cairo::Context, len: f64| {
+                    let len = len.max(h);
+                    cr.new_sub_path();
+                    cr.arc(
+                        len - r,
+                        r,
+                        r,
+                        -std::f64::consts::FRAC_PI_2,
+                        std::f64::consts::FRAC_PI_2,
+                    );
+                    cr.arc(
+                        r,
+                        r,
+                        r,
+                        std::f64::consts::FRAC_PI_2,
+                        3.0 * std::f64::consts::FRAC_PI_2,
+                    );
+                    cr.close_path();
+                };
                 // Dim full-width track under the fill.
                 cr.set_source_rgba(
                     c.red().into(),
@@ -258,7 +293,7 @@ impl DecisionSlot {
                     c.blue().into(),
                     f64::from(c.alpha()) * 0.25,
                 );
-                cr.rectangle(0.0, 0.0, w, h);
+                pill(cr, w);
                 let _ = cr.fill();
                 let f = shown.value().clamp(0.0, 1.0);
                 if f <= 0.0 {
@@ -274,12 +309,12 @@ impl DecisionSlot {
                     c.blue().into(),
                     c.alpha().into(),
                 );
-                cr.rectangle(0.0, 0.0, w * f, h);
+                pill(cr, w * f);
                 let _ = cr.fill();
             });
         }
         let osd_page = ui::hbox(3);
-        ui::segment::adopt(&osd_page, false);
+        ui::segment::adopt_elevated(&osd_page);
         osd_page.add_css_class("bar-decision");
         osd_page.append(&osd_icon);
         osd_page.append(&hairline);
@@ -312,8 +347,10 @@ impl DecisionSlot {
                 stack,
                 root,
                 dot,
+                marker,
                 text,
                 meta,
+                target_ws,
                 tasks,
                 battery: RefCell::new(None),
                 shown: RefCell::new(None),
@@ -328,6 +365,22 @@ impl DecisionSlot {
                 decay: swaypplet_base::spawn::Timeout::new(),
             }),
         };
+
+        // Clicking a waiting occupant jumps straight to its workspace (the
+        // same path the task popover and keybindings take). Weak hold so the
+        // widget tree never keeps Inner alive.
+        {
+            let weak = Rc::downgrade(&slot.inner);
+            let click = gtk4::GestureClick::new();
+            click.connect_released(move |_, _, _, _| {
+                if let Some(inner) = weak.upgrade()
+                    && let Some(ws) = inner.target_ws.borrow().as_deref()
+                {
+                    swaypplet_base::sway::ipc::run_command(&super::popover::focus_command(ws));
+                }
+            });
+            slot.inner.root.add_controller(click);
+        }
 
         slot.refresh();
         slot
@@ -468,23 +521,41 @@ impl DecisionSlot {
             // Battery critical owns the slot in red: the one "act now".
             Occ::Battery { text } => {
                 ui::set_danger(&inner.root, true);
-                ui::set_category(&inner.dot, 0);
-                inner.dot.set_text("󰂃");
+                inner.root.set_cursor_from_name(None);
+                *inner.target_ws.borrow_mut() = None;
+                inner.dot.set_visible(false);
+                ui::set_category(&inner.marker, 0);
+                inner.marker.set_text("󰂃");
+                inner.marker.set_visible(true);
                 inner.text.set_text(text);
                 inner.meta.set_visible(false);
             }
             Occ::Waiting {
                 task,
                 desc,
+                workspace,
                 blocked,
                 meta,
                 ..
             } => {
                 ui::set_danger(&inner.root, false);
+                let clickable = !workspace.is_empty();
+                inner
+                    .root
+                    .set_cursor_from_name(clickable.then_some("pointer"));
+                *inner.target_ws.borrow_mut() = clickable.then(|| workspace.clone());
                 // Same marker vocabulary as the board bay, so the two
                 // surfaces never disagree about what a glyph means.
-                inner.dot.set_text(if *blocked { "!" } else { "●" });
-                ui::set_category(&inner.dot, *task as usize);
+                if *blocked {
+                    inner.dot.set_visible(false);
+                    inner.marker.set_text("!");
+                    ui::set_category(&inner.marker, *task as usize);
+                    inner.marker.set_visible(true);
+                } else {
+                    inner.marker.set_visible(false);
+                    ui::set_dot_category(&inner.dot, *task as usize);
+                    inner.dot.set_visible(true);
+                }
                 inner.text.set_text(desc);
                 match meta {
                     Some(m) => {
@@ -596,6 +667,7 @@ mod tests {
                 pid: 2,
                 task: 3,
                 desc: "task for 2".into(),
+                workspace: "5:t2a".into(),
                 blocked: false,
                 meta: Some("12m +2".into()),
             }

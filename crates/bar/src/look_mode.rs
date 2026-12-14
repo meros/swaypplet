@@ -59,6 +59,11 @@ fn setting() -> ThemeMode {
 
 pub fn build() -> gtk4::Button {
     let label = gtk4::Label::new(Some(icon(setting())));
+    swaypplet_ui::ui::glyph::adopt(
+        &label,
+        swaypplet_ui::ui::Text::Body,
+        swaypplet_ui::ui::Tone::Muted,
+    );
     let btn = gtk4::Button::builder()
         .child(&label)
         .css_classes(["bar-seg"])

@@ -80,7 +80,7 @@ struct Ui {
 /// the board keeps the track's rounded left end. `on_state` rides the
 /// same 30 s poll (it feeds the decision slot's battery occupant, which
 /// adds no poll of its own).
-pub fn build(on_state: impl Fn(&BatteryState) + 'static) -> Option<gtk4::Box> {
+pub fn build(on_state: impl Fn(&BatteryState) + 'static) -> Option<gtk4::Button> {
     if !swaypplet_system::battery::start() {
         return None;
     }
@@ -109,6 +109,7 @@ pub fn build(on_state: impl Fn(&BatteryState) + 'static) -> Option<gtk4::Box> {
     eta_reveal.set_child(Some(&eta));
     let content = gtk4::Box::builder()
         .orientation(gtk4::Orientation::Horizontal)
+        .halign(gtk4::Align::Center)
         .build();
     content.append(&icon);
     content.append(&pct_reveal);
@@ -116,20 +117,22 @@ pub fn build(on_state: impl Fn(&BatteryState) + 'static) -> Option<gtk4::Box> {
     ui::set_tone(&content, ui::Tone::Muted);
     let slide = SlideBin::new();
     slide.set_child(&content);
-    let root = gtk4::Box::builder().css_classes(["bar-seg"]).build();
+    let root = gtk4::Button::builder()
+        .child(&slide)
+        .css_classes(["bar-seg"])
+        .build();
     ui::segment::adopt(&root, false);
-    root.append(&slide);
 
     // Read layer (vision increment 8): click opens the battery's detail.
     // The battery is the observed reading; the profile is read on open.
     {
         let (pop, body) = popover::chassis(&root);
-        let click = gtk4::GestureClick::new();
-        click.connect_released(move |_, _, _, _| {
+        root.connect_clicked(move |_| {
             let Some(bat) = swaypplet_system::battery::current() else {
                 return;
             };
             ui::clear_children(&body);
+            body.append(&popover::title("BATTERY"));
             body.append(&ui::text(
                 &power::battery_summary_text(&bat),
                 ui::Text::Body,
@@ -150,7 +153,6 @@ pub fn build(on_state: impl Fn(&BatteryState) + 'static) -> Option<gtk4::Box> {
             });
             pop.popup();
         });
-        root.add_controller(click);
     }
 
     let ui = Rc::new(Ui {
@@ -184,7 +186,7 @@ pub fn build(on_state: impl Fn(&BatteryState) + 'static) -> Option<gtk4::Box> {
     Some(root)
 }
 
-fn apply(root: &gtk4::Box, ui: &Ui, bat: &BatteryState) {
+fn apply(root: &gtk4::Button, ui: &Ui, bat: &BatteryState) {
     ui.icon.set_label(icon(bat.capacity, bat.state));
     root.set_tooltip_text(Some(&power::battery_summary_text(bat)));
 

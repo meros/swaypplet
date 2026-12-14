@@ -84,10 +84,9 @@ fn strip(
     tasks: impl Fn() -> TaskSnapshot + 'static,
     on_screen: Rc<dyn Fn(&str) -> bool>,
 ) -> (gtk4::Box, Rc<dyn Fn()>) {
-    // Holder for the per-screen group pills; the fused-segment styling
-    // lives on the groups inside it. The gap is wide enough to read as
-    // separate pills, narrow enough that the strip stays one cluster.
-    let container = ui::hbox(3);
+    // Holder for the per-screen group trays; 4 px separates sibling screens
+    // while Start ↔ Strip sits at 6 px (Gestalt proximity).
+    let container = ui::hbox(2);
     container.add_css_class("bar-ws-groups");
 
     let pills: Rc<RefCell<Vec<Pill>>> = Rc::new(RefCell::new(Vec::new()));
@@ -166,6 +165,8 @@ struct Segment {
     /// Task strip membership, fixed for the workspace's lifetime.
     task: Option<usize>,
     button: gtk4::Button,
+    /// Overlaid 2 px pill-capped task ribbon at the foot of the capsule.
+    ribbon: gtk4::Box,
     /// The workspace's saved name (`swaypplet-label`), drawn after the mark
     /// while a screen is on it.
     name: gtk4::Label,
@@ -188,6 +189,8 @@ impl Segment {
         if let Some(mark) = self
             .button
             .child()
+            .and_then(|c| c.downcast::<gtk4::Overlay>().ok())
+            .and_then(|o| o.child())
             .and_then(|c| c.last_child())
             .filter(|m| m.has_css_class(PIN_MARK_CLASS))
         {
@@ -254,7 +257,8 @@ fn raise(
                         .max_width_chars(24)
                         .visible(false)
                         .build();
-                    ui::set_text_style(&name, ui::Text::Label, ui::Tone::Fg);
+                    ui::set_text_style(&name, ui::Text::Label, ui::Tone::Muted);
+                    ui::set_weight(&name, ui::Weight::Regular);
                     name.add_css_class("bar-ws-name");
                     content.append(&name);
                     let pin_mark = gtk4::Label::new(Some("\u{f0403}"));
@@ -262,14 +266,16 @@ fn raise(
                     pin_mark.add_css_class(PIN_MARK_CLASS);
                     pin_mark.set_visible(swaypplet_jump::jump::pin::is_pinned(&ws.name));
                     content.append(&pin_mark);
+                    let ribbon = ui::ribbon();
+                    let overlay = gtk4::Overlay::builder().child(&content).build();
+                    overlay.add_overlay(&ribbon);
                     let button = gtk4::Button::builder()
                         .css_classes(["bar-ws"])
-                        .child(&content)
+                        .child(&overlay)
                         .build();
                     // Quiet: an idle label sits muted so the selected
                     // segment is the only loud element on the left.
                     ui::segment::adopt(&button, true);
-                    ui::set_ribbon(&button, ui::Ribbon::Off);
                     let cmd = switch_command(ws.num, &ws.name);
                     button.connect_clicked(move |_| ipc::run_command(&cmd));
                     super::peek::attach(&button, ws.name.clone(), on_screen.clone());
@@ -279,6 +285,7 @@ fn raise(
                         workspace: ws.name.clone(),
                         task: task_label(ws.num).map(|(task, _)| task),
                         button,
+                        ribbon,
                         name,
                         view: Cell::new(SegView::UNWRITTEN),
                     }
@@ -310,7 +317,7 @@ fn apply(pills: &[Pill], groups: &[Group], plans: &[TaskRibbon; 4]) {
                     .map_or(Ribbon::Off, |task| ribbon_for(&plans[task - 1], &ws.name)),
             };
             if seg.view.replace(view) != view {
-                write_seg(&seg.button, seg.task, view);
+                write_seg(&seg.button, &seg.ribbon, seg.task, view);
                 seg.set_name();
             }
         }
@@ -320,7 +327,7 @@ fn apply(pills: &[Pill], groups: &[Group], plans: &[TaskRibbon; 4]) {
 /// Selection tiers are achromatic steps of the fill ladder: hue is spoken
 /// for by the dot and the ribbon, which carry task identity, so the cursor
 /// cannot also be a hue without the two colliding. Urgent is the one red.
-fn write_seg(btn: &gtk4::Button, task: Option<usize>, view: SegView) {
+fn write_seg(btn: &gtk4::Button, ribbon: &gtk4::Box, task: Option<usize>, view: SegView) {
     ui::set_selection(
         btn,
         match view.state {
@@ -331,7 +338,7 @@ fn write_seg(btn: &gtk4::Button, task: Option<usize>, view: SegView) {
     );
     ui::set_danger(btn, view.urgent);
     ui::set_ribbon(
-        btn,
+        ribbon,
         match (task, view.ribbon) {
             (None, _) | (_, Ribbon::Off) => ui::Ribbon::Off,
             (Some(_), Ribbon::Working) => ui::Ribbon::Working,
@@ -506,16 +513,15 @@ fn sort_workspaces(list: &mut [WorkspaceInfo]) {
     list.sort_by(|a, b| (a.num < 0, a.num, &a.name).cmp(&(b.num < 0, b.num, &b.name)));
 }
 
-/// Button content: task workspaces get a dot in the task's categorical
-/// tone beside the label, everything else a plain label.
+/// Button content: task workspaces get a precision 6 px geometric dot in
+/// the task's categorical tone beside the label, everything else a plain
+/// label.
 fn label_widget(num: i32, name: &str) -> gtk4::Widget {
     let Some((task, text)) = task_label(num) else {
         return gtk4::Label::new(Some(generic_label(num, name))).upcast();
     };
     let row = ui::hbox(2);
-    let dot = gtk4::Label::new(Some("●"));
-    ui::set_category(&dot, task);
-    row.append(&dot);
+    row.append(&ui::dot(task));
     row.append(&gtk4::Label::new(Some(&text)));
     row.upcast()
 }
