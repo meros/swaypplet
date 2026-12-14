@@ -5,10 +5,23 @@
    typographic roles: strong, glyph, mono, numeric, overline, text on bare
    wallpaper, a caption whose tone moves.
 
-   owns: ui-hero ui-display ui-display-sm ui-title ui-title-sm ui-body ui-label ui-caption ui-strong ui-glyph ui-mono ui-numeric ui-muted ui-faint ui-accent ui-success ui-warning ui-danger ui-overline ui-on-wallpaper ui-on-shade ui-live-caption ui-changed
+   owns: ui-hero ui-hero-date ui-display ui-display-sm ui-title ui-title-sm ui-body ui-label ui-caption ui-strong ui-glyph ui-mono ui-numeric ui-muted ui-faint ui-accent ui-success ui-warning ui-danger ui-overline ui-on-wallpaper ui-on-shade ui-live-caption ui-changed
    ══════════════════════════════════════════════════════════════════════ */
 
-.ui-hero       { font-size: var(--type-hero);       font-weight: var(--w-light); }
+.ui-hero {
+    font-family: var(--font-display);
+    font-size: var(--type-hero);
+    font-weight: var(--w-medium);
+    letter-spacing: -5px;
+}
+
+.ui-hero-date {
+    font-family: var(--font-display);
+    font-size: var(--type-title);
+    font-weight: var(--w-medium);
+    letter-spacing: 0.4px;
+    opacity: 0.9;
+}
 
 .ui-display    { font-size: var(--type-display);    font-weight: var(--w-heavy); }
 
@@ -75,7 +88,7 @@ button.ui-btn.ui-on-wallpaper {
    is dark in both. */
 .ui-on-shade {
     color: var(--on-status);
-    text-shadow: 0 3px 28px var(--shadow-on-shade);
+    text-shadow: 0 4px 22px var(--shadow-on-shade);
 }
 
 /* A caption whose tone changes in place (an error arriving, a success):

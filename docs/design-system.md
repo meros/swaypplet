@@ -362,7 +362,7 @@ and a light one for the hero.
 
 | Token | Size | Weight | Use |
 |---|---|---|---|
-| `--type-hero` | 136 | 300 | the lock screen's clock, and nothing else |
+| `--type-hero` | 136 | 500 | the lock screen's clock, and nothing else |
 | `--type-display` | 36 | 700 | the OSD icon, a big number on a card |
 | `--type-display-sm` | 28 | 700 | a greeting, a big number on a card |
 | `--type-title` | 18 | 600 | a card's title (polkit, a notification's summary) |
@@ -378,10 +378,13 @@ Text styles that pair a size with another weight:
 | field-large | `--type-title` 18 | `--w-regular` 400 | the query of the Helm and the launcher (`ui::entry::adopt(.., FieldSize::Large)`) |
 | tile name | `--type-body` 13 | `--w-strong` 600 | a tile's name; its state under it at `--type-caption` 11 |
 
-Weights: `--w-regular` 400, `--w-strong` 600, `--w-heavy` 700, and
-`--w-light` 300 for the hero size only: at 136 px a heavy face shouts.
+Weights: `--w-light` 300, `--w-regular` 400, `--w-medium` 500 (display
+numerals and the lock screen's eyebrow date), `--w-strong` 600, and
+`--w-heavy` 700.
 Families: `--font` (Ubuntu Sans Nerd Font, then Ubuntu Sans, Noto Sans,
-sans-serif) and `--mono` (JetBrains Mono Nerd Font, monospace) for keys,
+sans-serif), `--font-display` (Ubuntu Sans variable font ahead of Ubuntu
+Sans Nerd Font so display weights render natively without falling back to
+regular), and `--mono` (JetBrains Mono Nerd Font, monospace) for keys,
 code and tabular numbers. Numbers that change in place (clock, percentages,
 sizes) use `font-feature-settings: "tnum"`.
 

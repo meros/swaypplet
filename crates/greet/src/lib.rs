@@ -230,6 +230,7 @@ pub fn run() -> ! {
     });
     surfaces.tick();
     surfaces.follow_caps_lock();
+    surfaces.follow_hardware();
 
     // Kick off the conversation for the prefilled user right away and arm
     // the reader for them — the common case fingerprints straight in

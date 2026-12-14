@@ -200,6 +200,34 @@ pub fn run(component: &str) {
                         "Wrong password (3 attempts)",
                         swaypplet_ui::auth_field::Tone::Error,
                     ),
+                    "typed" => set.set_entry_text("hunter2"),
+                    "layout" => set.set_layout(Some("SE")),
+                    "battery" => set.set_battery(Some(swaypplet_auth_card::BatteryReadout {
+                        capacity: 84,
+                        charge: swaypplet_system::power::ChargeState::Discharging,
+                    })),
+                    "battery-low" => set.set_battery(Some(swaypplet_auth_card::BatteryReadout {
+                        capacity: 14,
+                        charge: swaypplet_system::power::ChargeState::Discharging,
+                    })),
+                    "sessions" => set.set_sessions(&[
+                        swaypplet_system::status::StatusItem {
+                            source: "claude",
+                            id: "1".into(),
+                            severity: swaypplet_system::status::Severity::Attention,
+                            title: "preview".into(),
+                            detail: None,
+                            since: None,
+                        },
+                        swaypplet_system::status::StatusItem {
+                            source: "claude",
+                            id: "2".into(),
+                            severity: swaypplet_system::status::Severity::Active,
+                            title: "preview".into(),
+                            detail: None,
+                            since: None,
+                        },
+                    ]),
                     "info" => set.set_status("Switching\u{2026}", swaypplet_ui::auth_field::Tone::Info),
                     // The case the reserved second line exists for, and the
                     // one a stray `line-height` in the stylesheet breaks.

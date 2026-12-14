@@ -206,11 +206,15 @@ pub fn on_wallpaper(backdrop: Option<Backdrop>, mode: Mode) -> OnWallpaper {
 // a white page, 0.25 of darkening under a 0.24 shadow. So the budget is the
 // two alphas stacked at full strength.
 
-/// The shade's alpha at its centre, black.
-pub const SHADE_PEAK: f64 = 0.22;
+/// The shade's alpha at its centre, black. Kept light so bright pastel skies
+/// stay luminous without a grey puddle, while the deeper soft text shadow
+/// underneath carries the numerals' local contrast.
+pub const SHADE_PEAK: f64 = 0.13;
 
-/// The alpha of the wide text shadow on the shade, black.
-pub const SHADE_TEXT_SHADOW_ALPHA: f64 = 0.05;
+/// The alpha of the soft ambient text shadow on the shade, black. Paired with
+/// `SHADE_PEAK` = 0.13 the stacked worst case is 0.234, comfortably under the
+/// compositor's glass mask discard line (0.28).
+pub const SHADE_TEXT_SHADOW_ALPHA: f64 = 0.12;
 
 /// The scrim under a modal (`--scrim`, the well's ground): black at
 /// [`SCRIM_ALPHA`] in dark mode, none in light mode.

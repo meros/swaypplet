@@ -139,6 +139,7 @@ pub fn css(inputs: Inputs) -> String {
     }
     put("w-light", "300".into());
     put("w-regular", "400".into());
+    put("w-medium", "500".into());
     put("w-strong", "600".into());
     put("w-heavy", "700".into());
     for (i, px) in SPACE.iter().enumerate() {
@@ -170,6 +171,13 @@ pub fn css(inputs: Inputs) -> String {
     put(
         "font",
         "\"UbuntuSans Nerd Font\", \"Ubuntu Sans\", \"Noto Sans\", sans-serif".into(),
+    );
+    // Display family puts the variable Ubuntu Sans ahead of the Nerd Font
+    // wrapper (which lacks Light 300), so hero numerals render true light and
+    // medium optical weights.
+    put(
+        "font-display",
+        "\"Ubuntu Sans\", \"UbuntuSans Nerd Font\", \"Noto Sans\", sans-serif".into(),
     );
     put(
         "mono",
