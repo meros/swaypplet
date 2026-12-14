@@ -7,7 +7,7 @@
 use gtk4::prelude::*;
 
 use super::class::toggle;
-use super::vbox;
+use super::{hbox, icons, vbox};
 
 pub struct Field {
     pub root: gtk4::Box,
@@ -35,6 +35,9 @@ pub enum FieldSize {
     /// The field a surface is for (the launcher's search): a row tall, its
     /// text a step up.
     Large,
+    /// Pill-shaped authentication field with room for overlaid trailing
+    /// affordances (lock, greeter, polkit).
+    Auth,
 }
 
 pub mod entry {
@@ -45,8 +48,10 @@ pub mod entry {
     /// Style an entry (a password entry, a search entry) the caller built.
     pub fn adopt(input: &impl IsA<gtk4::Widget>, size: FieldSize) {
         input.add_css_class("ui-entry");
-        if size == FieldSize::Large {
-            input.add_css_class("large");
+        match size {
+            FieldSize::Normal => {}
+            FieldSize::Large => input.add_css_class("large"),
+            FieldSize::Auth => input.add_css_class("auth"),
         }
     }
 
@@ -95,6 +100,66 @@ pub mod dropdown {
     }
 }
 
+/// Parts of an authentication input built by [`auth_input`].
+pub struct AuthInput {
+    pub root: gtk4::Box,
+    pub submit: Option<gtk4::Button>,
+}
+
+/// Pill-shaped authentication input with overlaid trailing affordances:
+/// persistent Caps Lock badge, armed fingerprint glyph (zero ink when unarmed),
+/// and an optional circular submit arrow that appears while typing. Every
+/// affordance is opacity-only inside a `GtkOverlay` so geometry never shifts.
+pub fn auth_input(input: &impl IsA<gtk4::Widget>, with_submit: bool) -> AuthInput {
+    let root = vbox(0);
+    root.add_css_class("ui-field");
+    root.set_hexpand(true);
+    input.as_ref().set_hexpand(true);
+    entry::adopt(input, FieldSize::Auth);
+
+    let overlay = gtk4::Overlay::new();
+    overlay.set_hexpand(true);
+    overlay.set_child(Some(input));
+
+    let actions = hbox(2);
+    actions.add_css_class("ui-auth-actions");
+    actions.set_halign(gtk4::Align::End);
+    actions.set_valign(gtk4::Align::Center);
+
+    let caps = gtk4::Label::new(Some("CAPS"));
+    caps.add_css_class("ui-auth-caps");
+    caps.set_can_focus(false);
+    caps.set_can_target(false);
+    actions.append(&caps);
+
+    // Fingerprint mark and submit button share the trailing slot via an
+    // overlay so swapping between them costs zero horizontal pixels.
+    let slot = gtk4::Overlay::new();
+    slot.set_valign(gtk4::Align::Center);
+    let fp = gtk4::Label::new(Some(icons::FINGERPRINT));
+    fp.add_css_class("ui-auth-fp");
+    fp.set_can_focus(false);
+    fp.set_can_target(false);
+    slot.set_child(Some(&fp));
+
+    let submit = if with_submit {
+        let btn = gtk4::Button::with_label("\u{2192}");
+        btn.add_css_class("ui-auth-submit");
+        btn.set_can_focus(false);
+        btn.set_can_target(false);
+        btn.set_valign(gtk4::Align::Center);
+        slot.add_overlay(&btn);
+        Some(btn)
+    } else {
+        None
+    };
+
+    actions.append(&slot);
+    overlay.add_overlay(&actions);
+    root.append(&overlay);
+    AuthInput { root, submit }
+}
+
 /// What an auth field says about the methods behind it (a component state
 /// of `ui::field`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -108,6 +173,11 @@ pub enum FieldState {
     Busy,
     /// Rejected: one danger flash. Re-adding it restarts the flash.
     Reject,
+    /// Caps Lock is latched: lights the persistent badge inside the field.
+    Caps,
+    /// The entry holds at least one character: reveals the inline submit
+    /// button and steps the fingerprint mark aside.
+    HasText,
 }
 
 impl FieldState {
@@ -117,6 +187,8 @@ impl FieldState {
             FieldState::Still => "still",
             FieldState::Busy => "busy",
             FieldState::Reject => "reject",
+            FieldState::Caps => "caps",
+            FieldState::HasText => "has-text",
         }
     }
 }

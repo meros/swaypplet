@@ -4,7 +4,7 @@
    The entry (normal and large), its field and label, the auth field's
    states, the text area, and the dropdown with its list.
 
-   owns: ui-field ui-field-label ui-entry ui-text-area ui-dropdown
+   owns: ui-field ui-field-label ui-entry ui-text-area ui-dropdown ui-auth-actions ui-auth-fp ui-auth-caps ui-auth-submit
    ══════════════════════════════════════════════════════════════════════ */
 
 .ui-field-label {
@@ -187,6 +187,90 @@ dropdown.ui-dropdown > button:disabled {
 .ui-field.reject entry.ui-entry,
 .ui-field.reject passwordentry.ui-entry {
     animation: ui-field-reject var(--dur-long) var(--ease-decelerate);
+}
+
+/* The auth field's entry: pill-shaped, taller and softer inside the liquid
+   glass card so it reads as a tactile lock-screen instrument rather than a
+   form box. Trailing padding reserves a quiet lane for the overlaid Caps
+   Lock badge, armed fingerprint glyph and submit arrow so typed dots never
+   collide with them. */
+entry.ui-entry.auth,
+passwordentry.ui-entry.auth {
+    min-height: var(--row-height);
+    padding: 0 calc(var(--space-7) + var(--space-6)) 0 var(--space-5);
+    border-radius: var(--radius-pill);
+    background-color: var(--fill-2);
+    font-size: var(--type-body);
+}
+
+/* Trailing affordances overlaid inside the auth pill: fixed geometry at all
+   times, revealed purely through opacity so no state ever shifts the card. */
+.ui-auth-actions {
+    margin-right: var(--space-3);
+}
+
+/* Armed fingerprint mark inside the auth pill: zero ink until the reader
+   arms (honesty rule), then lit in accent; steps aside when the user starts
+   typing so the submit button takes the slot. */
+.ui-auth-fp {
+    color: var(--accent);
+    font-size: var(--type-title);
+    font-weight: var(--w-regular);
+    opacity: 0;
+    transition: opacity var(--motion-state);
+}
+
+.ui-field.armed:not(.has-text):not(.busy) .ui-auth-fp {
+    opacity: 0.9;
+}
+
+/* Persistent Caps Lock pill inside the auth field: hidden at rest, lit in
+   warning for as long as Caps Lock is latched so a user never wastes an
+   attempt after the transient caption returns to rest. */
+.ui-auth-caps {
+    padding: var(--space-1) var(--space-2);
+    border-radius: var(--radius-pill);
+    background-color: var(--warning-tint);
+    color: var(--warning);
+    font-size: var(--type-caption);
+    font-weight: var(--w-strong);
+    opacity: 0;
+    transition: opacity var(--motion-state);
+}
+
+.ui-field.caps .ui-auth-caps {
+    opacity: 1;
+}
+
+/* Inline submit arrow button inside the auth pill (lock & greeter): silent
+   at rest, fades in cleanly the moment the user types a character. */
+button.ui-auth-submit {
+    min-width: var(--control-height-small);
+    min-height: var(--control-height-small);
+    padding: 0;
+    border-radius: var(--radius-pill);
+    background-color: var(--accent-bg);
+    color: var(--on-accent);
+    font-size: var(--type-body);
+    font-weight: var(--w-strong);
+    opacity: 0;
+    transition: opacity var(--motion-state),
+                background-color var(--motion-state),
+                background-image var(--motion-state);
+}
+
+button.ui-auth-submit:hover {
+    background-color: var(--accent-bg-hover);
+    background-image: none;
+}
+
+button.ui-auth-submit:active {
+    background-color: var(--accent-bg);
+    background-image: linear-gradient(var(--state-pressed), var(--state-pressed));
+}
+
+.ui-field.has-text:not(.busy) button.ui-auth-submit {
+    opacity: 1;
 }
 
 /* The field a surface is for (the launcher's and the Helm's search): a row

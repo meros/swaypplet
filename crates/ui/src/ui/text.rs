@@ -195,6 +195,17 @@ pub mod on_shade {
     }
 }
 
+pub mod hero_date {
+    use gtk4::prelude::*;
+
+    /// The eyebrow date crowning the lock screen's hero clock: refined
+    /// display family, medium weight, subtle tracking, slightly softer than
+    /// the numerals beneath it.
+    pub fn adopt(l: &gtk4::Label) {
+        l.add_css_class("ui-hero-date");
+    }
+}
+
 pub mod live_caption {
     use gtk4::prelude::*;
 

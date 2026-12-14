@@ -41,10 +41,10 @@
    column, and this pill's padding (2 x --space-4) and border (2 x 1) come
    off that. */
 .face-pill {
-    /* More on the left than the right: the glyph is the heavy end, and it
-       sits at the left edge of the pill's fixed width. */
-    padding: var(--space-3) var(--space-6) var(--space-3) var(--space-5);
-    min-width: 284px;
-    /* Under the camera: the offset the eye learns. */
-    margin-top: calc(var(--space-7) + var(--space-6));
+    /* Compact, jewel-like capsule pinned close under the camera bezel:
+       fixed width keeps every wording ("Looking for you", "Didn't recognise
+       you") in one tightly tailored box without crowding the eyebrow date. */
+    padding: var(--space-2) var(--space-4) var(--space-2) var(--space-3);
+    min-width: 204px;
+    margin-top: var(--space-5);
 }

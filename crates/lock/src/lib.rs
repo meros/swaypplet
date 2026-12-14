@@ -562,6 +562,7 @@ pub fn run() -> ! {
             // something having gone wrong.
             surfaces.tick();
             surfaces.follow_caps_lock();
+            surfaces.follow_hardware();
             // The Claude Code line under the date. The directory watch sees
             // every hook write; the tick sees a session whose process died
             // without one.

@@ -153,16 +153,32 @@ impl Tone {
 #[derive(Clone)]
 pub struct AuthField {
     root: gtk4::Box,
+    submit: Option<gtk4::Button>,
 }
 
 impl AuthField {
-    /// Wrap `input` in the field. The caller owns the entry, a
-    /// `PasswordEntry` on every card today; the chrome is the field's.
+    /// Wrap `input` in the pill auth field with trailing Caps Lock and armed
+    /// fingerprint affordances (no inline submit button — for surfaces that
+    /// carry their own primary action, like polkit).
     pub fn new(input: &impl IsA<gtk4::Widget>) -> Self {
-        input.as_ref().set_hexpand(true);
-        let field = crate::ui::field("", input);
-        field.root.set_hexpand(true);
-        Self { root: field.root }
+        let built = crate::ui::auth_input(input, false);
+        Self {
+            root: built.root,
+            submit: built.submit,
+        }
+    }
+
+    /// Wrap `input` in the pill auth field with an inline submit arrow button
+    /// that fades in as soon as the user types (for lock and greeter cards).
+    pub fn new_with_submit(input: &impl IsA<gtk4::Widget>, on_submit: impl Fn() + 'static) -> Self {
+        let built = crate::ui::auth_input(input, true);
+        if let Some(btn) = &built.submit {
+            btn.connect_clicked(move |_| on_submit());
+        }
+        Self {
+            root: built.root,
+            submit: built.submit,
+        }
     }
 
     pub fn widget(&self) -> &gtk4::Box {
@@ -170,8 +186,7 @@ impl AuthField {
     }
 
     /// The reader has armed, or stood down. Starts or stops the field's border
-    /// pulse; never touches the allocation. What the reader is *for* is said
-    /// in the caption, which can use words.
+    /// pulse and lights the trailing fingerprint mark; never touches layout.
     pub fn set_fp_armed(&self, armed: bool) {
         crate::ui::set_field_state(&self.root, crate::ui::FieldState::Armed, armed);
     }
@@ -184,11 +199,29 @@ impl AuthField {
         crate::ui::set_field_state(&self.root, crate::ui::FieldState::Still, still);
     }
 
+    /// Caps Lock is latched: keeps the persistent warning pill lit inside the
+    /// field for as long as the key stays on.
+    pub fn set_caps(&self, on: bool) {
+        crate::ui::set_field_state(&self.root, crate::ui::FieldState::Caps, on);
+    }
+
+    /// Whether the entry currently holds typed text: reveals the inline submit
+    /// arrow and enables clicks on it without changing layout.
+    pub fn set_has_text(&self, has_text: bool) {
+        crate::ui::set_field_state(&self.root, crate::ui::FieldState::HasText, has_text);
+        if let Some(btn) = &self.submit {
+            btn.set_can_target(has_text);
+        }
+    }
+
     /// PAM is working. A border and a word, not a card-wide dimming: greying
     /// the whole card for a field-scale event reads as a fault on a card this
     /// small.
     pub fn set_busy(&self, busy: bool) {
         crate::ui::set_field_state(&self.root, crate::ui::FieldState::Busy, busy);
+        if let Some(btn) = &self.submit {
+            btn.set_sensitive(!busy);
+        }
     }
 
     /// Rejected. A paint-only flash on the field, alongside the card's shake.
@@ -250,6 +283,19 @@ impl Caption {
 
     pub fn widget(&self) -> &gtk4::Label {
         &self.label
+    }
+
+    /// Centre the caption horizontally (for the lock and greeter cards, which
+    /// sit on a single central axis), keeping top vertical alignment so the
+    /// reserved second line still falls against the card's bottom padding.
+    pub fn set_centered(&self, centered: bool) {
+        if centered {
+            self.label.set_xalign(0.5);
+            self.label.set_justify(gtk4::Justification::Center);
+        } else {
+            self.label.set_xalign(0.0);
+            self.label.set_justify(gtk4::Justification::Left);
+        }
     }
 
     /// Set the sentence the caption falls back to, and show it if nothing

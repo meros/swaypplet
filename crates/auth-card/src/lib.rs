@@ -17,8 +17,9 @@ use std::time::{Duration, Instant};
 use gtk4::prelude::*;
 
 use swaypplet_switch_user as switch_user;
+use swaypplet_system::power::ChargeState;
 use swaypplet_system::status::{Severity, StatusItem};
-use swaypplet_system::{inhibit, inhibit::Inhibitor};
+use swaypplet_system::{battery, inhibit, inhibit::Inhibitor};
 use swaypplet_ui::anim::animations_enabled;
 use swaypplet_ui::auth_field::{
     AuthField, Caption, Tone, caps_lock_on, on_caps_lock_change_forever,
@@ -61,16 +62,15 @@ const CHIP_AVATAR_SIZE: i32 = 24;
 /// discard line, so it never becomes glass.
 const INVISIBLE_INK: swaypplet_tokens::Rgb = swaypplet_tokens::Rgb::BLACK;
 
-/// The shade behind the lock's clock, in logical pixels: wider than the
-/// clock by a margin each side, so the fade happens on picture, not on the
-/// digits. The card starts where the shade ends and never overlaps it: a
-/// card over a shaded pixel composites off the glass key and draws a flat
-/// tint instead of the material.
-const SHADE_SIZE: (i32, i32) = (1000, 360);
+/// The shade behind the lock's clock, in logical pixels: wide enough that its
+/// cubic fade disappears completely into even bright pastel skies with zero
+/// perceptible oval edge. The card sits anchored in the lower third, far from
+/// this shade so it never alters the glass fill key.
+const SHADE_SIZE: (i32, i32) = (1200, 340);
 
-/// The soft black oval behind the lock's clock and date: `SHADE_PEAK` at its
-/// centre, falling to nothing at its rim along a smoothstep, so it has no
-/// edge to see (`tokens::backdrop`, "The lock's clock on its shade").
+/// The soft atmospheric scrim behind the lock's clock and date: `SHADE_PEAK`
+/// at its centre (0.13, paired with the deeper text shadow on `.ui-on-shade`),
+/// fading along `(1 - t²)³` so its boundary is completely imperceptible.
 fn clock_shade() -> gtk4::DrawingArea {
     let area = gtk4::DrawingArea::new();
     area.set_content_width(SHADE_SIZE.0);
@@ -83,9 +83,10 @@ fn clock_shade() -> gtk4::DrawingArea {
         cr.translate(w / 2.0, h / 2.0);
         cr.scale(w / 2.0, h / 2.0);
         let shade = gtk4::cairo::RadialGradient::new(0.0, 0.0, 0.0, 0.0, 0.0, 1.0);
-        for i in 0..=16 {
-            let t = f64::from(i) / 16.0;
-            let fall = 1.0 - t * t * (3.0 - 2.0 * t);
+        for i in 0..=24 {
+            let t = f64::from(i) / 24.0;
+            let u = 1.0 - t * t;
+            let fall = u * u * u;
             shade.add_color_stop_rgba(t, ink.0, ink.1, ink.2, swaypplet_tokens::SHADE_PEAK * fall);
         }
         let _ = cr.set_source(&shade);
@@ -238,6 +239,9 @@ struct Surface {
     face_wrap: gtk4::Box,
     window: gtk4::Window,
     card: gtk4::Box,
+    /// The lock's switch-user glass capsule, kept so handoff fades it out
+    /// alongside the card. `None` in greeter mode or on single-user machines.
+    switch_row: Option<gtk4::Box>,
     /// The greeter's user capsule and its segmented track, kept so
     /// `set_user_chips` can refill the track once the async session/enrollment
     /// query resolves. `None` in lock mode, which has no picker at all.
@@ -264,75 +268,259 @@ struct Surface {
     caption: Caption,
     clock: gtk4::Label,
     date: gtk4::Label,
-    /// The Claude Code line under the date (`set_sessions`).
+    /// The Claude Code line under the clock (`set_sessions`).
     sessions: SessionLine,
+    /// Quiet top-right telemetry capsule (keyboard layout, active inhibitors,
+    /// laptop battery). Hidden completely when nothing is present to report.
+    status_pill: StatusPill,
 }
 
-/// "1 waiting for you · 2 working" under the date: how many Claude Code
-/// sessions want the owner and how many work, never what they are called.
-/// Anyone at the machine can read the lock screen, and a task label can name
-/// a customer or an issue.
+/// Snapshot of what the top-right battery indicator displays.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub struct BatteryReadout {
+    pub capacity: u8,
+    pub charge: ChargeState,
+}
+
+const BATTERY_WARN_PCT: u8 = 30;
+const BATTERY_CRIT_PCT: u8 = 15;
+const ICON_CHARGING: &str = "\u{f0084}";
+const ICON_PLUGGED: &str = "\u{f06a5}";
+
+/// Top-right quiet thin-glass telemetry capsule: keyboard layout (multi-layout
+/// only, clickable to cycle), active session inhibitors, and laptop battery.
+#[derive(Clone)]
+struct StatusPill {
+    root: gtk4::Box,
+    layout_btn: gtk4::Button,
+    layout_label: gtk4::Label,
+    sep_after_layout: gtk4::Label,
+    inhibitors: gtk4::Box,
+    sep_after_inh: gtk4::Label,
+    has_inhibitors: Rc<Cell<bool>>,
+    battery_box: gtk4::Box,
+    battery_icon: gtk4::Label,
+    battery_pct: gtk4::Label,
+    has_layout: Cell<bool>,
+    has_battery: Cell<bool>,
+}
+
+impl StatusPill {
+    fn new() -> Self {
+        let root = ui::hbox(3);
+        root.set_halign(gtk4::Align::End);
+        root.set_valign(gtk4::Align::Start);
+        ui::card::adopt(&root, ui::Card::Thin);
+        root.add_css_class("lock-status-pill");
+        root.set_visible(false);
+
+        let sep = || {
+            let s = ui::text("\u{00B7}", ui::Text::Label, ui::Tone::Faint);
+            s.set_can_focus(false);
+            s.set_can_target(false);
+            s.set_visible(false);
+            s
+        };
+        let sep_after_layout = sep();
+        let sep_after_inh = sep();
+
+        // Clickable active keyboard layout chip (hidden on single-layout setups).
+        let layout_label = ui::text("", ui::Text::Label, ui::Tone::Fg);
+        ui::set_weight(&layout_label, ui::Weight::Strong);
+        let layout_btn = ui::button_with(
+            ui::Face::Child(layout_label.upcast_ref()),
+            ui::Kind::Flat,
+            ui::Size::Small,
+        );
+        ui::set_pill(&layout_btn, true);
+        layout_btn.set_can_focus(false);
+        layout_btn.add_css_class("lock-status-layout");
+        layout_btn.set_tooltip_text(Some("Switch keyboard layout"));
+        layout_btn.set_visible(false);
+        layout_btn.connect_clicked(|_| {
+            swaypplet_base::sway::ipc::next_keyboard_layout();
+        });
+
+        // Active inhibitors (No Sleep, No Lock), observed live.
+        let has_inhibitors = Rc::new(Cell::new(false));
+        let inhibitors = ui::hbox(2);
+        inhibitors.set_valign(gtk4::Align::Center);
+        inhibitors.set_can_focus(false);
+        inhibitors.set_can_target(false);
+        inhibitors.set_visible(false);
+        let glyphs: Vec<(Inhibitor, gtk4::Label)> = Inhibitor::ALL
+            .into_iter()
+            .map(|which| {
+                let glyph = ui::text(which.icon(), ui::Text::Body, ui::Tone::Muted);
+                ui::glyph::adopt(&glyph, ui::Text::Body, ui::Tone::Muted);
+                glyph.set_can_focus(false);
+                inhibitors.append(&glyph);
+                (which, glyph)
+            })
+            .collect();
+
+        // Battery glyph + tabular percentage (hidden on desktops without battery).
+        let battery_box = ui::hbox(2);
+        battery_box.set_valign(gtk4::Align::Center);
+        battery_box.set_can_focus(false);
+        battery_box.set_can_target(false);
+        battery_box.set_visible(false);
+        let battery_icon = ui::text("", ui::Text::TitleSm, ui::Tone::Muted);
+        ui::glyph::adopt(&battery_icon, ui::Text::TitleSm, ui::Tone::Muted);
+        let battery_pct = ui::text("", ui::Text::Label, ui::Tone::Muted);
+        ui::set_numeric(&battery_pct, true);
+        ui::set_weight(&battery_pct, ui::Weight::Strong);
+        battery_box.append(&battery_icon);
+        battery_box.append(&battery_pct);
+
+        root.append(&layout_btn);
+        root.append(&sep_after_layout);
+        root.append(&inhibitors);
+        root.append(&sep_after_inh);
+        root.append(&battery_box);
+
+        let pill = Self {
+            root,
+            layout_btn,
+            layout_label,
+            sep_after_layout,
+            inhibitors,
+            sep_after_inh,
+            has_inhibitors: has_inhibitors.clone(),
+            battery_box,
+            battery_icon,
+            battery_pct,
+            has_layout: Cell::new(false),
+            has_battery: Cell::new(false),
+        };
+
+        let pill_for_inh = pill.clone();
+        let sync_inhibitors = Rc::new(move || {
+            let mut any = false;
+            for (which, glyph) in &glyphs {
+                let armed = inhibit::observed(*which, |c| c.with(|a| *a));
+                glyph.set_visible(armed);
+                any |= armed;
+            }
+            pill_for_inh.inhibitors.set_visible(any);
+            pill_for_inh.has_inhibitors.set(any);
+            pill_for_inh.sync_visibility();
+        });
+        for which in Inhibitor::ALL {
+            let sync = sync_inhibitors.clone();
+            inhibit::observed(which, |cell| cell.watch(&pill.root, move |_| sync()));
+        }
+        sync_inhibitors();
+        pill
+    }
+
+    fn set_layout(&self, code: Option<&str>) {
+        match code {
+            Some(c) if !c.is_empty() => {
+                self.layout_label.set_label(c);
+                self.layout_btn.set_visible(true);
+                self.has_layout.set(true);
+            }
+            _ => {
+                self.layout_btn.set_visible(false);
+                self.has_layout.set(false);
+            }
+        }
+        self.sync_visibility();
+    }
+
+    fn set_battery(&self, reading: Option<BatteryReadout>) {
+        match reading {
+            Some(b) => {
+                let plugged = matches!(
+                    b.charge,
+                    ChargeState::Charging | ChargeState::Full | ChargeState::Idle
+                );
+                let glyph = match b.charge {
+                    ChargeState::Charging => ICON_CHARGING,
+                    ChargeState::Full | ChargeState::Idle => ICON_PLUGGED,
+                    ChargeState::Discharging | ChargeState::Unknown => icons::battery(b.capacity),
+                };
+                let tone = if plugged {
+                    ui::Tone::Muted
+                } else if b.capacity <= BATTERY_CRIT_PCT {
+                    ui::Tone::Danger
+                } else if b.capacity <= BATTERY_WARN_PCT {
+                    ui::Tone::Warning
+                } else {
+                    ui::Tone::Muted
+                };
+                self.battery_icon.set_label(glyph);
+                self.battery_pct.set_label(&format!("{}%", b.capacity));
+                ui::set_tone(&self.battery_icon, tone);
+                ui::set_tone(&self.battery_pct, tone);
+                self.battery_box.set_visible(true);
+                self.has_battery.set(true);
+            }
+            None => {
+                self.battery_box.set_visible(false);
+                self.has_battery.set(false);
+            }
+        }
+        self.sync_visibility();
+    }
+
+    fn sync_visibility(&self) {
+        let l = self.has_layout.get();
+        let i = self.has_inhibitors.get();
+        let b = self.has_battery.get();
+        self.sep_after_layout.set_visible(l && (i || b));
+        self.sep_after_inh.set_visible(i && b);
+        self.root.set_visible(l || i || b);
+    }
+}
+
+/// "1 waiting for you · 2 working" in a thin liquid-glass pill below the
+/// clock: how many Claude Code sessions want the owner and how many work,
+/// never what they are called. Anyone at the machine can read the lock screen,
+/// and a task label can name a customer or an issue.
 ///
-/// The line keeps its height when there is nothing to say, so the clock does
-/// not move when a session starts or ends: the stamp is centred on the shade.
+/// Hosted in a fixed-height transparent lane outside `clock_shade`, so the
+/// pill gets real compositor liquid glass (never darkened by the shade) and
+/// toggling it never shifts the clock or the auth card.
 #[derive(Clone)]
 struct SessionLine {
-    row: gtk4::Box,
+    lane: gtk4::Box,
+    pill: gtk4::Box,
     dot: gtk4::Label,
     text: gtk4::Label,
 }
 
-/// The armed session inhibitors (No Sleep, No Lock) as quiet glyphs under
-/// the date, hidden when none is armed. Display only: labels take no focus,
-/// and nothing here touches the auth path. Each surface builds its own row
-/// from the shared `inhibit::observed` cells, as the bar does.
-fn inhibitor_row() -> gtk4::Box {
-    let row = ui::hbox(2);
-    row.set_halign(gtk4::Align::Center);
-    row.set_can_focus(false);
-    row.set_can_target(false);
-    let glyphs: Vec<(Inhibitor, gtk4::Label)> = Inhibitor::ALL
-        .into_iter()
-        .map(|which| {
-            let glyph = ui::text(which.icon(), ui::Text::Title, ui::Tone::Muted);
-            glyph.set_can_focus(false);
-            ui::on_shade::adopt(&glyph);
-            row.append(&glyph);
-            (which, glyph)
-        })
-        .collect();
-    // The glyphs are the row's children, held by the cells' slots, which
-    // the row does not own: no cycle, and the slots go with the row.
-    let sync = Rc::new(move |row: &gtk4::Box| {
-        let mut any = false;
-        for (which, glyph) in &glyphs {
-            let armed = inhibit::observed(*which, |c| c.with(|a| *a));
-            glyph.set_visible(armed);
-            any |= armed;
-        }
-        row.set_visible(any);
-    });
-    for which in Inhibitor::ALL {
-        let sync = sync.clone();
-        inhibit::observed(which, |cell| cell.watch(&row, move |row| sync(row)));
-    }
-    sync(&row);
-    row
-}
-
 impl SessionLine {
     fn new() -> Self {
-        let row = ui::hbox(2);
-        row.set_halign(gtk4::Align::Center);
-        row.add_css_class("lock-sessions");
-        // The dot is the one colour on the shade, and only for a session
-        // that cannot go on without the owner.
-        let dot = ui::text("\u{25CF}", ui::Text::Body, ui::Tone::Warning);
-        let text = ui::text("", ui::Text::Body, ui::Tone::Fg);
-        ui::on_shade::adopt(&text);
-        row.append(&dot);
-        row.append(&text);
-        let line = Self { row, dot, text };
+        let lane = ui::vbox(0);
+        lane.set_halign(gtk4::Align::Center);
+        lane.set_valign(gtk4::Align::Center);
+        lane.set_can_focus(false);
+        lane.set_can_target(false);
+        lane.add_css_class("lock-sessions-lane");
+
+        let pill = ui::hbox(3);
+        pill.set_halign(gtk4::Align::Center);
+        pill.set_valign(gtk4::Align::Center);
+        pill.set_can_focus(false);
+        pill.set_can_target(false);
+        ui::card::adopt(&pill, ui::Card::Thin);
+        pill.add_css_class("lock-sessions");
+
+        let dot = ui::text("\u{25CF}", ui::Text::Caption, ui::Tone::Warning);
+        let text = ui::text("", ui::Text::Label, ui::Tone::Fg);
+        ui::set_weight(&text, ui::Weight::Strong);
+        pill.append(&dot);
+        pill.append(&text);
+        lane.append(&pill);
+
+        let line = Self {
+            lane,
+            pill,
+            dot,
+            text,
+        };
         line.show(None);
         line
     }
@@ -342,13 +530,11 @@ impl SessionLine {
             Some((attention, words)) => {
                 self.dot.set_visible(*attention);
                 self.text.set_label(words);
-                self.row.set_opacity(1.0);
+                self.pill.set_visible(true);
             }
             None => {
-                // A space, so the empty line still has a line's height.
-                self.text.set_label(" ");
                 self.dot.set_visible(false);
-                self.row.set_opacity(0.0);
+                self.pill.set_visible(false);
             }
         }
     }
@@ -399,6 +585,10 @@ pub struct SurfaceSet {
     pulse: Rc<Cell<u32>>,
     /// The session line as last set, for a surface built after it.
     sessions: Rc<RefCell<Option<(bool, String)>>>,
+    /// Active keyboard layout (multi-layout only), mirrored to every surface.
+    layout: Rc<RefCell<Option<String>>>,
+    /// Laptop battery readout, mirrored to every surface.
+    battery: Rc<Cell<Option<BatteryReadout>>>,
 }
 
 impl SurfaceSet {
@@ -486,43 +676,50 @@ impl SurfaceSet {
             });
         }
 
-        // ── Centered column: clock, date, card ───────────────────────
-        let column = ui::vbox(0);
-        column.set_halign(gtk4::Align::Center);
-        column.set_valign(gtk4::Align::Center);
+        // ── Poised full-height stage: upper-third timepiece, open horizon,
+        //    lower-third authentication anchor ──────────────────────────
+        // A 1 : 3 : 1 flexible vertical distribution places the timepiece in
+        // the upper third (clear of the top camera pill) and the auth card in
+        // the lower third across every display aspect ratio, letting the
+        // wallpaper's horizon breathe across the centre of the canvas.
+        let stage = ui::vbox(0);
+        stage.set_hexpand(true);
+        stage.set_vexpand(true);
+        let spacer = || {
+            let s = ui::vbox(0);
+            s.set_vexpand(true);
+            s.set_can_target(false);
+            s.set_can_focus(false);
+            s
+        };
 
-        // The clock and the date stand on the wallpaper, large, over a soft
-        // shade: a black oval that fades out with no edge, darkest behind
-        // the digits (`clock_shade`). It darkens only what is behind the
-        // clock, so the rest of the picture stays as it is, and it keeps
-        // the clock readable over a bright, busy region where no outline
-        // around the glyphs does. A glass plate here read as a second card.
-        //
-        // What still stands on bare wallpaper, the switch-user button and
-        // the greeter's users, keeps the halo that follows the wallpaper
-        // behind it (`ui::on_wallpaper`).
+        // The eyebrow date and hero clock stand on the wallpaper over a soft
+        // atmospheric shade (`clock_shade`). The date crowns the numerals like
+        // a watch dial, leaving the underside clean for ambient session and
+        // inhibitor indicators.
         let greet_mode = self.greeter.get();
+        let date = ui::text("", ui::Text::Title, ui::Tone::Fg);
+        date.set_xalign(0.5);
+        ui::hero_date::adopt(&date);
+        date.add_css_class("lock-date");
+        ui::on_shade::adopt(&date);
         let clock = ui::text("", ui::Text::Hero, ui::Tone::Fg);
         clock.set_xalign(0.5);
         swaypplet_ui::ui::set_numeric(&clock, true);
         ui::on_shade::adopt(&clock);
-        let date = ui::text("", ui::Text::Title, ui::Tone::Fg);
-        date.set_xalign(0.5);
-        date.add_css_class("lock-date");
-        ui::on_shade::adopt(&date);
         let stamp = ui::vbox(0);
         stamp.set_halign(gtk4::Align::Center);
         stamp.set_valign(gtk4::Align::Center);
-        stamp.append(&clock);
         stamp.append(&date);
-        let sessions = SessionLine::new();
-        sessions.show(self.sessions.borrow().as_ref());
-        stamp.append(&sessions.row);
-        stamp.append(&inhibitor_row());
+        stamp.append(&clock);
         let plate = gtk4::Overlay::new();
+        plate.set_halign(gtk4::Align::Center);
         plate.add_css_class("lock-stamp");
         plate.set_child(Some(&clock_shade()));
         plate.add_overlay(&stamp);
+
+        let sessions = SessionLine::new();
+        sessions.show(self.sessions.borrow().as_ref());
 
         // spacing 0: every gap below is an explicit margin in 10-lock.css,
         // because the gaps are deliberately unequal and a GtkBox has exactly
@@ -575,44 +772,56 @@ impl SurfaceSet {
             (None, None)
         };
 
-        // The lock's whole switching affordance: one button to a greeter,
-        // which does the picking. Shown or not shown for the life of the card,
-        // like everything else in it — and it needs nothing asynchronous to
-        // decide, since `available()` is a file on disk rather than a session
-        // query.
-        let stand: Rc<dyn Fn(&gtk4::Widget)> = Rc::new(ui::on_wallpaper::adopt);
-        let lock_switch = (!greet_mode && switch_user::available())
-            .then(|| build_switch_button(self, stand.as_ref()));
+        // The lock's whole switching affordance: one thin glass capsule under
+        // the card (matching the greeter's user capsule in the same slot) so it
+        // stays APCA-legible over every wallpaper in both dark and light mode.
+        let switch_row =
+            (!greet_mode && switch_user::available()).then(|| build_switch_capsule(self));
 
         let entry = gtk4::PasswordEntry::builder()
             .show_peek_icon(false)
             .placeholder_text(placeholder(greet_mode, &self.active_user.borrow()))
             .hexpand(true)
             .build();
-        let field = AuthField::new(&entry);
+        let field = {
+            let entry_for_btn = entry.clone();
+            let submit_for_btn = on_submit.clone();
+            AuthField::new_with_submit(&entry, move || {
+                let secret = entry_for_btn.text().to_string();
+                entry_for_btn.set_text("");
+                submit_for_btn(secret);
+            })
+        };
 
         let caption = Caption::new(40);
+        caption.set_centered(true);
 
         card.append(field.widget());
         card.append(caption.widget());
 
-        column.append(&plate);
-        column.append(&card);
+        let auth_dock = ui::vbox(0);
+        auth_dock.set_halign(gtk4::Align::Center);
+        auth_dock.append(&card);
         // Outside the card, deliberately. Inside it, the button bounded the
         // caption's reserved second line on both sides and turned it back
         // into the hole this design exists to remove; below the glass it
         // leaves the caption as the card's last element, so that slack falls
         // against the bottom padding and reads as margin.
-        //
-        // It is also the card's only non-authentication action, and a link on
-        // the wallpaper is what GNOME does with "Not listed?" for the same
-        // reason.
-        if let Some(btn) = &lock_switch {
-            column.append(btn);
+        if let Some(row) = &switch_row {
+            auth_dock.append(row);
         }
         if let Some(row) = &chip_row {
-            column.append(row);
+            auth_dock.append(row);
         }
+
+        stage.append(&spacer());
+        stage.append(&plate);
+        stage.append(&sessions.lane);
+        stage.append(&spacer());
+        stage.append(&spacer());
+        stage.append(&spacer());
+        stage.append(&auth_dock);
+        stage.append(&spacer());
         overlay.add_overlay(&commit_pixel);
 
         // Face unlock indicator, pinned top-centre under the camera.
@@ -638,21 +847,30 @@ impl SurfaceSet {
             pill: face_pill,
             ring: face_ring,
             label: face_label,
-        } = ui::face_pill(46);
-        ui::card::adopt(&face_pill, ui::Card::Floating);
+        } = ui::face_pill(32);
         face_pill.add_css_class("face-pill");
         face_pill.set_visible(false);
 
-        overlay.add_overlay(&column);
+        let status_pill = StatusPill::new();
+        status_pill.set_layout(self.layout.borrow().as_deref());
+        status_pill.set_battery(self.battery.get());
+
+        overlay.add_overlay(&stage);
         overlay.add_overlay(&face_wrap);
+        overlay.add_overlay(&status_pill.root);
 
         // An error holds until the next keystroke. A keystroke means the user
         // has chosen the password path and no longer needs telling what went
         // wrong with the last one; holding it longer would sit on top of the
-        // resting sentence for no reason.
+        // resting sentence for no reason. Also drive the inline submit arrow's
+        // visibility purely from whether the entry has text.
         {
             let caption = caption.clone();
-            entry.connect_changed(move |_| caption.clear_status());
+            let field = field.clone();
+            entry.connect_changed(move |e| {
+                caption.clear_status();
+                field.set_has_text(!e.text().is_empty());
+            });
         }
         // Only the focused surface receives keys, so the other monitors
         // would show an empty field while the user types. Copy the text to
@@ -726,6 +944,7 @@ impl SurfaceSet {
             face_wrap,
             window: window.clone(),
             card,
+            switch_row,
             chip_row,
             chip_track,
             user_chips,
@@ -738,9 +957,11 @@ impl SurfaceSet {
             clock,
             date,
             sessions,
+            status_pill,
         };
         self.update_surface_clock(&surface);
         surface.caption.set_resting(self.resting_text());
+        surface.field.set_caps(self.caps.get());
         // A surface that arrives while the reader is armed (a monitor
         // plugged in mid-lock) says so too, in the same phase as the rest.
         if self.fp_armed.get() {
@@ -783,13 +1004,57 @@ impl SurfaceSet {
         }
     }
 
-    /// The Claude Code line under the date, on every surface.
+    /// The Claude Code line under the clock, on every surface.
     pub fn set_sessions(&self, items: &[StatusItem]) {
         let line = session_line(items);
         for s in self.inner.borrow().iter() {
             s.sessions.show(line.as_ref());
         }
         *self.sessions.borrow_mut() = line;
+    }
+
+    /// Active keyboard layout code (shown only on multi-layout setups).
+    pub fn set_layout(&self, code: Option<&str>) {
+        *self.layout.borrow_mut() = code.map(str::to_string);
+        for s in self.inner.borrow().iter() {
+            s.status_pill.set_layout(code);
+        }
+    }
+
+    /// Laptop battery readout for the quiet top-right telemetry capsule.
+    pub fn set_battery(&self, reading: Option<BatteryReadout>) {
+        self.battery.set(reading);
+        for s in self.inner.borrow().iter() {
+            s.status_pill.set_battery(reading);
+        }
+    }
+
+    /// Observe laptop battery (system UPower / sysfs, zero session D-Bus) and
+    /// active sway keyboard layout (event-driven `input` subscription, zero
+    /// polling). Call once after the surfaces map.
+    pub fn follow_hardware(&self) {
+        if battery::start() {
+            let sync = {
+                let set = self.clone();
+                move || {
+                    let reading = battery::current().map(|b| BatteryReadout {
+                        capacity: b.capacity,
+                        charge: b.state,
+                    });
+                    set.set_battery(reading);
+                }
+            };
+            sync();
+            battery::observe_forever(sync);
+        }
+
+        let rx = swaypplet_base::sway::ipc::watch_keyboard_layout();
+        let set = self.clone();
+        glib::spawn_future_local(async move {
+            while let Ok(code) = rx.recv().await {
+                set.set_layout(code.as_deref());
+            }
+        });
     }
 
     /// Tick: clock and date on every surface.
@@ -810,14 +1075,15 @@ impl SurfaceSet {
     }
 
     fn caps_changed(&self, on: bool) {
-        if self.caps.replace(on) == on || !on {
+        let changed = self.caps.replace(on) != on;
+        for s in self.inner.borrow().iter() {
+            s.field.set_caps(on);
+        }
+        if !changed || !on {
             return;
         }
-        // The words mark the edge and then give the line back: a permanent
-        // sentence about a shift key would sit on top of everything else the
-        // caption has to say for as long as the key is latched. The standing
-        // warning is composed onto the rejection instead, which is the moment
-        // it changes what the user does.
+        // The words mark the edge and then give the line back while the field's
+        // persistent CAPS pill stays lit for as long as the key is latched.
         for s in self.inner.borrow().iter() {
             s.caption.caps_edge();
         }
@@ -825,11 +1091,23 @@ impl SurfaceSet {
 
     fn update_surface_clock(&self, s: &Surface) {
         if let Ok(now) = glib::DateTime::now_local() {
-            if let Ok(t) = now.format("%H:%M") {
-                s.clock.set_label(&t);
+            if let (Ok(h), Ok(m)) = (now.format("%H"), now.format("%M")) {
+                // Optically centre the colon between lining figures: on the
+                // baseline a display colon sits visibly low. Pango `rise` is
+                // in 1/1024ths of a point (~15 pt at 136 px).
+                let markup = format!(
+                    "{}<span rise=\"15360\">:</span>{}",
+                    glib::markup_escape_text(&h),
+                    glib::markup_escape_text(&m),
+                );
+                s.clock.set_markup(&markup);
             }
             if let Ok(d) = now.format("%A %e %B") {
-                s.date.set_label(d.trim());
+                // Collapse any double space from `%e` on single-digit days
+                // and sentence-case the leading weekday (e.g. Swedish
+                // "måndag" → "Måndag").
+                let collapsed = d.split_whitespace().collect::<Vec<_>>().join(" ");
+                s.date.set_label(&sentence_case(&collapsed));
             }
         }
     }
@@ -970,6 +1248,11 @@ impl SurfaceSet {
             // threshold the material goes with it, and the wallpaper is bare
             // when the VT cut lands.
             s.card.add_css_class("lock-handoff");
+            s.status_pill.root.add_css_class("lock-handoff");
+            s.sessions.pill.add_css_class("lock-handoff");
+            if let Some(row) = &s.switch_row {
+                row.add_css_class("lock-handoff");
+            }
             if let Some(row) = &s.chip_row {
                 row.add_css_class("lock-handoff");
             }
@@ -1000,6 +1283,11 @@ impl SurfaceSet {
     pub fn end_handoff(&self) {
         for s in self.inner.borrow().iter() {
             s.card.remove_css_class("lock-handoff");
+            s.status_pill.root.remove_css_class("lock-handoff");
+            s.sessions.pill.remove_css_class("lock-handoff");
+            if let Some(row) = &s.switch_row {
+                row.remove_css_class("lock-handoff");
+            }
             if let Some(row) = &s.chip_row {
                 row.remove_css_class("lock-handoff");
             }
@@ -1101,6 +1389,15 @@ impl SurfaceSet {
         }
     }
 
+    /// Preview helper: pre-populate the entry text so visual harnesses can
+    /// inspect the typing state (password dots + inline submit arrow).
+    pub fn set_entry_text(&self, text: &str) {
+        for s in self.inner.borrow().iter() {
+            s.entry.set_text(text);
+            s.entry.set_position(-1);
+        }
+    }
+
     /// Put the caret back in the password entry — on the surface the
     /// compositor considers focused, if any.
     pub fn focus_entry(&self) {
@@ -1116,6 +1413,17 @@ impl SurfaceSet {
             s.entry.grab_focus();
         }
     }
+}
+
+/// Sentence-case a localised date string ("måndag 14 december" → "Måndag 14 december").
+fn sentence_case(s: &str) -> String {
+    let mut chars = s.chars();
+    let Some(first) = chars.next() else {
+        return String::new();
+    };
+    let mut out: String = first.to_uppercase().collect();
+    out.push_str(chars.as_str());
+    out
 }
 
 /// What the password field says while it is empty: the lock's "Password",
@@ -1187,38 +1495,40 @@ fn user_button(u: &UserChip, active: bool) -> (gtk4::Button, gtk4::Widget) {
     (btn, avatar)
 }
 
-/// Lock-mode "Switch user" button — jumps to a greeter instead of offering
-/// direct user targets.
+/// Lock-mode "Switch user" glass capsule — jumps to a greeter instead of
+/// offering direct user targets.
 ///
-/// It plays the same handoff beat the greeter's chips do. Without it the only
-/// feedback for the press is the VT cut itself, which arrives two D-Bus round
-/// trips later and reads as a screen that stopped responding; with it the card
-/// is already gone when the cut lands.
-///
-/// The switch itself never touches this session's lock: `to_greeter` locks our
-/// session (a no-op, it already is) and activates a *different* VT. Nothing
-/// here can unlock, and the compositor keeps the session hidden throughout.
-///
-/// It hangs below the card with nothing behind it, and it is the lock
-/// screen's whole switching affordance, so it stands on the wallpaper the way
-/// the date does (`stand`): unobtrusive is a matter of weight (a flat
-/// button), and being unreadable over a bright image is not one colour can
-/// fix.
-fn build_switch_button(set: &SurfaceSet, stand: &dyn Fn(&gtk4::Widget)) -> gtk4::Button {
-    let btn = ui::button(
-        &format!("{}  Switch user", icons::SWITCH_USER),
+/// Hosted inside a thin liquid-glass capsule (`ui::Card::Thin`), matching the
+/// greeter's user capsule in the same slot below the card. Uses a flat inner
+/// button (transparent at rest, hover overlay on pointer) so the capsule reads
+/// as one seamless piece of glass rather than a box inside a box.
+fn build_switch_capsule(set: &SurfaceSet) -> gtk4::Box {
+    let capsule = ui::hbox(0);
+    capsule.set_halign(gtk4::Align::Center);
+    ui::card::adopt(&capsule, ui::Card::Thin);
+    capsule.add_css_class("lock-switch-user");
+    let content = ui::hbox(3);
+    content.set_valign(gtk4::Align::Center);
+    let icon = ui::text(icons::SWITCH_USER, ui::Text::Label, ui::Tone::Muted);
+    ui::glyph::adopt(&icon, ui::Text::Label, ui::Tone::Muted);
+    let label = ui::text("Switch user", ui::Text::Label, ui::Tone::Fg);
+    content.append(&icon);
+    content.append(&label);
+    let btn = ui::button_with(
+        ui::Face::Child(content.upcast_ref()),
         ui::Kind::Flat,
+        ui::Size::Small,
     );
-    stand(btn.upcast_ref());
-    btn.add_css_class("lock-switch-user");
-    btn.set_halign(gtk4::Align::Center);
+    ui::set_pill(&btn, true);
+    btn.add_css_class("lock-switch-btn");
     let set = set.clone();
     btn.connect_clicked(move |_| {
         set.set_status("Switching\u{2026}", Tone::Info);
         let delay = set.begin_handoff(None);
         glib::timeout_add_local_once(delay, switch_user::to_greeter);
     });
-    btn
+    capsule.append(&btn);
+    capsule
 }
 
 #[cfg(test)]
@@ -1262,5 +1572,12 @@ mod tests {
     fn idle_sessions_leave_the_line_empty() {
         assert_eq!(session_line(&[item("1", Severity::Info)]), None);
         assert_eq!(session_line(&[]), None);
+    }
+
+    #[test]
+    fn sentence_case_capitalises_leading_unicode_letter() {
+        assert_eq!(sentence_case("måndag 14 december"), "Måndag 14 december");
+        assert_eq!(sentence_case("ånd"), "Ånd");
+        assert_eq!(sentence_case(""), "");
     }
 }

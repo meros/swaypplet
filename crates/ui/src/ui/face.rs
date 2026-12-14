@@ -140,14 +140,14 @@ pub fn face_pill(ring_size: i32) -> FacePill {
     card::adopt(&pill, Card::Thin);
     pill.add_css_class("ui-face-pill");
     let ring = face_ring(ring_size);
-    let label = text("", Text::Title, Tone::Fg);
+    let label = text("", Text::TitleSm, Tone::Fg);
     label.add_css_class("ui-face-words");
     label.set_ellipsize(gtk4::pango::EllipsizeMode::End);
     // The pill is wider than its words (one fixed width for every wording,
     // see 14-elevation-face.css). The glyph stays where it is whatever the
     // words say, and the words start at a fixed gap from it: centring the
     // pair would move the glyph every time the wording changed length.
-    ring.set_margin_end(14);
+    ring.set_margin_end(swaypplet_tokens::space(4));
     let row = hbox(0);
     row.set_halign(Align::Start);
     row.set_hexpand(true);
