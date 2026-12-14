@@ -384,7 +384,6 @@ pub fn run(component: &str) {
             .spacing(swaypplet_tokens::space(4))
             .build();
         swaypplet_ui::ui::surface::adopt(&host);
-        host.add_css_class("startmenu-quick");
 
         match component.as_str() {
             "tiles" => {
@@ -393,7 +392,6 @@ pub fn run(component: &str) {
                     .column_spacing(swaypplet_tokens::space(3))
                     .column_homogeneous(true)
                     .build();
-                grid.add_css_class("startmenu-tile-grid");
                 // `SWAYPPLET_PREVIEW_TILES=on` draws every tile on with a
                 // status line, from made-up words: no reading, and no
                 // action (`set_active` emits `toggled`; the actions are on
@@ -752,7 +750,9 @@ pub fn run(component: &str) {
 
         match surface {
             Some(surface) => {
-                swaypplet_ui::ui::pad(&host, 5);
+                // The card gutter, as every card has it, so what the
+                // preview puts in a corner is concentric with the card.
+                swaypplet_ui::ui::pad(&host, 4);
                 surface.card().append(&host);
                 surface.set_content(&host);
                 surface.show();

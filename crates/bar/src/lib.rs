@@ -1,7 +1,7 @@
 //! Native status bar — waybar replacement.
 //!
 //! One layer surface per output, bottom-anchored frosted card matching the
-//! waybar geometry it replaces (height 38, margins 0 4 4 4, radius 14 —
+//! waybar geometry it replaces (height 38, margins 0 4 4 4, radius half its height —
 //! see users/modules/waybar.nix in the nixos repo). `Layer::Top` with an
 //! auto exclusive zone so tiled windows sit above the bar + margins, while
 //! the Overlay panel/OSD/launcher surfaces still stack over it.
@@ -175,7 +175,7 @@ fn build_bar_window(bar: &BarManager, monitor: &gdk::Monitor) -> (Surface, decis
         .margin(Edge::Right, 4)
         .margin(Edge::Bottom, 4)
         .margin(Edge::Left, 4)
-        .height(38)
+        .height(swaypplet_tokens::BAR_HEIGHT as i32)
         .exclusive()
         .card(swaypplet_ui::ui::Card::Thin)
         // Enter: fade + short settle up from below the surface edge, per bar

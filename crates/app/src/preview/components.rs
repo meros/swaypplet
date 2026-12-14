@@ -210,11 +210,10 @@ fn controls(root: &gtk4::Box) {
             ),
             "icon · flat · small",
         ),
-        {
-            let b = ui::button("Shut down", Kind::Secondary);
-            b.add_css_class("pill");
-            specimen(&b, "pill")
-        },
+        specimen(
+            &ui::button_with(Face::Label("Authenticate"), Kind::Primary, Size::Large),
+            "large: in a card's corner",
+        ),
     ];
 
     root.append(&block(
@@ -687,7 +686,6 @@ fn lists(root: &gtk4::Box) {
             Kind::Flat,
             Size::Normal,
         );
-        b.add_css_class("pill");
         g.append(&b);
         let s = gtk4::Scale::with_range(gtk4::Orientation::Horizontal, 0.0, 100.0, 1.0);
         s.set_value(64.0);

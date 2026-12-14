@@ -11,7 +11,9 @@
 }
 
 .settings-pane {
-    padding: var(--space-5);
+    /* The card gutter: the groups that reach the card's corners are
+       concentric with it (design-system §3.6). */
+    padding: var(--space-4);
 }
 
 /* The sidebar: search over every pane's rows, then the panes in two groups.
@@ -48,8 +50,25 @@
     padding: 0 var(--space-2) var(--space-3);
 }
 
+/* A group's fills and controls sit --space-2 in from its edge: a 32px
+   control that ends a row is a capsule concentric with the group's corner
+   (--radius-nested, §3.6), and a 24px one stands --space-2 further in,
+   as far from the side as from the foot. Words stand a step in again,
+   where they always started. */
 .settings-group {
-    padding: var(--space-3) var(--space-4) var(--space-4);
+    padding: var(--space-2);
+}
+
+.settings-group > label {
+    margin: var(--space-2) var(--space-3) 0;
+}
+
+.settings-group > .settings-row {
+    padding-left: var(--space-3);
+}
+
+.settings-group > .settings-row switch {
+    margin-right: var(--space-2);
 }
 
 .settings-group-hint {

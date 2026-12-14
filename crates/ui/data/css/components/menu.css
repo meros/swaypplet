@@ -11,11 +11,21 @@
     border-radius: var(--radius-tile);
 }
 
+/* A menu that is its own popup (`Card::Solid`, the notification's ⋯): a
+   tile-radius sheet rather than a card's corner, so its capsule items,
+   --space-2 in, are concentric with it (§3.6). The rim is drawn inset: a
+   border would add its 1px to that inset. */
+.ui-menu.ui-card.solid {
+    border: none;
+    border-radius: var(--radius-tile);
+    box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+
 button.ui-menu-item {
     min-height: var(--menu-item-height);
     padding: 0 var(--space-3);
     border: none;
-    border-radius: var(--radius-control);
+    border-radius: var(--radius-nested);
     background-color: transparent;
     background-image: none;
     box-shadow: none;

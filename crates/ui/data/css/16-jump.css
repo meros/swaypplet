@@ -58,5 +58,6 @@ button.jump-view-action {
 /* The window picker for screenshots (crates/screenshot/src/screenshot/window.rs): a glass
    card with a grid of every window, live. */
 .window-picker {
-    padding: var(--space-5);
+    /* The card gutter (§3.6). */
+    padding: var(--space-4);
 }

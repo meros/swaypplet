@@ -21,6 +21,14 @@
     padding: var(--space-3) var(--space-4);
 }
 
+/* The menu button in the card's top corner: a 24px capsule, so it stands
+   --radius-card - 12 = 21px in from the card's edge, concentric with it
+   (§3.6): the gutter's 13 and --space-3 more. The negative bottom margin
+   hands the space back, so the header keeps its height. */
+.notification-more {
+    margin: var(--space-3) var(--space-3) calc(-1 * var(--space-3)) 0;
+}
+
 /* A card collapsed behind the stack (stack.rs reflow, .recessed) shows
    glass only: a collapsed card taller than the one in front of it would
    otherwise show a strip of its own text below that card's edge. CSS

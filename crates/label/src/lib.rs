@@ -66,7 +66,7 @@ impl Toast {
         let surface = Surface::builder(app, Namespace::Label)
             .monitor(Some(monitor))
             .anchor(&[Edge::Top])
-            .card(ui::Card::Thin)
+            .card(ui::Card::Floating)
             .apron(gtk4::Align::Start, "label-wrapper")
             .build();
 

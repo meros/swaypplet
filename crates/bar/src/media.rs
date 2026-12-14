@@ -264,7 +264,6 @@ fn render(ui: &Ui) {
         .build();
     ui::button::adopt(&play, ui::Kind::Flat, ui::Size::Normal);
     play.add_css_class("icon");
-    play.add_css_class("pill");
     play.add_css_class("bar-media-play");
     let mpris = ui.mpris.clone();
     play.connect_clicked(move |_| mpris.control(Control::PlayPause));

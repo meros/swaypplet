@@ -79,9 +79,12 @@ scale.ui-slider:disabled {
 
 /* ── Switch ─────────────────────────────────────────────────────────── */
 
+/* 24 tall, its knob --space-2 in: the knob's capsule is concentric with
+   the track's, and the track stands --space-3 in from a row's end, where a
+   dense row's 24px control is concentric with its group's corner (§3.6). */
 switch.ui-switch {
-    min-width: 38px;
-    min-height: 22px;
+    min-width: 40px;
+    min-height: 24px;
     border: none;
     border-radius: var(--radius-pill);
     background-color: var(--fill-3);
@@ -102,7 +105,7 @@ switch.ui-switch:checked {
 switch.ui-switch slider {
     min-width: 16px;
     min-height: 16px;
-    margin: 3px;
+    margin: var(--space-2);
     border: none;
     border-radius: var(--radius-pill);
     background-color: var(--knob);
@@ -173,7 +176,7 @@ checkbutton.ui-check check {
     min-width: 14px;
     min-height: 14px;
     border: 1px solid var(--border-strong);
-    border-radius: var(--radius-control);
+    border-radius: var(--radius-mark);
     background-color: var(--fill-1);
     background-image: none;
     box-shadow: none;
@@ -209,12 +212,12 @@ checkbutton.ui-check:disabled check {
 
 /* ── Level ──
    One value on one line of a card's band (`ui::level`): a row tall, the
-   quietest fill, the control radius; 8px between the value and its
+   quietest fill, a row's capsule; 8px between the value and its
    chevron (the Helm's volume and brightness, spec §3.5). */
 .ui-level {
     min-height: var(--row-height);
     padding: 0 var(--space-2) 0 var(--space-2);
-    border-radius: var(--radius-control);
+    border-radius: var(--radius-tile);
     background-color: var(--fill-1);
 }
 

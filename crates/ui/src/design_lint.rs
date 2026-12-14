@@ -150,7 +150,7 @@ impl Rule {
                 "`font-size: var(--type-*)` (§3.4), or better `ui::text` / `ui::set_text_style` in Rust"
             }
             FontWeight => "`font-weight: var(--w-regular|strong|heavy)` (§3.4)",
-            Radius => "`var(--radius-control|tile|thin|card|pill)` or 0 (§3.6)",
+            Radius => "`var(--radius-mark|nested|thin|tile|card|pill)` or 0 (§3.6)",
             Space => {
                 "`var(--space-1…7)`, 0, or `calc()` of space tokens (negative: `calc(-1 * var(--space-n))`) (§3.5)"
             }

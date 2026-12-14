@@ -39,7 +39,10 @@ pub use apca::apca;
 pub use backdrop::{Backdrop, SHADE_PEAK, SHADE_TEXT_SHADOW_ALPHA, on_wallpaper, scrim_for};
 pub use color::{Oklch, Rgb};
 pub use emit::css;
-pub use fixed::{COMPONENT, DURATION, RADIUS, SPACE, SURFACE_KEY, TYPE, space};
+pub use fixed::{
+    BAR_HEIGHT, BAR_INSET, CARD_BORDER, CARD_GUTTER, COMPONENT, DURATION, NEST, RADIUS, SPACE,
+    SURFACE_KEY, TYPE, radius, space,
+};
 #[cfg(test)]
 use inputs::every;
 pub use inputs::{Accent, Contrast, Inputs, Mode, Neutral};

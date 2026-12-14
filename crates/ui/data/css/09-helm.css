@@ -5,12 +5,11 @@
    them. Groups are set apart by space, not lines (design-system.md §1.6).
    ════════════════════════════════════════════════════════════════════ */
 
-/* The card. Its radius is the component's 18: the material is shaped by the
-   card's own alpha, so a radius that disagrees with every other glass
-   surface is a bevel curving differently on one of them for no reason
-   anybody chose. */
+/* The card: the card gutter (--space-4), so the search field in its top
+   corners, a 40px capsule, is concentric with the card's --radius-card
+   (20 + 12 + the 1px border = 33, design-system §3.6). */
 .helm-card {
-    padding: var(--space-4) var(--space-4);
+    padding: var(--space-4);
 }
 
 /* ── Telemetry ribbon ── */
@@ -99,11 +98,9 @@ button.ui-btn.deck-btn {
    not reach that measurement until a later frame.
 
    What is left is density. Each rule is small, and together they buy back
-   roughly the height the action deck spends when it wraps to a second row. */
-.card-compact.helm-card {
-    padding: var(--space-3);
-}
-
+   roughly the height the action deck spends when it wraps to a second row.
+   The card's own padding is not one of them: it is the gutter the corners
+   are concentric at (§3.6). */
 .card-compact .helm-deck-stack {
     margin-bottom: var(--space-2);
 }
@@ -121,13 +118,6 @@ button.ui-btn.deck-btn {
 }
 
 /* ── The component preview host (crates/app/src/preview.rs) ── */
-.startmenu-quick {
-    padding-left: var(--space-4);
-}
-
-.startmenu-tile-grid {
-    margin: var(--space-2) 0;
-}
 
 /* The preview host's tiles (crates/app/src/preview.rs, widgets/tiles.rs). */
 .startmenu-tile {

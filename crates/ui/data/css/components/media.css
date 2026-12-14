@@ -21,7 +21,8 @@
    says what kind of picture it is, in a corner. */
 
 button.ui-pick-thumb {
-    padding: 0;
+    /* With the 2px frame, the picture sits --space-2 in: --radius-nested. */
+    padding: var(--space-1);
     min-width: 0;
     min-height: 0;
     border: 2px solid var(--border-subtle);
@@ -33,7 +34,7 @@ button.ui-pick-thumb {
 }
 
 button.ui-pick-thumb picture {
-    border-radius: var(--radius-control);
+    border-radius: var(--radius-nested);
 }
 
 button.ui-pick-thumb:hover {
