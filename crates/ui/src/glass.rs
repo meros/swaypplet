@@ -154,15 +154,15 @@ fn unset_color() -> String {
 }
 
 fn shipped_contact_angle() -> f64 {
-    60.0
+    85.0
 }
 
 fn shipped_tail() -> f64 {
-    0.5
+    0.25
 }
 
 fn shipped_tail_length() -> f64 {
-    0.08
+    0.15
 }
 
 /// The longest tail the length's new meaning allows; anything past it in a
@@ -949,7 +949,7 @@ mod tests {
     #[test]
     fn the_nix_export_does_not_print_integers_as_floats() {
         let nix = preset::plain().as_nix();
-        assert!(nix.contains("samples = 4;"), "{nix}");
+        assert!(nix.contains("samples = 8;"), "{nix}");
         assert!(nix.contains("surface = \"droplet\";"));
     }
 

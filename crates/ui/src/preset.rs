@@ -78,21 +78,21 @@ impl Preset {
 fn base() -> Material {
     Material {
         surface: SurfaceKind::Droplet,
-        refraction: 1.35,
-        dispersion: 0.003,
-        samples: 4.0,
-        reflection: 0.05,
-        lensing: 0.15,
-        frost_radius: 24.0,
+        refraction: 1.56,
+        dispersion: 0.012,
+        samples: 8.0,
+        reflection: 0.08,
+        lensing: 0.05,
+        frost_radius: 18.0,
         absorb: 0.0,
         photochromic: 0.89,
         specular: 0.0,
-        frost: 0.4,
+        frost: 0.35,
         shine: 4096.0,
-        reflect_blur: 0.06,
-        contact_angle: 60.0,
-        tail: 0.5,
-        tail_length: 0.08,
+        reflect_blur: 0.07,
+        contact_angle: 85.0,
+        tail: 0.25,
+        tail_length: 0.15,
         // The same in every preset: a preset that set its own fill would be
         // changing swaypplet's colours under the guise of picking a
         // material. Clear (`fill_alpha` 0), as glass.nix ships it since
@@ -191,7 +191,7 @@ pub static ALL: [Preset; 5] = [
         hint: "Sharp, dispersive, lit. A show piece — text sits on it less comfortably.",
         build: || Material {
             refraction: 1.62,
-            dispersion: 0.012,
+            dispersion: 0.018,
             lensing: 0.36,
             frost_radius: 16.0,
             specular: 0.26,
@@ -228,7 +228,7 @@ mod tests {
             if p.name == "Bubble" {
                 assert_eq!(
                     (m.shine, m.reflect_blur),
-                    (4096.0, 0.06),
+                    (4096.0, 0.07),
                     "Bubble no longer matches theme/glass.nix"
                 );
                 continue;

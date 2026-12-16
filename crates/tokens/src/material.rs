@@ -34,7 +34,7 @@ pub fn material(inputs: Inputs) -> Material {
             // 0.89 lands a white page at OKLab L 0.47, about what the old
             // veil and ceiling reached, and leaves the darks alone.
             photochromic: if high { 0.25 } else { 0.89 },
-            frost: if high { 0.5 } else { 0.4 },
+            frost: if high { 0.5 } else { 0.35 },
         },
         Mode::Light => Material {
             fill_color: Rgb::WHITE,
@@ -44,7 +44,7 @@ pub fn material(inputs: Inputs) -> Material {
             // -1.27 (L 0.56) left a black backdrop a muddy mid grey, the one
             // lightness where mid-tone colours on the glass vanish.
             photochromic: if high { -3.0 } else { -2.0 },
-            frost: if high { 0.5 } else { 0.4 },
+            frost: if high { 0.5 } else { 0.35 },
         },
     }
 }
