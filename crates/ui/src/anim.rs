@@ -1180,13 +1180,14 @@ mod imp {
             let mut transform = gtk4::gsk::Transform::new().translate(&offset);
             let scale = self.scale.get() as f32;
             if scale != 1.0 {
-                // Shrink toward the top edge of the trailing side, which is
-                // where a right-anchored card is pinned.
-                let w = width as f32;
+                // Shrink symmetrically around the card's horizontal center,
+                // keeping collapsed cards centered behind the stack on both
+                // left- and right-anchored corners.
+                let cx = width as f32 * 0.5;
                 transform = transform
-                    .translate(&graphene::Point::new(w, 0.0))
+                    .translate(&graphene::Point::new(cx, 0.0))
                     .scale(scale, scale)
-                    .translate(&graphene::Point::new(-w, 0.0));
+                    .translate(&graphene::Point::new(-cx, 0.0));
             }
             let widget = self.obj();
             let mut child = widget.first_child();
@@ -1446,15 +1447,16 @@ mod tests {
             (300.0, 300.0, 100.0, 50.0)
         );
 
-        // Collapsed: scaled toward the top right, and picked there too.
+        // Collapsed: scaled symmetrically around the horizontal center (x = 200),
+        // and picked there too. A 100px card at x=300 scales to x=250, width=50.
         bin.set_scale(0.5);
         bin.allocate(400, 700, -1, None);
         let b = card.compute_bounds(&bin).expect("allocated");
         assert_eq!(
             (b.x(), b.y(), b.width(), b.height()),
-            (350.0, 300.0, 50.0, 25.0)
+            (250.0, 300.0, 50.0, 25.0)
         );
-        assert!(hit(390.0, 310.0));
+        assert!(hit(275.0, 310.0));
         assert!(!hit(320.0, 310.0));
     }
 

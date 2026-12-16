@@ -86,6 +86,33 @@ pub fn badge(text: &str, tone: BadgeTone) -> gtk4::Label {
     l
 }
 
+/// A compact categorical sender tag: a precision 6 px dot and tracked
+/// uppercase label in a softly tinted stadium capsule (`slot` in 1..=6).
+pub fn tag(text: &str, slot: usize) -> gtk4::Box {
+    let b = super::hbox(2);
+    b.add_css_class("ui-tag");
+    b.set_valign(gtk4::Align::Center);
+    b.set_halign(gtk4::Align::Start);
+    if (1..=super::CATEGORIES).contains(&slot) {
+        b.add_css_class(&format!("cat-{slot}"));
+    }
+    let dot = super::dot(slot);
+    // Cap long sender names in Rust rather than via Pango ellipsize: a
+    // tracked uppercase label (letter-spacing: 1px) ellipsizes its last two
+    // characters when allocated its tight natural width in GTK4.
+    let display = if text.chars().count() > 22 {
+        let head: String = text.chars().take(21).collect();
+        format!("{head}…")
+    } else {
+        text.to_string()
+    };
+    let label = super::overline(&display, super::Tone::Fg);
+    label.set_valign(gtk4::Align::Center);
+    b.append(&dot);
+    b.append(&label);
+    b
+}
+
 pub fn key(text: &str) -> gtk4::Label {
     let l = gtk4::Label::new(Some(text));
     l.add_css_class("ui-key");

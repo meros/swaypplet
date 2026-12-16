@@ -56,7 +56,7 @@ struct Inner {
 
 /// The card's drawn integer bounding box inside its column surface: the
 /// layout box through the slot's SlideBin transform, which pivots scaling at
-/// `(window_width, 0)` and translates vertically by `offset_y`.
+/// `(window_width / 2, 0)` and translates vertically by `offset_y`.
 fn input_rect(
     window_width: i32,
     card_x: f64,
@@ -66,7 +66,7 @@ fn input_rect(
     offset_y: f64,
     scale: f64,
 ) -> (i32, i32, i32, i32) {
-    let px = f64::from(window_width);
+    let px = f64::from(window_width) * 0.5;
     let x = px + scale * (card_x - px);
     let y = offset_y + scale * card_y;
     let w = scale * card_w;
@@ -328,13 +328,13 @@ mod tests {
     }
 
     #[test]
-    fn collapsed_card_scales_around_the_trailing_edge() {
-        // SlideBin scales around (window_width, 0): a 360px card at x=16 in a
-        // 392px column scaled to 0.95 spans [34.8, 376.8] x [200, 295].
+    fn collapsed_card_scales_around_the_horizontal_center() {
+        // SlideBin scales around (window_width / 2, 0): a 360px card centered
+        // at x=16 in a 392px column scaled to 0.95 spans [25.0, 367.0] x [200, 295].
         let (x, y, w, h) = input_rect(392, 16.0, 0.0, 360.0, 100.0, 200.0, 0.95);
-        assert_eq!(x, 34);
+        assert_eq!(x, 25);
         assert_eq!(y, 200);
-        assert_eq!(w, 343);
+        assert_eq!(w, 342);
         assert_eq!(h, 95);
     }
 

@@ -12,46 +12,55 @@
    contrast is lower than a heavier fill gave, but the wallpaper reads
    through the card the same way it reads through the panel. */
 .notification-popup-content {
-    padding: var(--space-4);
+    padding: var(--space-5);
 }
 
 /* One-line template for OSD-style toasts (transient, no body, no actions):
-   the full card around three words read as an empty box. */
+   a sleek pillowy capsule around a single line rather than an empty box. */
 .notification-popup-content.compact {
-    padding: var(--space-3) var(--space-4);
-}
-
-/* The menu button in the card's top corner: a 24px capsule, so it stands
-   --radius-card - 12 = 21px in from the card's edge, concentric with it
-   (§3.6): the gutter's 13 and --space-3 more. The negative bottom margin
-   hands the space back, so the header keeps its height. */
-.notification-more {
-    margin: var(--space-3) var(--space-3) calc(-1 * var(--space-3)) 0;
+    padding: var(--space-4) var(--space-5);
 }
 
 /* A card collapsed behind the stack (stack.rs reflow, .recessed) shows
-   glass only: a collapsed card taller than the one in front of it would
-   otherwise show a strip of its own text below that card's edge. CSS
-   opacity, so it multiplies with the fade anim::Reveal drives on the
-   content rather than fighting it. */
+   glass only: its inner content is hidden so tall collapsed cards shrink to
+   a uniform full-radius glass lip (2 * --radius-card = 66px) rather than
+   protruding unevenly below the last full card or burying the second lip. */
+.notification-popup-content.recessed {
+    min-height: 66px;
+}
+
 .notification-popup-content.recessed > * {
     opacity: 0;
 }
 
+.notification-header {
+    min-height: var(--control-height-small);
+}
+
 .notification-picture {
-    margin-top: var(--space-2);
+    margin-top: var(--space-3);
 }
 
 /* Inline reply field, under the body without turning the card into a
    form. */
 .notification-reply {
-    margin-top: var(--space-2);
+    margin-top: var(--space-3);
 }
 
 .notification-progress {
-    margin-top: var(--space-2);
+    margin-top: var(--space-3);
 }
 
 .notification-actions {
-    margin-top: var(--space-2);
+    margin-top: var(--space-3);
+}
+
+.notification-expand {
+    margin-left: calc(-1 * var(--space-3));
+    margin-bottom: calc(-1 * var(--space-2));
+}
+
+.notification-earlier {
+    margin-top: var(--space-1);
+    margin-bottom: calc(-1 * var(--space-2));
 }

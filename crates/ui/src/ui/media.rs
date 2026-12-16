@@ -20,6 +20,27 @@ pub fn thumb() -> gtk4::Box {
     b
 }
 
+/// A thumbnail frame at `--radius-nested` (16 px), concentric with a 33 px
+/// card at `--space-5` (16 px) padding.
+pub fn thumb_nested() -> gtk4::Box {
+    let b = thumb();
+    b.add_css_class("nested");
+    b
+}
+
+/// A 40 px concentric squircle well for a themed/symbolic app icon.
+pub fn icon_well(icon: &impl IsA<gtk4::Widget>) -> gtk4::Box {
+    let b = gtk4::Box::builder()
+        .halign(Align::Start)
+        .valign(Align::Start)
+        .build();
+    b.add_css_class("ui-icon-well");
+    icon.set_halign(Align::Center);
+    icon.set_valign(Align::Center);
+    b.append(icon);
+    b
+}
+
 pub mod thumb {
     use gtk4::prelude::*;
 
