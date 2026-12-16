@@ -4,7 +4,7 @@
    Pictures: the thumbnail frame, the picked thumbnail and its mark, the
    choice grid, the swatch, the ring, the placeholder and the lifted picture.
 
-   owns: ui-thumb ui-pick-thumb ui-thumb-mark ui-choice-grid ui-swatch ui-placeholder ui-lifted
+   owns: ui-thumb ui-icon-well ui-pick-thumb ui-thumb-mark ui-choice-grid ui-swatch ui-placeholder ui-lifted
    ══════════════════════════════════════════════════════════════════════ */
 
 /* An image in a rounded frame: album art, with a fill while it loads or
@@ -12,6 +12,25 @@
 .ui-thumb {
     border-radius: var(--radius-tile);
     background-color: var(--fill-3);
+}
+
+/* A thumbnail nested --space-5 (16 px) inside a card (17 px with border):
+   --radius-nested (16 px) is concentric with --radius-card (33 px). */
+.ui-thumb.nested {
+    border-radius: var(--radius-nested);
+}
+
+/* A concentric well for a themed/symbolic icon (notification app icon):
+   24 px content + 2×8 px padding = 40 px rounded squircle, concentric with
+   the 33 px card at 16 px padding (17 + 16 = 33). */
+.ui-icon-well {
+    min-width: var(--control-height-small);
+    min-height: var(--control-height-small);
+    padding: var(--space-3);
+    border-radius: var(--radius-nested);
+    background-color: var(--fill-2);
+    box-shadow: inset 0 0 0 1px var(--border-subtle);
+    color: var(--fg);
 }
 
 /* ── Picked thumbnail ──

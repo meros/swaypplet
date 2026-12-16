@@ -43,15 +43,15 @@ fn accent_for(app: &str) -> u8 {
     (hash % ACCENTS) as u8 + 1
 }
 
-/// Icon size in the card's leading slot.
-const ICON_PX: i32 = 24;
-/// Thumbnail size when the notification carries its own picture.
+/// Icon size inside the 40 px concentric icon well.
+const ICON_PX: i32 = 22;
+/// Thumbnail size when the notification carries its own photo/avatar.
 const THUMB_PX: i32 = 40;
 /// A picture at least this wide, and at least this much wider than it is
 /// tall, is a screenshot or a banner rather than an avatar, so it goes under
 /// the text at full card width instead of into the leading slot.
 const WIDE_MIN_PX: i32 = 192;
-const WIDE_MIN_ASPECT: f64 = 1.6;
+const WIDE_MIN_ASPECT: f64 = 1.45;
 
 /// Build a paintable widget for an image source, or `None` when it cannot be
 /// resolved — a missing file or an icon name no theme has. Callers fall back
@@ -91,6 +91,39 @@ fn image_widget(src: &ImageSource, px: i32) -> Option<gtk4::Widget> {
     };
     image.set_pixel_size(px);
     Some(image.upcast())
+}
+
+/// A square cover-cropped picture for the leading 40 px thumbnail slot so
+/// non-square avatars and photos fill their rounded squircle edge-to-edge
+/// without letterbox bars.
+fn cover_picture(src: &ImageSource, px: i32) -> Option<gtk4::Widget> {
+    let picture = match src {
+        ImageSource::Data(d) => {
+            let bytes = gtk4::glib::Bytes::from(&d.data);
+            let pixbuf = gtk4::gdk_pixbuf::Pixbuf::from_bytes(
+                &bytes,
+                gtk4::gdk_pixbuf::Colorspace::Rgb,
+                d.has_alpha,
+                d.bits_per_sample,
+                d.width,
+                d.height,
+                d.rowstride,
+            );
+            let texture = gtk4::gdk::Texture::for_pixbuf(&pixbuf);
+            gtk4::Picture::for_paintable(&texture)
+        }
+        ImageSource::Path(path) => {
+            if !path.is_file() {
+                return None;
+            }
+            gtk4::Picture::for_filename(path)
+        }
+        ImageSource::Named(_) => return None,
+    };
+    picture.set_content_fit(gtk4::ContentFit::Cover);
+    picture.set_can_shrink(true);
+    picture.set_size_request(px, px);
+    Some(picture.upcast())
 }
 
 /// The tallest a wide picture stands on a card.
@@ -234,22 +267,50 @@ pub(super) fn populate_card(
     let compact = is_compact(notif);
     if compact {
         card.add_css_class("compact");
-    } else {
-        card.remove_css_class("compact");
+        let line = swaypplet_ui::ui::hbox(3);
+        line.set_hexpand(true);
+        if let Some(widget) = leading_picture(notif, None, true) {
+            line.append(&widget);
+        } else if !notif.app_name.is_empty() {
+            let dot = swaypplet_ui::ui::dot(usize::from(accent_for(&notif.app_name)));
+            line.append(&dot);
+        }
+        let summary = swaypplet_ui::ui::text(
+            &notif.summary,
+            swaypplet_ui::ui::Text::TitleSm,
+            swaypplet_ui::ui::Tone::Fg,
+        );
+        summary.set_halign(gtk4::Align::Fill);
+        summary.set_valign(gtk4::Align::Center);
+        summary.set_hexpand(true);
+        summary.set_ellipsize(gtk4::pango::EllipsizeMode::End);
+        summary.set_max_width_chars(1);
+        line.append(&summary);
+        if !notif.app_name.is_empty() {
+            let app = swaypplet_ui::ui::overline(&notif.app_name, swaypplet_ui::ui::Tone::Faint);
+            app.set_valign(gtk4::Align::Center);
+            line.append(&app);
+        }
+        line.add_controller(drag_to_dismiss(notif, store, st));
+        line.add_controller(click_gesture(notif, store));
+        card.append(&line);
+        card.update_property(&[gtk4::accessible::Property::Label(&notif.summary)]);
+        return None;
     }
+    card.remove_css_class("compact");
 
-    let hbox = swaypplet_ui::ui::hbox(3);
+    let hbox = swaypplet_ui::ui::hbox(4);
 
     // A picture wide enough to be a screenshot or a banner goes under the
-    // text at full width; anything else is a thumbnail in the leading slot,
-    // which is what a chat avatar or an app icon wants to be.
+    // text at full width; anything else is a thumbnail or icon well in the
+    // leading slot.
     let wide = notif.image.as_ref().filter(|i| is_wide_picture(i));
-    if let Some(widget) = leading_picture(notif, wide) {
+    if let Some(widget) = leading_picture(notif, wide, false) {
         hbox.append(&widget);
     }
 
     // Text content
-    let vbox = swaypplet_ui::ui::vbox(1);
+    let vbox = swaypplet_ui::ui::vbox(2);
     vbox.set_hexpand(true);
     vbox.set_valign(gtk4::Align::Center);
 
@@ -259,27 +320,37 @@ pub(super) fn populate_card(
     // reflow). Fill + xalign(0) makes the label span that allocation and
     // ellipsize/wrap there instead of shrinking to the collapsed natural.
     let count = earlier.len() + 1;
-    let age_label_handle = header(notif, count).map(|(header, age)| {
+    let menu_btn = (!compact).then(|| menu_button(notif, store, st));
+    let mut menu_slot = menu_btn;
+    let age_label_handle = header(notif, count, &mut menu_slot).map(|(header, age)| {
         vbox.append(&header);
         age
     });
 
     let summary = swaypplet_ui::ui::text(
         &notif.summary,
-        swaypplet_ui::ui::Text::Title,
+        swaypplet_ui::ui::Text::TitleSm,
         swaypplet_ui::ui::Tone::Fg,
     );
     summary.set_halign(gtk4::Align::Fill);
+    summary.set_hexpand(true);
     summary.set_ellipsize(gtk4::pango::EllipsizeMode::End);
     summary.set_max_width_chars(1);
-    vbox.append(&summary);
+    if let Some(btn) = menu_slot.take() {
+        let title_row = swaypplet_ui::ui::hbox(2);
+        title_row.append(&summary);
+        title_row.append(&btn);
+        vbox.append(&title_row);
+    } else {
+        vbox.append(&summary);
+    }
 
     body_text(&vbox, notif, st);
 
     // The content column's width: the card less its padding either side.
-    let column = CARD_WIDTH - 2 * swaypplet_tokens::space(4);
+    let column = CARD_WIDTH - 2 * swaypplet_tokens::space(5);
     if let Some(widget) = wide.and_then(|src| wide_picture(src, column)) {
-        let frame = swaypplet_ui::ui::thumb();
+        let frame = swaypplet_ui::ui::thumb_nested();
         frame.append(&widget);
         frame.add_css_class("notification-picture");
         frame.set_halign(gtk4::Align::Fill);
@@ -308,33 +379,11 @@ pub(super) fn populate_card(
     }
 
     hbox.append(&vbox);
-
-    if !compact {
-        hbox.append(&menu_button(notif, store, st));
-    }
-
-    hbox.add_controller(drag_to_dismiss(notif, store, st));
-
-    let gesture = click_gesture(notif, store);
-    // The rail and the content, side by side. The gesture rides the row
-    // rather than the content, so a click on the rail is a click on the card
-    // like any other.
-    //
-    // The rail is the sender's colour: which slot is a hash of the app name
-    // (`accent_for`), so senders look different and one sender looks the
-    // same every time. Urgency does not touch the rail: that channel is the
-    // warm glass and the URGENT chip, and a rail that meant severity on some
-    // cards and sender on others would mean neither.
-    let row = swaypplet_ui::ui::hbox(3);
-    let rail = swaypplet_ui::ui::rail(
-        (!notif.app_name.is_empty()).then(|| usize::from(accent_for(&notif.app_name))),
-    );
     hbox.set_hexpand(true);
-    row.append(&rail);
-    row.append(&hbox);
-    row.add_controller(gesture);
+    hbox.add_controller(drag_to_dismiss(notif, store, st));
+    hbox.add_controller(click_gesture(notif, store));
 
-    card.append(&row);
+    card.append(&hbox);
     // A screen reader hears the count with the card, not only a number in
     // its header.
     let label = match describe(count, &notif.app_name) {
@@ -353,6 +402,8 @@ fn earlier_list(earlier: &[Notification], st: &Rc<RefCell<State>>) -> Option<gtk
         return None;
     }
     let d = swaypplet_ui::ui::disclosure(&format!("{} earlier", earlier.len()));
+    d.set_flush(true);
+    d.root.add_css_class("notification-earlier");
     let now = std::time::SystemTime::now();
     for n in earlier {
         let line = swaypplet_ui::ui::hbox(2);
@@ -372,6 +423,7 @@ fn earlier_list(earlier: &[Notification], st: &Rc<RefCell<State>>) -> Option<gtk
             swaypplet_ui::ui::Text::Caption,
             swaypplet_ui::ui::Tone::Faint,
         );
+        swaypplet_ui::ui::set_numeric(&age, true);
         line.append(&age);
         d.body.append(&line);
     }
@@ -381,33 +433,39 @@ fn earlier_list(earlier: &[Notification], st: &Rc<RefCell<State>>) -> Option<gtk
     Some(d.root.upcast())
 }
 
-/// The picture in the card's leading slot: the notification's own picture
-/// as a framed thumbnail, or its app icon. `wide` is the picture that goes
-/// under the text instead, when there is one.
-fn leading_picture(notif: &Notification, wide: Option<&ImageSource>) -> Option<gtk4::Widget> {
+/// The picture in the card's leading slot: a photo/avatar as a concentric
+/// 40 px thumbnail, or a themed/symbolic icon centred inside a padded 40 px
+/// concentric well. On a compact one-line toast, a bare 20 px icon sits
+/// inline without expanding the capsule height.
+fn leading_picture(
+    notif: &Notification,
+    wide: Option<&ImageSource>,
+    compact: bool,
+) -> Option<gtk4::Widget> {
     let leading = if wide.is_some() {
         notif.icon.as_ref()
     } else {
         notif.image.as_ref().or(notif.icon.as_ref())
-    };
-    let leading_px = if wide.is_none() && notif.image.is_some() {
-        THUMB_PX
-    } else {
-        ICON_PX
-    };
-    let widget = leading.and_then(|src| image_widget(src, leading_px))?;
-    // A picture the notification supplied is content, so it gets the
-    // treatment content gets: a rounded, clipped frame. An app icon is
-    // not.
-    let widget = if notif.image.is_some() && wide.is_none() {
-        let frame = swaypplet_ui::ui::thumb();
-        frame.append(&widget);
-        frame.upcast()
-    } else {
-        widget
-    };
-    widget.set_valign(gtk4::Align::Start);
-    Some(widget)
+    }?;
+    if compact {
+        let widget = image_widget(leading, 20)?;
+        widget.set_valign(gtk4::Align::Center);
+        return Some(widget);
+    }
+    match leading {
+        ImageSource::Named(_) => {
+            let icon = image_widget(leading, ICON_PX)?;
+            let well = swaypplet_ui::ui::icon_well(&icon);
+            Some(well.upcast())
+        }
+        ImageSource::Path(_) | ImageSource::Data(_) => {
+            let widget = cover_picture(leading, THUMB_PX)?;
+            let frame = swaypplet_ui::ui::thumb_nested();
+            frame.set_valign(gtk4::Align::Start);
+            frame.append(&widget);
+            Some(frame.upcast())
+        }
+    }
 }
 
 /// The header row, and the age label in it. Task attribution (vision O2 —
@@ -416,19 +474,16 @@ fn leading_picture(notif: &Notification, wide: Option<&ImageSource>) -> Option<g
 /// channels: the number is the shape, its accent the hue (P3), so a separate
 /// dot would only repeat it. `None` when the card has nothing to put in a
 /// header, and so no header.
-fn header(notif: &Notification, count: usize) -> Option<(gtk4::Box, gtk4::Label)> {
-    let header = swaypplet_ui::ui::hbox(2);
-    // Urgency leads the header, because a critical card is the one card that
-    // never expires (timeout_for) and the word is what says so. It used to be
-    // a red ring around the whole card instead, which is an error dialog's
-    // language rather than this panel's and sat on top of the material rather
-    // than in it. The chip carries both channels on one label the way the
-    // task number does: the fill is the shape, its red the hue (P3), and the
-    // word survives a grayscale filter on its own. Still, not pulsing: a chip
-    // that says "URGENT" in the header does not need motion to be found, and
-    // it costs nothing to leave on screen for as long as a card that never
-    // expires stays there, which an infinite animation does (P7).
-    if notif.urgency == Urgency::Critical {
+fn header(
+    notif: &Notification,
+    count: usize,
+    menu_btn: &mut Option<gtk4::Button>,
+) -> Option<(gtk4::Box, gtk4::Label)> {
+    let header = swaypplet_ui::ui::hbox(3);
+    header.add_css_class("notification-header");
+    let critical = notif.urgency == Urgency::Critical;
+
+    if critical {
         let urgent = swaypplet_ui::ui::badge("URGENT", swaypplet_ui::ui::BadgeTone::Alert);
         swaypplet_ui::ui::overline::adopt(&urgent);
         urgent.set_valign(gtk4::Align::Center);
@@ -439,49 +494,77 @@ fn header(notif: &Notification, count: usize) -> Option<(gtk4::Box, gtk4::Label)
     // only repeat it. Tasks 1–4 take the first four slots, as the bar does.
     if let Some(task) = notif.task {
         let num = swaypplet_ui::ui::overline(&format!("T{task}"), swaypplet_ui::ui::Tone::Fg);
+        num.set_valign(gtk4::Align::Center);
         if (1..=4).contains(&task) {
             swaypplet_ui::ui::set_category(&num, usize::from(task));
         }
         header.append(&num);
     }
-    // The app name carries the rail's colour, so the header says who sent it
-    // in the same channel the edge does.
+    // Sender identity: a softly tinted categorical stadium tag (`ui::tag`)
+    // with a precision 6 px dot, replacing the vertical edge bar that clashed
+    // with 33 px liquid-glass corners. Critical cards already wear red urgency
+    // on the glass and badge, so the sender stays calm muted text.
     if !notif.app_name.is_empty() {
-        let app_label = swaypplet_ui::ui::overline(&notif.app_name, swaypplet_ui::ui::Tone::Fg);
-        app_label.set_halign(gtk4::Align::Fill);
-        app_label.set_hexpand(true);
-        app_label.set_ellipsize(gtk4::pango::EllipsizeMode::End);
-        app_label.set_max_width_chars(1);
-        swaypplet_ui::ui::set_category(&app_label, usize::from(accent_for(&notif.app_name)));
-        header.append(&app_label);
+        if critical {
+            let app_label =
+                swaypplet_ui::ui::overline(&notif.app_name, swaypplet_ui::ui::Tone::Muted);
+            app_label.set_halign(gtk4::Align::Fill);
+            app_label.set_valign(gtk4::Align::Center);
+            app_label.set_hexpand(true);
+            app_label.set_ellipsize(gtk4::pango::EllipsizeMode::End);
+            app_label.set_max_width_chars(1);
+            header.append(&app_label);
+        } else {
+            let slot = usize::from(accent_for(&notif.app_name));
+            let tag = swaypplet_ui::ui::tag(&notif.app_name, slot);
+            header.append(&tag);
+        }
     }
+
+    let has_leading = header.first_child().is_some();
 
     // How many notifications this sender's card stands for. Says "there is
     // more of this" without spending a slot per copy.
-    if let Some(words) = describe(count, &notif.app_name) {
+    let count_badge = describe(count, &notif.app_name).map(|words| {
         let badge =
             swaypplet_ui::ui::badge(&count.to_string(), swaypplet_ui::ui::BadgeTone::Neutral);
+        swaypplet_ui::ui::set_numeric(&badge, true);
         badge.set_valign(gtk4::Align::Center);
         badge.set_tooltip_text(Some(&words));
+        badge
+    });
+
+    if !has_leading && count_badge.is_none() {
+        return None;
+    }
+
+    // Flexible spacer when no expanding label already fills the header middle,
+    // so leading tags hug left and trailing metadata/menu hug right.
+    if !critical || notif.app_name.is_empty() {
+        let spacer = gtk4::Box::new(gtk4::Orientation::Horizontal, 0);
+        spacer.set_hexpand(true);
+        header.append(&spacer);
+    }
+    if let Some(badge) = count_badge {
         header.append(&badge);
     }
 
     // Age. Built for every card that has a header, empty until the card is a
     // minute old, so the minute tick has something to write into.
-    // Metadata, closing the header opposite the app name, never competing
-    // with the summary.
     let age = swaypplet_ui::ui::text(
         &age_label(notif.timestamp, std::time::SystemTime::now()).unwrap_or_default(),
         swaypplet_ui::ui::Text::Caption,
         swaypplet_ui::ui::Tone::Faint,
     );
+    swaypplet_ui::ui::set_numeric(&age, true);
     age.set_halign(gtk4::Align::End);
-    if header.first_child().is_some() {
-        header.append(&age);
-        Some((header, age))
-    } else {
-        None
+    age.set_valign(gtk4::Align::Center);
+    header.append(&age);
+    if let Some(btn) = menu_btn.take() {
+        btn.set_valign(gtk4::Align::Center);
+        header.append(&btn);
     }
+    Some((header, age))
 }
 
 /// The body text, capped at three lines, and the button that lifts the cap
@@ -500,12 +583,12 @@ fn body_text(vbox: &gtk4::Box, notif: &Notification, st: &Rc<RefCell<State>>) {
             .lines(3)
             .ellipsize(gtk4::pango::EllipsizeMode::End)
             .build();
-        // The body is what the card is for, so it reads at full ink: muted
-        // text over a bright backdrop is a card you skip rather than read.
+        // Body sits one ink step under the semibold summary so the title
+        // leads at a glance while the body still clears APCA over glass.
         swaypplet_ui::ui::set_text_style(
             &body,
             swaypplet_ui::ui::Text::Body,
-            swaypplet_ui::ui::Tone::Fg,
+            swaypplet_ui::ui::Tone::Muted,
         );
         vbox.append(&body);
 
@@ -517,6 +600,8 @@ fn body_text(vbox: &gtk4::Box, notif: &Notification, st: &Rc<RefCell<State>>) {
                 swaypplet_ui::ui::Kind::Flat,
                 swaypplet_ui::ui::Size::Small,
             );
+            swaypplet_ui::ui::set_quiet(&more, true);
+            more.add_css_class("notification-expand");
             more.set_halign(gtk4::Align::Start);
             let body_c = body.clone();
             let st_c = st.clone();
@@ -632,7 +717,7 @@ fn action_buttons(
     if notif.actions.is_empty() {
         return None;
     }
-    let actions_box = swaypplet_ui::ui::hbox(2);
+    let actions_box = swaypplet_ui::ui::hbox(3);
     actions_box.add_css_class("notification-actions");
 
     for action in visible_actions(notif, Place::Popup) {
@@ -651,7 +736,7 @@ fn action_buttons(
         swaypplet_ui::ui::button::adopt(
             &btn,
             swaypplet_ui::ui::Kind::Secondary,
-            swaypplet_ui::ui::Size::Small,
+            swaypplet_ui::ui::Size::Normal,
         );
 
         let id = notif.id;
@@ -682,8 +767,8 @@ fn menu_button(
         swaypplet_ui::ui::Kind::Flat,
         swaypplet_ui::ui::Size::Small,
     );
-    more_btn.set_valign(gtk4::Align::Start);
-    more_btn.add_css_class("notification-more");
+    swaypplet_ui::ui::set_quiet(&more_btn, true);
+    more_btn.set_valign(gtk4::Align::Center);
     let menu = card_menu(notif, store, st);
     menu.set_parent(&more_btn);
     // GTK4 hands a popover's parent no ownership, so one that outlives

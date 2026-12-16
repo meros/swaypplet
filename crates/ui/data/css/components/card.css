@@ -86,8 +86,6 @@
    alpha is the material's fade, which an opacity here would fight. */
 .ui-card.danger {
     background-image: linear-gradient(var(--danger-tint), var(--danger-tint));
-    outline: 1px solid var(--danger-tint);
-    outline-offset: -3px;
 }
 
 .ui-card.recessed {
