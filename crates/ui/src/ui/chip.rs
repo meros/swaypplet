@@ -119,6 +119,15 @@ pub fn key(text: &str) -> gtk4::Label {
     l
 }
 
+/// A whisper-quiet neutral keycap for footer hints: neutral fill and faint
+/// mono ink instead of accent tint, so shortcut legends never compete with
+/// the surface's primary focus or active state.
+pub fn key_quiet(text: &str) -> gtk4::Label {
+    let l = key(text);
+    l.add_css_class("quiet");
+    l
+}
+
 /// A verdict, in the status colours (§3.2). The same words as the text
 /// tones (`Tone::Success` …), plus the neutral "nothing to say".
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -52,13 +52,18 @@
 
 .ui-row-title {
     font-size: var(--type-body);
-    font-weight: var(--w-strong);
+    font-weight: var(--w-medium);
     color: var(--fg);
+}
+
+.ui-row.selected .ui-row-title,
+list.ui-list > row:selected > .ui-row .ui-row-title {
+    font-weight: var(--w-strong);
 }
 
 .ui-row-subtitle {
     font-size: var(--type-label);
-    color: var(--fg-muted);
+    color: var(--fg-faint);
 }
 
 .ui-row-end {

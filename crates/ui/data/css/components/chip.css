@@ -118,6 +118,15 @@ button.ui-chip:checked:disabled {
     font-weight: var(--w-strong);
 }
 
+.ui-key.quiet {
+    padding: var(--space-1) var(--space-2);
+    background-color: var(--fill-1);
+    box-shadow: inset 0 0 0 1px var(--border-subtle);
+    color: var(--fg-faint);
+    font-size: var(--type-caption);
+    font-weight: var(--w-regular);
+}
+
 .ui-status {
     font-size: var(--type-label);
     font-weight: var(--w-strong);

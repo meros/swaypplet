@@ -265,6 +265,7 @@ impl DurationFold {
         root.set_vhomogeneous(true);
         let body = swaypplet_ui::ui::vbox(2);
         body.add_css_class("deck-fold");
+        body.set_valign(gtk4::Align::Center);
         let title = swaypplet_ui::ui::heading("");
         title.set_halign(gtk4::Align::Start);
         let row = swaypplet_ui::ui::hbox(2);
