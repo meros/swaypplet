@@ -20,11 +20,11 @@
 
 /* ── Deck stack & sub-sheets ── */
 .helm-deck-stack {
-    margin-bottom: var(--space-4);
+    margin-bottom: 0;
 }
 
 .helm-launcher-stage {
-    padding: var(--space-1);
+    padding: 0;
 }
 
 .helm-subsheet {
@@ -44,7 +44,8 @@
 
 /* ── Action deck ── */
 .helm-action-deck {
-    padding: 0 var(--space-1) var(--space-1);
+    margin-top: var(--space-5);
+    padding: 0;
 }
 
 /* The switches sit in a flow box so they can wrap onto a second row on a
@@ -61,14 +62,6 @@
     min-width: 0;
     min-height: 0;
     outline: none;
-}
-
-/* The switches stand at the tile height (their component's). The second
-   row's glyph buttons and the session cluster (widgets/power.rs builds its
-   buttons the same way) step down to a row's height, square, in two quiet
-   groups, so the search and the switches lead (panel.rs HELM_LAYOUT). */
-.deck-tile-btn {
-    padding: 0 var(--space-3);
 }
 
 button.ui-btn.deck-btn {
@@ -110,6 +103,7 @@ button.ui-btn.deck-btn {
 }
 
 .card-compact .helm-action-deck {
+    margin-top: var(--space-3);
     padding: 0;
 }
 

@@ -46,8 +46,8 @@ use swaypplet_widgets::PageDefault;
 const HELM_CARD_SIZE: swaypplet_ui::shell::fit::CardSize = swaypplet_ui::shell::fit::CardSize {
     width: 800,
     height: swaypplet_ui::shell::fit::Height::Stage(swaypplet_ui::shell::fit::StageRule {
-        list_full: 280,
-        list_short: 232,
+        list_full: 220,
+        list_short: 176,
         short_below: 950,
         list_min: 80,
         compact_under: 120,
@@ -350,6 +350,7 @@ impl Panel {
         // The field stands above the stage, whatever the stage shows.
         let field = launcher.detach_entry();
         field.add_css_class("helm-field");
+        field.set_placeholder_text(Some(FIELD_PLACEHOLDER));
 
         // Every door into a page, and every way back, goes through here.
         let pager = Rc::new(Pager {
@@ -422,10 +423,8 @@ impl Panel {
             let stack = deck_stack.clone();
             media.now_playing_line(move || flip(&stack, "media"))
         };
-        now_playing.root.set_margin_top(swaypplet_tokens::space(2));
-        now_playing
-            .root
-            .set_margin_bottom(swaypplet_tokens::space(3));
+        now_playing.root.set_margin_top(swaypplet_tokens::space(3));
+        now_playing.root.set_margin_bottom(0);
         search_page.append(&now_playing.root);
         {
             let np = now_playing.clone();
@@ -1033,7 +1032,6 @@ fn push_tile(
         tiles::init_tile_state(&tile.toggle, &spec);
         tiles::refresh_status(&tile.status, &spec);
     }
-    tile.root.add_css_class("deck-tile-btn");
     add(&tile.root);
     tile_pairs.push((tile.toggle, spec, Some(tile.status)));
 }
@@ -1207,7 +1205,6 @@ fn build_flight_deck(
             flip(&stack_c, "notifications");
         })
     };
-    dnd.root.add_css_class("deck-tile-btn");
     ui::set_detail(&dnd, ui::Detail::Page("Notifications"));
     add_switch(&dnd.root);
 
@@ -1388,18 +1385,22 @@ struct Foot {
 
 impl Foot {
     fn new() -> Self {
-        let root = ui::hbox(3);
+        let root = ui::hbox(4);
         root.set_margin_top(swaypplet_tokens::space(3));
-        let status = ui::text("", Text::Label, Tone::Muted);
+        root.set_margin_start(swaypplet_tokens::space(2));
+        root.set_margin_end(swaypplet_tokens::space(2));
+        root.set_halign(gtk4::Align::Center);
+        let status = ui::text("", Text::Caption, Tone::Faint);
         status.set_hexpand(true);
         status.set_xalign(0.0);
         status.set_ellipsize(gtk4::pango::EllipsizeMode::End);
+        status.set_visible(false);
         root.append(&status);
         let slots = (0..4)
             .map(|_| {
                 let slot = ui::hbox(2);
-                let cap = ui::key("");
-                let word = ui::text("", Text::Label, Tone::Muted);
+                let cap = ui::key_quiet("");
+                let word = ui::text("", Text::Caption, Tone::Faint);
                 slot.append(&cap);
                 slot.append(&word);
                 root.append(&slot);
@@ -1438,29 +1439,40 @@ impl Foot {
         }
     }
 
-    /// The quiet line on the left: empty hides nothing but the words.
+    /// The quiet line on the left: empty centers the hints cleanly at the
+    /// foot of the card; non-empty shows status left and hints right.
     #[allow(dead_code)]
     fn set_status(&self, text: &str) {
         self.status.set_label(text);
+        let has_status = !text.is_empty();
+        self.status.set_visible(has_status);
+        self.root.set_halign(if has_status {
+            gtk4::Align::Fill
+        } else {
+            gtk4::Align::Center
+        });
     }
 }
 
-/// A quiet verb on the actions line (spec §3.6): a muted glyph and its
-/// word at label size, and `trail` (› a page, ↗ leaves the card) after.
+/// A quiet verb on the actions line (spec §3.6): a faint glyph and a quiet
+/// regular-weight word at label size, lifting to ink on hover, with `trail`
+/// (› a page, ↗ leaves the card) after.
 fn verb_button(glyph: &str, label: &str, trail: Option<&str>) -> gtk4::Button {
     let line = ui::hbox(2);
     let g = gtk4::Label::new(Some(glyph));
-    ui::glyph::adopt(&g, Text::TitleSm, Tone::Muted);
+    ui::glyph::adopt(&g, Text::Body, Tone::Faint);
     line.append(&g);
     line.append(&ui::text(label, Text::Label, Tone::Fg));
     if let Some(t) = trail {
-        line.append(&ui::text(t, Text::Label, Tone::Muted));
+        line.append(&ui::text(t, Text::Caption, Tone::Faint));
     }
-    ui::button_with(
+    let btn = ui::button_with(
         ui::Face::Child(line.upcast_ref()),
         Kind::Flat,
         ui::Size::Small,
-    )
+    );
+    ui::set_quiet(&btn, true);
+    btn
 }
 
 /// The band's levels (spec §3.5): volume (its glyph mutes, its chevron
@@ -1479,7 +1491,7 @@ fn build_levels(
 
     // ── Volume ──
     let speaker = gtk4::Label::new(Some(icons::SPEAKER_HIGH));
-    ui::glyph::adopt(&speaker, Text::Title, Tone::Fg);
+    ui::glyph::adopt(&speaker, Text::TitleSm, Tone::Muted);
     let mute = ui::button_with(
         ui::Face::Icon {
             child: speaker.upcast_ref(),
@@ -1488,6 +1500,7 @@ fn build_levels(
         Kind::Flat,
         ui::Size::Small,
     );
+    ui::set_quiet(&mute, true);
     mute.set_valign(gtk4::Align::Center);
     let adj = audio.output_volume_scale().adjustment();
     let volume = ui::level(&mute, &adj, "Open Sound");
@@ -1541,9 +1554,10 @@ fn build_levels(
 
     // ── Brightness ──
     let sun = gtk4::Label::new(Some(icons::BRIGHTNESS));
-    ui::glyph::adopt(&sun, Text::Title, Tone::Faint);
-    sun.set_margin_start(swaypplet_tokens::space(2));
-    sun.set_margin_end(swaypplet_tokens::space(2));
+    ui::glyph::adopt(&sun, Text::TitleSm, Tone::Faint);
+    sun.set_width_request(24);
+    sun.set_halign(gtk4::Align::Center);
+    sun.set_valign(gtk4::Align::Center);
     let badj = brightness.brightness_scale().adjustment();
     let bright = ui::level(&sun, &badj, "Open Displays");
     {
@@ -1877,7 +1891,7 @@ enum Door {
 type Defaults = Rc<dyn Fn(&str) -> Option<PageDefault>>;
 
 /// The Helm's placeholder when no ghost stands in it.
-const FIELD_PLACEHOLDER: &str = "Search";
+const FIELD_PLACEHOLDER: &str = "Search apps, windows, settings…";
 
 /// Where the stage is and how it got there (spec §4.1, §6.4). Every door
 /// comes through [`Pager::show`]: a typed prefix, a chevron or a ribbon

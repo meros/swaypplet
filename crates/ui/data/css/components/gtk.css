@@ -83,9 +83,9 @@ scrollbar.vertical {
 }
 
 scrollbar slider {
-    background-color: var(--fill-3);
+    background-color: var(--fill-2);
     border-radius: var(--radius-pill);
-    min-width: 4px;
+    min-width: 3px;
     min-height: 24px;
 }
 

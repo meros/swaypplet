@@ -6,25 +6,51 @@
    A split tile (ui::tile_split): the body toggles, the chevron opens the
    detail, a status line says why.
 
-   owns: ui-tile ui-tile-title ui-tile-toggle ui-tile-split ui-tile-body ui-tile-detail ui-tile-status
+   owns: ui-tile ui-tile-icon ui-tile-title ui-tile-toggle ui-tile-split ui-tile-body ui-tile-detail ui-tile-status
    ══════════════════════════════════════════════════════════════════════ */
 
-/* ── Toggle tile: a pill with an optional drill-in. Accent means on. ─── */
+/* ── Toggle tile: a calm glass capsule with an accent icon medallion. ── */
 
 .ui-tile {
     min-height: var(--tile-height);
     border-radius: var(--radius-tile);
-    background-color: var(--fill-2);
+    background-color: var(--fill-1);
+    box-shadow: inset 0 0 0 1px var(--border-subtle);
     color: var(--fg);
+    transition: background-color var(--motion-state),
+                box-shadow var(--motion-state);
 }
 
 .ui-tile.on {
+    background-color: var(--accent-tint);
+    box-shadow: inset 0 0 0 1px var(--border-subtle);
+    color: var(--fg);
+}
+
+/* Circular 32 px medallion inside the 52 px tile: carries the on/off
+   accent signal cleanly without turning half the card into solid blocks. */
+.ui-tile-icon {
+    min-width: var(--control-height);
+    min-height: var(--control-height);
+    border-radius: var(--radius-pill);
+    background-color: var(--fill-2);
+    color: var(--fg-muted);
+    transition: background-color var(--motion-state),
+                color var(--motion-state);
+}
+
+.ui-tile.on .ui-tile-icon {
     background-color: var(--accent-bg);
     color: var(--on-accent);
 }
 
 .ui-tile-title {
     font-size: var(--type-body);
+    font-weight: var(--w-medium);
+    color: var(--fg);
+}
+
+.ui-tile.on .ui-tile-title {
     font-weight: var(--w-strong);
 }
 
@@ -33,7 +59,7 @@
    button inside. Sizes stay on .ui-tile, where a surface may place it. */
 
 .ui-tile-toggle {
-    padding: 0 var(--space-4);
+    padding: 0 var(--space-3);
     border: none;
     background-image: none;
     box-shadow: none;
@@ -65,8 +91,8 @@ button.ui-tile-toggle:disabled {
 }
 
 button.ui-tile-toggle.on:disabled {
-    background-color: var(--accent-bg);
-    color: var(--on-accent);
+    background-color: var(--accent-tint);
+    color: var(--fg);
     opacity: 0.5;
 }
 
@@ -87,21 +113,28 @@ button.ui-tile-toggle.on:disabled {
     color: var(--danger);
 }
 
-/* Unavailable here (no hardware, not on this screen): the quiet fill, the
-   name muted, the status line saying why. Still focusable, so the reason
-   is read; a press does nothing (spec §9.2). */
+/* Unavailable here (no hardware, not on this screen): recedes quietly on
+   the glass so inactive hardware does not compete with live controls.
+   Still focusable, so the reason is read; a press does nothing (spec §9.2). */
 .ui-tile.unavailable {
+    background-color: transparent;
+    box-shadow: inset 0 0 0 1px var(--border-subtle);
+}
+
+.ui-tile.unavailable .ui-tile-icon {
     background-color: var(--fill-1);
+    color: var(--fg-disabled);
 }
 
 .ui-tile.unavailable .ui-tile-title {
-    color: var(--fg-muted);
+    color: var(--fg-faint);
 }
 
 /* ── Split tile ──────────
-   The tile's fill and its accent stay on the outer box, while each half
+   The tile's fill and its tint stay on the outer box, while each half
    takes its own outer corner radii so keyboard focus rings (`outline-offset`)
-   are never clipped by an overflow container. */
+   are never clipped by an overflow container. No permanent divider line
+   between halves: hover reveals the split boundary cleanly. */
 
 .ui-tile-split > .ui-tile-toggle,
 .ui-tile-split > button.ui-tile-toggle:disabled {
@@ -112,17 +145,21 @@ button.ui-tile-toggle.on:disabled {
 }
 
 .ui-tile-split > .ui-tile-body {
+    padding: 0 var(--space-1) 0 calc(var(--space-3) + var(--space-1));
     border-radius: var(--radius-tile) 0 0 var(--radius-tile);
 }
 
 .ui-tile-split > .ui-tile-detail {
     padding: 0 var(--space-3);
-    border-left: 1px solid var(--border-subtle);
     border-radius: 0 var(--radius-tile) var(--radius-tile) 0;
+    color: var(--fg-faint);
+    opacity: 0.72;
+    -gtk-icon-size: 14px;
 }
 
-.ui-tile-split.on > .ui-tile-detail {
-    border-left-color: var(--border-subtle);
+.ui-tile-split > .ui-tile-detail:hover {
+    color: var(--fg);
+    opacity: 1;
 }
 
 /* The chevron whose detail is folded out: it takes the next fill, swapped
@@ -130,13 +167,14 @@ button.ui-tile-toggle.on:disabled {
    outline (spec §3.4, R2-6). */
 .ui-tile-split > .ui-tile-detail.open {
     background-color: var(--fill-3);
+    color: var(--fg);
 }
 
 .ui-tile-status {
     font-size: var(--type-caption);
-    color: var(--fg-muted);
+    color: var(--fg-faint);
 }
 
 .ui-tile.on .ui-tile-status {
-    color: var(--on-accent-muted);
+    color: var(--fg-muted);
 }

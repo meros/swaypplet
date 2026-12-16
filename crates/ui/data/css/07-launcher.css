@@ -7,6 +7,13 @@
     padding: var(--space-4);
 }
 
+/* Uniform 44 px row rhythm in the launcher (36 px content + 8 px vertical
+   padding from .ui-row) so single-line and two-line app rows share one
+   steady cadence and the Helm's fixed stage frames whole rows cleanly. */
+.launcher-view .ui-row {
+    min-height: 36px;
+}
+
 /* ── dmenu — the piped-list picker (`swaypplet dmenu`) ──
    Same glass card and row rhythm as the launcher, sized for a short list:
    a titled card with the caller's prompt, the filter entry, then the items.

@@ -147,12 +147,15 @@ pub fn level(
     scale.set_draw_value(false);
     scale.set_hexpand(true);
     scale.set_valign(Align::Center);
-    let value = super::text("", super::Text::Label, super::Tone::Muted);
+    let value = super::text("", super::Text::Label, super::Tone::Faint);
     super::set_numeric(&value, true);
     value.add_css_class("ui-level-value");
     value.set_xalign(1.0);
     value.set_width_chars(5);
-    let chevron = gtk4::Image::from_icon_name("pan-end-symbolic");
+    let chevron = gtk4::Image::builder()
+        .icon_name("pan-end-symbolic")
+        .pixel_size(14)
+        .build();
     let open = button_with(
         Face::Icon {
             child: chevron.upcast_ref(),
@@ -161,6 +164,7 @@ pub fn level(
         Kind::Flat,
         Size::Small,
     );
+    open.add_css_class("ui-level-open");
     open.set_valign(Align::Center);
     root.append(lead);
     root.append(&scale);

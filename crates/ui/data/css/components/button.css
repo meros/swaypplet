@@ -71,6 +71,7 @@ button.ui-btn.flat {
 
 button.ui-btn.flat.quiet {
     color: var(--fg-muted);
+    font-weight: var(--w-regular);
 }
 
 button.ui-btn.flat.quiet:hover {

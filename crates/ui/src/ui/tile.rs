@@ -14,6 +14,23 @@ use gtk4::prelude::*;
 use super::class::toggle;
 use super::{Text, Tone, glyph, hbox, vbox};
 
+/// A circular 32 px icon medallion for a toggle tile: quiet fill at rest,
+/// lit in accent when the tile is on.
+fn icon_medallion(icon: &str) -> gtk4::Box {
+    let well = hbox(0);
+    well.add_css_class("ui-tile-icon");
+    well.set_hexpand(false);
+    well.set_halign(gtk4::Align::Start);
+    well.set_valign(gtk4::Align::Center);
+    let icon_l = gtk4::Label::new(Some(icon));
+    glyph::adopt(&icon_l, Text::TitleSm, Tone::Fg);
+    icon_l.set_halign(gtk4::Align::Center);
+    icon_l.set_valign(gtk4::Align::Center);
+    icon_l.set_hexpand(true);
+    well.append(&icon_l);
+    well
+}
+
 /// A toggle tile that is itself the button: a glyph and a name. `on` is
 /// kept in step with the toggle's state.
 pub fn tile_toggle(icon: &str, title: &str) -> gtk4::ToggleButton {
@@ -21,13 +38,12 @@ pub fn tile_toggle(icon: &str, title: &str) -> gtk4::ToggleButton {
     b.add_css_class("ui-tile");
     b.add_css_class("ui-tile-toggle");
     let line = hbox(3);
-    let icon_l = gtk4::Label::new(Some(icon));
-    glyph::adopt(&icon_l, Text::Title, Tone::Fg);
+    let icon_well = icon_medallion(icon);
     let title_l = gtk4::Label::new(Some(title));
     title_l.add_css_class("ui-tile-title");
     title_l.set_xalign(0.0);
     title_l.set_hexpand(true);
-    line.append(&icon_l);
+    line.append(&icon_well);
     line.append(&title_l);
     b.set_child(Some(&line));
     b.connect_toggled(|b| toggle(b, "on", b.is_active()));
@@ -106,9 +122,12 @@ pub fn tile_split(icon: &str, title: &str) -> SplitTile {
     toggle.add_css_class("ui-tile-body");
     toggle.set_hexpand(true);
     let line = hbox(3);
-    let icon_l = gtk4::Label::new(Some(icon));
-    glyph::adopt(&icon_l, Text::Title, Tone::Fg);
+    line.set_hexpand(true);
+    line.set_halign(gtk4::Align::Fill);
+    let icon_well = icon_medallion(icon);
     let texts = vbox(0);
+    texts.set_hexpand(true);
+    texts.set_halign(gtk4::Align::Fill);
     texts.set_valign(gtk4::Align::Center);
     let title_l = gtk4::Label::new(Some(title));
     title_l.add_css_class("ui-tile-title");
@@ -123,14 +142,19 @@ pub fn tile_split(icon: &str, title: &str) -> SplitTile {
     status.set_max_width_chars(18);
     texts.append(&title_l);
     texts.append(&status);
-    line.append(&icon_l);
+    line.append(&icon_well);
     line.append(&texts);
     toggle.set_child(Some(&line));
 
     let detail = gtk4::Button::new();
     detail.add_css_class("ui-tile-toggle");
     detail.add_css_class("ui-tile-detail");
-    detail.set_child(Some(&gtk4::Image::from_icon_name("pan-end-symbolic")));
+    detail.set_child(Some(
+        &gtk4::Image::builder()
+            .icon_name("pan-end-symbolic")
+            .pixel_size(14)
+            .build(),
+    ));
     name_detail(&detail, &format!("Open {title} settings"));
 
     root.append(&toggle);
@@ -202,11 +226,19 @@ pub enum Detail<'a> {
 pub fn set_detail(tile: &SplitTile, detail: Detail) {
     let (child, name): (gtk4::Widget, String) = match detail {
         Detail::Page(page) => (
-            gtk4::Image::from_icon_name("pan-end-symbolic").upcast(),
+            gtk4::Image::builder()
+                .icon_name("pan-end-symbolic")
+                .pixel_size(14)
+                .build()
+                .upcast(),
             format!("Open {page}"),
         ),
         Detail::Fold => (
-            gtk4::Image::from_icon_name("pan-down-symbolic").upcast(),
+            gtk4::Image::builder()
+                .icon_name("pan-down-symbolic")
+                .pixel_size(14)
+                .build()
+                .upcast(),
             "Choose how long".to_string(),
         ),
         Detail::Leave(what) => {
