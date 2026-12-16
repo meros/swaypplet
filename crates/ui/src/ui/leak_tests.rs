@@ -154,6 +154,10 @@ fn the_other_blocks_are_freed_too() {
         drop(view);
         assert_freed("text_area", scroller);
         assert_freed("thumb", thumb());
+        assert_freed("thumb_nested", thumb_nested());
+        let w = icon_well(&gtk4::Image::from_icon_name("folder-download-symbolic"));
+        assert_freed("icon_well", w);
+        assert_freed("tag", tag("CI", 3));
         // The temporaries a call takes live to the end of its statement, so
         // each is built in a statement of its own.
         let b = pick_thumb(&gtk4::Picture::new());

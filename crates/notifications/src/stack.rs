@@ -60,11 +60,11 @@ const WINDOW_HEIGHT: i32 = 720;
 // the Alerts tab's `stack`; behind them this many more peek out before the
 // oldest is evicted.
 const COLLAPSED_TAIL: usize = 2;
-// Vertical gap between fully visible cards
-const GAP: f64 = swaypplet_tokens::space(3) as f64;
+// Vertical gap between fully visible cards — matches EDGE_MARGIN for a crisp grid
+const GAP: f64 = swaypplet_tokens::space(4) as f64;
 // Collapsed cards peek out below the last full card by this much per level
-const PEEK: f64 = 12.0;
-const PEEK_SCALE_STEP: f64 = 0.05;
+const PEEK: f64 = 10.0;
+const PEEK_SCALE_STEP: f64 = 0.06;
 
 /// The Alerts tab. A card keeps the corner it was born with, so a corner
 /// change lands on the next card rather than moving the ones on screen.
@@ -643,6 +643,20 @@ pub(super) fn reflow(st: &Rc<RefCell<State>>) {
     let plan: Vec<(CardSurface, Slot)> = {
         let s = st.borrow();
         let showing: Vec<&Card> = s.cards.iter().rev().filter(|c| !c.exiting).collect();
+        let outputs: Vec<Option<&str>> = showing.iter().map(|c| c.output.as_deref()).collect();
+        let ranks = ranks_per_output(&outputs);
+        // Apply recessed state and collapse inner content BEFORE measuring
+        // heights: a tall collapsed card shrinks to a uniform glass lip so it
+        // never protrudes past the second lip, and a card returning to full
+        // visibility restores its real content height before slotting.
+        for (card, &rank) in showing.iter().zip(&ranks) {
+            let collapsed = rank >= full;
+            let pane = card.surface.pane();
+            swaypplet_ui::ui::set_card_tint(pane, swaypplet_ui::ui::CardTint::Recessed, collapsed);
+            if let Some(content) = pane.first_child() {
+                content.set_visible(!collapsed);
+            }
+        }
         let placing: Vec<Placing> = showing
             .iter()
             .map(|c| Placing {
@@ -663,7 +677,7 @@ pub(super) fn reflow(st: &Rc<RefCell<State>>) {
         Slot {
             y: slot,
             scale,
-            collapsed,
+            collapsed: _,
         },
     ) in plan
     {
@@ -676,16 +690,6 @@ pub(super) fn reflow(st: &Rc<RefCell<State>>) {
         };
         surface.place_at(slot, ms);
         surface.set_scale(scale);
-        // Cards past the fully-visible band sit behind the stack, dimmer. A
-        // tint over the key rather than widget opacity: each card owns its
-        // surface, and that surface's alpha is the material fade, which this
-        // must not fight. The frost stays: a collapsed card is still glass,
-        // just further back.
-        swaypplet_ui::ui::set_card_tint(
-            surface.pane(),
-            swaypplet_ui::ui::CardTint::Recessed,
-            collapsed,
-        );
         surface.clip_input_to_card();
     }
 }

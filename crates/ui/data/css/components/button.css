@@ -69,6 +69,14 @@ button.ui-btn.flat {
     background-color: transparent;
 }
 
+button.ui-btn.flat.quiet {
+    color: var(--fg-muted);
+}
+
+button.ui-btn.flat.quiet:hover {
+    color: var(--fg);
+}
+
 button.ui-btn.destructive {
     background-color: var(--danger-bg);
     color: var(--on-status);

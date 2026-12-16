@@ -62,7 +62,7 @@ pub use button::{
 };
 pub use card::{Card, CardTint, group, set_card_tint, set_success, well};
 pub use chip::{
-    BadgeTone, Handoff, Status, badge, chip, key, set_handoff, set_status, status, toggle_chip,
+    BadgeTone, Handoff, Status, badge, chip, key, set_handoff, set_status, status, tag, toggle_chip,
 };
 pub use expander::{Disclosure, Section, disclosure, section};
 pub use face::{FacePill, FaceState, face_pill, set_face_enter, set_face_state};
@@ -71,7 +71,10 @@ pub use field::{
     text_area,
 };
 pub use layout::{clear_children, hbox, pad, pill_group, separator, toolbar, vbox};
-pub use media::{choice_grid, lifted, pick_thumb, placeholder, swatch, thumb, thumb_mark};
+pub use media::{
+    choice_grid, icon_well, lifted, pick_thumb, placeholder, swatch, thumb, thumb_mark,
+    thumb_nested,
+};
 pub use menu::{menu, menu_item};
 pub use motion::{clear_shake, highlight, page_stack, revealer, set_breathing, shake};
 pub use popover::popover;
