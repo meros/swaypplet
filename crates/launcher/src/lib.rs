@@ -200,7 +200,7 @@ impl LauncherView {
 
         let scroller = gtk4::ScrolledWindow::builder()
             .hscrollbar_policy(gtk4::PolicyType::Never)
-            .vscrollbar_policy(gtk4::PolicyType::Automatic)
+            .vscrollbar_policy(gtk4::PolicyType::External)
             .vexpand(true)
             .child(&results_box)
             .build();

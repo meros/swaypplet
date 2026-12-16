@@ -4,7 +4,7 @@
    Controls that hold a value: the slider (normal and dense, its marks and
    its over-range fill), the switch and the check.
 
-   owns: ui-slider ui-slider-row ui-slider-icon ui-slider-value ui-switch ui-check ui-level ui-level-value
+   owns: ui-slider ui-slider-row ui-slider-icon ui-slider-value ui-switch ui-check ui-level ui-level-value ui-level-open
    ══════════════════════════════════════════════════════════════════════ */
 
 scale.ui-slider {
@@ -154,14 +154,18 @@ scale.ui-slider.muted fill {
    horizontal padding has to absorb its overhang. */
 
 scale.ui-slider.dense {
-    padding: var(--space-2) var(--space-3);
+    padding: var(--space-2) var(--space-2);
     min-height: 8px;
 }
 
+scale.ui-slider.dense trough {
+    min-height: 4px;
+}
+
 scale.ui-slider.dense slider {
-    min-width: 14px;
-    min-height: 14px;
-    margin: calc(-1 * var(--space-2));
+    min-width: 12px;
+    min-height: 12px;
+    margin: calc(-1 * var(--space-2)) 0;
 }
 
 /* ── Check ──
@@ -219,8 +223,20 @@ checkbutton.ui-check:disabled check {
     padding: 0 var(--space-2) 0 var(--space-2);
     border-radius: var(--radius-tile);
     background-color: var(--fill-1);
+    box-shadow: inset 0 0 0 1px var(--border-subtle);
 }
 
 .ui-level-value {
-    margin-right: var(--space-3);
+    margin-right: var(--space-2);
+}
+
+button.ui-btn.ui-level-open {
+    color: var(--fg-faint);
+    opacity: 0.72;
+    -gtk-icon-size: 14px;
+}
+
+button.ui-btn.ui-level-open:hover {
+    color: var(--fg);
+    opacity: 1;
 }
