@@ -512,6 +512,13 @@ pub const GRADING_BOTTOM_MARGIN: f64 = 16.0;
 /// Height of the DaVinci Grading Rail glass slab in logical pixels (spec §3.4 #3).
 pub const GRADING_RAIL_H: f64 = 96.0;
 
+/// Target width & height of the centered Braun Calculator Monolith (spec §3.4 #4).
+pub const MONOLITH_W: f64 = 460.0;
+pub const MONOLITH_H: f64 = 260.0;
+
+/// Maximum viewport height ratio for the flush-top QuakeCurtain (spec §3.4 #5).
+pub const QUAKE_MAX_VH: f64 = 0.40;
+
 /// All slab target poses for a given `(stage_w, stage_h)`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct StageGeometry {
@@ -523,12 +530,18 @@ pub struct StageGeometry {
     pub viewfinder_page: Pose,
     pub viewfinder_cinema: Pose,
     pub viewfinder_grading: Pose,
+    pub viewfinder_monolith: Pose,
+    pub viewfinder_quake: Pose,
     pub workspace_rail: Pose,
     pub triptych_left: Pose,
     pub triptych_center: Pose,
     pub triptych_right: Pose,
     pub page_slab: Pose,
     pub grading_rail: Pose,
+    pub monolith_slab: Pose,
+    pub quake_curtain: Pose,
+    /// Width of the right `28%` history/runner rail inside `QuakeCurtain`.
+    pub quake_rail_w: i32,
     /// Maximum number of live pods in the DaVinci Grading Rail (`4` on wide
     /// screens, `3` on narrower outputs so sliders stay wide and tactile).
     pub grading_max_pods: usize,
@@ -724,6 +737,31 @@ impl StageGeometry {
         );
         let grading_max_pods = if rail_w >= 960.0 { 4 } else { 3 };
 
+        // ── Braun Calculator Monolith: centered y ≈ 36vh viewfinder + 460×260 slab ──
+        let mono_gap = f64::from(swaypplet_tokens::space(3)); // 8 px (--space-3)
+        let mono_w = MONOLITH_W.min(max_w).round();
+        let mono_x = ((w - mono_w) * 0.5).round();
+        let mono_avail_h = (h - bar_inset - 32.0 - VIEWFINDER_H - mono_gap).max(160.0);
+        let mono_h = MONOLITH_H.min(mono_avail_h).round();
+        let mono_max_vf_y = (h - bar_inset - 16.0 - VIEWFINDER_H - mono_gap - mono_h).max(16.0);
+        let mono_vf_y = (h * 0.36).clamp(16.0, mono_max_vf_y).round();
+        let viewfinder_monolith = Pose::rect(mono_x, mono_vf_y, mono_w, VIEWFINDER_H);
+        let monolith_slab = Pose::rect(
+            mono_x,
+            (mono_vf_y + VIEWFINDER_H + mono_gap).round(),
+            mono_w,
+            mono_h,
+        );
+
+        // ── Flush-top QuakeCurtain: top 0, 100vw, <= 40vh, [0, 0, R, R] radii ──
+        let quake_h = (h * QUAKE_MAX_VH)
+            .clamp(180.0, 440.0)
+            .min((h * QUAKE_MAX_VH).floor().max(160.0))
+            .round();
+        let quake_curtain = Pose::rect(0.0, 0.0, w.round(), quake_h);
+        let viewfinder_quake = Pose::rect(0.0, 0.0, w.round(), VIEWFINDER_H);
+        let quake_rail_w = (w * 0.28).clamp(180.0, 420.0).round() as i32;
+
         Self {
             stage_w: w,
             stage_h: h,
@@ -733,12 +771,17 @@ impl StageGeometry {
             viewfinder_page,
             viewfinder_cinema,
             viewfinder_grading,
+            viewfinder_monolith,
+            viewfinder_quake,
             workspace_rail,
             triptych_left,
             triptych_center,
             triptych_right,
             page_slab,
             grading_rail,
+            monolith_slab,
+            quake_curtain,
+            quake_rail_w,
             grading_max_pods,
             cinema_wide,
             cinema_slots,
@@ -746,6 +789,21 @@ impl StageGeometry {
             cinema_pic_size,
             cinema_solo_pic_size,
         }
+    }
+
+    /// Starting pose for the centered Monolith slab entering from below its
+    /// target so it never overlaps `#viewfinder` during the spring glide.
+    pub fn enter_monolith(&self, from_vf_y: f64) -> Pose {
+        let gap = f64::from(swaypplet_tokens::space(3));
+        let min_y = (from_vf_y + VIEWFINDER_H + gap)
+            .max(self.monolith_slab.y + 18.0)
+            .round();
+        Pose::rect(
+            self.monolith_slab.x,
+            min_y,
+            self.monolith_slab.width,
+            self.monolith_slab.height,
+        )
     }
 
     /// Starting pose for the DaVinci Grading Rail entering from below its
@@ -1059,10 +1117,55 @@ mod tests {
                     clear_ratio * 100.0
                 );
             }
+
+            // Braun Calculator Monolith + viewfinder never overlap (settled or entering).
+            assert_eq!(
+                check_non_overlapping(&[g.viewfinder_monolith, g.monolith_slab]),
+                Ok(()),
+                "monolith settled overlap at {w}x{h}"
+            );
+            assert_eq!(
+                check_non_overlapping(&[g.viewfinder_rest, g.enter_monolith(g.viewfinder_rest.y)]),
+                Ok(()),
+                "monolith entry from Rest overlap at {w}x{h}"
+            );
+            assert_eq!(
+                check_non_overlapping(&[
+                    g.viewfinder_triptych,
+                    g.enter_monolith(g.viewfinder_triptych.y),
+                ]),
+                Ok(()),
+                "monolith entry from Triptych overlap at {w}x{h}"
+            );
+            if w >= 600.0 && h >= 600.0 {
+                assert_eq!(g.monolith_slab.width, MONOLITH_W);
+                assert_eq!(g.monolith_slab.height, MONOLITH_H);
+            }
+
+            // Flush-top QuakeCurtain: top 0, 100vw, <= 40vh.
+            assert_eq!(g.quake_curtain.x, 0.0);
+            assert_eq!(g.quake_curtain.y, 0.0);
+            assert_eq!(g.quake_curtain.width, w);
+            assert!(
+                g.quake_curtain.height <= h * QUAKE_MAX_VH + 1.0,
+                "quake curtain height {} exceeds 40vh at {w}x{h}",
+                g.quake_curtain.height
+            );
+            assert_eq!(g.viewfinder_quake.x, 0.0);
+            assert_eq!(g.viewfinder_quake.y, 0.0);
+            assert_eq!(g.viewfinder_quake.width, w);
         }
         assert!(
             !Phase::GradingRail.recedes_desktop(),
             "GradingRail must restore workspace_transform 1 1 0 0"
+        );
+        assert!(
+            Phase::Monolith.recedes_desktop(),
+            "Monolith must recede desktop"
+        );
+        assert!(
+            !Phase::QuakeCurtain.recedes_desktop(),
+            "QuakeCurtain must keep desktop at 1 1 0 0"
         );
     }
 
@@ -1101,7 +1204,10 @@ mod tests {
             ..Default::default()
         };
         // "fyr" names both an app and a setting: no GradingRail dwell.
-        assert_eq!(m.on_query("fyr", both), LatchAction::Commit(Phase::Triptych));
+        assert_eq!(
+            m.on_query("fyr", both),
+            LatchAction::Commit(Phase::Triptych)
+        );
         assert_eq!(m.commit_pending(), None);
 
         // Latched on the setting alone, then the app rows arrive: release.
@@ -1113,7 +1219,10 @@ mod tests {
         };
         m.on_query("fyr", setting_only);
         assert_eq!(m.commit_pending(), Some(Phase::GradingRail));
-        assert_eq!(m.on_query("fyr", both), LatchAction::Commit(Phase::Triptych));
+        assert_eq!(
+            m.on_query("fyr", both),
+            LatchAction::Commit(Phase::Triptych)
+        );
     }
 
     #[test]

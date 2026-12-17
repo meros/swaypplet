@@ -187,6 +187,11 @@ fn the_other_blocks_are_freed_too() {
         let root = {
             let e = gtk4::SearchEntry::new();
             let vf = viewfinder(&e);
+            set_viewfinder_ghost(&vf, Some("Tab ▸ git status"));
+            set_viewfinder_docked(&vf, true);
+            assert_eq!(card::glass_radius(&vf.root), None);
+            set_viewfinder_docked(&vf, false);
+            assert!(card::glass_radius(&vf.root).is_some());
             vf.root
         };
         assert_freed("viewfinder", root);
@@ -222,5 +227,31 @@ fn the_other_blocks_are_freed_too() {
             r.root
         };
         assert_freed("grading_rail", root);
+        let root = {
+            let m = monolith_card();
+            let c = monolith_tape_chip(1, "2*21", "42");
+            set_monolith_chip_active(&c, true);
+            m.tape_list.append(&c.root);
+            set_monolith_compact(&m, true);
+            set_monolith_copied(&m, true);
+            set_monolith_muted(&m, true);
+            m.root
+        };
+        assert_freed("monolith_card", root);
+        let root = {
+            let q = quake_curtain();
+            let card_r = f64::from(swaypplet_tokens::radius("card"));
+            assert_eq!(
+                card::glass_radius(&q.root),
+                Some([0.0, 0.0, card_r, card_r])
+            );
+            let s = quake_shard(1, "git status", "recent");
+            set_quake_shard_active(&s, true);
+            q.shards_box.append(&s.root);
+            set_quake_prompt(&q, "git st", Some("atus"));
+            set_quake_status(&q, QuakeStatus::Running, "Running");
+            q.root
+        };
+        assert_freed("quake_curtain", root);
     });
 }
