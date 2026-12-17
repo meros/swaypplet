@@ -352,3 +352,24 @@ searchentry.ui-entry.ghost text placeholder {
     font-family: var(--mono);
     color: var(--fg-faint);
 }
+
+/* Borderless field inside a floating glass viewfinder pill (`ui::entry::set_bare`):
+   the pill itself carries the glass surface and padding. */
+entry.ui-entry.bare,
+searchentry.ui-entry.bare {
+    min-height: 0;
+    padding: 0;
+    border: none;
+    border-radius: 0;
+    background-color: transparent;
+    background-image: none;
+    box-shadow: none;
+    font-size: var(--type-title);
+    font-weight: var(--w-regular);
+}
+
+entry.ui-entry.bare:focus-within,
+searchentry.ui-entry.bare:focus-within {
+    box-shadow: none;
+    outline: none;
+}

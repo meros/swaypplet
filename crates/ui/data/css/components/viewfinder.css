@@ -1,0 +1,139 @@
+/* ══════════════════════════════════════════════════════════════════════
+   Viewfinder & Triptych Lanes (crates/ui/src/ui/viewfinder.rs).
+
+   Aperture Phase V3 spatial chrome: the persistent floating glass
+   viewfinder pill, its morphing aperture glyph, mode chip, recessed
+   Settings cog, air-gapped Triptych lanes, Alt+1..9 direct-fire keycaps,
+   and right-lane contextual preview cards.
+
+   owns: ui-viewfinder ui-viewfinder-glyph ui-viewfinder-chip ui-viewfinder-cog ui-lane ui-lane-head ui-lane-count ui-alt-keycap ui-preview-card ui-preview-calc
+   ══════════════════════════════════════════════════════════════════════ */
+
+.ui-viewfinder {
+    padding: 0 var(--space-3) 0 var(--space-5);
+}
+
+.ui-viewfinder-glyph {
+    color: var(--fg-muted);
+    font-size: var(--type-title-sm);
+    font-weight: var(--w-regular);
+    min-width: 20px;
+    transition: color var(--motion-state);
+}
+
+.ui-viewfinder-glyph.active {
+    color: var(--accent);
+}
+
+.ui-viewfinder-chip {
+    padding: var(--space-1) var(--space-3);
+    border-radius: var(--radius-pill);
+    background-color: var(--accent-tint);
+    color: var(--accent);
+    font-family: var(--mono);
+    font-size: var(--type-caption);
+    font-weight: var(--w-strong);
+}
+
+button.ui-viewfinder-cog {
+    min-width: 34px;
+    min-height: 34px;
+    padding: 0;
+    border: none;
+    border-radius: var(--radius-pill);
+    background-color: var(--fill-1);
+    background-image: none;
+    box-shadow: none;
+    outline: 0 solid transparent;
+    color: var(--fg-muted);
+    font-size: var(--type-title-sm);
+    font-weight: var(--w-regular);
+    text-shadow: none;
+    -gtk-icon-shadow: none;
+    transition: background-image var(--motion-state),
+                color var(--motion-state);
+}
+
+button.ui-viewfinder-cog > label {
+    transition: transform var(--motion-state);
+}
+
+button.ui-viewfinder-cog:hover {
+    background-image: linear-gradient(var(--state-hover), var(--state-hover));
+    color: var(--fg);
+}
+
+button.ui-viewfinder-cog:hover > label {
+    transform: rotate(60deg);
+}
+
+button.ui-viewfinder-cog:active {
+    background-image: linear-gradient(var(--state-pressed), var(--state-pressed));
+}
+
+button.ui-viewfinder-cog:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+}
+
+/* ── Air-gapped Triptych lane slabs ── */
+
+.ui-lane {
+    padding: var(--space-3);
+}
+
+.ui-lane.active {
+    outline: 1px solid var(--border-strong);
+    outline-offset: -2px;
+}
+
+.ui-lane-head {
+    padding: var(--space-1) var(--space-3) var(--space-2);
+}
+
+.ui-lane-count {
+    font-family: var(--mono);
+    font-size: var(--type-caption);
+    font-weight: var(--w-medium);
+    color: var(--fg-faint);
+    font-feature-settings: "tnum";
+}
+
+/* ── Alt+1..9 direct-fire keycaps ── */
+
+.ui-alt-keycap {
+    min-width: 20px;
+    min-height: 20px;
+    padding: 0 var(--space-1);
+    border-radius: var(--radius-mark);
+    background-color: var(--fill-1);
+    color: var(--fg-faint);
+    font-family: var(--mono);
+    font-size: var(--type-caption);
+    font-weight: var(--w-strong);
+    opacity: 0.45;
+    transition: opacity var(--motion-state),
+                background-color var(--motion-state),
+                color var(--motion-state);
+}
+
+.ui-lane.alt-hints .ui-alt-keycap {
+    opacity: 1;
+    background-color: var(--accent-tint);
+    color: var(--accent);
+}
+
+/* ── Contextual Preview cards (Right lane) ── */
+
+.ui-preview-card {
+    padding: var(--space-4);
+    border-radius: var(--radius-tile);
+    background-color: var(--fill-1);
+}
+
+.ui-preview-calc {
+    font-size: var(--type-display);
+    font-weight: var(--w-strong);
+    color: var(--fg);
+    font-feature-settings: "tnum";
+}

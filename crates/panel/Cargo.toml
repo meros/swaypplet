@@ -15,6 +15,7 @@ swaypplet-notifyd.workspace = true
 swaypplet-screenshot.workspace = true
 swaypplet-widgets.workspace = true
 swaypplet-settings-kit.workspace = true
+swaypplet-jump.workspace = true
 swaypplet-launcher.workspace = true
 swaypplet-settings.workspace = true
 gtk4.workspace = true

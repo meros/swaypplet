@@ -23,7 +23,7 @@ mod calc;
 pub mod elephant;
 pub mod frecency;
 pub mod route;
-mod sources;
+pub mod sources;
 mod windows;
 
 use std::cell::RefCell;
@@ -86,7 +86,12 @@ struct Hooks {
     /// Told what the selected row offers, whenever it changes (the
     /// Helm's foot).
     selection: Option<Rc<dyn Fn(Option<Selected>)>>,
+    /// Told the full composed result snapshot whenever local or remote results
+    /// update (used by the Helm's 3-Lane Triptych).
+    results: Option<OnResults>,
 }
+
+type OnResults = Rc<dyn Fn(&SearchSnapshot)>;
 
 type OpenSetting = Box<dyn Fn(&str)>;
 type RunAction = Box<dyn Fn(&str) -> sources::Ran>;
@@ -104,14 +109,66 @@ pub struct Selected {
     pub windows: bool,
 }
 
+/// Snapshot of composed search results handed to a custom renderer (such as
+/// the Helm's 3-Lane Triptych) on every local pass and remote response.
+#[derive(Clone, Debug)]
+pub struct SearchSnapshot {
+    pub query: String,
+    pub results: Vec<SearchResult>,
+    /// Unambiguous setting matches (whole-word title/keyword matches from
+    /// `sources::settings`).
+    pub clear_settings: Vec<SearchResult>,
+    /// Secondary/prefix setting matches.
+    pub other_settings: Vec<SearchResult>,
+    /// App IDs of all currently open Sway windows (one entry per open window).
+    pub open_apps: Vec<String>,
+    /// Quiet status notice (elephant unavailable or no local matches).
+    pub notice: Option<String>,
+    /// `true` on the instant 0 ms local pass, `false` when async remote
+    /// results land.
+    pub is_local_pass: bool,
+}
+
+/// Whether `text` is a standalone arithmetic expression (without requiring `=`).
+pub fn looks_like_arithmetic(text: &str) -> bool {
+    calc::looks_like_arithmetic(text)
+}
+
+/// Evaluate `text` as arithmetic and format the answer, if valid.
+pub fn eval_calc(text: &str) -> Option<String> {
+    calc::eval(text).map(calc::format)
+}
+
+/// How many open Sway windows in `open_apps` belong to `app` (for `Tab ▸ N` badges).
+pub fn open_window_count(app: &SearchResult, open_apps: &[String]) -> usize {
+    windows::open_window_count(app, open_apps)
+}
+
+/// Glyph icon for a search result row.
+pub fn provider_icon_for(result: &SearchResult) -> &'static str {
+    row_icon(result)
+}
+
+/// Quiet trailing badge label for `provider`.
+pub fn provider_badge(provider: &str) -> &str {
+    provider_label(provider)
+}
+
 struct LauncherState {
     /// What is on screen: `local`, `remote`, then `tail`.
     results: Vec<SearchResult>,
     /// Rows made on the key's frame (`sources::local`), and the settings
     /// the query names.
     local: Vec<SearchResult>,
+    /// Settings rows the query clearly named (whole-word hits).
+    clear_settings: Vec<SearchResult>,
     /// Settings rows the query only might mean, below elephant's.
     tail: Vec<SearchResult>,
+    /// Last notice line computed in `compose`.
+    last_notice: Option<String>,
+    /// When `true`, skip populating `results_box` (the host renders its own
+    /// multi-lane view from `set_on_results`).
+    headless_list: bool,
     /// Whether the host opens settings rows (`set_on_setting`).
     settings_host: bool,
     /// Rows elephant and the window search gave, for the last query they
@@ -158,7 +215,7 @@ struct LauncherState {
 /// The provider of the rows this launcher adds itself: a window of the app
 /// being searched for that is already open. Activating one goes there
 /// instead of starting another.
-const WINDOW_PROVIDER: &str = "swaypplet-window";
+pub const WINDOW_PROVIDER: &str = "swaypplet-window";
 /// At most this many running-window rows, above the results.
 const MAX_WINDOW_ROWS: usize = 3;
 
@@ -240,7 +297,10 @@ impl LauncherView {
             state: Rc::new(RefCell::new(LauncherState {
                 results: Vec::new(),
                 local: Vec::new(),
+                clear_settings: Vec::new(),
                 tail: Vec::new(),
+                last_notice: None,
+                headless_list: false,
                 settings_host: false,
                 remote: Vec::new(),
                 pages: Vec::new(),
@@ -378,14 +438,53 @@ impl LauncherView {
         self.on_activate.borrow_mut().done = Some(Box::new(f));
     }
 
+    /// Receive every composed search snapshot (both the 0 ms local pass and
+    /// async remote answers) for custom multi-lane rendering.
+    pub fn set_on_results(&self, f: impl Fn(&SearchSnapshot) + 'static) {
+        self.on_activate.borrow_mut().results = Some(Rc::new(f));
+    }
+
+    /// Skip building rows in the built-in flat `results_box` when the host
+    /// renders results itself via [`Self::set_on_results`].
+    pub fn set_headless_list(&self, headless: bool) {
+        self.state.borrow_mut().headless_list = headless;
+    }
+
+    /// Activate an arbitrary `SearchResult` through the launcher's full
+    /// activation pipeline (frecency, launch zoom hand-off, calc clipboard,
+    /// `swaymsg exec`, window focus, actions, pages, settings, ways forward).
+    pub fn activate_result(&self, item: &SearchResult, anchor: Option<&gtk4::Widget>) {
+        if let Some(row) = anchor {
+            hand_off_launch(&item.provider, row);
+        }
+        activate(item, &self.entry, &self.on_activate);
+    }
+
+    /// Fetch the open Sway windows belonging to `app` off the main thread.
+    pub fn query_windows_of_app(
+        &self,
+        app: SearchResult,
+        cb: impl FnOnce(Vec<SearchResult>) + 'static,
+    ) {
+        swaypplet_base::spawn::spawn_work(move || windows::windows_of_app(&app), cb);
+    }
+
     /// Reset to the empty-query state (cleared input + default app list).
     pub fn reset(&self) {
         // Which apps have windows, once per open, off the main thread.
         {
             let weak = Rc::downgrade(&self.state);
+            let hooks = Rc::downgrade(&self.on_activate);
             swaypplet_base::spawn::spawn_work(windows::open_app_ids, move |ids| {
                 if let Some(state) = weak.upgrade() {
-                    state.borrow_mut().open_apps = ids;
+                    let headless = {
+                        let mut s = state.borrow_mut();
+                        s.open_apps = ids;
+                        s.headless_list && !s.query.is_empty()
+                    };
+                    if headless && let Some(hooks) = hooks.upgrade() {
+                        notify_results(&state, &hooks, true);
+                    }
                 }
             });
         }
@@ -393,7 +492,9 @@ impl LauncherView {
         {
             let mut s = self.state.borrow_mut();
             s.local.clear();
+            s.clear_settings.clear();
             s.tail.clear();
+            s.last_notice = None;
             // What you use most, drawn now from memory; elephant's app list
             // follows below it.
             s.remote = frecent_rows();
@@ -406,6 +507,7 @@ impl LauncherView {
             &self.state,
             &self.on_activate,
             &self.entry,
+            true,
         );
         run_search(
             String::new(),
@@ -509,7 +611,7 @@ impl LauncherView {
             // what still matches.
             let started = std::time::Instant::now();
             local_pass(&state, &query);
-            rebuild_results_ui(&results_box, &state, &on_activate, entry);
+            rebuild_results_ui(&results_box, &state, &on_activate, entry, true);
             scroller.vadjustment().set_value(0.0);
             log::debug!(
                 "launcher: {:?} drawn locally in {:?}",
@@ -981,9 +1083,10 @@ fn compose(state: &Rc<RefCell<LauncherState>>) {
         None
     };
     s.notice.set_visible(notice.is_some());
-    if let Some(text) = notice {
-        s.notice.set_label(&text);
+    if let Some(text) = &notice {
+        s.notice.set_label(text);
     }
+    s.last_notice = notice;
     s.results = results;
     s.selected = 0;
 }
@@ -1007,6 +1110,10 @@ fn local_pass(state: &Rc<RefCell<LauncherState>>, text: &str) {
         let actions = s.actions.clone().map(|f| f()).unwrap_or_default();
         let local = sources::local(&l, q, &actions, &s.pages, &user_shell());
         let settings = s.settings_host.then(|| sources::settings(&l, q));
+        s.clear_settings = settings
+            .as_ref()
+            .map(|(clear, _)| clear.clone())
+            .unwrap_or_default();
         let remote = std::mem::take(&mut s.remote);
         let pass = sources::merge(local, settings, remote, q);
         s.local = pass.local;
@@ -1034,7 +1141,7 @@ fn toggle_windows_of(
         // Back to the query's results, as a fresh search.
         let query = entry.text().to_string();
         local_pass(state, &query);
-        rebuild_results_ui(results_box, state, on_activate, entry);
+        rebuild_results_ui(results_box, state, on_activate, entry, true);
         run_search(
             query,
             bump_generation(state),
@@ -1087,7 +1194,7 @@ fn toggle_windows_of(
                 s.tabbed = true;
             }
             compose(&state);
-            rebuild_results_ui(&results_box, &state, &on_activate, &entry);
+            rebuild_results_ui(&results_box, &state, &on_activate, &entry, false);
             scroller.vadjustment().set_value(0.0);
         },
     );
@@ -1182,7 +1289,7 @@ fn run_search(
         }
         drop(s);
         compose(&state);
-        rebuild_results_ui(&results_box, &state, &on_activate, &entry);
+        rebuild_results_ui(&results_box, &state, &on_activate, &entry, false);
         return;
     }
     swaypplet_base::spawn::spawn_work(
@@ -1258,7 +1365,7 @@ fn run_search(
                 s.tabbed = false;
             }
             compose(&state);
-            rebuild_results_ui(&results_box, &state, &on_activate, &entry);
+            rebuild_results_ui(&results_box, &state, &on_activate, &entry, false);
             log::debug!("launcher: {query:?} answered by elephant");
             // A fresh result set selects its first row, so the list has to go
             // back to the top with it — otherwise a search run from halfway
@@ -1281,15 +1388,44 @@ fn q_kind(query: &str) -> Kind {
     }
 }
 
+fn notify_results(
+    state: &Rc<RefCell<LauncherState>>,
+    on_activate: &OnActivate,
+    is_local_pass: bool,
+) {
+    let Some(cb) = on_activate.borrow().results.clone() else {
+        return;
+    };
+    let snap = {
+        let s = state.borrow();
+        SearchSnapshot {
+            query: s.query.clone(),
+            results: s.results.clone(),
+            clear_settings: s.clear_settings.clone(),
+            other_settings: s.tail.clone(),
+            open_apps: s.open_apps.clone(),
+            notice: s.last_notice.clone(),
+            is_local_pass,
+        }
+    };
+    cb(&snap);
+}
+
 fn rebuild_results_ui(
     results_box: &gtk4::Box,
     state: &Rc<RefCell<LauncherState>>,
     on_activate: &OnActivate,
     entry: &gtk4::SearchEntry,
+    is_local_pass: bool,
 ) {
     // The rows change under the pointer: it selects again only once it
     // moves (R1-15).
     state.borrow_mut().pointer_live = false;
+    if state.borrow().headless_list {
+        notify_results(state, on_activate, is_local_pass);
+        tell_selection(state, on_activate);
+        return;
+    }
     clear_results_box(results_box);
 
     let s = state.borrow();
@@ -1306,6 +1442,7 @@ fn rebuild_results_ui(
     }
     drop(s);
     start_live(state);
+    notify_results(state, on_activate, is_local_pass);
     tell_selection(state, on_activate);
 }
 
@@ -1638,6 +1775,7 @@ mod tests {
                 &view.state,
                 &view.on_activate,
                 &view.entry,
+                true,
             );
             let rows: Vec<_> = {
                 let mut rows = Vec::new();
@@ -1656,6 +1794,7 @@ mod tests {
                 &view.state,
                 &view.on_activate,
                 &view.entry,
+                true,
             );
             for row in &rows {
                 row.assert_gone("a row the keystroke replaced");
@@ -1678,6 +1817,7 @@ mod tests {
                     &view.state,
                     &view.on_activate,
                     &view.entry,
+                    true,
                 );
                 view.root.clone()
             };
