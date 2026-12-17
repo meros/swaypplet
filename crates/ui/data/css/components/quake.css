@@ -1,0 +1,173 @@
+/* ══════════════════════════════════════════════════════════════════════
+   Flush-Top QuakeCurtain Shell Runner (crates/ui/src/ui/quake.rs).
+
+   Aperture Phase V3 flush-top 100vw terminal drop-down (Card::FlushTop,
+   [0, 0, R, R] radii, <= 40vh): docked viewfinder band, 72% unwrapped
+   monospace stdout/stderr live stream well, and 28% history/runner
+   shard rail (Alt+1..5).
+
+   owns: ui-quake ui-quake-header ui-quake-body ui-quake-stream-pane ui-quake-prompt ui-quake-sigil ui-quake-cmd ui-quake-ghost ui-quake-tab-cap ui-quake-status ui-quake-scroll ui-quake-view ui-quake-footer ui-quake-rail ui-quake-rail-head ui-quake-rail-keys ui-quake-shard ui-quake-shard-cmd ui-quake-shard-meta
+   ══════════════════════════════════════════════════════════════════════ */
+
+.ui-quake {
+    padding: 0;
+}
+
+.ui-quake-header {
+    min-height: 66px;
+    border-bottom: 1px solid var(--border-subtle);
+}
+
+.ui-quake-body {
+    padding: var(--space-3) var(--space-5) var(--space-4);
+}
+
+.ui-quake-stream-pane {
+    min-width: 0;
+}
+
+.ui-quake-prompt {
+    padding: 0 var(--space-2);
+}
+
+.ui-quake-sigil {
+    font-family: var(--mono);
+    font-size: var(--type-body);
+    font-weight: var(--w-strong);
+    color: var(--accent);
+}
+
+.ui-quake-cmd {
+    font-family: var(--mono);
+    font-size: var(--type-body);
+    font-weight: var(--w-medium);
+    color: var(--fg);
+}
+
+.ui-quake-ghost {
+    font-family: var(--mono);
+    font-size: var(--type-body);
+    font-weight: var(--w-regular);
+    color: var(--fg-faint);
+}
+
+.ui-quake-tab-cap {
+    padding: 0 var(--space-2);
+    border-radius: var(--radius-mark);
+    background-color: var(--fill-2);
+    color: var(--fg-muted);
+    font-family: var(--mono);
+    font-size: var(--type-caption);
+    font-weight: var(--w-strong);
+}
+
+.ui-quake-status {
+    padding: var(--space-1) var(--space-3);
+    border-radius: var(--radius-pill);
+    background-color: var(--fill-1);
+    color: var(--fg-faint);
+    font-family: var(--mono);
+    font-size: var(--type-caption);
+    font-weight: var(--w-strong);
+    font-feature-settings: "tnum";
+    transition: background-color var(--motion-state),
+                color var(--motion-state);
+}
+
+.ui-quake-status.running {
+    background-color: var(--accent-tint);
+    color: var(--accent);
+}
+
+.ui-quake-status.ok {
+    background-color: var(--success-tint);
+    color: var(--success);
+}
+
+.ui-quake-status.failed {
+    background-color: var(--danger-tint);
+    color: var(--danger);
+}
+
+.ui-quake-status.stopped {
+    background-color: var(--warning-tint);
+    color: var(--warning);
+}
+
+scrolledwindow.ui-quake-scroll {
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-tile);
+    background-color: var(--fill-1);
+    box-shadow: inset 0 0 0 1px var(--border-subtle);
+}
+
+textview.ui-quake-view,
+textview.ui-quake-view > text {
+    background: none;
+    color: var(--fg);
+    font-family: var(--mono);
+    font-size: var(--type-label);
+    font-weight: var(--w-regular);
+    font-feature-settings: "tnum";
+}
+
+textview.ui-quake-view > text selection {
+    background-color: var(--accent-tint);
+    color: var(--fg);
+}
+
+.ui-quake-footer {
+    padding: 0 var(--space-2);
+    font-family: var(--mono);
+    font-size: var(--type-caption);
+    font-weight: var(--w-regular);
+    color: var(--fg-faint);
+}
+
+/* ── Right 28% History / Runner Shard Rail ── */
+
+.ui-quake-rail {
+    min-width: 0;
+}
+
+.ui-quake-rail-head {
+    padding: 0 var(--space-2) var(--space-1);
+}
+
+.ui-quake-rail-keys {
+    font-family: var(--mono);
+    font-size: var(--type-caption);
+    font-weight: var(--w-medium);
+    color: var(--fg-faint);
+    font-feature-settings: "tnum";
+}
+
+.ui-quake-shard {
+    min-height: var(--row-height-dense);
+    padding: var(--space-1) var(--space-3);
+    border-radius: var(--radius-nested);
+    background-color: var(--fill-1);
+    transition: background-color var(--motion-state);
+}
+
+.ui-quake-shard:hover {
+    background-color: var(--fill-2);
+}
+
+.ui-quake-shard.active {
+    background-color: var(--state-selected);
+}
+
+.ui-quake-shard-cmd {
+    font-family: var(--mono);
+    font-size: var(--type-label);
+    font-weight: var(--w-medium);
+    color: var(--fg);
+}
+
+.ui-quake-shard-meta {
+    font-family: var(--mono);
+    font-size: var(--type-caption);
+    font-weight: var(--w-regular);
+    color: var(--fg-faint);
+}

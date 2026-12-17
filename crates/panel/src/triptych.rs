@@ -301,8 +301,7 @@ impl Triptych {
             // Released from GradingRail (an app match arrived): hand focus
             // back to the Apps lane the last update picked Settings over.
             Phase::Triptych
-                if s.active == LaneId::Left
-                    && !s.lanes[LaneId::Center.idx()].items.is_empty() =>
+                if s.active == LaneId::Left && !s.lanes[LaneId::Center.idx()].items.is_empty() =>
             {
                 Some(LaneId::Center)
             }

@@ -20,6 +20,7 @@
 //! on a worker, ranked by frecency (a hash lookup per row).
 
 mod calc;
+pub mod command_stream;
 pub mod elephant;
 pub mod frecency;
 pub mod route;
@@ -34,6 +35,7 @@ use gtk4::prelude::*;
 use elephant::SearchResult;
 use swaypplet_ui::shell::{Namespace, Surface};
 
+pub use command_stream::{CommandEvent, CommandStream, StreamKind};
 pub use sources::{Action, Page, Query, Ran};
 pub use windows::{WindowEntry, parse_con_id};
 
@@ -1052,11 +1054,17 @@ fn launcher_settings() -> swaypplet_model::store::Launcher {
 }
 
 /// The shell a `>` command runs in: `$SHELL`, else `sh`.
-fn user_shell() -> String {
+pub fn user_shell() -> String {
     std::env::var("SHELL")
         .ok()
         .filter(|s| !s.is_empty())
         .unwrap_or_else(|| "sh".to_string())
+}
+
+/// Fire-and-forget shell execution via Sway IPC (`swaymsg exec`), detaching
+/// the child under the compositor so it outlives Helm.
+pub fn exec_in_sway(cmd: &str) {
+    swaypplet_base::sway::ipc::run_command(&sources::exec_line(&user_shell(), cmd));
 }
 
 /// The empty query's first rows: what you launch most, from memory, as far

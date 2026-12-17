@@ -15,7 +15,9 @@
 
 mod cinemascope;
 mod grading;
+mod monolith;
 mod phase;
+mod quake;
 mod recede;
 mod triptych;
 
@@ -26,7 +28,9 @@ use gtk4::prelude::*;
 
 use cinemascope::CinemaScope;
 use grading::GradingRail;
+use monolith::Monolith;
 use phase::{Phase, PhaseController, QuerySignals, StageGeometry};
+use quake::QuakeCurtain;
 use recede::DesktopRecede;
 use swaypplet_launcher::route::{self, Route};
 use swaypplet_launcher::{LauncherView, Ran, SearchSnapshot, WINDOW_PROVIDER};
@@ -302,6 +306,8 @@ pub struct Panel {
     triptych: Triptych,
     cinemascope: CinemaScope,
     grading: GradingRail,
+    monolith: Monolith,
+    quake: QuakeCurtain,
     recede: DesktopRecede,
     apply_phase: Rc<dyn Fn(Phase, bool)>,
 }
@@ -512,10 +518,11 @@ impl Panel {
         page_slab.append(&settle);
         page_slab.set_visible(false);
 
-        // ── 3-Lane Triptych, CinemaScope, GradingRail & Focus Reticle ────────
+        // ── 3-Lane Triptych, CinemaScope, GradingRail, Monolith, QuakeCurtain & Focus Reticle ──
         let reticle = ui::reticle();
         let triptych = Triptych::new(&launcher, &stage, reticle.clone());
         let grading = GradingRail::new(&stage, reticle.clone(), on_settings.clone());
+        let monolith = Monolith::new(&stage, &field, reticle.clone());
 
         let initial_geom = StageGeometry::compute(1440.0, 900.0);
         let last_geom = Rc::new(Cell::new(initial_geom));
@@ -528,6 +535,23 @@ impl Panel {
                 surface.hide();
             })
         };
+        let on_quake_hide: Rc<dyn Fn()> = {
+            let surface = surface.clone();
+            let phase_ctrl = phase_ctrl.clone();
+            let recede = recede.clone();
+            Rc::new(move || {
+                phase_ctrl.cancel_pending();
+                recede.restore();
+                surface.hide();
+            })
+        };
+        let quake = QuakeCurtain::new(
+            &stage,
+            &field,
+            viewfinder.clone(),
+            reticle.clone(),
+            on_quake_hide,
+        );
         let cinemascope = CinemaScope::new(
             &launcher,
             &stage,
@@ -539,7 +563,14 @@ impl Panel {
             on_zoom_hide,
         );
 
+        // Track `#viewfinder` explicitly so backdrop-click ignores it even when
+        // docked (non-`.ui-card`) inside `QuakeCurtain`.
+        surface.track_card(&viewfinder.root);
+
         // ── Mount all children on SpatialStage (reticle last, on top) ────────
+        // Mount `quake` before `#viewfinder` so the docked viewfinder paints
+        // above the curtain's reserved top band and receives pointer input.
+        quake.mount(&stage, initial_geom);
         stage.add(&viewfinder.root, initial_geom.viewfinder_rest);
         stage.add(triptych.left_widget(), initial_geom.triptych_left);
         stage.add(triptych.center_widget(), initial_geom.triptych_center);
@@ -547,6 +578,7 @@ impl Panel {
         stage.add(&page_slab, initial_geom.page_slab);
         cinemascope.mount(&stage);
         grading.mount(&stage);
+        monolith.mount(&stage, initial_geom);
         reticle.mount(&stage);
 
         triptych.set_visible_for(false, initial_geom.cols);
@@ -562,6 +594,8 @@ impl Panel {
             let triptych = triptych.clone();
             let cinemascope = cinemascope.clone();
             let grading = grading.clone();
+            let monolith = monolith.clone();
+            let quake = quake.clone();
             let page_slab_w = page_slab.downgrade();
             let reticle = reticle.clone();
             let pager_w = Rc::downgrade(&pager);
@@ -584,8 +618,13 @@ impl Panel {
                 let cur_vf_y = cur_vf.y;
                 vf_root.set_visible(true);
 
-                // Viewfinder rest prominence, morphing glyph, and mode/page chip.
+                // Viewfinder rest prominence, flush-top QuakeCurtain docking
+                // (single `[0, 0, R, R]` glass slab), morphing glyph, and mode chip.
                 ui::set_viewfinder_rest(&vf, phase == Phase::Rest);
+                ui::set_viewfinder_docked(&vf, phase == Phase::QuakeCurtain);
+                if phase != Phase::QuakeCurtain {
+                    ui::set_viewfinder_ghost(&vf, None);
+                }
                 ui::set_viewfinder_glyph(&vf, phase.glyph(), phase != Phase::Rest);
                 let page_chip = (phase == Phase::SpatialPage)
                     .then(|| pager_w.upgrade().and_then(|p| p.page_prefix()))
@@ -593,11 +632,9 @@ impl Panel {
                 ui::set_viewfinder_chip(&vf, page_chip.or_else(|| phase.chip()));
 
                 // Native compositor Desktop Z-Recede: only recede while Helm
-                // is actually shown and rendering a broad-search stage. Phases
-                // that do not yet have their own unobstructed stage
-                // (`GradingRail`, `QuakeCurtain`) still render the 3-Lane
-                // Triptych below, so keep recession active instead of snapping
-                // windows back to 1:1 behind the Triptych.
+                // is actually shown and rendering a broad-search stage.
+                // Unobstructed stages (`Rest`, `SpatialPage`, `GradingRail`,
+                // `QuakeCurtain`) keep desktop `1 1 0 0`.
                 recede.set_receded(surface.is_shown() && stage_recedes_desktop(phase));
                 triptych.set_phase(phase);
 
@@ -614,6 +651,8 @@ impl Panel {
                         triptych.set_visible_for(false, g.cols);
                         cinemascope.set_visible(false, g, animate, cur_vf);
                         grading.set_visible(false, g, animate);
+                        monolith.set_visible(false, g, animate, cur_vf_y);
+                        quake.set_visible(false, g, animate);
                         page_slab.set_visible(false);
                         reticle.hide();
                         move_slab(&vf_root, g.viewfinder_rest);
@@ -622,6 +661,8 @@ impl Panel {
                         triptych.set_visible_for(false, g.cols);
                         cinemascope.set_visible(false, g, animate, cur_vf);
                         grading.set_visible(false, g, animate);
+                        monolith.set_visible(false, g, animate, cur_vf_y);
+                        quake.set_visible(false, g, animate);
                         reticle.hide();
                         let was_hidden = !page_slab.is_visible();
                         if was_hidden && animate {
@@ -634,6 +675,8 @@ impl Panel {
                     Phase::CinemaScope => {
                         triptych.set_visible_for(false, g.cols);
                         grading.set_visible(false, g, animate);
+                        monolith.set_visible(false, g, animate, cur_vf_y);
+                        quake.set_visible(false, g, animate);
                         page_slab.set_visible(false);
                         move_slab(&vf_root, g.viewfinder_cinema);
                         cinemascope.set_visible(true, g, animate, cur_vf);
@@ -641,13 +684,35 @@ impl Panel {
                     Phase::GradingRail => {
                         triptych.set_visible_for(false, g.cols);
                         cinemascope.set_visible(false, g, animate, cur_vf);
+                        monolith.set_visible(false, g, animate, cur_vf_y);
+                        quake.set_visible(false, g, animate);
                         page_slab.set_visible(false);
                         move_slab(&vf_root, g.viewfinder_grading);
                         grading.set_visible(true, g, animate);
                     }
-                    Phase::Triptych | Phase::Monolith | Phase::QuakeCurtain | Phase::LightTable => {
+                    Phase::Monolith => {
+                        triptych.set_visible_for(false, g.cols);
                         cinemascope.set_visible(false, g, animate, cur_vf);
                         grading.set_visible(false, g, animate);
+                        quake.set_visible(false, g, animate);
+                        page_slab.set_visible(false);
+                        move_slab(&vf_root, g.viewfinder_monolith);
+                        monolith.set_visible(true, g, animate, cur_vf_y);
+                    }
+                    Phase::QuakeCurtain => {
+                        triptych.set_visible_for(false, g.cols);
+                        cinemascope.set_visible(false, g, animate, cur_vf);
+                        grading.set_visible(false, g, animate);
+                        monolith.set_visible(false, g, animate, cur_vf_y);
+                        page_slab.set_visible(false);
+                        quake.set_visible(true, g, animate);
+                        move_slab(&vf_root, g.viewfinder_quake);
+                    }
+                    Phase::Triptych | Phase::LightTable => {
+                        cinemascope.set_visible(false, g, animate, cur_vf);
+                        grading.set_visible(false, g, animate);
+                        monolith.set_visible(false, g, animate, cur_vf_y);
+                        quake.set_visible(false, g, animate);
                         page_slab.set_visible(false);
                         let was_hidden = !triptych.center_widget().is_visible();
                         if was_hidden && animate {
@@ -708,10 +773,14 @@ impl Panel {
             let phase_ctrl = phase_ctrl.clone();
             let cinemascope = cinemascope.clone();
             let grading = grading.clone();
+            let monolith = monolith.clone();
+            let quake = quake.clone();
             Rc::new(move || {
                 phase_ctrl.cancel_pending();
                 cinemascope.stop_capture();
                 grading.commit_and_exit();
+                monolith.reset();
+                quake.cancel_stream();
                 recede.restore();
                 surface.hide();
             })
@@ -739,6 +808,8 @@ impl Panel {
             let triptych = triptych.clone();
             let cinemascope = cinemascope.clone();
             let grading = grading.clone();
+            let monolith = monolith.clone();
+            let quake = quake.clone();
             window.connect_unmap(move |_| {
                 n.set_helm_shown(false);
                 phase_ctrl.cancel_pending();
@@ -746,17 +817,22 @@ impl Panel {
                 cinemascope.set_alt_hints(false);
                 grading.commit_and_exit();
                 grading.set_alt_hints(false);
+                monolith.reset();
+                quake.cancel_stream();
+                quake.set_alt_hints(false);
                 recede.restore();
                 triptych.set_alt_hints(false);
             });
         }
 
-        // ── Wire LauncherView snapshots -> Triptych + CinemaScope + Grading ──
+        // ── Wire LauncherView snapshots -> Triptych + CinemaScope + Grading + Monolith + Quake ──
         {
             let surface = surface.clone();
             let triptych = triptych.clone();
             let cinemascope = cinemascope.clone();
             let grading = grading.clone();
+            let monolith = monolith.clone();
+            let quake = quake.clone();
             let phase_ctrl = phase_ctrl.clone();
             let pager_w = Rc::downgrade(&pager);
             let network = network.clone();
@@ -821,19 +897,38 @@ impl Panel {
 
                 let clear_setting = grading::has_clear_control(snap);
                 let any_setting = grading::has_any_control(snap);
+                let natural_calc = swaypplet_launcher::looks_like_arithmetic(text);
+                let calc_like = phase::looks_calc_like(text);
+                let trimmed_start = text.trim_start();
+                let is_calc_prefix = trimmed_start.starts_with('=');
+                let is_quake_prefix = trimmed_start.starts_with('>');
 
                 if !routes_page && !text.trim().is_empty() {
-                    triptych.update(snap);
-                    if clear_setting || phase_ctrl.phase() == Phase::GradingRail {
-                        grading.update(snap, last_geom.get().grading_max_pods);
+                    if is_quake_prefix || phase_ctrl.phase() == Phase::QuakeCurtain {
+                        quake.update(snap);
                     }
+                    if is_calc_prefix
+                        || natural_calc
+                        || calc_like
+                        || phase_ctrl.phase() == Phase::Monolith
+                    {
+                        monolith.update(snap);
+                    }
+                    if !is_quake_prefix && !is_calc_prefix {
+                        triptych.update(snap);
+                        if clear_setting || phase_ctrl.phase() == Phase::GradingRail {
+                            grading.update(snap, last_geom.get().grading_max_pods);
+                        }
+                    }
+                } else if phase_ctrl.phase() == Phase::QuakeCurtain {
+                    quake.cancel_stream();
                 }
 
                 let signals = QuerySignals {
                     clear_setting,
                     any_setting,
-                    natural_calc: swaypplet_launcher::looks_like_arithmetic(text),
-                    calc_like: phase::looks_calc_like(text),
+                    natural_calc,
+                    calc_like,
                     routes_page,
                     has_app_match: snap.results.iter().any(|r| {
                         r.provider == "desktopapplications" || r.provider == WINDOW_PROVIDER
@@ -901,6 +996,8 @@ impl Panel {
             &triptych,
             &cinemascope,
             &grading,
+            &monolith,
+            &quake,
             &sections,
             &on_settings,
             hide_menu,
@@ -959,6 +1056,8 @@ impl Panel {
             triptych,
             cinemascope,
             grading,
+            monolith,
+            quake,
             recede,
             apply_phase,
         }
@@ -988,6 +1087,8 @@ impl Panel {
             self.triptych.reset();
             self.cinemascope.reset();
             self.grading.reset();
+            self.monolith.reset();
+            self.quake.reset();
             self.pager.quiet.set(true);
             self.launcher.reset();
             self.pager.quiet.set(false);
@@ -1038,16 +1139,33 @@ impl Panel {
                     let triptych = self.triptych.clone();
                     let cinemascope = self.cinemascope.clone();
                     let grading = self.grading.clone();
+                    let monolith = self.monolith.clone();
+                    let quake = self.quake.clone();
                     let phase_ctrl = self.phase_ctrl.clone();
                     glib::timeout_add_local_once(std::time::Duration::from_millis(ms), move || {
                         if phase_ctrl.phase() == Phase::CinemaScope {
                             cinemascope.activate_active();
                         } else if phase_ctrl.phase() == Phase::GradingRail {
                             grading.activate_active();
+                        } else if phase_ctrl.phase() == Phase::Monolith {
+                            monolith.copy_active();
+                        } else if phase_ctrl.phase() == Phase::QuakeCurtain {
+                            quake.run_stream();
                         } else if !triptych.activate_selected() {
                             launcher.press_enter();
                         }
                     });
+                }
+                if let Ok(v) = std::env::var("SWAYPPLET_PANEL_STREAM")
+                    && !v.is_empty()
+                {
+                    let quake = self.quake.clone();
+                    glib::timeout_add_local_once(
+                        std::time::Duration::from_millis(650),
+                        move || {
+                            quake.run_stream();
+                        },
+                    );
                 }
                 if let Ok(v) = std::env::var("SWAYPPLET_PANEL_COMPARE")
                     && !v.is_empty()
@@ -1121,6 +1239,8 @@ impl Panel {
     pub fn hide(&self) {
         self.phase_ctrl.cancel_pending();
         self.grading.commit_and_exit();
+        self.monolith.reset();
+        self.quake.cancel_stream();
         if !self.cinemascope.is_zooming() {
             self.cinemascope.stop_capture();
             self.recede.restore();
@@ -1144,6 +1264,8 @@ impl Drop for Panel {
         self.phase_ctrl.cancel_pending();
         self.cinemascope.stop_capture();
         self.grading.commit_and_exit();
+        self.monolith.reset();
+        self.quake.cancel_stream();
         self.recede.restore();
         self.surface.teardown();
     }
@@ -1153,19 +1275,11 @@ impl Drop for Panel {
 
 /// Whether the stage currently rendered for `phase` recesses the live desktop.
 ///
-/// Dedicated unobstructed stages (`Rest`, `SpatialPage`) stay crisp at `1 1 0 0`.
-/// Phases whose dedicated unobstructed stage is not yet mounted here
-/// (`GradingRail`, `QuakeCurtain`) still render the 3-Lane Triptych slabs, so
-/// they keep desktop Z-Recede active rather than snapping windows back to full
-/// size behind the Triptych.
+/// Dedicated unobstructed stages (`Rest`, `SpatialPage`, `GradingRail`,
+/// `QuakeCurtain`) stay crisp at `1 1 0 0`; broad-search stages (`Triptych`,
+/// `CinemaScope`, `Monolith`, `LightTable`) recede behind Helm.
 const fn stage_recedes_desktop(phase: Phase) -> bool {
-    match phase {
-        // Phases whose dedicated unobstructed stage is not yet mounted here
-        // still render the 3-Lane Triptych slabs, so keep desktop Z-Recede
-        // active rather than snapping windows back to 1:1 behind the Triptych.
-        Phase::GradingRail | Phase::QuakeCurtain => true,
-        _ => phase.recedes_desktop(),
-    }
+    phase.recedes_desktop()
 }
 
 fn open_setting(on_settings: &OnSettings, entry: &gtk4::SearchEntry, id: &str) {
@@ -1732,6 +1846,8 @@ fn install_keys(
     triptych: &Triptych,
     cinemascope: &CinemaScope,
     grading: &GradingRail,
+    monolith: &Monolith,
+    quake: &QuakeCurtain,
     sections: &Rc<Sections>,
     on_settings: &OnSettings,
     hide: Rc<dyn Fn()>,
@@ -1744,6 +1860,8 @@ fn install_keys(
         let pager = Rc::downgrade(pager);
         let phase_ctrl = phase_ctrl.clone();
         let cinemascope = cinemascope.clone();
+        let monolith = monolith.clone();
+        let quake = quake.clone();
         let entry = launcher.entry().downgrade();
         let hide = hide.clone();
         Rc::new(move || {
@@ -1772,13 +1890,19 @@ fn install_keys(
                     }
                 }
                 Step::BackToRest => {
+                    quake.cancel_stream();
+                    monolith.reset();
                     if let Some(p) = pager.upgrade() {
                         p.back();
                     } else {
                         phase_ctrl.reset();
                     }
                 }
-                Step::Close => hide(),
+                Step::Close => {
+                    quake.cancel_stream();
+                    monolith.reset();
+                    hide();
+                }
             }
         })
     };
@@ -1795,7 +1919,10 @@ fn install_keys(
         let triptych = triptych.clone();
         let cinemascope = cinemascope.clone();
         let grading = grading.clone();
+        let monolith = monolith.clone();
+        let quake = quake.clone();
         let on_settings = on_settings.clone();
+        let hide = hide.clone();
         launcher.set_key_intercept(move |key, mods| {
             // Ctrl+, opens SettingsWindow and hides Helm.
             if key == Key::comma && mods.contains(ModifierType::CONTROL_MASK) {
@@ -1818,6 +1945,8 @@ fn install_keys(
                 let _ = match phase_ctrl.phase() {
                     Phase::CinemaScope => cinemascope.activate_index(idx),
                     Phase::GradingRail => grading.activate_index(idx),
+                    Phase::Monolith => idx < 5 && monolith.recall_index(idx),
+                    Phase::QuakeCurtain => idx < 5 && quake.select_shard_index(idx),
                     _ => triptych.activate_index(idx),
                 };
                 return Propagation::Stop;
@@ -1932,6 +2061,64 @@ fn install_keys(
                 };
             }
 
+            if phase_ctrl.phase() == Phase::Monolith {
+                if move_down {
+                    monolith.step(1);
+                    return Propagation::Stop;
+                }
+                if move_up {
+                    monolith.step(-1);
+                    return Propagation::Stop;
+                }
+                let shift = mods.contains(ModifierType::SHIFT_MASK);
+                return match key {
+                    Key::Tab => {
+                        let _ = monolith.recall_selected();
+                        Propagation::Stop
+                    }
+                    Key::Return | Key::KP_Enter => {
+                        if monolith.copy_active() && shift {
+                            hide();
+                        }
+                        Propagation::Stop
+                    }
+                    _ => Propagation::Proceed,
+                };
+            }
+
+            if phase_ctrl.phase() == Phase::QuakeCurtain {
+                if ctrl && matches!(key, Key::c | Key::C) && quake.stop_stream() {
+                    return Propagation::Stop;
+                }
+                if move_down {
+                    quake.step_shard(1);
+                    return Propagation::Stop;
+                }
+                if move_up {
+                    quake.step_shard(-1);
+                    return Propagation::Stop;
+                }
+                return match key {
+                    Key::Tab => {
+                        let _ = quake.accept_ghost();
+                        Propagation::Stop
+                    }
+                    Key::ISO_Left_Tab => {
+                        quake.step_shard(-1);
+                        Propagation::Stop
+                    }
+                    Key::Return | Key::KP_Enter => {
+                        if ctrl {
+                            let _ = quake.run_stream();
+                        } else {
+                            let _ = quake.exec_and_hide();
+                        }
+                        Propagation::Stop
+                    }
+                    _ => Propagation::Proceed,
+                };
+            }
+
             if phase_ctrl.phase() == Phase::Rest {
                 return match key {
                     Key::Tab | Key::ISO_Left_Tab | Key::Up | Key::Down => Propagation::Stop,
@@ -1991,6 +2178,8 @@ fn install_keys(
         let triptych = triptych.clone();
         let cinemascope = cinemascope.clone();
         let grading = grading.clone();
+        let monolith = monolith.clone();
+        let quake = quake.clone();
         let on_settings = on_settings.clone();
         let ladder = ladder.clone();
         keys.connect_key_pressed(move |_, key, _, mods| {
@@ -1998,6 +2187,8 @@ fn install_keys(
                 triptych.set_alt_hints(true);
                 cinemascope.set_alt_hints(true);
                 grading.set_alt_hints(true);
+                monolith.set_alt_hints(true);
+                quake.set_alt_hints(true);
                 return Propagation::Proceed;
             }
             if key == Key::comma && mods.contains(ModifierType::CONTROL_MASK) {
@@ -2018,6 +2209,8 @@ fn install_keys(
                 let _ = match phase_ctrl.phase() {
                     Phase::CinemaScope => cinemascope.activate_index(idx),
                     Phase::GradingRail => grading.activate_index(idx),
+                    Phase::Monolith => idx < 5 && monolith.recall_index(idx),
+                    Phase::QuakeCurtain => idx < 5 && quake.select_shard_index(idx),
                     _ => triptych.activate_index(idx),
                 };
                 return Propagation::Stop;
@@ -2056,11 +2249,15 @@ fn install_keys(
         let triptych = triptych.clone();
         let cinemascope = cinemascope.clone();
         let grading = grading.clone();
+        let monolith = monolith.clone();
+        let quake = quake.clone();
         keys.connect_key_released(move |_, key, _, _| {
             if is_alt_key(key) {
                 triptych.set_alt_hints(false);
                 cinemascope.set_alt_hints(false);
                 grading.set_alt_hints(false);
+                monolith.set_alt_hints(false);
+                quake.set_alt_hints(false);
             }
         });
     }
@@ -2071,11 +2268,15 @@ fn install_keys(
         let triptych = triptych.clone();
         let cinemascope = cinemascope.clone();
         let grading = grading.clone();
+        let monolith = monolith.clone();
+        let quake = quake.clone();
         window.connect_is_active_notify(move |w| {
             if !w.is_active() {
                 triptych.set_alt_hints(false);
                 cinemascope.set_alt_hints(false);
                 grading.set_alt_hints(false);
+                monolith.set_alt_hints(false);
+                quake.set_alt_hints(false);
             }
         });
     }
@@ -2211,9 +2412,12 @@ mod tests {
             swaypplet_ui::gtk_test::settle(40);
 
             // Switch to another grading domain ("blur" -> glass pods) to
-            // exercise pod rebuild and verify zero leaked widgets.
+            // exercise pod rebuild and verify zero leaked widgets. Note that
+            // GTK4's `set_text` deletes then inserts, so with `search_delay(0)`
+            // the query passes through `""` -> `Triptych` and re-arms the
+            // 160 ms Tier-2 dwell before latching back into `GradingRail`.
             panel.launcher.entry().set_text("blur");
-            swaypplet_ui::gtk_test::settle(60);
+            swaypplet_ui::gtk_test::settle(250);
             assert_eq!(panel.phase_ctrl.phase(), Phase::GradingRail);
             assert!(panel.grading.pod_count_for_test() >= 3);
 
@@ -2252,6 +2456,67 @@ mod tests {
             panel.cinemascope.cycle_workspace(1);
             swaypplet_ui::gtk_test::settle(50);
 
+            // Exercise Braun Calculator Monolith: explicit `=` prefix (0 ms),
+            // copy toast, recent calculation tape, and natural arithmetic dwell.
+            panel.launcher.entry().set_text("=2*21");
+            swaypplet_ui::gtk_test::settle(40);
+            assert_eq!(panel.phase_ctrl.phase(), Phase::Monolith);
+            assert_eq!(panel.monolith.answer_text_for_test(), "42");
+            assert_eq!(panel.monolith.source_text_for_test(), "Local · 0 ms");
+            assert!(panel.monolith.copy_active());
+            assert!(panel.monolith.is_copied_toast_visible_for_test());
+            assert!(panel.monolith.tape_len_for_test() >= 1);
+            panel.monolith.step(1);
+            swaypplet_ui::gtk_test::settle(30);
+
+            panel.launcher.entry().set_text("sqrt 16");
+            swaypplet_ui::gtk_test::settle(250);
+            assert_eq!(panel.phase_ctrl.phase(), Phase::Monolith);
+            assert_eq!(panel.monolith.answer_text_for_test(), "4");
+
+            // Exercise flush-top QuakeCurtain: `[0, 0, R, R]` radii, ghost
+            // completion, live CommandStream stdout/stderr, auto-kill on new
+            // query, and auto-kill on Panel drop.
+            panel.launcher.entry().set_text(">git st");
+            swaypplet_ui::gtk_test::settle(40);
+            assert_eq!(panel.phase_ctrl.phase(), Phase::QuakeCurtain);
+            let card_r = f64::from(swaypplet_tokens::radius("card"));
+            assert_eq!(
+                panel.quake.glass_radius_for_test(),
+                Some([0.0, 0.0, card_r, card_r])
+            );
+            assert!(panel.quake.ghost_for_test().is_some());
+            assert!(panel.quake.accept_ghost());
+            swaypplet_ui::gtk_test::settle(30);
+
+            panel
+                .launcher
+                .entry()
+                .set_text(">echo phase4-out; echo phase4-err >&2");
+            swaypplet_ui::gtk_test::settle(30);
+            assert!(panel.quake.run_stream());
+            swaypplet_ui::gtk_test::settle(250);
+            let streamed = panel.quake.buffer_text_for_test();
+            assert!(
+                streamed.contains("phase4-out") && streamed.contains("phase4-err"),
+                "expected streamed stdout & stderr, got: {streamed:?}"
+            );
+
+            // Start a long-running stream and verify a new query auto-kills it.
+            panel.launcher.entry().set_text(">sleep 60");
+            swaypplet_ui::gtk_test::settle(30);
+            assert!(panel.quake.run_stream());
+            swaypplet_ui::gtk_test::settle(120);
+            let first_pid = panel.quake.stream_pid_for_test();
+            panel.launcher.entry().set_text(">sleep 60 # replaced");
+            swaypplet_ui::gtk_test::settle(120);
+            if let Some(pid) = first_pid {
+                assert!(
+                    !swaypplet_base::process::is_alive(pid),
+                    "new query must auto-kill previous CommandStream pid {pid}"
+                );
+            }
+
             // Clear query back to Rest, verify PreviewGuard released cleanly,
             // then settle deferred section refreshes.
             panel.launcher.entry().set_text("");
@@ -2267,9 +2532,30 @@ mod tests {
             assert_eq!(panel.phase_ctrl.phase(), Phase::GradingRail);
             assert!(swaypplet_ui::theme::is_preview_instant());
 
+            // And verify dropping Panel with an active QuakeCurtain stream
+            // auto-kills the child process and frees every widget.
+            panel.launcher.entry().set_text(">sleep 60");
+            swaypplet_ui::gtk_test::settle(40);
+            assert_eq!(panel.phase_ctrl.phase(), Phase::QuakeCurtain);
+            assert!(!swaypplet_ui::theme::is_preview_instant());
+            assert!(panel.quake.run_stream());
+            swaypplet_ui::gtk_test::settle(120);
+            let dropped_pid = panel.quake.stream_pid_for_test();
+
             let watched = swaypplet_ui::gtk_test::watch(panel.window());
             drop(panel);
             watched.assert_gone_within("the Helm", 10_000);
+            if let Some(pid) = dropped_pid {
+                let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
+                while swaypplet_base::process::is_alive(pid) && std::time::Instant::now() < deadline
+                {
+                    std::thread::sleep(std::time::Duration::from_millis(10));
+                }
+                assert!(
+                    !swaypplet_base::process::is_alive(pid),
+                    "dropping Panel must auto-kill active CommandStream pid {pid}"
+                );
+            }
             assert!(!swaypplet_ui::theme::is_preview_instant());
             assert_eq!(swaypplet_ambient::gamma::active_preview_kelvin(), None);
             assert_eq!(slots(&services), before, "the services' subscriptions");
@@ -2282,9 +2568,9 @@ mod tests {
         assert!(!stage_recedes_desktop(Phase::SpatialPage));
         assert!(stage_recedes_desktop(Phase::Triptych));
         assert!(stage_recedes_desktop(Phase::CinemaScope));
-        assert!(stage_recedes_desktop(Phase::GradingRail));
+        assert!(!stage_recedes_desktop(Phase::GradingRail));
         assert!(stage_recedes_desktop(Phase::Monolith));
-        assert!(stage_recedes_desktop(Phase::QuakeCurtain));
+        assert!(!stage_recedes_desktop(Phase::QuakeCurtain));
         assert!(stage_recedes_desktop(Phase::LightTable));
     }
 
