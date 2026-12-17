@@ -570,8 +570,10 @@ impl StageGeometry {
             ),
         };
 
-        // ── SpatialPage: top-docked viewfinder + centered 760px glass page slab ──
-        let page_vf_w = (w * 0.42).clamp(440.0, 560.0).min(max_w);
+        // ── SpatialPage: top-docked viewfinder + centered 780px glass page slab ──
+        // Keep the Rest pill's width so Rest <-> SpatialPage is a pure vertical
+        // glide without per-frame SearchEntry width re-layout.
+        let page_vf_w = rest_w;
         let page_vf_x = ((w - page_vf_w) * 0.5).round();
         let page_vf_y = (h * 0.05).clamp(18.0, 64.0).round();
         let viewfinder_page = Pose::rect(page_vf_x, page_vf_y, page_vf_w.round(), VIEWFINDER_H);

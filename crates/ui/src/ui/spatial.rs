@@ -438,11 +438,19 @@ impl SpatialStage {
     }
 
     /// Advance all child springs by `dt_secs` at `motion_scale`, queueing
-    /// allocation and notifying `effect_shape`. Returns `true` once every
-    /// child has settled.
+    /// allocation and notifying `effect_shape`. Hidden children snap straight
+    /// to target so they never keep the tick callback alive. Returns `true`
+    /// once every child has settled.
     pub fn advance(&self, dt_secs: f64, motion_scale: f64) -> bool {
         let mut all_settled = true;
         for entry in self.imp().entries.borrow_mut().iter_mut() {
+            if !entry.widget.should_layout() {
+                if !entry.is_settled() {
+                    let target = entry.target();
+                    entry.snap(target);
+                }
+                continue;
+            }
             if !entry.step(dt_secs, motion_scale) {
                 all_settled = false;
             }
