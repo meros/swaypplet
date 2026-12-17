@@ -33,15 +33,19 @@
 //! NULL dereference ([`layer::destroy_window`]). Dropping the last handle to
 //! a [`Surface`] does all three, once, in that order.
 
+use std::cell::RefCell;
 use std::rc::Rc;
 
-use gtk4::gdk;
 use gtk4::prelude::*;
+use gtk4::{gdk, glib};
 use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
 
 use super::layer::{self, LayerShellConfig};
 use super::namespace::Namespace;
 use crate::{anim, anim::SlideBin};
+
+/// Cached integer input-region rectangles for deduplicating Wayland requests.
+type InputKey = Vec<(i32, i32, i32, i32)>;
 
 /// A layer surface and what is on it. Cloning shares it; the surface is
 /// destroyed with the last handle (see the module docs).
@@ -54,13 +58,20 @@ struct Inner {
     window: gtk4::Window,
     /// The window's child, carrying `ui::surface`.
     root: gtk4::Box,
-    /// The glass card, when the surface has one. Its alpha is what the
-    /// compositor stencils glass against, so the [`anim::Reveal`] owns it.
+    /// The glass card, when the surface has a single outer one. Its alpha is
+    /// what the compositor stencils glass against, so the [`anim::Reveal`]
+    /// owns it.
     card: Option<gtk4::Box>,
+    /// Additional slab widgets explicitly tracked on a multi-card surface
+    /// (weak, so tracking never keeps a removed slab alive).
+    cards: RefCell<Vec<glib::WeakRef<gtk4::Widget>>>,
     /// The settle the card rides as it fades, when it has one.
     slide: Option<SlideBin>,
-    /// Present exactly when `card` is.
+    /// Present for single-card and multi-card glass surfaces.
     reveal: Option<anim::Reveal>,
+    /// Last input-region rectangle list sent to the current `gdk::Surface`,
+    /// to avoid redundant Wayland `set_input_region` requests.
+    last_input: Rc<RefCell<Option<InputKey>>>,
     /// Set once [`Surface::teardown`] has run: the window is gone already.
     torn: std::cell::Cell<bool>,
 }
@@ -85,6 +96,19 @@ impl Drop for Inner {
     }
 }
 
+/// How a [`Surface`] owns glass cards and its [`anim::Reveal`].
+enum CardMode {
+    /// One outer card built on `root`, with an [`anim::Reveal`] bound to it.
+    Single(crate::ui::Card),
+    /// Multiple independent glass slabs adopted by the caller (`ui::card::adopt`)
+    /// inside `root`, sharing one [`anim::Reveal`] bound to `root` so show/hide
+    /// safely toggles compositor glass and fades the surface without an outer
+    /// `.ui-card` wrapper (which would overlap every slab in `effect_shape`).
+    Multi,
+    /// No outer card and no [`anim::Reveal`]: maps and unmaps outright.
+    None,
+}
+
 /// What wraps a surface's card before it is placed (`Builder::wrap`).
 type Wrap<'a> = Box<dyn FnOnce(&gtk4::Widget) -> gtk4::Widget + 'a>;
 
@@ -104,8 +128,9 @@ pub struct Builder<'a> {
     height: Option<i32>,
     opaque: bool,
     resizable: Option<bool>,
-    /// `None` until the caller says: a card, or none.
-    card: Option<Option<crate::ui::Card>>,
+    /// `None` until the caller picks `.card(kind)`, `.multi_card()`, or
+    /// `.no_card()`.
+    card: Option<CardMode>,
     slide: Option<(gtk4::Orientation, f64)>,
     scatter: bool,
     wrap: Option<Wrap<'a>>,
@@ -148,13 +173,36 @@ impl Surface {
         &self.inner.root
     }
 
-    /// The glass card. Panics on a surface built with [`Builder::no_card`],
-    /// which is a bug at the call site rather than a state to handle.
+    /// The glass card. Panics on a surface built with [`Builder::no_card`] or
+    /// [`Builder::multi_card`], which is a bug at the call site rather than a
+    /// state to handle.
     pub fn card(&self) -> &gtk4::Box {
         self.inner
             .card
             .as_ref()
-            .expect("Surface::card on a surface built with no_card()")
+            .expect("Surface::card on a surface built with no_card() or multi_card()")
+    }
+
+    /// Track an additional slab widget on a multi-card surface for backdrop
+    /// hit-testing and [`Self::clip_input_to_cards`]. Adopted `.ui-card`
+    /// descendants under [`Self::root`] are recognized automatically; this
+    /// registers slabs that do not carry `.ui-card` or need explicit lookup.
+    pub fn track_card(&self, card: &impl IsA<gtk4::Widget>) {
+        let w = card.upcast_ref();
+        let mut cards = self.inner.cards.borrow_mut();
+        cards.retain(|c| c.upgrade().is_some());
+        if !cards.iter().any(|c| c.upgrade().as_ref() == Some(w)) {
+            cards.push(w.downgrade());
+        }
+    }
+
+    /// Stop tracking a slab previously passed to [`Self::track_card`].
+    pub fn untrack_card(&self, card: &impl IsA<gtk4::Widget>) {
+        let w = card.upcast_ref();
+        self.inner
+            .cards
+            .borrow_mut()
+            .retain(|c| c.upgrade().is_some_and(|live| &live != w));
     }
 
     /// The bin the card slides in, for a surface built with
@@ -257,9 +305,11 @@ impl Surface {
         });
     }
 
-    /// Run `f` on a click that lands on the root outside the card: the
-    /// dismiss gesture of a surface that spans its output. A click on the
-    /// card, including its padding, never reaches `f`.
+    /// Run `f` on a click that lands on the root outside every card: the
+    /// dismiss gesture of a surface that spans its output. On a single-card
+    /// surface a click on [`Self::card`] never reaches `f`; on a multi-card or
+    /// `.no_card()` surface a click on any adopted `.ui-card` slab (or widget
+    /// registered with [`Self::track_card`]) never reaches `f`.
     ///
     /// A hit test, not a claiming gesture on the card: an ancestor gesture
     /// that claims a press can starve the widget the press was aimed at, and
@@ -270,17 +320,187 @@ impl Surface {
         let gesture = gtk4::GestureClick::new();
         let root = self.inner.root.downgrade();
         let card = self.inner.card.as_ref().map(|c| c.downgrade());
+        let inner = Rc::downgrade(&self.inner);
         gesture.connect_released(move |_, _, x, y| {
             let Some(root) = root.upgrade() else { return };
-            let on_card = card.as_ref().and_then(|c| c.upgrade()).is_some_and(|card| {
-                root.pick(x, y, gtk4::PickFlags::DEFAULT)
-                    .is_some_and(|hit| hit == card || hit.is_ancestor(&card))
-            });
+            let single = card.as_ref().and_then(|c| c.upgrade());
+            let extras: Vec<gtk4::Widget> = inner
+                .upgrade()
+                .map(|i| {
+                    i.cards
+                        .borrow()
+                        .iter()
+                        .filter_map(|w| w.upgrade())
+                        .collect()
+                })
+                .unwrap_or_default();
+            let on_card = root
+                .pick(x, y, gtk4::PickFlags::DEFAULT)
+                .is_some_and(|hit| hit_on_card(&root, single.as_ref(), &extras, &hit));
             if !on_card {
                 f();
             }
         });
         self.inner.root.add_controller(gesture);
+    }
+
+    /// Set the Wayland input region on this surface's `gdk::Surface`, or pass
+    /// `None` to accept input across the whole surface again.
+    pub fn set_input_region(&self, region: Option<&gdk::cairo::Region>) {
+        *self.inner.last_input.borrow_mut() = None;
+        if let Some(surface) = self.inner.window.surface() {
+            surface.set_input_region(region);
+        }
+    }
+
+    /// Clip pointer input to the union of `rects` in surface-local logical
+    /// coordinates; everything outside falls through to whatever sits behind
+    /// this layer surface. Skips the Wayland request when `rects` matches the
+    /// region already applied to the live `gdk::Surface`.
+    pub fn set_input_rects(&self, rects: &[gdk::cairo::RectangleInt]) {
+        let Some(surface) = self.inner.window.surface() else {
+            return;
+        };
+        let key: Vec<(i32, i32, i32, i32)> = rects
+            .iter()
+            .filter(|r| r.width() > 0 && r.height() > 0)
+            .map(|r| (r.x(), r.y(), r.width(), r.height()))
+            .collect();
+        if self.inner.last_input.borrow().as_ref() == Some(&key) {
+            return;
+        }
+        let region = input_region(rects.iter().copied());
+        surface.set_input_region(Some(&region));
+        *self.inner.last_input.borrow_mut() = Some(key);
+    }
+
+    /// Make the whole surface click-through (`true`, empty input region) or
+    /// restore full-surface input (`false`).
+    pub fn set_click_through(&self, click_through: bool) {
+        if click_through {
+            self.set_input_rects(&[]);
+        } else {
+            self.clear_input_clip();
+        }
+    }
+
+    /// Restore full-surface pointer input (modal click-to-dismiss mode).
+    pub fn clear_input_clip(&self) {
+        self.set_input_region(None);
+    }
+
+    /// Clip pointer input to the union of the current visual bounds of
+    /// `widgets` (including any `GskTransform` allocation transforms), letting
+    /// clicks in the air gaps between slabs pass straight through to the
+    /// desktop behind the surface.
+    pub fn clip_input_to_widgets(&self, widgets: &[&gtk4::Widget]) {
+        let (ox, oy) = self.inner.window.surface_transform();
+        let rects: Vec<gdk::cairo::RectangleInt> = widgets
+            .iter()
+            .filter(|w| w.is_drawable())
+            .filter_map(|w| {
+                let b = w.compute_bounds(&self.inner.window)?;
+                rect_int(
+                    f64::from(b.x()) + ox,
+                    f64::from(b.y()) + oy,
+                    f64::from(b.width()),
+                    f64::from(b.height()),
+                )
+            })
+            .collect();
+        self.set_input_rects(&rects);
+    }
+
+    /// Clip pointer input to every drawable card on this surface (the outer
+    /// card if present, any slab registered with [`Self::track_card`], and
+    /// every top-level `.ui-card` descendant under [`Self::root`]).
+    pub fn clip_input_to_cards(&self) {
+        let mut widgets: Vec<gtk4::Widget> = Vec::new();
+        if let Some(card) = &self.inner.card {
+            widgets.push(card.clone().upcast());
+        } else {
+            collect_cards(self.inner.root.upcast_ref(), &mut widgets);
+            for weak in self.inner.cards.borrow().iter() {
+                if let Some(w) = weak.upgrade()
+                    && !widgets.contains(&w)
+                {
+                    widgets.push(w);
+                }
+            }
+        }
+        let refs: Vec<&gtk4::Widget> = widgets.iter().collect();
+        self.clip_input_to_widgets(&refs);
+    }
+}
+
+/// Build a `cairo::Region` covering the union of `rects`, ignoring empty
+/// rectangles (`width <= 0` or `height <= 0`).
+pub fn input_region(
+    rects: impl IntoIterator<Item = gdk::cairo::RectangleInt>,
+) -> gdk::cairo::Region {
+    let region = gdk::cairo::Region::create();
+    for r in rects {
+        if r.width() > 0 && r.height() > 0 {
+            let _ = region.union_rectangle(&r);
+        }
+    }
+    region
+}
+
+/// Convert logical floating-point bounds to an integer rectangle covering the
+/// whole box (flooring top-left, ceiling bottom-right), or `None` when the box
+/// has no area or is non-finite.
+pub fn rect_int(x: f64, y: f64, w: f64, h: f64) -> Option<gdk::cairo::RectangleInt> {
+    if !(x.is_finite() && y.is_finite() && w.is_finite() && h.is_finite()) || w <= 0.0 || h <= 0.0 {
+        return None;
+    }
+    let left = x.floor() as i32;
+    let top = y.floor() as i32;
+    let right = (x + w).ceil() as i32;
+    let bottom = (y + h).ceil() as i32;
+    let rw = right - left;
+    let rh = bottom - top;
+    (rw > 0 && rh > 0).then(|| gdk::cairo::RectangleInt::new(left, top, rw, rh))
+}
+
+fn hit_on_card(
+    root: &gtk4::Box,
+    single_card: Option<&gtk4::Box>,
+    extra_cards: &[gtk4::Widget],
+    hit: &gtk4::Widget,
+) -> bool {
+    if let Some(card) = single_card {
+        let card_w: &gtk4::Widget = card.upcast_ref();
+        return hit == card_w || hit.is_ancestor(card_w);
+    }
+    if extra_cards.iter().any(|c| hit == c || hit.is_ancestor(c)) {
+        return true;
+    }
+    let root_w: &gtk4::Widget = root.upcast_ref();
+    let mut cur = Some(hit.clone());
+    while let Some(w) = cur {
+        if &w == root_w {
+            break;
+        }
+        if crate::ui::card::is_card(&w) {
+            return true;
+        }
+        cur = w.parent();
+    }
+    false
+}
+
+/// Depth-first walk collecting top-level `.ui-card` widgets under `node`
+/// (without descending past a card already found).
+fn collect_cards(node: &gtk4::Widget, out: &mut Vec<gtk4::Widget>) {
+    let mut child = node.first_child();
+    while let Some(c) = child {
+        if crate::ui::card::is_card(&c) {
+            out.push(c.clone());
+        } else {
+            collect_cards(&c, out);
+        }
+        child = c.next_sibling();
     }
 }
 
@@ -363,14 +583,23 @@ impl<'a> Builder<'a> {
 
     /// A glass card of `kind` on the root, with the transition that owns it.
     pub fn card(mut self, kind: crate::ui::Card) -> Self {
-        self.card = Some(Some(kind));
+        self.card = Some(CardMode::Single(kind));
+        self
+    }
+
+    /// Multiple independent glass slabs on one surface: no outer `.ui-card`
+    /// wrapper (so slabs adopted via `ui::card::adopt` never overlap an outer
+    /// card in `effect_shape`), while still keeping an [`anim::Reveal`] on the
+    /// root so show/hide safely toggles compositor glass and fades cleanly.
+    pub fn multi_card(mut self) -> Self {
+        self.card = Some(CardMode::Multi);
         self
     }
 
     /// No card and no transition: a full-screen stage, or a surface that
     /// draws something other than a card and maps and unmaps outright.
     pub fn no_card(mut self) -> Self {
-        self.card = Some(None);
+        self.card = Some(CardMode::None);
         self
     }
 
@@ -408,9 +637,9 @@ impl<'a> Builder<'a> {
     }
 
     pub fn build(self) -> Surface {
-        let card_kind = self
+        let card_mode = self
             .card
-            .expect("Surface::builder: say .card(kind) or .no_card()");
+            .expect("Surface::builder: say .card(kind), .multi_card(), or .no_card()");
         let config = LayerShellConfig {
             namespace: self.namespace,
             layer: self.layer,
@@ -457,11 +686,14 @@ impl<'a> Builder<'a> {
             root.add_css_class(class);
         }
 
-        let card = card_kind.map(|kind| {
-            let card = crate::ui::vbox(0);
-            crate::ui::card::adopt(&card, kind);
-            card
-        });
+        let card = match card_mode {
+            CardMode::Single(kind) => {
+                let card = crate::ui::vbox(0);
+                crate::ui::card::adopt(&card, kind);
+                Some(card)
+            }
+            CardMode::Multi | CardMode::None => None,
+        };
         let slide = self.slide.and_then(|(axis, px)| {
             card.as_ref()?;
             let bin = match axis {
@@ -509,15 +741,27 @@ impl<'a> Builder<'a> {
         }
         window.set_child(Some(&root));
 
-        let reveal = card.as_ref().map(|card| {
-            let reveal = anim::Reveal::new(&window, card);
-            let reveal = match &slide {
-                Some((bin, px)) => reveal.slide(bin, *px),
-                None => reveal,
-            };
-            match &scatter {
-                Some(bin) => reveal.scatter(bin),
-                None => reveal,
+        let reveal = match card_mode {
+            CardMode::Single(_) => card.as_ref().map(|card| {
+                let reveal = anim::Reveal::new(&window, card);
+                let reveal = match &slide {
+                    Some((bin, px)) => reveal.slide(bin, *px),
+                    None => reveal,
+                };
+                match &scatter {
+                    Some(bin) => reveal.scatter(bin),
+                    None => reveal,
+                }
+            }),
+            CardMode::Multi => Some(anim::Reveal::new(&window, &root)),
+            CardMode::None => None,
+        };
+
+        let last_input: Rc<RefCell<Option<InputKey>>> = Rc::new(RefCell::new(None));
+        let last_input_weak = Rc::downgrade(&last_input);
+        window.connect_unrealize(move |_| {
+            if let Some(slot) = last_input_weak.upgrade() {
+                *slot.borrow_mut() = None;
             }
         });
 
@@ -526,10 +770,83 @@ impl<'a> Builder<'a> {
                 window,
                 root,
                 card,
+                cards: RefCell::new(Vec::new()),
                 slide: slide.map(|(bin, _)| bin),
                 reveal,
+                last_input,
                 torn: std::cell::Cell::new(false),
             }),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn input_region_unions_non_empty_rects_and_leaves_gaps_transparent() {
+        let r1 = rect_int(10.2, 20.8, 100.1, 50.0).unwrap();
+        assert_eq!((r1.x(), r1.y(), r1.width(), r1.height()), (10, 20, 101, 51));
+        let r2 = rect_int(300.0, 20.0, 80.0, 40.0).unwrap();
+        let region = input_region([r1, gdk::cairo::RectangleInt::new(0, 0, 0, 50), r2]);
+        assert!(!region.is_empty());
+        // Inside slab 1 (including its lower overhang past slab 2) and slab 2.
+        assert!(region.contains_point(50, 40));
+        assert!(region.contains_point(50, 65));
+        assert!(region.contains_point(340, 35));
+        assert!(!region.contains_point(340, 65));
+        // Air gap between slabs falls through.
+        assert!(!region.contains_point(200, 40));
+        // Empty input region is completely click-through.
+        assert!(input_region([]).is_empty());
+    }
+
+    #[test]
+    fn rect_int_drops_empty_or_non_finite_bounds() {
+        assert!(rect_int(0.0, 0.0, 0.0, 10.0).is_none());
+        assert!(rect_int(0.0, 0.0, 10.0, -1.0).is_none());
+        assert!(rect_int(f64::NAN, 0.0, 10.0, 10.0).is_none());
+        assert!(rect_int(0.0, 0.0, f64::INFINITY, 10.0).is_none());
+    }
+
+    #[test]
+    fn multi_card_hit_test_recognises_adopted_slabs_and_air_gaps() {
+        crate::gtk_test::run("multi-card backdrop hit test", || {
+            let root = crate::ui::vbox(0);
+            let slab_a = crate::ui::vbox(0);
+            crate::ui::card::adopt(&slab_a, crate::ui::Card::Floating);
+            let child_a = gtk4::Label::new(Some("a"));
+            slab_a.append(&child_a);
+
+            let slab_b = crate::ui::vbox(0);
+            let child_b = gtk4::Label::new(Some("b"));
+            slab_b.append(&child_b);
+
+            let gap = crate::ui::vbox(0);
+            root.append(&slab_a);
+            root.append(&slab_b);
+            root.append(&gap);
+
+            // Adopted `.ui-card` slab and its children absorb clicks.
+            assert!(hit_on_card(&root, None, &[], slab_a.upcast_ref()));
+            assert!(hit_on_card(&root, None, &[], child_a.upcast_ref()));
+            // Untracked non-card and root count as backdrop.
+            assert!(!hit_on_card(&root, None, &[], gap.upcast_ref()));
+            assert!(!hit_on_card(&root, None, &[], root.upcast_ref()));
+            assert!(!hit_on_card(&root, None, &[], child_b.upcast_ref()));
+            // Explicitly tracked slab also absorbs clicks.
+            assert!(hit_on_card(
+                &root,
+                None,
+                &[slab_b.clone().upcast()],
+                child_b.upcast_ref()
+            ));
+
+            let mut collected = Vec::new();
+            collect_cards(root.upcast_ref(), &mut collected);
+            assert_eq!(collected.len(), 1);
+            assert_eq!(collected[0], slab_a.upcast::<gtk4::Widget>());
+        });
     }
 }

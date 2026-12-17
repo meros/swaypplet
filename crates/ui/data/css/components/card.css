@@ -34,6 +34,17 @@
     border-radius: var(--radius-thin);
 }
 
+/* Flush against the top edge of the output (e.g. Quake Curtain): square top
+   corners, rounded bottom corners. Kept in lockstep with
+   `ui::card::glass_radius`. */
+.ui-card.flush-top {
+    border-radius: 0 0 var(--radius-card) var(--radius-card);
+}
+
+.ui-card.thin.flush-top {
+    border-radius: 0 0 var(--radius-thin) var(--radius-thin);
+}
+
 .no-glass .ui-card {
     background-color: var(--surface-raised);
     border: 1px solid var(--border-strong);
