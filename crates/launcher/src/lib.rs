@@ -52,8 +52,9 @@ const RESULTS_HEIGHT: i32 = 300;
 
 /// Slack left above and below the selected row when the list scrolls to it,
 /// so the neighbour in the direction of travel peeks into view and the
-/// selection never sits flush against the edge of the viewport.
-const SCROLL_MARGIN: f64 = 8.0;
+/// selection never sits flush against the edge of the viewport. As deep as
+/// the list's edge fade, so the selected row is never the one dissolving.
+const SCROLL_MARGIN: f64 = swaypplet_ui::ui::SCROLL_FADE as f64;
 
 /// What the standalone launcher card asks for on a screen with room for it.
 /// The height is a ceiling: the card follows the field and its rows up to it,
@@ -229,7 +230,7 @@ impl LauncherView {
 
         root.append(&entry);
         root.append(&notice);
-        root.append(&scroller);
+        root.append(&swaypplet_ui::ui::scroll_fade(&scroller));
 
         let view = LauncherView {
             root,
