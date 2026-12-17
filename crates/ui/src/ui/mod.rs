@@ -31,6 +31,7 @@ mod bar;
 pub mod button;
 pub mod card;
 mod chip;
+mod cinemascope;
 mod class;
 mod expander;
 mod face;
@@ -68,6 +69,9 @@ pub use card::{Card, CardTint, group, set_card_tint, set_flush_top, set_success,
 pub use chip::{
     BadgeTone, Handoff, Status, badge, chip, key, key_quiet, set_handoff, set_status, status, tag,
     toggle_chip,
+};
+pub use cinemascope::{
+    CinemaCard, WorkspaceRail, cinema_card, set_cinema_active, workspace_rail, ws_pill,
 };
 pub use expander::{Disclosure, Section, disclosure, section};
 pub use face::{FacePill, FaceState, face_pill, set_face_enter, set_face_state};

@@ -1,0 +1,138 @@
+/* ══════════════════════════════════════════════════════════════════════
+   CinemaScope Stage (crates/ui/src/ui/cinemascope.rs).
+
+   Aperture Phase V3 open-window director: top Workspace Rail with live
+   match counts beside #viewfinder, and panoramic 16:9 live window cards.
+
+   owns: ui-ws-rail ui-ws-pill ui-ws-pill-name ui-ws-pill-count ui-cinema-card ui-cinema-frame ui-cinema-placeholder ui-cinema-foot ui-cinema-title ui-cinema-meta ui-cinema-ws ui-cinema-hint
+   ══════════════════════════════════════════════════════════════════════ */
+
+/* ── Top Workspace Rail (floating glass pill beside #viewfinder) ── */
+
+.ui-ws-rail {
+    padding: 0 var(--space-3);
+}
+
+button.ui-ws-pill {
+    min-height: 32px;
+    padding: var(--space-1) var(--space-3);
+    border: none;
+    border-radius: var(--radius-pill);
+    background-color: transparent;
+    background-image: none;
+    box-shadow: none;
+    outline: 0 solid transparent;
+    color: var(--fg-muted);
+    text-shadow: none;
+    -gtk-icon-shadow: none;
+    transition: background-color var(--motion-state),
+                background-image var(--motion-state),
+                color var(--motion-state);
+}
+
+button.ui-ws-pill:hover {
+    background-image: linear-gradient(var(--state-hover), var(--state-hover));
+    color: var(--fg);
+}
+
+button.ui-ws-pill:active {
+    background-image: linear-gradient(var(--state-pressed), var(--state-pressed));
+}
+
+button.ui-ws-pill.active {
+    background-color: var(--accent-tint);
+    color: var(--accent);
+}
+
+button.ui-ws-pill.empty {
+    opacity: 0.45;
+}
+
+.ui-ws-pill-name {
+    font-size: var(--type-label);
+    font-weight: var(--w-medium);
+}
+
+button.ui-ws-pill.active .ui-ws-pill-name {
+    font-weight: var(--w-strong);
+}
+
+.ui-ws-pill-count {
+    padding: 0 var(--space-2);
+    border-radius: var(--radius-pill);
+    background-color: var(--fill-1);
+    color: var(--fg-faint);
+    font-family: var(--mono);
+    font-size: var(--type-caption);
+    font-weight: var(--w-strong);
+    font-feature-settings: "tnum";
+}
+
+button.ui-ws-pill.active .ui-ws-pill-count {
+    background-color: var(--fill-2);
+    color: var(--accent);
+}
+
+/* ── Panoramic 16:9 Live Window Cards ── */
+
+.ui-cinema-card {
+    padding: var(--space-3);
+    transition: outline-color var(--motion-state);
+}
+
+.ui-cinema-card.active {
+    outline: 1px solid var(--border-strong);
+    outline-offset: -2px;
+}
+
+.ui-cinema-frame {
+    border-radius: var(--radius-nested);
+}
+
+.ui-cinema-placeholder {
+    border-radius: var(--radius-nested);
+    background-color: var(--fill-1);
+    color: var(--fg-muted);
+}
+
+.ui-cinema-frame.live .ui-cinema-placeholder {
+    opacity: 0;
+}
+
+.ui-cinema-foot {
+    padding: var(--space-2) var(--space-2) 0;
+}
+
+.ui-cinema-title {
+    font-size: var(--type-title-sm);
+    font-weight: var(--w-strong);
+    color: var(--fg);
+}
+
+.ui-cinema-meta {
+    font-size: var(--type-caption);
+    font-weight: var(--w-regular);
+    color: var(--fg-muted);
+}
+
+.ui-cinema-ws {
+    padding: var(--space-1) var(--space-2);
+    border-radius: var(--radius-pill);
+    background-color: var(--fill-1);
+    color: var(--fg-muted);
+    font-family: var(--mono);
+    font-size: var(--type-caption);
+    font-weight: var(--w-strong);
+    font-feature-settings: "tnum";
+}
+
+.ui-cinema-card.active .ui-cinema-ws {
+    background-color: var(--accent-tint);
+    color: var(--accent);
+}
+
+.ui-cinema-hint {
+    font-size: var(--type-caption);
+    font-weight: var(--w-medium);
+    color: var(--fg-faint);
+}

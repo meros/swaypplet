@@ -93,6 +93,52 @@ pub fn has_overlap(poses: &[Pose]) -> bool {
     check_non_overlapping(poses).is_err()
 }
 
+/// Stage-local visual rectangle `(x, y, width, height)` in logical pixels.
+type Rect = (f64, f64, f64, f64);
+
+/// Timed pure-`GskTransform` flight from a child's current visual rect to an
+/// arbitrary target screen rect (used by CinemaScope's 1:1 Spatial Zoom on
+/// `Enter`). Keeps the child's allocated `(width, height)` fixed so zero child
+/// re-layout runs during the exit flight.
+#[derive(Clone, Copy, Debug)]
+struct FlyAnim {
+    from: Rect,
+    to: Rect,
+    elapsed_secs: f64,
+    duration_secs: f64,
+}
+
+impl FlyAnim {
+    fn visual_rect(&self) -> (f64, f64, f64, f64) {
+        let t = if self.duration_secs <= 0.0 {
+            1.0
+        } else {
+            (self.elapsed_secs / self.duration_secs).clamp(0.0, 1.0)
+        };
+        let e = anim::accelerate(t);
+        let lerp = |a: f64, b: f64| a + (b - a) * e;
+        (
+            lerp(self.from.0, self.to.0),
+            lerp(self.from.1, self.to.1),
+            lerp(self.from.2, self.to.2).max(1.0),
+            lerp(self.from.3, self.to.3).max(1.0),
+        )
+    }
+
+    fn is_settled(&self) -> bool {
+        self.duration_secs <= 0.0 || self.elapsed_secs >= self.duration_secs
+    }
+
+    fn step(&mut self, dt_secs: f64, motion_scale: f64) -> bool {
+        if motion_scale <= 0.0 || self.duration_secs <= 0.0 {
+            self.elapsed_secs = self.duration_secs;
+            return true;
+        }
+        self.elapsed_secs = (self.elapsed_secs + dt_secs.max(0.0)).min(self.duration_secs);
+        self.is_settled()
+    }
+}
+
 struct Entry {
     widget: gtk4::Widget,
     x: Spring,
@@ -100,6 +146,7 @@ struct Entry {
     width: Spring,
     height: Spring,
     scale: Spring,
+    fly: Option<FlyAnim>,
 }
 
 impl Entry {
@@ -111,6 +158,7 @@ impl Entry {
             width: Spring::morph(pose.width),
             height: Spring::morph(pose.height),
             scale: Spring::morph(pose.scale).with_epsilon(SCALE_POS_EPS, SCALE_VEL_EPS),
+            fly: None,
         }
     }
 
@@ -135,6 +183,7 @@ impl Entry {
     }
 
     fn snap(&mut self, pose: Pose) {
+        self.fly = None;
         self.x.snap(pose.x);
         self.y.snap(pose.y);
         self.width.snap(pose.width);
@@ -143,6 +192,7 @@ impl Entry {
     }
 
     fn set_target(&mut self, pose: Pose, stiffness: f64, damping: f64) {
+        self.fly = None;
         for s in [
             &mut self.x,
             &mut self.y,
@@ -159,7 +209,36 @@ impl Entry {
         self.scale.set_target(pose.scale);
     }
 
+    fn start_fly(&mut self, to: (f64, f64, f64, f64), duration_secs: f64) {
+        let cur = self.current();
+        let from = self
+            .fly
+            .map_or_else(|| cur.visual_rect(), |f| f.visual_rect());
+        // Freeze springs at their current values so base allocation stays
+        // constant during the pure-GskTransform flight.
+        self.x.snap(cur.x);
+        self.y.snap(cur.y);
+        self.width.snap(cur.width);
+        self.height.snap(cur.height);
+        self.scale.snap(cur.scale);
+        let duration_secs = duration_secs.max(0.0);
+        let elapsed_secs = if duration_secs <= 0.0 {
+            duration_secs
+        } else {
+            0.0
+        };
+        self.fly = Some(FlyAnim {
+            from,
+            to: (to.0, to.1, to.2.max(1.0), to.3.max(1.0)),
+            elapsed_secs,
+            duration_secs,
+        });
+    }
+
     fn is_settled(&self) -> bool {
+        if let Some(fly) = &self.fly {
+            return fly.is_settled();
+        }
         self.x.is_settled()
             && self.y.is_settled()
             && self.width.is_settled()
@@ -168,6 +247,9 @@ impl Entry {
     }
 
     fn step(&mut self, dt_secs: f64, motion_scale: f64) -> bool {
+        if let Some(fly) = &mut self.fly {
+            return fly.step(dt_secs, motion_scale);
+        }
         let sx = self.x.step_with_scale(dt_secs, motion_scale);
         let sy = self.y.step_with_scale(dt_secs, motion_scale);
         let sw = self.width.step_with_scale(dt_secs, motion_scale);
@@ -253,14 +335,20 @@ mod imp {
                 }
             }
 
-            let snapshot: Vec<(gtk4::Widget, Pose)> = self
+            let snapshot: Vec<(gtk4::Widget, Pose, Option<Rect>)> = self
                 .entries
                 .borrow()
                 .iter()
-                .map(|e| (e.widget.clone(), e.current()))
+                .map(|e| {
+                    (
+                        e.widget.clone(),
+                        e.current(),
+                        e.fly.map(|f| f.visual_rect()),
+                    )
+                })
                 .collect();
 
-            for (child, pose) in snapshot {
+            for (child, pose, fly_rect) in snapshot {
                 if !child.should_layout() {
                     continue;
                 }
@@ -280,21 +368,30 @@ mod imp {
                 };
                 let alloc_h = target_h.max(min_h);
 
-                let mut transform = gtk4::gsk::Transform::new().translate(&graphene::Point::new(
-                    pose.x.round() as f32,
-                    pose.y.round() as f32,
-                ));
-                if (pose.scale - 1.0).abs() > 1e-4 {
-                    // Avoid a singular 0-scale matrix so GTK's inverse pick
-                    // transform stays well-defined.
-                    let s = pose.scale.max(0.001) as f32;
-                    let cx = alloc_w as f32 * 0.5;
-                    let cy = alloc_h as f32 * 0.5;
-                    transform = transform
-                        .translate(&graphene::Point::new(cx, cy))
-                        .scale(s, s)
-                        .translate(&graphene::Point::new(-cx, -cy));
-                }
+                let transform = if let Some((vx, vy, vw, vh)) = fly_rect {
+                    let sx = (vw / f64::from(alloc_w.max(1))).max(0.001) as f32;
+                    let sy = (vh / f64::from(alloc_h.max(1))).max(0.001) as f32;
+                    gtk4::gsk::Transform::new()
+                        .translate(&graphene::Point::new(vx as f32, vy as f32))
+                        .scale(sx, sy)
+                } else {
+                    let mut t = gtk4::gsk::Transform::new().translate(&graphene::Point::new(
+                        pose.x.round() as f32,
+                        pose.y.round() as f32,
+                    ));
+                    if (pose.scale - 1.0).abs() > 1e-4 {
+                        // Avoid a singular 0-scale matrix so GTK's inverse pick
+                        // transform stays well-defined.
+                        let s = pose.scale.max(0.001) as f32;
+                        let cx = alloc_w as f32 * 0.5;
+                        let cy = alloc_h as f32 * 0.5;
+                        t = t
+                            .translate(&graphene::Point::new(cx, cy))
+                            .scale(s, s)
+                            .translate(&graphene::Point::new(-cx, -cy));
+                    }
+                    t
+                };
                 child.allocate(alloc_w, alloc_h, -1, Some(transform));
             }
         }
@@ -382,6 +479,42 @@ impl SpatialStage {
             let mut entries = self.imp().entries.borrow_mut();
             if let Some(entry) = entries.iter_mut().find(|e| &e.widget == w) {
                 entry.set_target(pose, stiffness, damping);
+                needs_tick = !entry.is_settled();
+            }
+        }
+        if needs_tick {
+            self.ensure_tick();
+        } else {
+            self.queue_allocate();
+            crate::effect_shape::moved(self);
+        }
+    }
+
+    /// Fly `child` from its current visual box to `target_rect` `(x, y, w, h)`
+    /// via pure `GskTransform` translate + anisotropic scale over `motion`
+    /// (`anim::ms(motion)`, eased with `anim::accelerate`), keeping its base
+    /// allocation constant so zero child re-layout runs during the flight.
+    ///
+    /// Snaps in one frame when reduced motion is active (`anim::scale() <= 0.0`).
+    /// Calling [`Self::set_pose`] or [`Self::animate_to`] later clears the
+    /// flight cleanly.
+    pub fn fly_to_rect(
+        &self,
+        child: &impl IsA<gtk4::Widget>,
+        target_rect: (f64, f64, f64, f64),
+        motion: swaypplet_tokens::motion::Motion,
+    ) {
+        let duration_secs = if anim::scale() <= 0.0 {
+            0.0
+        } else {
+            anim::ms(motion) / 1000.0
+        };
+        let w = child.upcast_ref();
+        let mut needs_tick = false;
+        {
+            let mut entries = self.imp().entries.borrow_mut();
+            if let Some(entry) = entries.iter_mut().find(|e| &e.widget == w) {
+                entry.start_fly(target_rect, duration_secs);
                 needs_tick = !entry.is_settled();
             }
         }
@@ -627,6 +760,56 @@ mod tests {
             let _ = stage.measure(gtk4::Orientation::Vertical, 1000);
             stage.allocate(1000, 1000, -1, None);
             assert_eq!(calls.get(), 1);
+        });
+    }
+
+    #[test]
+    fn fly_to_rect_maps_child_bounds_to_target_rect_via_gsk_transform() {
+        crate::gtk_test::run("SpatialStage fly_to_rect", || {
+            let stage = SpatialStage::new();
+            let card = crate::ui::vbox(0);
+            crate::ui::card::adopt(&card, crate::ui::Card::Floating);
+
+            let start = Pose::rect(400.0, 200.0, 480.0, 320.0);
+            stage.add(&card, start);
+            let _ = stage.measure(gtk4::Orientation::Horizontal, -1);
+            let _ = stage.measure(gtk4::Orientation::Vertical, 1440);
+            stage.allocate(1440, 900, -1, None);
+
+            // Fly to a left-half tiled window rect (0, 30, 720, 870).
+            let target = (0.0, 30.0, 720.0, 870.0);
+            stage.fly_to_rect(&card, target, swaypplet_tokens::motion::EXIT);
+            // Advance past the 200 ms exit duration.
+            for _ in 0..30 {
+                if stage.advance(1.0 / 60.0, 1.0) {
+                    break;
+                }
+            }
+            assert!(!stage.is_animating());
+            stage.allocate(1440, 900, -1, None);
+
+            let b = card.compute_bounds(&stage).expect("zoomed bounds");
+            assert!((f64::from(b.x()) - target.0).abs() < 0.5, "x={}", b.x());
+            assert!((f64::from(b.y()) - target.1).abs() < 0.5, "y={}", b.y());
+            assert!(
+                (f64::from(b.width()) - target.2).abs() < 0.5,
+                "w={}",
+                b.width()
+            );
+            assert!(
+                (f64::from(b.height()) - target.3).abs() < 0.5,
+                "h={}",
+                b.height()
+            );
+
+            // Resetting pose clears the flight transform cleanly.
+            stage.set_pose(&card, start);
+            stage.allocate(1440, 900, -1, None);
+            let b_reset = card.compute_bounds(&stage).expect("reset bounds");
+            assert_eq!(
+                (b_reset.x(), b_reset.y(), b_reset.width(), b_reset.height()),
+                (400.0, 200.0, 480.0, 320.0)
+            );
         });
     }
 

@@ -186,6 +186,75 @@ pub fn all_windows(tree: &Node) -> Vec<(Window, String, String)> {
     out
 }
 
+/// Output-local target geometry for one Sway window, used by Helm CinemaScope's
+/// 1:1 Spatial Zoom to fly a preview card straight into the real window rect.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct WindowTarget {
+    pub window: Window,
+    pub workspace: String,
+    pub title: String,
+    /// Name of the output holding this window (e.g. `"eDP-1"`, `"HEADLESS-1"`).
+    pub output: String,
+    /// Window content rect in its output's logical coordinates (`x - out.x`,
+    /// `y - out.y`, `w`, `h`).
+    pub local_rect: (i32, i32, i32, i32),
+    /// Logical dimensions `(width, height)` of the output holding this window.
+    pub output_size: (i32, i32),
+}
+
+/// Every non-scratchpad window on every output, with its output-local target
+/// rectangle computed from [`all_windows`] and its enclosing output's `rect`.
+pub fn window_targets(tree: &Node) -> Vec<WindowTarget> {
+    let mut out = Vec::new();
+    for output in &tree.nodes {
+        if output.node_type != NodeType::Output {
+            continue;
+        }
+        let output_name = output.name.clone().unwrap_or_default();
+        if output_name.starts_with("__") {
+            continue;
+        }
+        let ox = output.rect.x;
+        let oy = output.rect.y;
+        let output_size = (output.rect.width, output.rect.height);
+        for (window, workspace, title) in all_windows(output) {
+            let local_rect = (window.x - ox, window.y - oy, window.w, window.h);
+            out.push(WindowTarget {
+                window,
+                workspace,
+                title,
+                output: output_name.clone(),
+                local_rect,
+                output_size,
+            });
+        }
+    }
+    out
+}
+
+/// All non-scratchpad workspace names in tree order (for CinemaScope's top
+/// Workspace Rail).
+pub fn workspaces_in_order(tree: &Node) -> Vec<String> {
+    let mut out = Vec::new();
+    for output in &tree.nodes {
+        if output.node_type != NodeType::Output {
+            continue;
+        }
+        if output.name.as_deref().is_some_and(|n| n.starts_with("__")) {
+            continue;
+        }
+        for node in &output.nodes {
+            if node.node_type == NodeType::Workspace
+                && let Some(name) = node.name.as_deref()
+                && !name.starts_with("__")
+            {
+                out.push(name.to_string());
+            }
+        }
+    }
+    out
+}
+
 /// A window by its identifier, wherever it is, and the workspace holding it.
 pub fn find_window(tree: &Node, id: &str) -> Option<(Window, String)> {
     swaypplet_base::sway::tree::walk(tree, &mut |node, ws| {
@@ -540,6 +609,19 @@ mod tests {
             .map(|(w, ws, _)| (w.id.as_deref().unwrap_or(""), ws.as_str()))
             .collect();
         assert_eq!(ids, [("left", "1"), ("float", "1")]);
+    }
+
+    #[test]
+    fn window_targets_convert_global_layout_rects_to_output_local_coords() {
+        let t = two_outputs();
+        let targets = window_targets(&t);
+        assert_eq!(targets.len(), 2);
+        // Output eDP-1 sits at layout x = 1440, y = 0, size 1440x900.
+        assert_eq!(targets[0].output, "eDP-1");
+        assert_eq!(targets[0].output_size, (1440, 900));
+        assert_eq!(targets[0].local_rect, (0, 30, 720, 870));
+        assert_eq!(targets[1].local_rect, (400, 230, 400, 300));
+        assert_eq!(workspaces_in_order(&t), vec!["1"]);
     }
 
     #[test]

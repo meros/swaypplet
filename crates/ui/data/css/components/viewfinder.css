@@ -117,7 +117,8 @@ button.ui-viewfinder-cog:focus-visible {
                 color var(--motion-state);
 }
 
-.ui-lane.alt-hints .ui-alt-keycap {
+.ui-lane.alt-hints .ui-alt-keycap,
+.ui-cinema-card.alt-hints .ui-alt-keycap {
     opacity: 1;
     background-color: var(--accent-tint);
     color: var(--accent);

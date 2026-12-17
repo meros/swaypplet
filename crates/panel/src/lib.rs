@@ -13,6 +13,7 @@
 //!   (`=`, `>`, `:`, `!`, `@`, `/`), `160 ms` natural-language dwell with sticky
 //!   reverse hysteresis.
 
+mod cinemascope;
 mod phase;
 mod recede;
 mod triptych;
@@ -22,6 +23,7 @@ use std::rc::Rc;
 
 use gtk4::prelude::*;
 
+use cinemascope::CinemaScope;
 use phase::{Phase, PhaseController, QuerySignals, StageGeometry};
 use recede::DesktopRecede;
 use swaypplet_launcher::route::{self, Route};
@@ -296,6 +298,7 @@ pub struct Panel {
     pager: Rc<Pager>,
     phase_ctrl: PhaseController,
     triptych: Triptych,
+    cinemascope: CinemaScope,
     recede: DesktopRecede,
     apply_phase: Rc<dyn Fn(Phase, bool)>,
 }
@@ -506,19 +509,39 @@ impl Panel {
         page_slab.append(&settle);
         page_slab.set_visible(false);
 
-        // ── 3-Lane Triptych & Focus Reticle ──────────────────────────────────
+        // ── 3-Lane Triptych, CinemaScope & Focus Reticle ─────────────────────
         let reticle = ui::reticle();
         let triptych = Triptych::new(&launcher, &stage, reticle.clone());
 
-        // ── Mount all children on SpatialStage (reticle last, on top) ────────
         let initial_geom = StageGeometry::compute(1440.0, 900.0);
         let last_geom = Rc::new(Cell::new(initial_geom));
 
+        let on_zoom_hide: Rc<dyn Fn()> = {
+            let surface = surface.clone();
+            let phase_ctrl = phase_ctrl.clone();
+            Rc::new(move || {
+                phase_ctrl.cancel_pending();
+                surface.hide();
+            })
+        };
+        let cinemascope = CinemaScope::new(
+            &launcher,
+            &stage,
+            &viewfinder.root,
+            reticle.clone(),
+            phase_ctrl.clone(),
+            recede.clone(),
+            initial_geom,
+            on_zoom_hide,
+        );
+
+        // ── Mount all children on SpatialStage (reticle last, on top) ────────
         stage.add(&viewfinder.root, initial_geom.viewfinder_rest);
         stage.add(triptych.left_widget(), initial_geom.triptych_left);
         stage.add(triptych.center_widget(), initial_geom.triptych_center);
         stage.add(triptych.right_widget(), initial_geom.triptych_right);
         stage.add(&page_slab, initial_geom.page_slab);
+        cinemascope.mount(&stage);
         reticle.mount(&stage);
 
         triptych.set_visible_for(false, initial_geom.cols);
@@ -532,12 +555,16 @@ impl Panel {
             let vf_root_w = viewfinder.root.downgrade();
             let vf = viewfinder.clone();
             let triptych = triptych.clone();
+            let cinemascope = cinemascope.clone();
             let page_slab_w = page_slab.downgrade();
             let reticle = reticle.clone();
             let pager_w = Rc::downgrade(&pager);
             let recede = recede.clone();
             let last_geom = last_geom.clone();
             Rc::new(move |phase: Phase, animate: bool| {
+                if cinemascope.is_zooming() {
+                    return;
+                }
                 let (Some(stage), Some(vf_root), Some(page_slab)) = (
                     stage_w.upgrade(),
                     vf_root_w.upgrade(),
@@ -546,7 +573,9 @@ impl Panel {
                     return;
                 };
                 let g = last_geom.get();
-                let cur_vf_y = stage.pose(&vf_root).map_or(g.viewfinder_rest.y, |p| p.y);
+                let cur_vf = stage.pose(&vf_root).unwrap_or(g.viewfinder_rest);
+                let cur_vf_y = cur_vf.y;
+                vf_root.set_visible(true);
 
                 // Viewfinder glyph + mode/page chip.
                 ui::set_viewfinder_glyph(&vf, phase.glyph(), phase != Phase::Rest);
@@ -570,12 +599,14 @@ impl Panel {
                 match phase {
                     Phase::Rest => {
                         triptych.set_visible_for(false, g.cols);
+                        cinemascope.set_visible(false, g, animate, cur_vf);
                         page_slab.set_visible(false);
                         reticle.hide();
                         move_slab(&vf_root, g.viewfinder_rest);
                     }
                     Phase::SpatialPage => {
                         triptych.set_visible_for(false, g.cols);
+                        cinemascope.set_visible(false, g, animate, cur_vf);
                         reticle.hide();
                         let was_hidden = !page_slab.is_visible();
                         if was_hidden && animate {
@@ -585,12 +616,18 @@ impl Panel {
                         move_slab(&vf_root, g.viewfinder_page);
                         move_slab(&page_slab, g.page_slab);
                     }
+                    Phase::CinemaScope => {
+                        triptych.set_visible_for(false, g.cols);
+                        page_slab.set_visible(false);
+                        move_slab(&vf_root, g.viewfinder_cinema);
+                        cinemascope.set_visible(true, g, animate, cur_vf);
+                    }
                     Phase::Triptych
-                    | Phase::CinemaScope
                     | Phase::GradingRail
                     | Phase::Monolith
                     | Phase::QuakeCurtain
                     | Phase::LightTable => {
+                        cinemascope.set_visible(false, g, animate, cur_vf);
                         page_slab.set_visible(false);
                         let was_hidden = !triptych.center_widget().is_visible();
                         if was_hidden && animate {
@@ -649,8 +686,10 @@ impl Panel {
             let surface = surface.clone();
             let recede = recede.clone();
             let phase_ctrl = phase_ctrl.clone();
+            let cinemascope = cinemascope.clone();
             Rc::new(move || {
                 phase_ctrl.cancel_pending();
+                cinemascope.stop_capture();
                 recede.restore();
                 surface.hide();
             })
@@ -667,17 +706,21 @@ impl Panel {
             let recede = recede.clone();
             let phase_ctrl = phase_ctrl.clone();
             let triptych = triptych.clone();
+            let cinemascope = cinemascope.clone();
             window.connect_unmap(move |_| {
                 n.set_helm_shown(false);
                 phase_ctrl.cancel_pending();
+                cinemascope.stop_capture();
+                cinemascope.set_alt_hints(false);
                 recede.restore();
                 triptych.set_alt_hints(false);
             });
         }
 
-        // ── Wire LauncherView snapshots -> Triptych + PhaseController ────────
+        // ── Wire LauncherView snapshots -> Triptych + CinemaScope + Phase ────
         {
             let triptych = triptych.clone();
+            let cinemascope = cinemascope.clone();
             let phase_ctrl = phase_ctrl.clone();
             let pager_w = Rc::downgrade(&pager);
             let network = network.clone();
@@ -720,6 +763,21 @@ impl Panel {
                     }
                     _ => false,
                 };
+
+                // When inside CinemaScope on a non-prefix non-empty query,
+                // narrow the window deck live unless the user replaced the
+                // base query completely (in which case return to Triptych).
+                if phase_ctrl.phase() == Phase::CinemaScope
+                    && !routes_page
+                    && !text.trim().is_empty()
+                    && phase::PhaseMachine::explicit_prefix(text, false).is_none()
+                {
+                    if cinemascope.on_query(text) {
+                        return;
+                    }
+                    cinemascope.stop_capture();
+                    phase_ctrl.force(Phase::Triptych);
+                }
 
                 if !routes_page && !text.trim().is_empty() {
                     triptych.update(snap);
@@ -795,6 +853,7 @@ impl Panel {
             &pager,
             &phase_ctrl,
             &triptych,
+            &cinemascope,
             &sections,
             &on_settings,
             hide_menu,
@@ -851,6 +910,7 @@ impl Panel {
             pager,
             phase_ctrl,
             triptych,
+            cinemascope,
             recede,
             apply_phase,
         }
@@ -879,6 +939,7 @@ impl Panel {
             self.pager.clear_page();
             self.phase_ctrl.reset();
             self.triptych.reset();
+            self.cinemascope.reset();
             self.pager.quiet.set(true);
             self.launcher.reset();
             self.pager.quiet.set(false);
@@ -887,6 +948,15 @@ impl Panel {
             self.launcher.focus_entry();
 
             // Harness hooks for dev/render.sh visual verification.
+            if let Ok(v) = std::env::var("SWAYPPLET_PANEL_CINEMASCOPE")
+                && !v.is_empty()
+            {
+                let cinemascope = self.cinemascope.clone();
+                let q = std::env::var("SWAYPPLET_PANEL_QUERY").unwrap_or_default();
+                glib::timeout_add_local_once(std::time::Duration::from_millis(350), move || {
+                    cinemascope.open_all(q);
+                });
+            }
             if let Ok(spec) = std::env::var("SWAYPPLET_PANEL_DOOR")
                 && let Some((door, prefix)) = spec.split_once(':')
                 && let Route::Deck(page) = resolve(prefix)
@@ -914,8 +984,12 @@ impl Panel {
                     let ms = v.parse::<u64>().ok().filter(|ms| *ms > 1).unwrap_or(1800);
                     let launcher = self.launcher.clone();
                     let triptych = self.triptych.clone();
+                    let cinemascope = self.cinemascope.clone();
+                    let phase_ctrl = self.phase_ctrl.clone();
                     glib::timeout_add_local_once(std::time::Duration::from_millis(ms), move || {
-                        if !triptych.activate_selected() {
+                        if phase_ctrl.phase() == Phase::CinemaScope {
+                            cinemascope.activate_active();
+                        } else if !triptych.activate_selected() {
                             launcher.press_enter();
                         }
                     });
@@ -980,7 +1054,10 @@ impl Panel {
 
     pub fn hide(&self) {
         self.phase_ctrl.cancel_pending();
-        self.recede.restore();
+        if !self.cinemascope.is_zooming() {
+            self.cinemascope.stop_capture();
+            self.recede.restore();
+        }
         if self.is_shown() {
             self.surface.hide();
         }
@@ -998,6 +1075,7 @@ impl Panel {
 impl Drop for Panel {
     fn drop(&mut self) {
         self.phase_ctrl.cancel_pending();
+        self.cinemascope.stop_capture();
         self.recede.restore();
         self.surface.teardown();
     }
@@ -1567,6 +1645,7 @@ fn install_keys(
     pager: &Rc<Pager>,
     phase_ctrl: &PhaseController,
     triptych: &Triptych,
+    cinemascope: &CinemaScope,
     sections: &Rc<Sections>,
     on_settings: &OnSettings,
     hide: Rc<dyn Fn()>,
@@ -1578,6 +1657,7 @@ fn install_keys(
         let sections = Rc::downgrade(sections);
         let pager = Rc::downgrade(pager);
         let phase_ctrl = phase_ctrl.clone();
+        let cinemascope = cinemascope.clone();
         let entry = launcher.entry().downgrade();
         let hide = hide.clone();
         Rc::new(move || {
@@ -1598,7 +1678,12 @@ fn install_keys(
                     }
                 }
                 Step::ExitCinemaScope => {
-                    phase_ctrl.force(Phase::Triptych);
+                    cinemascope.stop_capture();
+                    if query_non_empty {
+                        phase_ctrl.force(Phase::Triptych);
+                    } else {
+                        phase_ctrl.reset();
+                    }
                 }
                 Step::BackToRest => {
                     if let Some(p) = pager.upgrade() {
@@ -1622,6 +1707,7 @@ fn install_keys(
         let pager_w = Rc::downgrade(pager);
         let phase_ctrl = phase_ctrl.clone();
         let triptych = triptych.clone();
+        let cinemascope = cinemascope.clone();
         let on_settings = on_settings.clone();
         launcher.set_key_intercept(move |key, mods| {
             // Ctrl+, opens SettingsWindow and hides Helm.
@@ -1634,7 +1720,11 @@ fn install_keys(
                 && phase_ctrl.phase() != Phase::Rest
                 && phase_ctrl.phase() != Phase::SpatialPage
             {
-                triptych.activate_index(idx);
+                if phase_ctrl.phase() == Phase::CinemaScope {
+                    cinemascope.activate_index(idx);
+                } else {
+                    triptych.activate_index(idx);
+                }
                 return Propagation::Stop;
             }
 
@@ -1662,10 +1752,52 @@ fn install_keys(
                 };
             }
 
-            // Navigation inside Triptych / search phases.
             let ctrl = mods.contains(ModifierType::CONTROL_MASK);
+            let alt = mods.contains(ModifierType::ALT_MASK);
             let move_down = key == Key::Down || (ctrl && matches!(key, Key::n | Key::j));
             let move_up = key == Key::Up || (ctrl && matches!(key, Key::p | Key::k));
+
+            if phase_ctrl.phase() == Phase::CinemaScope {
+                let at_end = entry.position() as usize >= entry.text().chars().count();
+                let step_left = (key == Key::Left && (at_end || alt)) || (ctrl && key == Key::h);
+                let step_right = (key == Key::Right && (at_end || alt)) || (ctrl && key == Key::l);
+                if step_left {
+                    cinemascope.step(-1, true);
+                    return Propagation::Stop;
+                }
+                if step_right {
+                    cinemascope.step(1, true);
+                    return Propagation::Stop;
+                }
+                if move_up {
+                    cinemascope.cycle_workspace(-1);
+                    return Propagation::Stop;
+                }
+                if move_down {
+                    cinemascope.cycle_workspace(1);
+                    return Propagation::Stop;
+                }
+                return match key {
+                    Key::Tab => {
+                        cinemascope.step(1, true);
+                        Propagation::Stop
+                    }
+                    Key::ISO_Left_Tab => {
+                        cinemascope.stop_capture();
+                        if !entry.text().trim().is_empty() {
+                            phase_ctrl.force(Phase::Triptych);
+                        } else {
+                            phase_ctrl.reset();
+                        }
+                        Propagation::Stop
+                    }
+                    Key::Return | Key::KP_Enter => {
+                        cinemascope.activate_active();
+                        Propagation::Stop
+                    }
+                    _ => Propagation::Proceed,
+                };
+            }
 
             if phase_ctrl.phase() == Phase::Rest {
                 return match key {
@@ -1692,7 +1824,11 @@ fn install_keys(
             match key {
                 Key::Tab => {
                     phase_ctrl.commit_pending();
-                    triptych.cycle_lane(true);
+                    if let Some(trigger) = triptych.cinema_trigger() {
+                        cinemascope.open(trigger, entry.text().to_string());
+                    } else {
+                        triptych.cycle_lane(true);
+                    }
                     Propagation::Stop
                 }
                 Key::ISO_Left_Tab => {
@@ -1720,11 +1856,13 @@ fn install_keys(
         let launcher_w = Rc::downgrade(launcher);
         let phase_ctrl = phase_ctrl.clone();
         let triptych = triptych.clone();
+        let cinemascope = cinemascope.clone();
         let on_settings = on_settings.clone();
         let ladder = ladder.clone();
         keys.connect_key_pressed(move |_, key, _, mods| {
             if is_alt_key(key) {
                 triptych.set_alt_hints(true);
+                cinemascope.set_alt_hints(true);
                 return Propagation::Proceed;
             }
             if key == Key::comma && mods.contains(ModifierType::CONTROL_MASK) {
@@ -1735,7 +1873,11 @@ fn install_keys(
                 && phase_ctrl.phase() != Phase::Rest
                 && phase_ctrl.phase() != Phase::SpatialPage
             {
-                triptych.activate_index(idx);
+                if phase_ctrl.phase() == Phase::CinemaScope {
+                    cinemascope.activate_index(idx);
+                } else {
+                    triptych.activate_index(idx);
+                }
                 return Propagation::Stop;
             }
             let Some(launcher) = launcher_w.upgrade() else {
@@ -1770,9 +1912,11 @@ fn install_keys(
     }
     {
         let triptych = triptych.clone();
+        let cinemascope = cinemascope.clone();
         keys.connect_key_released(move |_, key, _, _| {
             if is_alt_key(key) {
                 triptych.set_alt_hints(false);
+                cinemascope.set_alt_hints(false);
             }
         });
     }
@@ -1781,9 +1925,11 @@ fn install_keys(
     // Clear Alt keycap glow if the surface loses focus while Alt is held.
     {
         let triptych = triptych.clone();
+        let cinemascope = cinemascope.clone();
         window.connect_is_active_notify(move |w| {
             if !w.is_active() {
                 triptych.set_alt_hints(false);
+                cinemascope.set_alt_hints(false);
             }
         });
     }
@@ -1910,6 +2056,41 @@ mod tests {
                 panel.phase_ctrl.phase(),
                 Phase::Triptych | Phase::GradingRail
             ));
+
+            // Exercise CinemaScope Workspace Rail, panoramic cards, gliding, and
+            // clean teardown (toplevel_id: None so no compositor capture spawns
+            // inside the unit test, while all UI widgets/handlers are created).
+            panel.cinemascope.load_fixture_for_test(
+                vec!["1".into(), "2".into()],
+                vec![
+                    swaypplet_launcher::WindowEntry {
+                        con_id: 101,
+                        toplevel_id: None,
+                        app_id: "firefox".into(),
+                        app_name: "Firefox".into(),
+                        title: "Swaypplet PR #81".into(),
+                        workspace: "1".into(),
+                        output: "HEADLESS-1".into(),
+                        local_rect: (0, 30, 720, 870),
+                        output_size: (1440, 900),
+                    },
+                    swaypplet_launcher::WindowEntry {
+                        con_id: 102,
+                        toplevel_id: None,
+                        app_id: "Alacritty".into(),
+                        app_name: "Alacritty".into(),
+                        title: "cargo test".into(),
+                        workspace: "2".into(),
+                        output: "HEADLESS-1".into(),
+                        local_rect: (720, 30, 720, 870),
+                        output_size: (1440, 900),
+                    },
+                ],
+            );
+            assert_eq!(panel.phase_ctrl.phase(), Phase::CinemaScope);
+            panel.cinemascope.step(1, true);
+            panel.cinemascope.cycle_workspace(1);
+            swaypplet_ui::gtk_test::settle(50);
 
             // Clear query back to Rest, then settle deferred section refreshes.
             panel.launcher.entry().set_text("");

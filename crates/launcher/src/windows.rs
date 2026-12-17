@@ -4,9 +4,48 @@
 //! Both read sway's tree over IPC, so both run on a worker (`run_search`,
 //! `show_windows_of`), never on a keystroke's frame.
 
+use swaypplet_jump::jump::scene::{WindowTarget, window_targets, workspaces_in_order};
+
 use crate::elephant::SearchResult;
 
 use super::{MAX_WINDOW_ROWS, WINDOW_PROVIDER};
+
+/// Rich open-window metadata for CinemaScope's panoramic deck and 1:1 Spatial
+/// Zoom (backed by `jump::scene::window_targets` / `all_windows`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct WindowEntry {
+    pub con_id: i64,
+    pub toplevel_id: Option<String>,
+    pub app_id: String,
+    pub app_name: String,
+    pub title: String,
+    pub workspace: String,
+    pub output: String,
+    pub local_rect: (i32, i32, i32, i32),
+    pub output_size: (i32, i32),
+}
+
+impl WindowEntry {
+    fn from_target(t: WindowTarget, app_name: String) -> Self {
+        Self {
+            con_id: t.window.con_id,
+            toplevel_id: t.window.id,
+            app_id: t.window.app,
+            app_name,
+            title: t.title,
+            workspace: t.workspace,
+            output: t.output,
+            local_rect: t.local_rect,
+            output_size: t.output_size,
+        }
+    }
+}
+
+/// Parse the Sway container id from a `WINDOW_PROVIDER` result identifier
+/// (`"<con_id> <toplevel_id>"`).
+pub fn parse_con_id(identifier: &str) -> Option<i64> {
+    identifier.split_whitespace().next()?.parse().ok()
+}
 
 /// The windows already open for the best application match, as rows. Their
 /// identifier is `<con_id> <foreign toplevel identifier>`: the first to go
@@ -139,6 +178,82 @@ pub(super) fn windows_of_app(app: &SearchResult) -> Vec<SearchResult> {
         .filter(|(w, _, _)| w.id.is_some() && names.iter().any(|n| same_app(n, &w.app)))
         .map(|(w, ws, title)| window_result(&w, &ws, &title, &app.text))
         .collect()
+}
+
+/// Snapshot of all non-scratchpad workspaces and rich [`WindowEntry`] targets
+/// for an application (CinemaScope drilldown on `Tab` from a running app row).
+pub(super) fn windows_of_app_entries(app: &SearchResult) -> (Vec<String>, Vec<WindowEntry>) {
+    let names = app_names(app);
+    if names.is_empty() {
+        return (Vec::new(), Vec::new());
+    }
+    let Some(tree) = swaypplet_base::sway::ipc::connect()
+        .ok()
+        .and_then(|mut c| c.get_tree().ok())
+    else {
+        return (Vec::new(), Vec::new());
+    };
+    let workspaces = workspaces_in_order(&tree);
+    let entries = window_targets(&tree)
+        .into_iter()
+        .filter(|t| names.iter().any(|n| same_app(n, &t.window.app)))
+        .map(|t| WindowEntry::from_target(t, app.text.clone()))
+        .collect();
+    (workspaces, entries)
+}
+
+/// Snapshot of all non-scratchpad workspaces and every open Sway window,
+/// ordered with title/query matches first and an optional `focus_con_id` moved
+/// to the front (CinemaScope drilldown on a direct window match or global deck).
+pub(super) fn all_window_entries(
+    query: &str,
+    focus_con_id: Option<i64>,
+) -> (Vec<String>, Vec<WindowEntry>) {
+    let Some(tree) = swaypplet_base::sway::ipc::connect()
+        .ok()
+        .and_then(|mut c| c.get_tree().ok())
+    else {
+        return (Vec::new(), Vec::new());
+    };
+    let workspaces = workspaces_in_order(&tree);
+    let words = title_words(query);
+    let all = window_targets(&tree);
+
+    let mut entries: Vec<WindowEntry> = all
+        .into_iter()
+        .map(|t| {
+            let app_name = t.window.app.clone();
+            WindowEntry::from_target(t, app_name)
+        })
+        .collect();
+
+    if !words.is_empty() {
+        let mut matched = Vec::new();
+        let mut rest = Vec::new();
+        for e in entries {
+            let hit = title_matches(&words, &e.title)
+                || title_matches(&words, &e.app_id)
+                || focus_con_id == Some(e.con_id);
+            if hit {
+                matched.push(e);
+            } else {
+                rest.push(e);
+            }
+        }
+        // When a specific query matched windows, show those matches cleanly;
+        // otherwise keep all open windows so CinemaScope is never blank.
+        entries = if matched.is_empty() { rest } else { matched };
+    }
+
+    if let Some(con_id) = focus_con_id
+        && let Some(pos) = entries.iter().position(|e| e.con_id == con_id)
+        && pos > 0
+    {
+        let target = entries.remove(pos);
+        entries.insert(0, target);
+    }
+
+    (workspaces, entries)
 }
 
 fn window_result(
