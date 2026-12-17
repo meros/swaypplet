@@ -500,6 +500,12 @@ pub enum TriptychCols {
 /// flanking — spec §3.4 #2).
 pub const CINEMA_FLANK_SCALE: f64 = 0.88;
 
+/// Bottom margin for the DaVinci Grading Rail in logical pixels (spec §3.4 #3).
+pub const GRADING_BOTTOM_MARGIN: f64 = 16.0;
+
+/// Height of the DaVinci Grading Rail glass slab in logical pixels (spec §3.4 #3).
+pub const GRADING_RAIL_H: f64 = 96.0;
+
 /// All slab target poses for a given `(stage_w, stage_h)`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct StageGeometry {
@@ -510,11 +516,16 @@ pub struct StageGeometry {
     pub viewfinder_triptych: Pose,
     pub viewfinder_page: Pose,
     pub viewfinder_cinema: Pose,
+    pub viewfinder_grading: Pose,
     pub workspace_rail: Pose,
     pub triptych_left: Pose,
     pub triptych_center: Pose,
     pub triptych_right: Pose,
     pub page_slab: Pose,
+    pub grading_rail: Pose,
+    /// Maximum number of live pods in the DaVinci Grading Rail (`4` on wide
+    /// screens, `3` on narrower outputs so sliders stay wide and tactile).
+    pub grading_max_pods: usize,
     /// Whether the stage is wide enough (`>= 860 px`) for the 3-card
     /// panoramic CinemaScope deck; narrow outputs display the centered solo
     /// card cleanly without clipping or overlap.
@@ -684,6 +695,29 @@ impl StageGeometry {
         let solo_y = (deck_top_y + ((deck_avail_h - solo_h) * 0.5).max(0.0)).round();
         let cinema_solo = Pose::rect(solo_x, solo_y, solo_w, solo_h);
 
+        // ── DaVinci Grading Rail: bottom 16 px above the bar, min(1320, 94vw) × 96 px ──
+        // Keeping `#viewfinder` centered directly above the rail at `rest_w`
+        // keeps ≥85% of the live desktop crystal clear, avoids overlapping the
+        // bottom bar's glass, avoids horizontal SearchEntry re-layout, and
+        // guarantees zero mid-spring overlap from every prior phase.
+        let bar_inset = f64::from(swaypplet_tokens::BAR_HEIGHT) + 4.0;
+        let rail_w = (w * 0.94).min(1320.0).min(max_w).floor();
+        let rail_x = ((w - rail_w) * 0.5).round();
+        let rail_y = (h - bar_inset - GRADING_BOTTOM_MARGIN - GRADING_RAIL_H)
+            .max(VIEWFINDER_H + gutter + 16.0)
+            .round();
+        let grading_rail = Pose::rect(rail_x, rail_y, rail_w, GRADING_RAIL_H);
+        let grading_vf_w = rest_w.min(rail_w);
+        let grading_vf_x = ((w - grading_vf_w) * 0.5).round();
+        let grading_vf_y = (rail_y - gutter - VIEWFINDER_H).max(16.0).round();
+        let viewfinder_grading = Pose::rect(
+            grading_vf_x,
+            grading_vf_y,
+            grading_vf_w.round(),
+            VIEWFINDER_H,
+        );
+        let grading_max_pods = if rail_w >= 960.0 { 4 } else { 3 };
+
         Self {
             stage_w: w,
             stage_h: h,
@@ -692,17 +726,32 @@ impl StageGeometry {
             viewfinder_triptych,
             viewfinder_page,
             viewfinder_cinema,
+            viewfinder_grading,
             workspace_rail,
             triptych_left,
             triptych_center,
             triptych_right,
             page_slab,
+            grading_rail,
+            grading_max_pods,
             cinema_wide,
             cinema_slots,
             cinema_solo,
             cinema_pic_size,
             cinema_solo_pic_size,
         }
+    }
+
+    /// Starting pose for the DaVinci Grading Rail entering from below its
+    /// settled bottom-16 px dock so it rises cleanly without ever overlapping
+    /// `#viewfinder`.
+    pub fn enter_grading_rail(&self) -> Pose {
+        Pose::rect(
+            self.grading_rail.x,
+            (self.grading_rail.y + 28.0).round(),
+            self.grading_rail.width,
+            self.grading_rail.height,
+        )
     }
 
     /// Starting pose for slabs entering from `Rest` so they glide upward in
@@ -977,7 +1026,38 @@ mod tests {
                     "cinemascope 3-card overlap at {w}x{h}: {cinema_all:?}"
                 );
             }
+
+            // DaVinci Grading Rail + viewfinder never overlap (settled or entering).
+            assert_eq!(
+                check_non_overlapping(&[g.viewfinder_grading, g.grading_rail]),
+                Ok(()),
+                "grading rail settled overlap at {w}x{h}"
+            );
+            assert_eq!(
+                check_non_overlapping(&[g.viewfinder_grading, g.enter_grading_rail()]),
+                Ok(()),
+                "grading rail entry overlap at {w}x{h}"
+            );
+            assert_eq!(
+                check_non_overlapping(&[g.viewfinder_triptych, g.enter_grading_rail()]),
+                Ok(()),
+                "grading rail entry vs triptych vf overlap at {w}x{h}"
+            );
+            if w >= 1280.0 && h >= 800.0 {
+                let covered = g.grading_rail.width * g.grading_rail.height
+                    + g.viewfinder_grading.width * g.viewfinder_grading.height;
+                let clear_ratio = 1.0 - covered / (w * h);
+                assert!(
+                    clear_ratio >= 0.85,
+                    "grading rail must leave >= 85% desktop clear at {w}x{h}, got {:.1}%",
+                    clear_ratio * 100.0
+                );
+            }
         }
+        assert!(
+            !Phase::GradingRail.recedes_desktop(),
+            "GradingRail must restore workspace_transform 1 1 0 0"
+        );
     }
 
     #[test]

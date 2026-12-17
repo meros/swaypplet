@@ -174,6 +174,12 @@ pub fn path() -> PathBuf {
 thread_local! {
     static LIVE: Observed<Settings> = Observed::new(Settings::default());
     static SAVE_TIMER: swaypplet_base::spawn::Timeout = swaypplet_base::spawn::Timeout::new();
+    /// While `true` (e.g. during Grading Rail live scrubbing or Compare Before
+    /// peek), in-memory edits notify observers immediately without scheduling
+    /// disk writes until grading exits.
+    static DEFER_SAVE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// Whether an edit occurred while [`DEFER_SAVE`] was held.
+    static DEFER_DIRTY: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 /// Read the file into the live copy. Once, at panel startup, before anything
@@ -293,7 +299,8 @@ impl<T: PartialEq + Clone> Latest<T> {
 }
 
 /// Change the live copy, notify observers now, and write the file after the
-/// debounce. A no-op edit is dropped before it reaches either.
+/// debounce (unless [`set_defer_save`] is active). A no-op edit is dropped
+/// before it reaches either.
 pub fn update(edit: impl FnOnce(&mut Settings)) {
     let mut next = current();
     edit(&mut next);
@@ -302,8 +309,42 @@ pub fn update(edit: impl FnOnce(&mut Settings)) {
             return;
         }
         live.set(next);
-        schedule_save();
+        if DEFER_SAVE.with(std::cell::Cell::get) {
+            DEFER_DIRTY.with(|d| d.set(true));
+        } else {
+            schedule_save();
+        }
     });
+}
+
+/// Defer disk writes to `~/.config/swaypplet/settings.json` while `defer` is
+/// true (live Grading Rail preview / Compare peek). Leaving deferred mode
+/// schedules one coalesced save if any edit landed while deferred.
+pub fn set_defer_save(defer: bool) {
+    let prev = DEFER_SAVE.with(|d| d.replace(defer));
+    if prev == defer {
+        return;
+    }
+    if defer {
+        SAVE_TIMER.with(|timer| timer.cancel());
+    } else if DEFER_DIRTY.with(|d| d.replace(false)) {
+        schedule_save();
+    }
+}
+
+/// Whether disk persistence is currently deferred by [`set_defer_save`].
+pub fn is_save_deferred() -> bool {
+    DEFER_SAVE.with(std::cell::Cell::get)
+}
+
+/// Set one dotted key (`"look.mode"`, `"night_light.night_k"`) on the live
+/// copy, notifying observers immediately and following [`set_defer_save`].
+pub fn set_key(key: &str, value: Value) -> Result<(), String> {
+    let mut result = Ok(());
+    update(|s| {
+        result = s.set(key, value);
+    });
+    result
 }
 
 /// Change one section of the live copy: take what is in force, let `f`

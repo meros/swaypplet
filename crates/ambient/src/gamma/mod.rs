@@ -20,7 +20,7 @@ mod color;
 mod wayland;
 
 use std::cell::{Cell, RefCell};
-use std::rc::Rc;
+use std::rc::{Rc, Weak};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
@@ -37,12 +37,54 @@ const STARTUP: Duration = Duration::from_secs(2);
 const SUN_PERIOD: Duration = Duration::from_secs(60);
 /// A ramp writes a table when it has moved this far, in mired.
 const STEP_MIRED: f64 = 0.5;
-/// And never more often than this.
+/// And never more often than this during a smooth ramp.
 const MIN_STEP: Duration = Duration::from_millis(100);
+/// Minimum interval between direct live-drag gamma table writes (~20 Hz).
+const PREVIEW_MIN_STEP: Duration = Duration::from_millis(50);
 
 /// Mirror of `night_light.enabled` for the tile's state reader, which runs
 /// off the GTK thread where the settings do not live.
 static ENABLED: AtomicBool = AtomicBool::new(false);
+
+thread_local! {
+    /// Live night-light engine on the GTK thread (set once by [`follow_settings`]).
+    static ENGINE: RefCell<Weak<Engine>> = const { RefCell::new(Weak::new()) };
+    /// Active live-drag Kelvin preview override (`preview_kelvin`).
+    static PREVIEW_OVERRIDE: Cell<Option<u32>> = const { Cell::new(None) };
+}
+
+/// Immediately preview a colour temperature in kelvin (bypassing the 1 s
+/// `MANUAL` ramp, throttled to ~20 Hz with trailing-edge coalescing) while
+/// scrubbing a Night Warmth slider in the Grading Rail.
+///
+/// Pass `None` when the drag or grading session ends to release the override
+/// and return to the effective settings target.
+pub fn preview_kelvin(kelvin: Option<u32>) {
+    let clamped = kelvin.map(|k| k.clamp(NightLight::MIN_K, NightLight::DAY_K));
+    PREVIEW_OVERRIDE.with(|p| p.set(clamped));
+    let engine = ENGINE.with(|e| e.borrow().upgrade());
+    let Some(engine) = engine else {
+        return;
+    };
+    match clamped {
+        Some(k) => engine.preview_step(f64::from(k)),
+        None => {
+            engine.preview_timer.cancel();
+            engine.pending_preview.set(None);
+            if swaypplet_ui::theme::is_preview_instant() {
+                engine.preview_step(engine.target());
+            } else {
+                engine.retarget(MANUAL);
+            }
+        }
+    }
+}
+
+/// The active [`preview_kelvin`] override, if any (primarily for diagnostics
+/// and unit tests).
+pub fn active_preview_kelvin() -> Option<u32> {
+    PREVIEW_OVERRIDE.with(Cell::get)
+}
 
 /// Whether the compositor gave the night light its tables.
 pub fn available() -> bool {
@@ -100,6 +142,11 @@ struct Engine {
     tick: swaypplet_base::spawn::Timeout,
     minute: swaypplet_base::spawn::Timeout,
     settings: Cell<NightLight>,
+    /// Last direct preview write timestamp (20 Hz throttle).
+    last_preview: Cell<Option<Instant>>,
+    /// Trailing-edge timer ensuring the final slider value always lands.
+    preview_timer: swaypplet_base::spawn::Timeout,
+    pending_preview: Cell<Option<f64>>,
 }
 
 impl Engine {
@@ -154,6 +201,40 @@ impl Engine {
         self.gamma.set(kelvin);
     }
 
+    /// Direct immediate preview step at up to 20 Hz, bypassing the 1 s smooth
+    /// ramp (`MANUAL`) while scrubbing sliders or peeking Compare (Before).
+    fn preview_step(self: &Rc<Self>, kelvin: f64) {
+        let k = kelvin.clamp(f64::from(NightLight::MIN_K), f64::from(NightLight::DAY_K));
+        self.tick.cancel();
+        *self.ramp.borrow_mut() = None;
+        let now = Instant::now();
+        let remaining = self.last_preview.get().and_then(|last| {
+            let elapsed = now.saturating_duration_since(last);
+            PREVIEW_MIN_STEP.checked_sub(elapsed)
+        });
+        match remaining {
+            None => {
+                self.preview_timer.cancel();
+                self.pending_preview.set(None);
+                self.last_preview.set(Some(now));
+                self.show(k);
+            }
+            Some(wait) => {
+                self.pending_preview.set(Some(k));
+                if !self.preview_timer.is_armed() {
+                    let weak = Rc::downgrade(self);
+                    self.preview_timer.arm(wait, move || {
+                        let Some(this) = weak.upgrade() else { return };
+                        if let Some(pending) = this.pending_preview.take() {
+                            this.last_preview.set(Some(Instant::now()));
+                            this.show(pending);
+                        }
+                    });
+                }
+            }
+        }
+    }
+
     /// The minute timer runs only while the sun decides.
     fn follow_sun(self: &Rc<Self>) {
         let wanted = {
@@ -190,7 +271,11 @@ pub fn follow_settings() {
         tick: swaypplet_base::spawn::Timeout::new(),
         minute: swaypplet_base::spawn::Timeout::new(),
         settings: Cell::new(settings),
+        last_preview: Cell::new(None),
+        preview_timer: swaypplet_base::spawn::Timeout::new(),
+        pending_preview: Cell::new(None),
     });
+    ENGINE.with(|e| *e.borrow_mut() = Rc::downgrade(&engine));
     engine.retarget(STARTUP);
     engine.follow_sun();
     store::observe_section_forever(
@@ -198,8 +283,15 @@ pub fn follow_settings() {
         move |now| {
             ENABLED.store(now.enabled, Ordering::Relaxed);
             engine.settings.set(now);
-            engine.retarget(MANUAL);
             engine.follow_sun();
+            if PREVIEW_OVERRIDE.with(Cell::get).is_some() {
+                return;
+            }
+            if swaypplet_ui::theme::is_preview_instant() {
+                engine.preview_step(engine.target());
+            } else {
+                engine.retarget(MANUAL);
+            }
         },
     );
 }
@@ -239,5 +331,18 @@ mod tests {
         assert_eq!(tick_every(0.1, SUN_PERIOD), SUN_PERIOD);
         // A ramp shorter than the floor still ticks at the floor.
         assert_eq!(tick_every(0.1, Duration::from_millis(20)), MIN_STEP);
+    }
+
+    #[test]
+    fn preview_kelvin_clamps_to_valid_range_and_clears_cleanly() {
+        assert_eq!(active_preview_kelvin(), None);
+        preview_kelvin(Some(500));
+        assert_eq!(active_preview_kelvin(), Some(NightLight::MIN_K));
+        preview_kelvin(Some(9000));
+        assert_eq!(active_preview_kelvin(), Some(NightLight::DAY_K));
+        preview_kelvin(Some(3200));
+        assert_eq!(active_preview_kelvin(), Some(3200));
+        preview_kelvin(None);
+        assert_eq!(active_preview_kelvin(), None);
     }
 }

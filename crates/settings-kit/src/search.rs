@@ -21,6 +21,116 @@
 //! (Wi-Fi, Bluetooth, the audio output) are in [`QUICK`]; they open by their
 //! omnibox prefix.
 
+/// Where an inline control reads and writes its value.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ControlTarget {
+    /// A dotted key in `swaypplet_model::store::Settings` (e.g. `"look.mode"`,
+    /// `"night_light.night_k"`).
+    Store(&'static str),
+    /// A numeric field in `~/.config/swaypplet/glass.json` (`glass::Tuning`).
+    Glass(swaypplet_ui::glass::TuningField),
+}
+
+/// One labelled option of a [`ControlKind::Segmented`] inline control.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Choice {
+    /// Short pill label shown in the Grading Rail pod (e.g. `"Dark"`).
+    pub label: &'static str,
+    /// Serialized JSON string value written to `Settings::set` (e.g. `"dark"`).
+    pub value: &'static str,
+}
+
+impl Choice {
+    pub const fn new(label: &'static str, value: &'static str) -> Self {
+        Self { label, value }
+    }
+}
+
+/// The interactive widget kind and bounds for an [`InlineControl`].
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum ControlKind {
+    /// Boolean on/off switch (e.g. `night_light.enabled`, `bar.clock_24h`).
+    Toggle,
+    /// Bounded continuous/stepped slider (e.g. `night_light.night_k`, `Frost`).
+    Slider {
+        min: f64,
+        max: f64,
+        step: f64,
+        decimals: usize,
+        unit: &'static str,
+    },
+    /// Discrete multi-choice segmented control (e.g. `look.mode`, `look.contrast`).
+    Segmented { choices: &'static [Choice] },
+}
+
+/// Typed descriptor attaching a live inline control to a settings [`Entry`].
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct InlineControl {
+    pub target: ControlTarget,
+    pub kind: ControlKind,
+    /// Compact label for the Grading Rail pod (falls back to `Entry::title` when empty).
+    pub label: &'static str,
+}
+
+impl InlineControl {
+    pub const fn toggle(key: &'static str) -> Self {
+        Self {
+            target: ControlTarget::Store(key),
+            kind: ControlKind::Toggle,
+            label: "",
+        }
+    }
+
+    pub const fn slider(
+        key: &'static str,
+        min: f64,
+        max: f64,
+        step: f64,
+        decimals: usize,
+        unit: &'static str,
+    ) -> Self {
+        Self {
+            target: ControlTarget::Store(key),
+            kind: ControlKind::Slider {
+                min,
+                max,
+                step,
+                decimals,
+                unit,
+            },
+            label: "",
+        }
+    }
+
+    pub const fn segmented(key: &'static str, choices: &'static [Choice]) -> Self {
+        Self {
+            target: ControlTarget::Store(key),
+            kind: ControlKind::Segmented { choices },
+            label: "",
+        }
+    }
+
+    pub const fn glass(field: swaypplet_ui::glass::TuningField) -> Self {
+        let (min, max, step) = field.range();
+        Self {
+            target: ControlTarget::Glass(field),
+            kind: ControlKind::Slider {
+                min,
+                max,
+                step,
+                decimals: field.decimals(),
+                unit: field.unit(),
+            },
+            label: field.label(),
+        }
+    }
+
+    pub const fn with_label(mut self, label: &'static str) -> Self {
+        self.label = label;
+        self
+    }
+}
+
 /// One searchable row of a settings tab.
 #[derive(Debug, Clone, Copy)]
 pub struct Entry {
@@ -41,6 +151,8 @@ pub struct Entry {
     /// settings file: glass (its own file), the displays (sway's state), a
     /// grid or a list.
     pub keys: &'static [&'static str],
+    /// Optional live inline control for the Helm DaVinci Grading Rail.
+    pub control: Option<InlineControl>,
 }
 
 /// An entry, in the tables' own shorthand.
@@ -56,6 +168,7 @@ pub const fn row(
         subtitle,
         keywords,
         keys: &[],
+        control: None,
     }
 }
 
@@ -63,6 +176,42 @@ impl Entry {
     /// The row edits `keys` (see [`Entry::keys`]).
     pub const fn keys(self, keys: &'static [&'static str]) -> Entry {
         Entry { keys, ..self }
+    }
+
+    /// Attach a typed [`InlineControl`] for live inline grading.
+    pub const fn control(self, control: InlineControl) -> Entry {
+        Entry {
+            control: Some(control),
+            ..self
+        }
+    }
+
+    /// Shorthand for a boolean store-backed [`ControlKind::Toggle`].
+    pub const fn toggle(self, key: &'static str) -> Entry {
+        self.control(InlineControl::toggle(key))
+    }
+
+    /// Shorthand for a numeric store-backed [`ControlKind::Slider`].
+    pub const fn slider(
+        self,
+        key: &'static str,
+        min: f64,
+        max: f64,
+        step: f64,
+        decimals: usize,
+        unit: &'static str,
+    ) -> Entry {
+        self.control(InlineControl::slider(key, min, max, step, decimals, unit))
+    }
+
+    /// Shorthand for a discrete store-backed [`ControlKind::Segmented`].
+    pub const fn segmented(self, key: &'static str, choices: &'static [Choice]) -> Entry {
+        self.control(InlineControl::segmented(key, choices))
+    }
+
+    /// Shorthand for a `glass.json` [`swaypplet_ui::glass::TuningField`] slider.
+    pub const fn glass_slider(self, field: swaypplet_ui::glass::TuningField) -> Entry {
+        self.control(InlineControl::glass(field))
     }
 }
 
@@ -416,12 +565,139 @@ pub fn find(query: &str) -> Vec<Hit> {
     index.find(query)
 }
 
+/// One resolved pod descriptor for the Grading Rail, pairing an
+/// [`InlineControl`] with its display label and settings target id.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ResolvedControl {
+    pub id: String,
+    pub tab: &'static str,
+    pub group: &'static str,
+    pub label: &'static str,
+    pub subtitle: &'static str,
+    pub control: InlineControl,
+}
+
+/// Look up the [`Tab`] and [`Entry`] named by a [`Target::id`] string.
+pub fn entry_for_id(id: &str) -> Option<(&'static Tab, &'static Entry)> {
+    entry_for_id_in(tabs(), id)
+}
+
+/// [`entry_for_id`] over an explicit `tabs` slice (for tests).
+pub fn entry_for_id_in<'a>(tabs: &'a [Tab], id: &str) -> Option<(&'a Tab, &'a Entry)> {
+    if id.starts_with(':') {
+        return None;
+    }
+    let mut parts = id.split('\t');
+    let (tab, group, title) = (parts.next()?, parts.next()?, parts.next()?);
+    tabs.iter()
+        .filter(|t| t.name == tab)
+        .flat_map(|t| t.entries.iter().map(move |e| (t, e)))
+        .find(|(_, e)| e.group == group && e.title == title)
+}
+
+/// Resolve up to `max` domain-coherent live [`InlineControl`] pods for a set
+/// of matched setting target IDs (clear matches first, then sibling controls
+/// from the primary match's group, then its tab).
+///
+/// Returns an empty list if none of the matched IDs carries an `InlineControl`
+/// (e.g. a wallpaper gallery or monitor arrangement row that belongs in
+/// `SettingsWindow` rather than the Grading Rail).
+pub fn resolve_grading_controls(matched_ids: &[&str], max: usize) -> Vec<ResolvedControl> {
+    resolve_grading_controls_in(tabs(), matched_ids, max)
+}
+
+/// [`resolve_grading_controls`] over an explicit `tabs` slice (for tests).
+pub fn resolve_grading_controls_in(
+    tabs: &[Tab],
+    matched_ids: &[&str],
+    max: usize,
+) -> Vec<ResolvedControl> {
+    if max == 0 {
+        return Vec::new();
+    }
+    let mut out: Vec<ResolvedControl> = Vec::new();
+    let mut push_entry = |tab: &Tab, e: &Entry| {
+        if out.len() >= max {
+            return;
+        }
+        let Some(control) = e.control else { return };
+        if out.iter().any(|c| c.control.target == control.target) {
+            return;
+        }
+        let label = if !control.label.is_empty() {
+            control.label
+        } else if !e.title.is_empty() {
+            e.title
+        } else {
+            e.group
+        };
+        out.push(ResolvedControl {
+            id: Target::Row(tab.name, e.group, e.title).id(),
+            tab: tab.name,
+            group: e.group,
+            label,
+            subtitle: e.subtitle,
+            control,
+        });
+    };
+
+    // 1. Primary anchor: highest-scored matched entry that carries an InlineControl.
+    let matched_controls: Vec<(&Tab, &Entry)> = matched_ids
+        .iter()
+        .filter_map(|id| entry_for_id_in(tabs, id))
+        .filter(|(_, entry)| entry.control.is_some())
+        .collect();
+    let Some(&(anchor_tab, anchor_entry)) = matched_controls.first() else {
+        return Vec::new();
+    };
+    push_entry(anchor_tab, anchor_entry);
+
+    // 2. Other matched entries in the same tab & group (keeps multi-word
+    //    queries like "night light" coherent with "Night warmth").
+    for &(tab, entry) in &matched_controls[1..] {
+        if tab.name == anchor_tab.name && entry.group == anchor_entry.group {
+            push_entry(tab, entry);
+        }
+    }
+
+    // 3. Sibling controls in the same group (e.g. Glass › Material: Frost,
+    //    Clarity, Refraction, Dispersion; Appearance: Mode, Contrast, Neutral).
+    for e in anchor_tab.entries {
+        if e.group == anchor_entry.group {
+            push_entry(anchor_tab, e);
+        }
+    }
+
+    // 4. Other matched entries in the same tab.
+    for &(tab, entry) in &matched_controls[1..] {
+        if tab.name == anchor_tab.name && entry.group != anchor_entry.group {
+            push_entry(tab, entry);
+        }
+    }
+
+    // 5. Remaining sibling controls in the same tab to fill 3–4 coherent pods.
+    for e in anchor_tab.entries {
+        if e.group != anchor_entry.group {
+            push_entry(anchor_tab, e);
+        }
+    }
+
+    // 6. Cross-tab matched controls only if the tab itself had fewer than `max`.
+    for &(tab, entry) in &matched_controls[1..] {
+        if tab.name != anchor_tab.name {
+            push_entry(tab, entry);
+        }
+    }
+
+    out
+}
+
 /// The check each pane's test runs on its own table and source: every
 /// entry names a group and a row the pane builds, and every row the pane
 /// builds has an entry. `loose_groups` are groups whose overline is not a
 /// literal in the source (Displays titles a group by its output).
 pub mod anchors {
-    use super::Entry;
+    use super::{ControlKind, ControlTarget, Entry};
 
     /// The source before its `SEARCH` table, so an entry cannot vouch for
     /// itself.
@@ -436,6 +712,7 @@ pub mod anchors {
         assert!(!entries.is_empty(), "the {tab} tab has no search table");
         let src: String = sources.iter().map(|s| code(s)).collect();
         let src = src.as_str();
+        let defaults = swaypplet_model::store::Settings::default();
         for e in entries {
             if !loose_groups.contains(&e.group) {
                 assert!(
@@ -457,6 +734,9 @@ pub mod anchors {
                 !e.group.contains('\t') && !e.title.contains('\t'),
                 "a tab would break the id"
             );
+            if let Some(ctrl) = e.control {
+                check_control(tab, e, ctrl, &defaults);
+            }
         }
         // The labelled rows: the first string argument of each row helper.
         // Rows built from a table (`timer.label`) are covered by the table's
@@ -490,6 +770,95 @@ pub mod anchors {
                 entries.iter().any(|e| e.title == label),
                 "{tab}: the row \"{label}\" is not in its SEARCH table"
             );
+        }
+    }
+
+    fn check_control(
+        tab: &str,
+        e: &Entry,
+        ctrl: super::InlineControl,
+        defaults: &swaypplet_model::store::Settings,
+    ) {
+        let name = format!("{tab} › {} › {}", e.group, e.title);
+        match ctrl.kind {
+            ControlKind::Toggle => match ctrl.target {
+                ControlTarget::Store(key) => {
+                    let val = defaults
+                        .get(key)
+                        .unwrap_or_else(|| panic!("{name}: toggle key `{key}` is not in Settings"));
+                    assert!(
+                        val.is_boolean(),
+                        "{name}: toggle key `{key}` is not a boolean ({val})"
+                    );
+                    let mut probe = defaults.clone();
+                    probe
+                        .set(key, serde_json::Value::Bool(!val.as_bool().unwrap()))
+                        .unwrap_or_else(|err| panic!("{name}: toggle `{key}` set failed: {err}"));
+                }
+                ControlTarget::Glass(field) => {
+                    panic!("{name}: glass field `{field:?}` cannot be a Toggle");
+                }
+            },
+            ControlKind::Slider { min, max, step, .. } => {
+                assert!(
+                    min.is_finite()
+                        && max.is_finite()
+                        && step.is_finite()
+                        && min < max
+                        && step > 0.0,
+                    "{name}: invalid slider range {min}..{max} step {step}"
+                );
+                if let ControlTarget::Store(key) = ctrl.target {
+                    let val = defaults
+                        .get(key)
+                        .unwrap_or_else(|| panic!("{name}: slider key `{key}` is not in Settings"));
+                    assert!(
+                        val.is_number(),
+                        "{name}: slider key `{key}` is not numeric ({val})"
+                    );
+                    let mut probe = defaults.clone();
+                    let sample = if val.is_u64() || val.is_i64() {
+                        serde_json::json!(min.round() as i64)
+                    } else {
+                        serde_json::json!(min)
+                    };
+                    probe
+                        .set(key, sample)
+                        .unwrap_or_else(|err| panic!("{name}: slider `{key}` set failed: {err}"));
+                }
+            }
+            ControlKind::Segmented { choices } => {
+                assert!(
+                    choices.len() >= 2,
+                    "{name}: segmented control needs at least 2 choices"
+                );
+                match ctrl.target {
+                    ControlTarget::Store(key) => {
+                        let val = defaults.get(key).unwrap_or_else(|| {
+                            panic!("{name}: segmented key `{key}` is not in Settings")
+                        });
+                        assert!(
+                            val.is_string(),
+                            "{name}: segmented key `{key}` is not a string enum ({val})"
+                        );
+                        for ch in choices {
+                            assert!(!ch.label.is_empty(), "{name}: empty segmented label");
+                            let mut probe = defaults.clone();
+                            probe
+                                .set(key, serde_json::Value::String(ch.value.to_string()))
+                                .unwrap_or_else(|err| {
+                                    panic!(
+                                        "{name}: choice `{}` (`{}`) rejected for `{key}`: {err}",
+                                        ch.label, ch.value
+                                    )
+                                });
+                        }
+                    }
+                    ControlTarget::Glass(field) => {
+                        panic!("{name}: glass field `{field:?}` cannot be Segmented");
+                    }
+                }
+            }
         }
     }
 }
@@ -562,5 +931,34 @@ mod tests {
             "Every pane has Reset to system at its foot"
         );
         assert_eq!(no_match_hint("zzzq"), "Try another word");
+    }
+
+    #[test]
+    fn grading_controls_resolve_matched_then_group_then_tab_siblings() {
+        use swaypplet_ui::glass::TuningField;
+        const MODES: &[Choice] = &[Choice::new("Dark", "dark"), Choice::new("Light", "light")];
+        const TABS: &[Tab] = &[Tab {
+            name: "glass",
+            title: "Glass",
+            entries: &[
+                row("Presets", "", "Presets", &[]),
+                row("Material", "Clarity", "Body fill", &[]).glass_slider(TuningField::Clarity),
+                row("Material", "Frost", "Blur", &["blur"]).glass_slider(TuningField::Frost),
+                row("Material", "Refraction", "Bend", &[]).glass_slider(TuningField::Refraction),
+                row("Material", "Bevel", "Edge", &[]).glass_slider(TuningField::Bevel),
+                row("Appearance", "Mode", "Dark or light", &["dark"]).segmented("look.mode", MODES),
+            ],
+        }];
+
+        // Non-control row returns empty (keeps Triptych instead of empty rail).
+        assert!(resolve_grading_controls_in(TABS, &["glass\tPresets\t"], 4).is_empty());
+
+        // Matching Frost puts Frost first, then fills with group siblings.
+        let pods = resolve_grading_controls_in(TABS, &["glass\tMaterial\tFrost"], 4);
+        assert_eq!(pods.len(), 4);
+        assert_eq!(pods[0].label, "Frost");
+        assert_eq!(pods[1].label, "Clarity");
+        assert_eq!(pods[2].label, "Refraction");
+        assert_eq!(pods[3].label, "Bevel");
     }
 }

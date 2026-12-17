@@ -1,0 +1,191 @@
+/* ══════════════════════════════════════════════════════════════════════
+   DaVinci Grading Rail (crates/ui/src/ui/grading.rs).
+
+   Aperture Phase V3 bottom 16 px live-grading deck: a single floating
+   Liquid Glass rail holding 3–4 tactile InlineControl pods (Slider,
+   Toggle, Segmented) plus the Compare (Before) hold/toggle control.
+
+   owns: ui-grading-rail ui-grading-pods ui-grading-pod ui-grading-pod-head ui-grading-pod-label ui-grading-pod-value ui-grading-pod-body ui-grading-toggle-state ui-grading-seg ui-grading-seg-btn ui-grading-actions ui-grading-compare ui-grading-compare-title ui-grading-compare-hint ui-grading-open
+   ══════════════════════════════════════════════════════════════════════ */
+
+.ui-grading-rail {
+    padding: var(--space-3) var(--space-4);
+}
+
+.ui-grading-pods {
+    min-width: 0;
+}
+
+.ui-grading-pod {
+    min-width: 0;
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-tile);
+    background-color: var(--fill-1);
+    box-shadow: inset 0 0 0 1px var(--border-subtle);
+    transition: background-color var(--motion-state),
+                box-shadow var(--motion-state);
+}
+
+.ui-grading-pod.active {
+    background-color: var(--fill-2);
+    box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+
+.ui-grading-pod-head {
+    min-height: 20px;
+}
+
+.ui-grading-pod-label {
+    font-size: var(--type-label);
+    font-weight: var(--w-strong);
+    color: var(--fg);
+}
+
+.ui-grading-pod.active .ui-grading-pod-label {
+    color: var(--accent);
+}
+
+.ui-grading-pod-value {
+    font-family: var(--mono);
+    font-size: var(--type-caption);
+    font-weight: var(--w-medium);
+    color: var(--fg-muted);
+    font-feature-settings: "tnum";
+}
+
+.ui-grading-pod-body {
+    min-height: 28px;
+}
+
+.ui-grading-toggle-state {
+    font-size: var(--type-caption);
+    font-weight: var(--w-medium);
+    color: var(--fg-muted);
+}
+
+.ui-grading-toggle-state.on {
+    color: var(--accent);
+    font-weight: var(--w-strong);
+}
+
+/* ── Compact Segmented Pills inside a Grading Pod ── */
+
+.ui-grading-seg {
+    padding: var(--space-1);
+    border-radius: var(--radius-pill);
+    background-color: var(--fill-1);
+    box-shadow: inset 0 0 0 1px var(--border-subtle);
+}
+
+button.ui-grading-seg-btn {
+    min-height: 22px;
+    min-width: 0;
+    padding: 0 var(--space-2);
+    border: none;
+    border-radius: var(--radius-pill);
+    background-color: transparent;
+    background-image: none;
+    box-shadow: none;
+    outline: 0 solid transparent;
+    color: var(--fg-muted);
+    font-size: var(--type-caption);
+    font-weight: var(--w-medium);
+    text-shadow: none;
+    -gtk-icon-shadow: none;
+    transition: background-color var(--motion-state),
+                background-image var(--motion-state),
+                color var(--motion-state);
+}
+
+button.ui-grading-seg-btn:hover {
+    background-image: linear-gradient(var(--state-hover), var(--state-hover));
+    color: var(--fg);
+}
+
+button.ui-grading-seg-btn:active {
+    background-image: linear-gradient(var(--state-pressed), var(--state-pressed));
+}
+
+button.ui-grading-seg-btn.active {
+    background-color: var(--accent-bg);
+    color: var(--on-accent);
+    font-weight: var(--w-strong);
+}
+
+/* ── Right Action Column: Compare (Before) & Open Pane ── */
+
+.ui-grading-actions {
+    padding-left: var(--space-1);
+}
+
+button.ui-grading-compare {
+    min-width: 112px;
+    padding: var(--space-2) var(--space-3);
+    border: none;
+    border-radius: var(--radius-tile);
+    background-color: var(--fill-2);
+    background-image: none;
+    box-shadow: inset 0 0 0 1px var(--border-subtle);
+    outline: 0 solid transparent;
+    color: var(--fg);
+    text-shadow: none;
+    -gtk-icon-shadow: none;
+    transition: background-color var(--motion-state),
+                background-image var(--motion-state),
+                color var(--motion-state),
+                box-shadow var(--motion-state);
+}
+
+button.ui-grading-compare:hover {
+    background-image: linear-gradient(var(--state-hover), var(--state-hover));
+}
+
+button.ui-grading-compare:active {
+    background-image: linear-gradient(var(--state-pressed), var(--state-pressed));
+}
+
+button.ui-grading-compare.active {
+    background-color: var(--accent-bg);
+    box-shadow: inset 0 0 0 1px var(--accent-bg);
+    color: var(--on-accent);
+}
+
+.ui-grading-compare-title {
+    font-size: var(--type-label);
+    font-weight: var(--w-strong);
+}
+
+.ui-grading-compare-hint {
+    font-family: var(--mono);
+    font-size: var(--type-caption);
+    font-weight: var(--w-regular);
+    color: var(--fg-faint);
+}
+
+button.ui-grading-compare.active .ui-grading-compare-hint {
+    color: var(--on-accent);
+}
+
+button.ui-grading-open {
+    min-width: 28px;
+    min-height: 28px;
+    padding: 0 var(--space-2);
+    border: none;
+    border-radius: var(--radius-pill);
+    background-color: var(--fill-1);
+    background-image: none;
+    box-shadow: none;
+    outline: 0 solid transparent;
+    color: var(--fg-muted);
+    font-size: var(--type-caption);
+    font-weight: var(--w-medium);
+    text-shadow: none;
+    -gtk-icon-shadow: none;
+    transition: background-image var(--motion-state),
+                color var(--motion-state);
+}
+
+button.ui-grading-open:hover {
+    background-image: linear-gradient(var(--state-hover), var(--state-hover));
+    color: var(--fg);
+}

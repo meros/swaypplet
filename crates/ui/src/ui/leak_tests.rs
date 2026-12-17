@@ -207,5 +207,20 @@ fn the_other_blocks_are_freed_too() {
             c.root
         };
         assert_freed("cinema_card", root);
+        let root = {
+            let r = grading_rail();
+            let p = grading_pod("Frost", 1);
+            let (seg, btns) = grading_segmented(&["Auto", "Dark", "Light"]);
+            set_grading_segment_active(&btns, 1);
+            p.body.append(&seg);
+            set_grading_pod_active(&p, true);
+            r.pods.append(&p.root);
+            let t = grading_toggle_state(true);
+            set_grading_toggle_state(&t, false);
+            r.pods.append(&t);
+            set_grading_comparing(&r, true);
+            r.root
+        };
+        assert_freed("grading_rail", root);
     });
 }

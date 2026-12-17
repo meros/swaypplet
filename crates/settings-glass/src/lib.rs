@@ -612,22 +612,23 @@ fn build_footer(state: &Rc<State>, status: &gtk4::Label, undo_btn: &gtk4::Button
 // ── Search ──────────────────────────────────────────────────────────────
 
 use swaypplet_settings_kit::search::{Entry, row};
+use swaypplet_ui::glass::TuningField;
 
 /// This tab's rows as the launcher finds them (`search.rs`). A row added
 /// to the tab gets a line here; the test there fails until it does.
 #[rustfmt::skip]
 pub const SEARCH: &[Entry] = &[
     row("Presets", "", "The shipped glass and other coherent ones", &["preset", "glass style", "material"]),
-    row("Material", "Clarity", "How much of the backdrop shows through", &["transparency", "transparent", "opacity", "see through", "translucent"]),
-    row("Material", "Frost", "Blur of the backdrop", &["blur", "frosted", "frosting", "blur radius"]),
-    row("Material", "Refraction", "How far the slab bends the backdrop", &["bend", "distortion", "lens", "index"]),
-    row("Material", "Dispersion", "Colour split through the bevel", &["chromatic aberration", "rainbow", "prism"]),
-    row("Material", "Highlight", "The light on the top of the card", &["specular", "shine", "gloss"]),
-    row("Material", "Bevel", "The width and depth of the edge", &["edge", "bezel", "depth", "border"]),
+    row("Material", "Clarity", "How much of the backdrop shows through", &["transparency", "transparent", "opacity", "see through", "translucent"]).glass_slider(TuningField::Clarity),
+    row("Material", "Frost", "Blur of the backdrop", &["blur", "frosted", "frosting", "blur radius"]).glass_slider(TuningField::Frost),
+    row("Material", "Refraction", "How far the slab bends the backdrop", &["bend", "distortion", "lens", "index"]).glass_slider(TuningField::Refraction),
+    row("Material", "Dispersion", "Colour split through the bevel", &["chromatic aberration", "rainbow", "prism"]).glass_slider(TuningField::Dispersion),
+    row("Material", "Highlight", "The light on the top of the card", &["specular", "shine", "gloss"]).glass_slider(TuningField::Highlight),
+    row("Material", "Bevel", "The width and depth of the edge", &["edge", "bezel", "depth", "border"]).glass_slider(TuningField::Bevel),
     row("Profile", "Surface", "The bevel's height profile", &["shape", "curve"]),
-    row("Profile", "Contact angle", "How steep the droplet's edge is", &["slope", "rim", "steep", "droplet"]),
-    row("Profile", "Tail", "How much of the droplet runs out gently", &["falloff", "soft", "droplet"]),
-    row("Profile", "Tail length", "How long the droplet's gentle run is", &["falloff", "soft", "droplet"]),
+    row("Profile", "Contact angle", "How steep the droplet's edge is", &["slope", "rim", "steep", "droplet"]).glass_slider(TuningField::ContactAngle),
+    row("Profile", "Tail", "How much of the droplet runs out gently", &["falloff", "soft", "droplet"]).glass_slider(TuningField::Tail),
+    row("Profile", "Tail length", "How long the droplet's gentle run is", &["falloff", "soft", "droplet"]).glass_slider(TuningField::TailLength),
 ];
 
 #[cfg(test)]
