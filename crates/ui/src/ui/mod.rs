@@ -36,6 +36,7 @@ mod class;
 mod expander;
 mod face;
 mod field;
+mod grading;
 pub mod icons;
 mod layout;
 #[cfg(test)]
@@ -78,6 +79,11 @@ pub use face::{FacePill, FaceState, face_pill, set_face_enter, set_face_state};
 pub use field::{
     AuthInput, FieldSize, FieldState, auth_input, dropdown, entry, field, set_field_state,
     text_area,
+};
+pub use grading::{
+    GradingPod, GradingRailCard, grading_pod, grading_rail, grading_segmented,
+    grading_toggle_state, set_grading_comparing, set_grading_pod_active,
+    set_grading_segment_active, set_grading_toggle_state,
 };
 pub use layout::{clear_children, hbox, pad, pill_group, separator, toolbar, vbox};
 pub use media::{

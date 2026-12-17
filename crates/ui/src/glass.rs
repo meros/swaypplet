@@ -32,6 +32,7 @@
 //! the new list — which is also why this module may send a partial material
 //! and get a whole one.
 
+use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::path::PathBuf;
@@ -264,6 +265,139 @@ impl Tuning {
         };
         Geometry { bezel, thickness }
     }
+}
+
+/// Typed numeric field on [`Tuning`] exposed for inline live grading
+/// (`settings-kit::search::InlineControl`, Helm DaVinci Grading Rail).
+///
+/// Mirrors the numeric knobs in `settings-glass` so `glass.json` controls
+/// participate cleanly alongside dotted `model::store` keys without copying
+/// glass into `settings.json`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum TuningField {
+    Clarity,
+    Frost,
+    Refraction,
+    Dispersion,
+    Highlight,
+    Bevel,
+    ContactAngle,
+    Tail,
+    TailLength,
+}
+
+impl TuningField {
+    pub const ALL: [TuningField; 9] = [
+        TuningField::Clarity,
+        TuningField::Frost,
+        TuningField::Refraction,
+        TuningField::Dispersion,
+        TuningField::Highlight,
+        TuningField::Bevel,
+        TuningField::ContactAngle,
+        TuningField::Tail,
+        TuningField::TailLength,
+    ];
+
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Clarity => "Clarity",
+            Self::Frost => "Frost",
+            Self::Refraction => "Refraction",
+            Self::Dispersion => "Dispersion",
+            Self::Highlight => "Highlight",
+            Self::Bevel => "Bevel",
+            Self::ContactAngle => "Contact angle",
+            Self::Tail => "Tail",
+            Self::TailLength => "Tail length",
+        }
+    }
+
+    /// `(min, max, step)` matching `settings-glass`.
+    pub const fn range(self) -> (f64, f64, f64) {
+        match self {
+            Self::Clarity => (-1.0, 1.0, 0.05),
+            Self::Frost => (0.0, 3.0, 0.05),
+            Self::Refraction => (1.0, 2.0, 0.01),
+            Self::Dispersion => (0.0, 0.05, 0.001),
+            Self::Highlight => (0.0, 1.0, 0.01),
+            Self::Bevel => (0.25, 3.0, 0.05),
+            Self::ContactAngle => (30.0, 89.5, 0.5),
+            Self::Tail => (0.0, 0.95, 0.01),
+            Self::TailLength => (0.02, 1.5, 0.01),
+        }
+    }
+
+    pub const fn decimals(self) -> usize {
+        match self {
+            Self::Dispersion => 3,
+            Self::ContactAngle => 1,
+            _ => 2,
+        }
+    }
+
+    pub const fn unit(self) -> &'static str {
+        match self {
+            Self::Frost | Self::Bevel => "×",
+            Self::ContactAngle => "°",
+            _ => "",
+        }
+    }
+
+    pub fn get(self, t: &Tuning) -> f64 {
+        match self {
+            Self::Clarity => t.clarity,
+            Self::Frost => t.frost_scale,
+            Self::Refraction => t.material.refraction,
+            Self::Dispersion => t.material.dispersion,
+            Self::Highlight => t.material.specular,
+            Self::Bevel => t.bezel_scale,
+            Self::ContactAngle => t.material.contact_angle,
+            Self::Tail => t.material.tail,
+            Self::TailLength => t.material.tail_length,
+        }
+    }
+
+    /// Clamp `value` into [`Self::range`], snap to `step`, and write into `t`.
+    pub fn set(self, t: &mut Tuning, value: f64) {
+        let (min, max, step) = self.range();
+        let clamped = value.clamp(min, max);
+        let snapped = ((clamped / step).round() * step).clamp(min, max);
+        match self {
+            Self::Clarity => t.clarity = snapped,
+            Self::Frost => t.frost_scale = snapped,
+            Self::Refraction => t.material.refraction = snapped,
+            Self::Dispersion => t.material.dispersion = snapped,
+            Self::Highlight => t.material.specular = snapped,
+            Self::Bevel => t.bezel_scale = snapped,
+            Self::ContactAngle => t.material.contact_angle = snapped,
+            Self::Tail => t.material.tail = snapped,
+            Self::TailLength => t.material.tail_length = snapped,
+        }
+    }
+}
+
+thread_local! {
+    /// In-memory live tuning held while the Grading Rail is open, so a
+    /// concurrent Dark/Light mode flip inside the rail replays the live
+    /// graded material rather than snapping back to the disk file.
+    static LIVE_PREVIEW: RefCell<Option<Tuning>> = const { RefCell::new(None) };
+}
+
+/// Set or clear the in-memory live preview tuning used by [`replay`] while
+/// grading.
+pub fn set_preview_tuning(tuning: Option<Tuning>) {
+    LIVE_PREVIEW.with(|p| *p.borrow_mut() = tuning);
+}
+
+/// The tuning currently active on screen: the in-memory live preview if
+/// grading, else `~/.config/swaypplet/glass.json`, else `system`'s shipped
+/// material.
+pub fn active_tuning(system: &System) -> Tuning {
+    LIVE_PREVIEW
+        .with(|p| p.borrow().clone())
+        .or_else(load_override)
+        .unwrap_or_else(|| Tuning::system(system))
 }
 
 // ── The system's copy ───────────────────────────────────────────────────
@@ -543,22 +677,24 @@ fn replay(inputs: swaypplet_tokens::Inputs, on_config: bool) {
     let Some(system) = System::load() else {
         return;
     };
-    let saved = load_override();
+    let preview = LIVE_PREVIEW.with(|p| p.borrow().clone());
+    let saved = preview.or_else(load_override);
     if config_already_shows(on_config, saved.is_some(), inputs) {
         // Nothing to send, but a later mode switch fades from it.
         super::glass_fade::assume(for_mode(Tuning::system(&system), inputs));
         return;
     }
-    if saved.is_some() {
-        log::info!(
-            "glass: replaying override from {}",
-            override_path().display()
-        );
-    }
     let tuning = saved.unwrap_or_else(|| Tuning::system(&system));
-    // Over `page`, with the stylesheet (`theme::fade`); at once when this is
-    // the first push of the process.
-    super::glass_fade::send(&system, for_mode(tuning, inputs));
+    let resolved = for_mode(tuning, inputs);
+    // In instant-preview mode (Grading Rail / Compare Before), push directly
+    // without a 500 ms 20 Hz walk.
+    if crate::theme::is_preview_instant() {
+        super::glass_fade::direct(&system, &resolved);
+    } else {
+        // Over `page`, with the stylesheet (`theme::fade`); at once when this
+        // is the first push of the process.
+        super::glass_fade::send(&system, resolved);
+    }
 }
 
 /// Put the mode's glass on the greeter's own compositor.
@@ -1030,6 +1166,23 @@ mod tests {
                 !cmd.contains(&format!("liquid_glass_{gone}")),
                 "sends {gone}: {cmd}"
             );
+        }
+    }
+
+    #[test]
+    fn tuning_field_round_trips_and_clamps_within_bounds() {
+        let sys = system();
+        let mut t = Tuning::system(&sys);
+        for field in TuningField::ALL {
+            let (min, max, step) = field.range();
+            assert!(min < max && step > 0.0, "{field:?}");
+            field.set(&mut t, max + 100.0);
+            assert!((field.get(&t) - max).abs() < 1e-6, "{field:?} max clamp");
+            field.set(&mut t, min - 100.0);
+            assert!((field.get(&t) - min).abs() < 1e-6, "{field:?} min clamp");
+            let mid = min + step * 2.0;
+            field.set(&mut t, mid);
+            assert!((field.get(&t) - mid).abs() < 1e-6, "{field:?} step");
         }
     }
 }

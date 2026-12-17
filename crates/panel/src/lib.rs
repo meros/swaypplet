@@ -14,6 +14,7 @@
 //!   reverse hysteresis.
 
 mod cinemascope;
+mod grading;
 mod phase;
 mod recede;
 mod triptych;
@@ -24,6 +25,7 @@ use std::rc::Rc;
 use gtk4::prelude::*;
 
 use cinemascope::CinemaScope;
+use grading::GradingRail;
 use phase::{Phase, PhaseController, QuerySignals, StageGeometry};
 use recede::DesktopRecede;
 use swaypplet_launcher::route::{self, Route};
@@ -299,6 +301,7 @@ pub struct Panel {
     phase_ctrl: PhaseController,
     triptych: Triptych,
     cinemascope: CinemaScope,
+    grading: GradingRail,
     recede: DesktopRecede,
     apply_phase: Rc<dyn Fn(Phase, bool)>,
 }
@@ -509,9 +512,10 @@ impl Panel {
         page_slab.append(&settle);
         page_slab.set_visible(false);
 
-        // ── 3-Lane Triptych, CinemaScope & Focus Reticle ─────────────────────
+        // ── 3-Lane Triptych, CinemaScope, GradingRail & Focus Reticle ────────
         let reticle = ui::reticle();
         let triptych = Triptych::new(&launcher, &stage, reticle.clone());
+        let grading = GradingRail::new(&stage, reticle.clone(), on_settings.clone());
 
         let initial_geom = StageGeometry::compute(1440.0, 900.0);
         let last_geom = Rc::new(Cell::new(initial_geom));
@@ -542,6 +546,7 @@ impl Panel {
         stage.add(triptych.right_widget(), initial_geom.triptych_right);
         stage.add(&page_slab, initial_geom.page_slab);
         cinemascope.mount(&stage);
+        grading.mount(&stage);
         reticle.mount(&stage);
 
         triptych.set_visible_for(false, initial_geom.cols);
@@ -556,6 +561,7 @@ impl Panel {
             let vf = viewfinder.clone();
             let triptych = triptych.clone();
             let cinemascope = cinemascope.clone();
+            let grading = grading.clone();
             let page_slab_w = page_slab.downgrade();
             let reticle = reticle.clone();
             let pager_w = Rc::downgrade(&pager);
@@ -600,6 +606,7 @@ impl Panel {
                     Phase::Rest => {
                         triptych.set_visible_for(false, g.cols);
                         cinemascope.set_visible(false, g, animate, cur_vf);
+                        grading.set_visible(false, g, animate);
                         page_slab.set_visible(false);
                         reticle.hide();
                         move_slab(&vf_root, g.viewfinder_rest);
@@ -607,6 +614,7 @@ impl Panel {
                     Phase::SpatialPage => {
                         triptych.set_visible_for(false, g.cols);
                         cinemascope.set_visible(false, g, animate, cur_vf);
+                        grading.set_visible(false, g, animate);
                         reticle.hide();
                         let was_hidden = !page_slab.is_visible();
                         if was_hidden && animate {
@@ -618,16 +626,21 @@ impl Panel {
                     }
                     Phase::CinemaScope => {
                         triptych.set_visible_for(false, g.cols);
+                        grading.set_visible(false, g, animate);
                         page_slab.set_visible(false);
                         move_slab(&vf_root, g.viewfinder_cinema);
                         cinemascope.set_visible(true, g, animate, cur_vf);
                     }
-                    Phase::Triptych
-                    | Phase::GradingRail
-                    | Phase::Monolith
-                    | Phase::QuakeCurtain
-                    | Phase::LightTable => {
+                    Phase::GradingRail => {
+                        triptych.set_visible_for(false, g.cols);
                         cinemascope.set_visible(false, g, animate, cur_vf);
+                        page_slab.set_visible(false);
+                        move_slab(&vf_root, g.viewfinder_grading);
+                        grading.set_visible(true, g, animate);
+                    }
+                    Phase::Triptych | Phase::Monolith | Phase::QuakeCurtain | Phase::LightTable => {
+                        cinemascope.set_visible(false, g, animate, cur_vf);
+                        grading.set_visible(false, g, animate);
                         page_slab.set_visible(false);
                         let was_hidden = !triptych.center_widget().is_visible();
                         if was_hidden && animate {
@@ -687,9 +700,11 @@ impl Panel {
             let recede = recede.clone();
             let phase_ctrl = phase_ctrl.clone();
             let cinemascope = cinemascope.clone();
+            let grading = grading.clone();
             Rc::new(move || {
                 phase_ctrl.cancel_pending();
                 cinemascope.stop_capture();
+                grading.commit_and_exit();
                 recede.restore();
                 surface.hide();
             })
@@ -707,23 +722,28 @@ impl Panel {
             let phase_ctrl = phase_ctrl.clone();
             let triptych = triptych.clone();
             let cinemascope = cinemascope.clone();
+            let grading = grading.clone();
             window.connect_unmap(move |_| {
                 n.set_helm_shown(false);
                 phase_ctrl.cancel_pending();
                 cinemascope.stop_capture();
                 cinemascope.set_alt_hints(false);
+                grading.commit_and_exit();
+                grading.set_alt_hints(false);
                 recede.restore();
                 triptych.set_alt_hints(false);
             });
         }
 
-        // ── Wire LauncherView snapshots -> Triptych + CinemaScope + Phase ────
+        // ── Wire LauncherView snapshots -> Triptych + CinemaScope + Grading ──
         {
             let triptych = triptych.clone();
             let cinemascope = cinemascope.clone();
+            let grading = grading.clone();
             let phase_ctrl = phase_ctrl.clone();
             let pager_w = Rc::downgrade(&pager);
             let network = network.clone();
+            let last_geom = last_geom.clone();
             launcher.set_on_results(move |snap: &SearchSnapshot| {
                 let Some(pager) = pager_w.upgrade() else {
                     return;
@@ -779,13 +799,19 @@ impl Panel {
                     phase_ctrl.force(Phase::Triptych);
                 }
 
+                let clear_setting = grading::has_clear_control(snap);
+                let any_setting = grading::has_any_control(snap);
+
                 if !routes_page && !text.trim().is_empty() {
                     triptych.update(snap);
+                    if clear_setting || phase_ctrl.phase() == Phase::GradingRail {
+                        grading.update(snap, last_geom.get().grading_max_pods);
+                    }
                 }
 
                 let signals = QuerySignals {
-                    clear_setting: !snap.clear_settings.is_empty(),
-                    any_setting: !snap.clear_settings.is_empty() || !snap.other_settings.is_empty(),
+                    clear_setting,
+                    any_setting,
                     natural_calc: swaypplet_launcher::looks_like_arithmetic(text),
                     calc_like: phase::looks_calc_like(text),
                     routes_page,
@@ -854,6 +880,7 @@ impl Panel {
             &phase_ctrl,
             &triptych,
             &cinemascope,
+            &grading,
             &sections,
             &on_settings,
             hide_menu,
@@ -911,6 +938,7 @@ impl Panel {
             phase_ctrl,
             triptych,
             cinemascope,
+            grading,
             recede,
             apply_phase,
         }
@@ -940,6 +968,7 @@ impl Panel {
             self.phase_ctrl.reset();
             self.triptych.reset();
             self.cinemascope.reset();
+            self.grading.reset();
             self.pager.quiet.set(true);
             self.launcher.reset();
             self.pager.quiet.set(false);
@@ -985,14 +1014,28 @@ impl Panel {
                     let launcher = self.launcher.clone();
                     let triptych = self.triptych.clone();
                     let cinemascope = self.cinemascope.clone();
+                    let grading = self.grading.clone();
                     let phase_ctrl = self.phase_ctrl.clone();
                     glib::timeout_add_local_once(std::time::Duration::from_millis(ms), move || {
                         if phase_ctrl.phase() == Phase::CinemaScope {
                             cinemascope.activate_active();
+                        } else if phase_ctrl.phase() == Phase::GradingRail {
+                            grading.activate_active();
                         } else if !triptych.activate_selected() {
                             launcher.press_enter();
                         }
                     });
+                }
+                if let Ok(v) = std::env::var("SWAYPPLET_PANEL_COMPARE")
+                    && !v.is_empty()
+                {
+                    let grading = self.grading.clone();
+                    glib::timeout_add_local_once(
+                        std::time::Duration::from_millis(850),
+                        move || {
+                            grading.toggle_compare();
+                        },
+                    );
                 }
             }
 
@@ -1054,6 +1097,7 @@ impl Panel {
 
     pub fn hide(&self) {
         self.phase_ctrl.cancel_pending();
+        self.grading.commit_and_exit();
         if !self.cinemascope.is_zooming() {
             self.cinemascope.stop_capture();
             self.recede.restore();
@@ -1076,6 +1120,7 @@ impl Drop for Panel {
     fn drop(&mut self) {
         self.phase_ctrl.cancel_pending();
         self.cinemascope.stop_capture();
+        self.grading.commit_and_exit();
         self.recede.restore();
         self.surface.teardown();
     }
@@ -1646,6 +1691,7 @@ fn install_keys(
     phase_ctrl: &PhaseController,
     triptych: &Triptych,
     cinemascope: &CinemaScope,
+    grading: &GradingRail,
     sections: &Rc<Sections>,
     on_settings: &OnSettings,
     hide: Rc<dyn Fn()>,
@@ -1708,6 +1754,7 @@ fn install_keys(
         let phase_ctrl = phase_ctrl.clone();
         let triptych = triptych.clone();
         let cinemascope = cinemascope.clone();
+        let grading = grading.clone();
         let on_settings = on_settings.clone();
         launcher.set_key_intercept(move |key, mods| {
             // Ctrl+, opens SettingsWindow and hides Helm.
@@ -1715,16 +1762,24 @@ fn install_keys(
                 on_settings(Open::Last);
                 return Propagation::Stop;
             }
+            // Alt+B toggles Compare (Before) inside GradingRail.
+            if phase_ctrl.phase() == Phase::GradingRail
+                && mods.contains(ModifierType::ALT_MASK)
+                && matches!(key, Key::b | Key::B)
+            {
+                grading.toggle_compare();
+                return Propagation::Stop;
+            }
             // Alt+1..9 direct fire (never bare digits).
             if let Some(idx) = alt_digit(key, mods)
                 && phase_ctrl.phase() != Phase::Rest
                 && phase_ctrl.phase() != Phase::SpatialPage
             {
-                if phase_ctrl.phase() == Phase::CinemaScope {
-                    cinemascope.activate_index(idx);
-                } else {
-                    triptych.activate_index(idx);
-                }
+                let _ = match phase_ctrl.phase() {
+                    Phase::CinemaScope => cinemascope.activate_index(idx),
+                    Phase::GradingRail => grading.activate_index(idx),
+                    _ => triptych.activate_index(idx),
+                };
                 return Propagation::Stop;
             }
 
@@ -1799,6 +1854,44 @@ fn install_keys(
                 };
             }
 
+            if phase_ctrl.phase() == Phase::GradingRail {
+                let at_end = entry.position() as usize >= entry.text().chars().count();
+                let shift = mods.contains(ModifierType::SHIFT_MASK);
+                let step_left = (key == Key::Left && (at_end || alt)) || (ctrl && key == Key::h);
+                let step_right = (key == Key::Right && (at_end || alt)) || (ctrl && key == Key::l);
+                if step_left {
+                    grading.adjust_active(-1, shift);
+                    return Propagation::Stop;
+                }
+                if step_right {
+                    grading.adjust_active(1, shift);
+                    return Propagation::Stop;
+                }
+                if move_down || key == Key::Tab {
+                    grading.step_pod(1);
+                    return Propagation::Stop;
+                }
+                if move_up || key == Key::ISO_Left_Tab {
+                    grading.step_pod(-1);
+                    return Propagation::Stop;
+                }
+                return match key {
+                    Key::Return | Key::KP_Enter => {
+                        if shift {
+                            grading.open_active_in_settings();
+                        } else {
+                            grading.activate_active();
+                        }
+                        Propagation::Stop
+                    }
+                    Key::space if ctrl => {
+                        grading.activate_active();
+                        Propagation::Stop
+                    }
+                    _ => Propagation::Proceed,
+                };
+            }
+
             if phase_ctrl.phase() == Phase::Rest {
                 return match key {
                     Key::Tab | Key::ISO_Left_Tab | Key::Up | Key::Down => Propagation::Stop,
@@ -1857,27 +1950,36 @@ fn install_keys(
         let phase_ctrl = phase_ctrl.clone();
         let triptych = triptych.clone();
         let cinemascope = cinemascope.clone();
+        let grading = grading.clone();
         let on_settings = on_settings.clone();
         let ladder = ladder.clone();
         keys.connect_key_pressed(move |_, key, _, mods| {
             if is_alt_key(key) {
                 triptych.set_alt_hints(true);
                 cinemascope.set_alt_hints(true);
+                grading.set_alt_hints(true);
                 return Propagation::Proceed;
             }
             if key == Key::comma && mods.contains(ModifierType::CONTROL_MASK) {
                 on_settings(Open::Last);
                 return Propagation::Stop;
             }
+            if phase_ctrl.phase() == Phase::GradingRail
+                && mods.contains(ModifierType::ALT_MASK)
+                && matches!(key, Key::b | Key::B)
+            {
+                grading.toggle_compare();
+                return Propagation::Stop;
+            }
             if let Some(idx) = alt_digit(key, mods)
                 && phase_ctrl.phase() != Phase::Rest
                 && phase_ctrl.phase() != Phase::SpatialPage
             {
-                if phase_ctrl.phase() == Phase::CinemaScope {
-                    cinemascope.activate_index(idx);
-                } else {
-                    triptych.activate_index(idx);
-                }
+                let _ = match phase_ctrl.phase() {
+                    Phase::CinemaScope => cinemascope.activate_index(idx),
+                    Phase::GradingRail => grading.activate_index(idx),
+                    _ => triptych.activate_index(idx),
+                };
                 return Propagation::Stop;
             }
             let Some(launcher) = launcher_w.upgrade() else {
@@ -1913,10 +2015,12 @@ fn install_keys(
     {
         let triptych = triptych.clone();
         let cinemascope = cinemascope.clone();
+        let grading = grading.clone();
         keys.connect_key_released(move |_, key, _, _| {
             if is_alt_key(key) {
                 triptych.set_alt_hints(false);
                 cinemascope.set_alt_hints(false);
+                grading.set_alt_hints(false);
             }
         });
     }
@@ -1926,10 +2030,12 @@ fn install_keys(
     {
         let triptych = triptych.clone();
         let cinemascope = cinemascope.clone();
+        let grading = grading.clone();
         window.connect_is_active_notify(move |w| {
             if !w.is_active() {
                 triptych.set_alt_hints(false);
                 cinemascope.set_alt_hints(false);
+                grading.set_alt_hints(false);
             }
         });
     }
@@ -2006,6 +2112,7 @@ mod tests {
     #[test]
     fn a_dropped_helm_is_freed() {
         swaypplet_ui::gtk_test::run("helm freed", || {
+            swaypplet_settings::install_search();
             let app = gtk4::Application::builder()
                 .application_id("dev.swaypplet.test.helm")
                 .flags(gtk4::gio::ApplicationFlags::NON_UNIQUE)
@@ -2049,13 +2156,26 @@ mod tests {
             panel.pager.back();
             assert_eq!(panel.phase_ctrl.phase(), Phase::Rest);
 
-            // Type a search query to exercise the 3-Lane Triptych and Reticle.
+            // Type a clear setting query to exercise Triptych -> 160 ms dwell
+            // -> DaVinci GradingRail, PreviewGuard, pods, and Compare (Before).
             panel.launcher.entry().set_text("dark");
             swaypplet_ui::gtk_test::settle(250);
-            assert!(matches!(
-                panel.phase_ctrl.phase(),
-                Phase::Triptych | Phase::GradingRail
-            ));
+            assert_eq!(panel.phase_ctrl.phase(), Phase::GradingRail);
+            assert!(swaypplet_ui::theme::is_preview_instant());
+            assert!(panel.grading.pod_count_for_test() >= 3);
+            panel.grading.step_pod(1);
+            panel.grading.toggle_compare();
+            assert!(panel.grading.is_comparing());
+            panel.grading.toggle_compare();
+            assert!(!panel.grading.is_comparing());
+            swaypplet_ui::gtk_test::settle(40);
+
+            // Switch to another grading domain ("blur" -> glass pods) to
+            // exercise pod rebuild and verify zero leaked widgets.
+            panel.launcher.entry().set_text("blur");
+            swaypplet_ui::gtk_test::settle(60);
+            assert_eq!(panel.phase_ctrl.phase(), Phase::GradingRail);
+            assert!(panel.grading.pod_count_for_test() >= 3);
 
             // Exercise CinemaScope Workspace Rail, panoramic cards, gliding, and
             // clean teardown (toplevel_id: None so no compositor capture spawns
@@ -2092,14 +2212,26 @@ mod tests {
             panel.cinemascope.cycle_workspace(1);
             swaypplet_ui::gtk_test::settle(50);
 
-            // Clear query back to Rest, then settle deferred section refreshes.
+            // Clear query back to Rest, verify PreviewGuard released cleanly,
+            // then settle deferred section refreshes.
             panel.launcher.entry().set_text("");
             swaypplet_ui::gtk_test::settle(600);
             assert_eq!(panel.phase_ctrl.phase(), Phase::Rest);
+            assert!(!swaypplet_ui::theme::is_preview_instant());
+            assert_eq!(swaypplet_ambient::gamma::active_preview_kelvin(), None);
+
+            // Also verify dropping Panel while inside GradingRail cleans up
+            // PreviewGuard without leaking instant-preview state.
+            panel.launcher.entry().set_text("night light");
+            swaypplet_ui::gtk_test::settle(250);
+            assert_eq!(panel.phase_ctrl.phase(), Phase::GradingRail);
+            assert!(swaypplet_ui::theme::is_preview_instant());
 
             let watched = swaypplet_ui::gtk_test::watch(panel.window());
             drop(panel);
             watched.assert_gone_within("the Helm", 10_000);
+            assert!(!swaypplet_ui::theme::is_preview_instant());
+            assert_eq!(swaypplet_ambient::gamma::active_preview_kelvin(), None);
             assert_eq!(slots(&services), before, "the services' subscriptions");
         });
     }

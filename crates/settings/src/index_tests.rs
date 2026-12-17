@@ -157,3 +157,27 @@ fn an_id_goes_back_to_its_target() {
     assert_eq!(search::Target::from_id("look\tNope\tMode"), None);
     assert_eq!(search::Target::from_id(":nothing"), None);
 }
+
+#[test]
+fn grading_queries_resolve_coherent_inline_control_pods() {
+    super::install_search();
+    for (query, expected_first) in [
+        ("blur", "Frost"),
+        ("transparency", "Clarity"),
+        ("dark", "Mode"),
+        ("night light", "Night light"),
+        ("kelvin", "Night warmth"),
+        ("24h", "24-hour clock"),
+    ] {
+        let hits = search::find(query);
+        let ids: Vec<String> = hits.iter().map(|h| h.target.id()).collect();
+        let refs: Vec<&str> = ids.iter().map(String::as_str).collect();
+        let pods = search::resolve_grading_controls(&refs, 4);
+        assert!(
+            (3..=4).contains(&pods.len()),
+            "{query:?}: expected 3..=4 pods, got {}",
+            pods.len()
+        );
+        assert_eq!(pods[0].label, expected_first, "{query:?}");
+    }
+}
