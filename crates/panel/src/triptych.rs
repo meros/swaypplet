@@ -298,6 +298,14 @@ impl Triptych {
             Phase::Monolith if !s.lanes[LaneId::Right.idx()].items.is_empty() => {
                 Some(LaneId::Right)
             }
+            // Released from GradingRail (an app match arrived): hand focus
+            // back to the Apps lane the last update picked Settings over.
+            Phase::Triptych
+                if s.active == LaneId::Left
+                    && !s.lanes[LaneId::Center.idx()].items.is_empty() =>
+            {
+                Some(LaneId::Center)
+            }
             _ => None,
         };
         if let Some(lane_id) = want
