@@ -465,11 +465,12 @@ radius `ui::card::glass_radius` sends the compositor is the same token.
 ### 3.7 Elevation
 
 Glass needs no shadow: the material's rim and refraction are its elevation.
-Two tokens for the rest:
+A floating glass card in light mode gets a stronger rim (the Helm Rest
+pill's 2px focus-ring outline), not a drop shadow: a wide soft blur bands
+visibly on a flat light backdrop. One token for the rest:
 
 | Token | Value | Use |
 |---|---|---|
-| `--shadow-float` | dark: none; light: `0 10px 30px rgb(20 16 10 / 0.16)` | a floating glass card in light mode, where the rim alone is weak |
 | `--shadow-solid` | `0 8px 32px rgb(0 0 0 / 0.45)` | a surface with no glass (`.no-glass`) |
 
 ### 3.8 Motion

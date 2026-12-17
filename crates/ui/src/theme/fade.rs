@@ -24,7 +24,7 @@
 //! of the generator, so this module knows two value shapes and nothing about
 //! what a token is for: `#rrggbb`, and `color-mix(in srgb, #rrggbb N%,
 //! transparent)` (`emit.rs`'s `mixed`). A changed token of any other shape
-//! (the light mode's `shadow-float`) takes its new value on the first frame.
+//! takes its new value on the first frame.
 
 use std::cell::RefCell;
 use std::time::Instant;
