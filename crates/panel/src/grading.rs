@@ -3,8 +3,8 @@
 //! When the user types a clear setting query (`blur`, `frost`, `dark`,
 //! `night light`, `kelvin`, `24h`, …), Helm latches after the 160 ms Tier-2
 //! dwell into `Phase::GradingRail`:
-//! - `workspace_transform` restores immediately to `1 1 0 0` (leaving 85%+ of
-//!   the live desktop crystal clear and unblurred).
+//! - `StageVeil` clears immediately to `0.0` (leaving 85%+ of the live desktop
+//!   crystal clear, true-color, and unscaled).
 //! - A single floating Liquid Glass rail docks at `bottom: 16 px`
 //!   (`min(1320 px, 94vw) × 96 px`) beneath `#viewfinder`, hosting 3–4 live
 //!   interactive `InlineControl` pods (`Slider`, `Toggle`, `Segmented`) plus

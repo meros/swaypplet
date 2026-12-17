@@ -9,11 +9,11 @@
 //!   captures, automatic frame coalescing, immediate teardown on exit/unmap).
 //! - **1:1 Spatial Zoom on `Enter`** (or clicking the centered card /
 //!   `Alt+1..9`): drops capture cleanly (preserving the last live frame),
-//!   restores `workspace_transform 1 1 0 0` and focuses the target window's
-//!   workspace + `[con_id=<id>]`, hides sibling slabs so zero glass shapes
-//!   overlap, flies the active card via pure `GskTransform` (`SpatialStage::fly_to_rect`)
-//!   to the real Sway screen rect from `jump::scene::all_windows` over
-//!   `--motion-exit` (`200 ms`), and fades Helm out via `wp_alpha_modifier_v1`.
+//!   focuses the target window's workspace + `[con_id=<id>]`, hides sibling
+//!   slabs so zero glass shapes overlap, flies the active card via pure
+//!   `GskTransform` (`SpatialStage::fly_to_rect`) to the real Sway screen rect
+//!   from `jump::scene::all_windows` over `--motion-exit` (`200 ms`), and fades
+//!   Helm and its veil out in lockstep.
 
 use std::cell::RefCell;
 use std::rc::{Rc, Weak};
@@ -26,7 +26,6 @@ use swaypplet_launcher::{LauncherView, WindowEntry};
 use swaypplet_ui::ui::{self, Pose, Reticle, ReticleRadius, SpatialStage};
 
 use crate::phase::{Phase, PhaseController, StageGeometry};
-use crate::recede::DesktopRecede;
 use crate::triptych::CinemaTrigger;
 
 /// Physical reusable card slot on `SpatialStage` (left flank, center, right flank).
@@ -92,7 +91,6 @@ struct CinemaInner {
     viewfinder_root: gtk4::glib::WeakRef<gtk4::Box>,
     reticle: Reticle,
     phase_ctrl: PhaseController,
-    recede: DesktopRecede,
     on_zoom_hide: Rc<dyn Fn()>,
 }
 
@@ -110,7 +108,6 @@ impl CinemaScope {
         viewfinder_root: &gtk4::Box,
         reticle: Reticle,
         phase_ctrl: PhaseController,
-        recede: DesktopRecede,
         initial_geom: StageGeometry,
         on_zoom_hide: Rc<dyn Fn()>,
     ) -> Self {
@@ -145,7 +142,6 @@ impl CinemaScope {
             viewfinder_root: viewfinder_root.downgrade(),
             reticle,
             phase_ctrl,
-            recede,
             on_zoom_hide,
         });
 
@@ -570,11 +566,11 @@ fn zoom_to_window(inner: &Rc<CinemaInner>, entry: WindowEntry, slot_idx: usize) 
         s.geom
     };
 
-    // 1. Restore desktop workspace_transform 1 1 0 0 and focus the target
-    //    window (switching to its workspace first) in one ordered IPC batch.
-    inner
-        .recede
-        .restore_and_focus(entry.con_id, Some(&entry.workspace));
+    // 1. Focus the target window (switching to its workspace first).
+    swaypplet_base::sway::ipc::run_commands(vec![focus_command(
+        entry.con_id,
+        Some(&entry.workspace),
+    )]);
 
     // 2. Hide all sibling glass slabs and reticle so ONLY the zooming preview
     //    card remains on SpatialStage (zero overlapping effect_shape rects).
@@ -607,6 +603,18 @@ fn zoom_to_window(inner: &Rc<CinemaInner>, entry: WindowEntry, slot_idx: usize) 
     // 4. Simultaneously fade Helm out via wp_alpha_modifier_v1 over the exact
     //    same --motion-exit (200 ms) and unmap cleanly via Reveal::hide().
     (inner.on_zoom_hide)();
+}
+
+/// Build a safe Sway focus command for `con_id`, switching to `workspace`
+/// first when it contains no quote or escape characters (matching
+/// `swaypplet_base::sway::tree::focus_command`).
+fn focus_command(con_id: i64, workspace: Option<&str>) -> String {
+    match workspace {
+        Some(ws) if !ws.is_empty() && !ws.contains(['"', '\\']) => {
+            format!("workspace \"{ws}\"; [con_id={con_id}] focus")
+        }
+        _ => format!("[con_id={con_id}] focus"),
+    }
 }
 
 // ── UI synchronization & shared Feed wiring ───────────────────────────────────
@@ -1185,6 +1193,20 @@ mod tests {
         assert_eq!(
             map_target_rect((0, 30, 960, 1050), (1920, 1080), (1440.0, 810.0)),
             (0.0, 22.5, 720.0, 787.5)
+        );
+    }
+
+    #[test]
+    fn focus_command_quotes_safe_workspaces_and_guards_injection() {
+        assert_eq!(
+            focus_command(42, Some("3:dev")),
+            "workspace \"3:dev\"; [con_id=42] focus"
+        );
+        assert_eq!(focus_command(42, None), "[con_id=42] focus");
+        assert_eq!(focus_command(42, Some("")), "[con_id=42] focus");
+        assert_eq!(
+            focus_command(42, Some("bad\"; exec x")),
+            "[con_id=42] focus"
         );
     }
 }
