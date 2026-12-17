@@ -124,13 +124,6 @@ pub fn css(inputs: Inputs) -> String {
     }
 
     // Elevation.
-    put(
-        "shadow-float",
-        match inputs.mode {
-            Mode::Dark => "none".into(),
-            Mode::Light => "0 10px 30px rgb(20 16 10 / 0.16)".into(),
-        },
-    );
     put("shadow-solid", "0 8px 32px rgb(0 0 0 / 0.45)".into());
 
     // Type, space, shape, motion.
