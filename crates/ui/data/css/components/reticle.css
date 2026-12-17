@@ -1,0 +1,32 @@
+/* ══════════════════════════════════════════════════════════════════════
+   Reticle (crates/ui/src/ui/reticle.rs).
+
+   Non-glass focus ring overlay that glides on a spring to the active
+   item's bounds. Never adopts `.ui-card` and never takes pointer input.
+
+   owns: ui-reticle
+   ══════════════════════════════════════════════════════════════════════ */
+
+.ui-reticle {
+    background-color: transparent;
+    border: 1.5px solid var(--focus-ring);
+    border-radius: var(--radius-tile);
+    opacity: 0;
+    transition: opacity var(--motion-state);
+}
+
+.ui-reticle.visible {
+    opacity: 1;
+}
+
+.ui-reticle.card {
+    border-radius: var(--radius-card);
+}
+
+.ui-reticle.nested {
+    border-radius: var(--radius-nested);
+}
+
+.ui-reticle.pill {
+    border-radius: var(--radius-pill);
+}
