@@ -52,6 +52,7 @@ pub mod spatial;
 pub mod surface;
 mod text;
 mod tile;
+mod viewfinder;
 
 pub use avatar::{avatar, set_avatar_active};
 pub use bar::{
@@ -101,6 +102,10 @@ pub use text::{
 pub use tile::{
     Detail, SplitTile, body_name, in_unavailable_tile, name_detail, set_detail, set_failed,
     set_loading, set_tile_status, set_unavailable, tile_split, tile_status_of, tile_toggle,
+};
+pub use viewfinder::{
+    Lane, Viewfinder, alt_keycap, lane, preview_calc, preview_card, set_alt_hints, set_lane_active,
+    set_viewfinder_chip, set_viewfinder_glyph, viewfinder,
 };
 
 // ── Cairo ───────────────────────────────────────────────────────────────

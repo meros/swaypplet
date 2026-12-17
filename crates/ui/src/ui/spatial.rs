@@ -280,8 +280,10 @@ mod imp {
                 };
                 let alloc_h = target_h.max(min_h);
 
-                let mut transform = gtk4::gsk::Transform::new()
-                    .translate(&graphene::Point::new(pose.x as f32, pose.y as f32));
+                let mut transform = gtk4::gsk::Transform::new().translate(&graphene::Point::new(
+                    pose.x.round() as f32,
+                    pose.y.round() as f32,
+                ));
                 if (pose.scale - 1.0).abs() > 1e-4 {
                     // Avoid a singular 0-scale matrix so GTK's inverse pick
                     // transform stays well-defined.
@@ -436,11 +438,19 @@ impl SpatialStage {
     }
 
     /// Advance all child springs by `dt_secs` at `motion_scale`, queueing
-    /// allocation and notifying `effect_shape`. Returns `true` once every
-    /// child has settled.
+    /// allocation and notifying `effect_shape`. Hidden children snap straight
+    /// to target so they never keep the tick callback alive. Returns `true`
+    /// once every child has settled.
     pub fn advance(&self, dt_secs: f64, motion_scale: f64) -> bool {
         let mut all_settled = true;
         for entry in self.imp().entries.borrow_mut().iter_mut() {
+            if !entry.widget.should_layout() {
+                if !entry.is_settled() {
+                    let target = entry.target();
+                    entry.snap(target);
+                }
+                continue;
+            }
             if !entry.step(dt_secs, motion_scale) {
                 all_settled = false;
             }

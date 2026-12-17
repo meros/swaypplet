@@ -1348,10 +1348,10 @@ pub struct Spring {
 
 impl Spring {
     /// Default pixel settling tolerances: sub-pixel position, imperceptible velocity.
-    pub const DEFAULT_POS_EPS: f64 = 0.05;
-    pub const DEFAULT_VEL_EPS: f64 = 0.5;
-    /// Default stiffness for spatial layout morphs (critically damped, ~350 ms settle).
-    pub const MORPH_STIFFNESS: f64 = 440.0;
+    pub const DEFAULT_POS_EPS: f64 = 0.25;
+    pub const DEFAULT_VEL_EPS: f64 = 1.5;
+    /// Default stiffness for spatial layout morphs (critically damped, crisp ~280 ms settle).
+    pub const MORPH_STIFFNESS: f64 = 680.0;
     /// Default Focus Reticle spring constants (Aperture V3 §3.1).
     pub const RETICLE_STIFFNESS: f64 = 540.0;
     pub const RETICLE_DAMPING: f64 = 38.0;
