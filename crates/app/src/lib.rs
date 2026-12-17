@@ -45,9 +45,9 @@ pub(crate) fn panel_surface(app: &gtk4::Application) -> Surface {
 struct AppState {
     /// The first activation has built the process's surfaces.
     built: bool,
-    /// The Helm and settings, built on open and dropped once closed
-    /// (`surfaces.rs`); settings is shown instead of the Helm, never with
-    /// it.
+    /// The Helm, built at startup and kept, and settings, built on open
+    /// and dropped once closed (`surfaces.rs`); settings is shown instead
+    /// of the Helm, never with it.
     surfaces: Option<Rc<surfaces::Surfaces>>,
     osd: Option<Osd>,
     launcher: Option<Launcher>,
@@ -399,15 +399,16 @@ pub fn run() {
         // lane's microphone glyph reads the same snapshot.
         let audio = swaypplet_audio::AudioService::start();
 
-        // The Helm and settings are built when they first open, and
-        // dropped once they stay closed (`surfaces.rs`); the services the
-        // Helm reads start now, once.
+        // The Helm is built just after startup and kept; settings is built
+        // when it opens and dropped once it stays closed (`surfaces.rs`).
+        // The services the Helm reads start now, once.
         let surfaces = surfaces::Surfaces::new(
             app,
             store_activate.clone(),
             swaypplet_panel::HelmServices::start(audio.clone()),
         );
         st.surfaces = Some(surfaces.clone());
+        surfaces.prewarm();
 
         // ── Popup manager ────────────────────────────────────────────────────
         let popups = PopupManager::register(app, store_activate.clone());

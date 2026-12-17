@@ -32,7 +32,20 @@
 #           (the 500 ms theme fade restyles every widget), twice
 #   notify  pop a notification ROUNDS times
 #   hidden  the Helm closed for 5 s: frames drawn and main-thread wakeups
-#           then, where nothing at rest should poll; reported, not gated
+#           then, where nothing at rest should poll, and the app's PSS;
+#           reported, not gated
+#   cold    not in the default list: the Helm closed, the cgroup the app
+#           runs in told to reclaim 1 GB (memory.reclaim: its pages go to
+#           swap or are dropped, as under memory pressure), then opened:
+#           what an open costs when its pages were paged out. Needs a
+#           cgroup of its own the user may write, so run the bench under
+#           `systemd-run --user --scope -p MemoryAccounting=yes`.
+# After the steps, one line times every Helm open from the key to its first
+# painted frame, build included when the open had to build it ("helm: open
+# to first frame" in the app's log, crates/app/src/surfaces.rs): the first
+# open of the run, then the rest. Reported, not gated. The leak soak's
+# SWAYPPLET_DROP_AFTER_MS=300 in the environment makes every open a fresh
+# build, which is what an open after the old 45 s grace cost.
 # Each step prints its own line; the last line, which the gate reads, is
 # every step together.
 # --scale N runs the output at that scale (the laptop's 2).
@@ -125,7 +138,8 @@ printf '{"look":{"mode":"%s"}}\n' "$THEME" > "$SETTINGS"
 export XDG_CONFIG_HOME="$CONF"
 export GTK_A11Y=none NO_AT_BRIDGE=1
 STATS="$(mktemp /tmp/swpp-bench-XXXX.stats)"
-SWAYPPLET_FRAME_STATS="$STATS" "$BIN" >"$APP" 2>&1 &
+RUST_LOG="${RUST_LOG:-warn,swaypplet::metrics=info}" \
+  SWAYPPLET_FRAME_STATS="$STATS" "$BIN" >"$APP" 2>&1 &
 APP_PID=$!
 p=""
 for _ in $(seq 1 100); do p="$(cat "$PIDFILE" 2>/dev/null)"; [ -n "$p" ] && break; sleep 0.1; done
@@ -200,14 +214,33 @@ step_hidden() {
   f0=$(wc -l < "$STATS"); w0=$(wakeups)
   sleep 5
   f1=$(wc -l < "$STATS"); w1=$(wakeups)
-  HIDDEN="hidden 5 s: $((f1 - f0)) frames, $((w1 - w0)) main-thread wakeups"
+  HIDDEN="hidden 5 s: $((f1 - f0)) frames, $((w1 - w0)) main-thread wakeups, PSS $(awk '/^Pss:/ { printf "%d", $2 / 1024 }' "/proc/$p/smaps_rollup") MB"
+}
+COLD=""
+opens() { grep -oE 'helm: open to first frame [0-9]+' "$APP" | awk '{ print $NF }'; }
+step_cold() {
+  local cg rec n
+  cg="/sys/fs/cgroup$(sed -n 's/^0:://p' "/proc/$p/cgroup")"
+  if [ ! -w "$cg/memory.reclaim" ]; then
+    COLD="cold: $cg/memory.reclaim is not writable (systemd-run --user --scope)"
+    return
+  fi
+  sleep 2
+  rec=$(awk '/^(anon|file) / { s += $2 } END { printf "%d", s / 1048576 }' "$cg/memory.stat")
+  echo 1G > "$cg/memory.reclaim" 2>/dev/null
+  rec=$((rec - $(awk '/^(anon|file) / { s += $2 } END { printf "%d", s / 1048576 }' "$cg/memory.stat")))
+  sleep 1
+  n=$(opens | wc -l)
+  kill -USR1 "$p"; sleep 1.5
+  kill -USR1 "$p"; sleep 1
+  COLD="cold: $rec MB reclaimed, then helm open to first frame $(opens | sed -n "$((n + 1))p") ms"
 }
 IFS=',' read -r -a steps <<< "$STEPS"
 for s in "${steps[@]}"; do
   from=$(wc -l < "$STATS")
   "step_$s"
   sleep 1
-  [ "$s" = hidden ] || SEGMENTS="$SEGMENTS$s $((from + 1)) $(wc -l < "$STATS")
+  [ "$s" = hidden ] || [ "$s" = cold ] || SEGMENTS="$SEGMENTS$s $((from + 1)) $(wc -l < "$STATS")
 "
 done
 
@@ -245,6 +278,15 @@ while read -r name a b; do
   sed -n "${a},${b}p" "$STATS" | summary "$step_gate" "$(printf '%-7s' "$name")" || STEP_BAD=1
 done <<< "$SEGMENTS"
 [ -n "$HIDDEN" ] && echo "$HIDDEN"
+[ -n "$COLD" ] && echo "$COLD"
+opens | awk '{ v[++n] = $1 }
+  END {
+    if (n == 0) exit
+    m = 0; for (i = 2; i <= n; i++) { r[++m] = v[i] }
+    for (i = 2; i <= m; i++) { x = r[i]; j = i - 1; while (j > 0 && r[j] > x) { r[j + 1] = r[j]; j-- } r[j + 1] = x }
+    if (m == 0) { printf "helm open to first frame: first %d ms\n", v[1]; exit }
+    printf "helm open to first frame: first %d ms, then p50 %d max %d ms (%d)\n", v[1], r[int(m * 0.5) + 1], r[m], m
+  }'
 # The gate reads every step, the theme fade among them: it restyles once
 # and cross-fades a picture (crates/ui/src/theme/crossfade.rs), where it
 # used to restyle every widget on every frame (12-26 ms p95 with the Helm
