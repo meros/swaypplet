@@ -1088,6 +1088,31 @@ mod tests {
     }
 
     #[test]
+    fn app_match_outranks_clear_setting() {
+        let mut m = PhaseMachine::new();
+        let both = QuerySignals {
+            clear_setting: true,
+            any_setting: true,
+            has_app_match: true,
+            ..Default::default()
+        };
+        // "fyr" names both an app and a setting: no GradingRail dwell.
+        assert_eq!(m.on_query("fyr", both), LatchAction::Commit(Phase::Triptych));
+        assert_eq!(m.commit_pending(), None);
+
+        // Latched on the setting alone, then the app rows arrive: release.
+        let mut m = PhaseMachine::new();
+        let setting_only = QuerySignals {
+            clear_setting: true,
+            any_setting: true,
+            ..Default::default()
+        };
+        m.on_query("fyr", setting_only);
+        assert_eq!(m.commit_pending(), Some(Phase::GradingRail));
+        assert_eq!(m.on_query("fyr", both), LatchAction::Commit(Phase::Triptych));
+    }
+
+    #[test]
     fn responsive_triptych_breakpoints() {
         assert_eq!(
             StageGeometry::compute(1440.0, 900.0).cols,
