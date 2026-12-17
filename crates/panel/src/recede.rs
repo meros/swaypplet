@@ -140,6 +140,28 @@ impl DesktopRecede {
         let cmds = self.inner.machine.borrow_mut().restore();
         dispatch(cmds);
     }
+
+    /// Restore `workspace_transform 1 1 0 0` and focus `con_id` (switching to
+    /// its workspace first when given) in a single ordered Sway IPC batch.
+    pub fn restore_and_focus(&self, con_id: i64, workspace: Option<&str>) {
+        let generation = self.inner.generation.get().wrapping_add(1);
+        self.inner.generation.set(generation);
+        let mut cmds = self.inner.machine.borrow_mut().restore();
+        cmds.push(focus_command(con_id, workspace));
+        dispatch(cmds);
+    }
+}
+
+/// Build a safe Sway focus command for `con_id`, switching to `workspace`
+/// first when it contains no quote or escape characters (matching
+/// `swaypplet_base::sway::tree::focus_command`).
+fn focus_command(con_id: i64, workspace: Option<&str>) -> String {
+    match workspace {
+        Some(ws) if !ws.is_empty() && !ws.contains(['"', '\\']) => {
+            format!("workspace \"{ws}\"; [con_id={con_id}] focus")
+        }
+        _ => format!("[con_id={con_id}] focus"),
+    }
 }
 
 fn dispatch(cmds: Vec<String>) {
@@ -196,5 +218,19 @@ mod tests {
         assert!(m.set_receded(true).is_empty());
         assert!(m.restore().is_empty());
         assert!(m.set_focused(Some("1".into())).is_empty());
+    }
+
+    #[test]
+    fn focus_command_quotes_safe_workspaces_and_guards_injection() {
+        assert_eq!(
+            focus_command(42, Some("3:dev")),
+            "workspace \"3:dev\"; [con_id=42] focus"
+        );
+        assert_eq!(focus_command(42, None), "[con_id=42] focus");
+        assert_eq!(focus_command(42, Some("")), "[con_id=42] focus");
+        assert_eq!(
+            focus_command(42, Some("bad\"; exec x")),
+            "[con_id=42] focus"
+        );
     }
 }

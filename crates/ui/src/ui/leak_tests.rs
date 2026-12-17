@@ -195,5 +195,17 @@ fn the_other_blocks_are_freed_too() {
             l.root
         };
         assert_freed("lane", root);
+        let root = {
+            let r = workspace_rail();
+            r.pills.append(&ws_pill("WS 1", 2, true));
+            r.root
+        };
+        assert_freed("workspace_rail", root);
+        let root = {
+            let c = cinema_card(1);
+            set_cinema_active(&c, true);
+            c.root
+        };
+        assert_freed("cinema_card", root);
     });
 }

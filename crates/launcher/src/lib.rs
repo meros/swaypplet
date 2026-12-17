@@ -35,6 +35,7 @@ use elephant::SearchResult;
 use swaypplet_ui::shell::{Namespace, Surface};
 
 pub use sources::{Action, Page, Query, Ran};
+pub use windows::{WindowEntry, parse_con_id};
 
 const MAX_VISIBLE_RESULTS: usize = 10;
 
@@ -183,13 +184,14 @@ struct LauncherState {
     tabbed: bool,
     selected: usize,
     query_generation: u64,
-    /// The pictures of the running-window rows, and their capture. The
-    /// capture runs only while such rows are on screen (see `start_live`).
-    live: RefCell<swaypplet_jump::jump::card::Live>,
-    stream: RefCell<Option<swaypplet_jump::jump::live::Stream>>,
-    /// The windows `stream` captures, sorted, so a rebuild that shows the
-    /// same windows keeps the capture it has.
-    stream_ids: RefCell<Vec<String>>,
+    /// The pictures of the running-window rows, fed through the shared
+    /// `jump::feed::Feed` hub so a pin, peek, or CinemaScope showing the same
+    /// window never starts a duplicate compositor capture.
+    live: Rc<RefCell<swaypplet_jump::jump::card::Live>>,
+    feed: RefCell<Option<swaypplet_jump::jump::feed::Feed>>,
+    /// The wants `feed` subscribes to, sorted by window id, so a rebuild that
+    /// shows the same windows at the same size keeps its existing subscription.
+    feed_wants: RefCell<Vec<swaypplet_jump::jump::live::Want>>,
     /// A quiet line above the list: elephant does not answer, or nothing
     /// matches (requirements §5.5).
     notice: gtk4::Label,
@@ -308,9 +310,9 @@ impl LauncherView {
                 tabbed: false,
                 selected: 0,
                 query_generation: 0,
-                live: RefCell::default(),
-                stream: RefCell::default(),
-                stream_ids: RefCell::default(),
+                live: Rc::default(),
+                feed: RefCell::default(),
+                feed_wants: RefCell::default(),
                 notice,
                 query: String::new(),
                 down: false,
@@ -351,8 +353,8 @@ impl LauncherView {
         view.root.connect_unmap(move |_| {
             if let Some(state) = weak.upgrade() {
                 let s = state.borrow();
-                s.stream.replace(None);
-                s.stream_ids.borrow_mut().clear();
+                s.feed.replace(None);
+                s.feed_wants.borrow_mut().clear();
             }
         });
         view
@@ -467,6 +469,30 @@ impl LauncherView {
         cb: impl FnOnce(Vec<SearchResult>) + 'static,
     ) {
         swaypplet_base::spawn::spawn_work(move || windows::windows_of_app(&app), cb);
+    }
+
+    /// Fetch workspaces + rich [`WindowEntry`] targets for `app` off the main
+    /// thread (used by CinemaScope's panoramic deck & 1:1 Spatial Zoom).
+    pub fn query_window_entries_of_app(
+        &self,
+        app: SearchResult,
+        cb: impl FnOnce((Vec<String>, Vec<WindowEntry>)) + 'static,
+    ) {
+        swaypplet_base::spawn::spawn_work(move || windows::windows_of_app_entries(&app), cb);
+    }
+
+    /// Fetch workspaces + matching open Sway [`WindowEntry`] targets off the
+    /// main thread, placing `focus_con_id` first when present.
+    pub fn query_all_window_entries(
+        &self,
+        query: String,
+        focus_con_id: Option<i64>,
+        cb: impl FnOnce((Vec<String>, Vec<WindowEntry>)) + 'static,
+    ) {
+        swaypplet_base::spawn::spawn_work(
+            move || windows::all_window_entries(&query, focus_con_id),
+            cb,
+        );
     }
 
     /// Reset to the empty-query state (cleared input + default app list).
@@ -1446,39 +1472,32 @@ fn rebuild_results_ui(
     tell_selection(state, on_activate);
 }
 
-/// Capture the windows the running-window rows show, or stop capturing
-/// when there are none. The rows are rebuilt on every keystroke; while they
-/// show the same windows, the capture carries on, and `Live::add` has
-/// already given each new row the window's last picture.
+/// Subscribe the running-window rows' `LivePicture`s through the shared
+/// `jump::feed::Feed` hub (zero duplicate compositor captures), or drop the
+/// subscription when no window rows are on screen.
+///
+/// The rows are rebuilt on every keystroke; while they show the same windows at
+/// the same capture size, the existing `Feed` carries on (delivering into the
+/// same `Rc<RefCell<Live>>`), and `Live::add` has already given each new row
+/// the window's last cached texture.
 fn start_live(state: &Rc<RefCell<LauncherState>>) {
     let s = state.borrow();
-    let mut ids = s.live.borrow().window_ids();
-    ids.sort();
-    if s.stream.borrow().is_some() && *s.stream_ids.borrow() == ids {
-        return;
-    }
-    s.stream.replace(None);
-    *s.stream_ids.borrow_mut() = ids.clone();
-    if ids.is_empty() {
-        return;
-    }
-    let (tx, rx) = async_channel::unbounded::<swaypplet_jump::jump::live::Frame>();
-    let weak = Rc::downgrade(state);
-    glib::spawn_future_local(async move {
-        while let Ok(frame) = rx.recv().await {
-            let Some(state) = weak.upgrade() else { break };
-            state.borrow().live.borrow().frame(frame);
-        }
-    });
-    // Cut to each row's picture in device pixels, and drawn one to one.
-    let wants = {
+    let mut wants = {
         let live = s.live.borrow();
         live.wants(None, live.device_scale())
     };
-    s.stream
-        .replace(Some(swaypplet_jump::jump::live::Stream::start_wants(
-            wants, 20, tx,
-        )));
+    wants.sort_by(|a, b| a.id.cmp(&b.id));
+    if s.feed.borrow().is_some() && *s.feed_wants.borrow() == wants {
+        return;
+    }
+    s.feed.replace(None);
+    *s.feed_wants.borrow_mut() = wants.clone();
+    if wants.is_empty() {
+        return;
+    }
+    let fps = swaypplet_jump::jump::view::fps();
+    let sub = swaypplet_jump::jump::feed::subscribe(wants, fps, &s.live);
+    s.feed.replace(sub);
 }
 
 /// A running-window row's picture, at most this box, trailing (R1-14).
