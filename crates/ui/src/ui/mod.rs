@@ -50,6 +50,7 @@ pub mod progress;
 mod quake;
 mod row;
 mod scroll_fade;
+mod search_sheet;
 pub mod slider;
 pub mod spatial;
 pub mod surface;
@@ -108,6 +109,12 @@ pub use row::{
 };
 #[allow(unused_imports)]
 pub use scroll_fade::{FADE as SCROLL_FADE, ScrollFade, scroll_fade};
+pub use search_sheet::{
+    FOOTER_HINT_SLOTS, MedallionTone, SearchFooterHint, SearchPillTone, SearchSheetCard,
+    search_chip, search_code, search_medallion, search_pill, search_row_adopt, search_sheet,
+    search_swatch, set_search_chip_state, set_search_footer_hints, set_search_medallion_tone,
+    set_search_pill, set_search_row_armed, set_search_tray_focused, set_search_tray_warn,
+};
 pub use slider::{
     Arrows, Density, Level, check, level, set_muted, set_over_range, slider_row, switch, switch_row,
 };
@@ -122,9 +129,8 @@ pub use tile::{
     set_loading, set_tile_status, set_unavailable, tile_split, tile_status_of, tile_toggle,
 };
 pub use viewfinder::{
-    Lane, Viewfinder, alt_keycap, lane, preview_calc, preview_card, set_alt_hints, set_lane_active,
-    set_viewfinder_chip, set_viewfinder_docked, set_viewfinder_ghost, set_viewfinder_glyph,
-    set_viewfinder_rest, viewfinder,
+    Viewfinder, alt_keycap, set_alt_hints, set_viewfinder_chip, set_viewfinder_docked,
+    set_viewfinder_ghost, set_viewfinder_glyph, set_viewfinder_rest, viewfinder,
 };
 
 // ── Cairo ───────────────────────────────────────────────────────────────

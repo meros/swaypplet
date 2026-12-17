@@ -195,10 +195,27 @@ fn the_other_blocks_are_freed_too() {
         };
         assert_freed("viewfinder", root);
         let root = {
-            let l = lane("Apps");
-            l.root
+            let s = search_sheet();
+            set_search_footer_hints(&s, &[("↵", "Launch"), ("Tab", "CinemaScope")], "2 results");
+            let r = row("󰀻", "Firefox", "Web Browser");
+            search_row_adopt(&r.root, false);
+            set_search_row_armed(&r.root, true);
+            r.end
+                .append(&search_pill("Tab ▸ 3", SearchPillTone::Accent));
+            r.end.append(&search_swatch((104, 157, 106), 20, 20));
+            let med = search_medallion(&gtk4::Label::new(Some("󰤨")), MedallionTone::Active, true);
+            set_search_medallion_tone(&med, MedallionTone::Danger);
+            r.root.prepend(&med);
+            s.list.append(&r.root);
+            let ch = search_chip("1 hour");
+            set_search_chip_state(&ch, true, true);
+            s.tray.append(&ch);
+            s.tray.append(&search_code("SELECT 1;"));
+            set_search_tray_focused(&s.tray, true);
+            set_search_tray_warn(&s.tray, true);
+            s.root
         };
-        assert_freed("lane", root);
+        assert_freed("search_sheet", root);
         let root = {
             let r = workspace_rail();
             r.pills.append(&ws_pill("WS 1", 2, true));

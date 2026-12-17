@@ -26,7 +26,7 @@ use swaypplet_launcher::{LauncherView, WindowEntry};
 use swaypplet_ui::ui::{self, Pose, SpatialStage};
 
 use crate::phase::{Phase, PhaseController, StageGeometry};
-use crate::triptych::CinemaTrigger;
+use crate::search_sheet::CinemaTrigger;
 
 /// Physical reusable card slot on `SpatialStage` (left flank, center, right flank).
 struct SlotCard {
@@ -167,7 +167,7 @@ impl CinemaScope {
         }
     }
 
-    /// Enter `Phase::CinemaScope` from a Triptych `Tab` trigger (either a
+    /// Enter `Phase::CinemaScope` from a Search `Tab` trigger (either a
     /// running application or a direct open-window match).
     pub fn open(&self, trigger: CinemaTrigger, base_query: String) {
         let Some(launcher) = self.inner.launcher.upgrade() else {
@@ -195,7 +195,7 @@ impl CinemaScope {
             if entries.is_empty() {
                 // Window closed before the worker answered: unwind cleanly.
                 if inner.phase_ctrl.phase() == Phase::CinemaScope {
-                    inner.phase_ctrl.force(Phase::Triptych);
+                    inner.phase_ctrl.force(Phase::Search);
                 }
                 return;
             }
@@ -257,7 +257,7 @@ impl CinemaScope {
     /// Handle a query change while `Phase::CinemaScope` is active. Returns
     /// `true` if CinemaScope consumed the query (live-filtering windows and
     /// Workspace Rail counts), or `false` if the user replaced the query and
-    /// Helm should return to `Triptych`.
+    /// Helm should return to `Search`.
     pub fn on_query(&self, text: &str) -> bool {
         let extra = {
             let s = self.inner.state.borrow();
@@ -832,7 +832,7 @@ fn sync_cards_and_feed(inner: &Rc<CinemaInner>, animate: bool, entering: bool) {
         let was_visible = slot.card.root.is_visible();
         if entering || !was_visible {
             let start = if entering {
-                geom.enter_from_below(target_pose, geom.viewfinder_triptych.y)
+                geom.enter_from_below(target_pose, geom.viewfinder_search.y)
             } else {
                 target_pose
             };
@@ -928,7 +928,7 @@ pub fn format_ws_label(ws: &str) -> String {
 
 /// Extract extra filter text typed after `base_query` inside CinemaScope, or
 /// `None` if the user replaced the query completely (signaling exit back to
-/// `Triptych`).
+/// `Search`).
 pub fn extract_extra_filter(base_query: &str, current_query: &str) -> Option<String> {
     let base = base_query.trim();
     let cur = current_query.trim();

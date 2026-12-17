@@ -30,11 +30,11 @@ use swaypplet_ui::shell::{KeyboardMode, Layer, Namespace, Surface};
 
 use crate::phase::Phase;
 
-/// Reference delta for proportional mid-flight duration scaling (`Triptych`
+/// Reference delta for proportional mid-flight duration scaling (`Search`
 /// dark veil density). Smaller partial reversals (e.g. `0.08 -> 0.0` on a quick
 /// Backspace or `GradingRail` latch) finish proportionally snappier down to
 /// `MIN_PROPORTIONAL_SCALE` of the token duration.
-const REF_DELTA: f64 = 0.22;
+const REF_DELTA: f64 = 0.16;
 const MIN_PROPORTIONAL_SCALE: f64 = 0.35;
 
 /// One animated leg of the veil's opacity on GTK's monotonic clock (µs).

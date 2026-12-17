@@ -55,6 +55,31 @@ pub fn format_slider_value(value: f64, decimals: usize, unit: &str) -> String {
     }
 }
 
+/// Whether `target` is a live desktop/visual grading control that belongs on
+/// the unobstructed bottom `GradingRail` (0% veil + Compare Before).
+///
+/// All other `InlineControl` settings (`bar.*`, `alerts.*`, `capture.*`,
+/// `launcher.*`, `look.motion`, `look.launch_zoom`, `daylight.fixed_times`)
+/// edit directly inside the `680 px` Single-Slab Search sheet instead.
+pub fn is_visual_control(target: ControlTarget) -> bool {
+    match target {
+        ControlTarget::Glass(_) => true,
+        ControlTarget::Store(key) => matches!(
+            key,
+            "look.mode"
+                | "look.accent"
+                | "look.neutral"
+                | "look.contrast"
+                | "look.tint"
+                | "look.apps_follow"
+                | "look.video_speed"
+                | "look.wallpaper_on_battery"
+                | "night_light.enabled"
+                | "night_light.night_k"
+        ),
+    }
+}
+
 /// Extract setting target IDs from `snap` (clear matches first, then other
 /// setting matches).
 fn setting_ids(snap: &SearchSnapshot) -> Vec<&str> {
@@ -67,29 +92,44 @@ fn setting_ids(snap: &SearchSnapshot) -> Vec<&str> {
 }
 
 /// Whether `snap.clear_settings` contains at least one setting row that carries
-/// a live `InlineControl` (so `Phase::GradingRail` only latches when live pods
-/// exist for the query).
+/// a visual/desktop-grading `InlineControl` (so `Phase::GradingRail` only
+/// latches for visual controls).
 pub fn has_clear_control(snap: &SearchSnapshot) -> bool {
     snap.clear_settings
         .iter()
         .filter(|r| r.provider == sources::SETTING)
         .any(|r| {
-            search::entry_for_id(&r.identifier).is_some_and(|(_, entry)| entry.control.is_some())
+            search::entry_for_id(&r.identifier)
+                .and_then(|(_, entry)| entry.control)
+                .is_some_and(|c| is_visual_control(c.target))
         })
 }
 
-/// Whether any matched setting in `snap` carries a live `InlineControl` (for
-/// sticky reverse-hysteresis while backspacing inside `Phase::GradingRail`).
+/// Whether any matched setting in `snap` carries a visual/desktop-grading
+/// `InlineControl` (for sticky reverse-hysteresis while backspacing inside
+/// `Phase::GradingRail`).
 pub fn has_any_control(snap: &SearchSnapshot) -> bool {
-    setting_ids(snap)
-        .into_iter()
-        .any(|id| search::entry_for_id(id).is_some_and(|(_, entry)| entry.control.is_some()))
+    setting_ids(snap).into_iter().any(|id| {
+        search::entry_for_id(id)
+            .and_then(|(_, entry)| entry.control)
+            .is_some_and(|c| is_visual_control(c.target))
+    })
 }
 
-/// Resolve 3–4 live [`ResolvedControl`] pods for `snap`.
+/// Resolve 3–4 live visual [`ResolvedControl`] pods for `snap`.
 pub fn resolve_pods(snap: &SearchSnapshot, max_pods: usize) -> Vec<ResolvedControl> {
-    let ids = setting_ids(snap);
-    search::resolve_grading_controls(&ids, max_pods)
+    let ids: Vec<&str> = setting_ids(snap)
+        .into_iter()
+        .filter(|id| {
+            search::entry_for_id(id)
+                .and_then(|(_, entry)| entry.control)
+                .is_some_and(|c| is_visual_control(c.target))
+        })
+        .collect();
+    let mut resolved = search::resolve_grading_controls(&ids, max_pods * 2);
+    resolved.retain(|p| is_visual_control(p.control.target));
+    resolved.truncate(max_pods);
+    resolved
 }
 
 // ── PreviewGuard ─────────────────────────────────────────────────────────────
@@ -967,11 +1007,18 @@ fn sync_all_pods(inner: &Rc<GradingInner>) {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Mutex;
+
     use super::*;
     use swaypplet_model::store::ThemeMode;
 
+    // Both `preview_guard_*` tests mutate process-global `store`,
+    // `preview_instant`, `gamma`, and `glib::MainContext::default()`.
+    static PREVIEW_LOCK: Mutex<()> = Mutex::new(());
+
     #[test]
     fn preview_guard_restores_before_on_compare_and_reapplies_on_release() {
+        let _lock = PREVIEW_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let initial = store::current();
         let mut guard = PreviewGuard::new();
         guard.enter();
@@ -1013,6 +1060,7 @@ mod tests {
 
     #[test]
     fn preview_guard_drop_always_clears_instant_mode_and_gamma_preview() {
+        let _lock = PREVIEW_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let initial = store::current();
         {
             let mut guard = PreviewGuard::new();
@@ -1056,5 +1104,51 @@ mod tests {
         assert_eq!(format_slider_value(3500.0, 0, " K"), "3500 K");
         assert_eq!(format_slider_value(1.25, 2, "×"), "1.25×");
         assert_eq!(format_slider_value(0.015, 3, ""), "0.015");
+    }
+
+    #[test]
+    fn visual_vs_inline_grading_rail_classification() {
+        // Glass fields + visual Look + Night Light trigger GradingRail.
+        assert!(is_visual_control(ControlTarget::Glass(TuningField::Frost)));
+        assert!(is_visual_control(ControlTarget::Glass(
+            TuningField::Clarity
+        )));
+        for key in [
+            "look.mode",
+            "look.accent",
+            "look.neutral",
+            "look.contrast",
+            "look.tint",
+            "look.apps_follow",
+            "look.video_speed",
+            "look.wallpaper_on_battery",
+            "night_light.enabled",
+            "night_light.night_k",
+        ] {
+            assert!(
+                is_visual_control(ControlTarget::Store(key)),
+                "expected visual: {key}"
+            );
+        }
+
+        // Non-visual controls stay inline in the 680 px Search slab.
+        for key in [
+            "bar.clock_24h",
+            "bar.clock_date",
+            "alerts.linger",
+            "alerts.corner",
+            "alerts.stack",
+            "alerts.quiet",
+            "capture.annotate",
+            "launcher.frecency",
+            "look.motion",
+            "look.launch_zoom",
+            "daylight.fixed_times",
+        ] {
+            assert!(
+                !is_visual_control(ControlTarget::Store(key)),
+                "expected inline-only: {key}"
+            );
+        }
     }
 }
