@@ -1,20 +1,26 @@
 //! Native Desktop Z-Recede via swayfx's `workspace_transform` IPC command.
 //!
 //! When Helm enters a broad-search phase (`Triptych`, `CinemaScope`,
-//! `Monolith`, `LightTable`), the focused workspace gently scales to `0.986×`
-//! and dims to `0.94` alpha on the compositor GPU (`~0 ms` client cost, zero
+//! `Monolith`, `LightTable`), the focused workspace gently scales to `0.965×`
+//! and dims to `0.82` alpha on the compositor GPU (`~0 ms` client cost, zero
 //! screencopy). Returning to `Rest`, `GradingRail`, `QuakeCurtain`,
 //! `SpatialPage`, hiding, or dropping Helm immediately restores `1 1 0 0`.
+//!
+//! All Sway IPC traffic (`get_workspaces` lookups and `workspace_transform` /
+//! focus batches) runs sequentially through a single [`OrderedQueue`] worker so
+//! a `1 1 0 0` restore from an earlier hide or phase change can never overtake
+//! a newer recede command on another thread.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
+use swaypplet_base::sway::ipc::OrderedQueue;
 use swaypplet_jump::jump::row::Look;
 
 /// Broad-search depth recession transform (spec §2.2).
 pub const RECEDE: Look = Look {
-    scale: 0.986,
-    alpha: 0.94,
+    scale: 0.965,
+    alpha: 0.82,
     dx: 0.0,
     dy: 0.0,
 };
@@ -75,6 +81,14 @@ impl RecedeMachine {
             .map(|prev| vec![Look::FULL.command(&prev)])
             .unwrap_or_default()
     }
+
+    fn has_focused(&self) -> bool {
+        self.focused_ws.is_some()
+    }
+
+    fn is_desired(&self) -> bool {
+        self.desired
+    }
 }
 
 /// Controller for live Desktop Z-Recede on the focused workspace.
@@ -88,15 +102,20 @@ pub struct DesktopRecede {
 
 struct Inner {
     machine: RefCell<RecedeMachine>,
-    /// Generation counter so a stale `get_workspaces` worker from an earlier
+    /// Generation counter so a stale `get_workspaces` reply from an earlier
     /// open never overwrites a newer open or a closed Helm.
-    generation: std::cell::Cell<u64>,
+    generation: Cell<u64>,
+    /// Whether a `focused_workspace` query for the current `generation` is
+    /// already queued on the serialized worker.
+    lookup_in_flight: Cell<bool>,
+    /// Single FIFO Sway IPC worker, started lazily on first use.
+    queue: OrderedQueue,
 }
 
 impl Drop for Inner {
     fn drop(&mut self) {
         let cmds = self.machine.borrow_mut().restore();
-        dispatch(cmds);
+        self.queue.run_commands(cmds);
     }
 }
 
@@ -105,7 +124,9 @@ impl DesktopRecede {
         Self {
             inner: Rc::new(Inner {
                 machine: RefCell::new(RecedeMachine::default()),
-                generation: std::cell::Cell::new(0),
+                generation: Cell::new(0),
+                lookup_in_flight: Cell::new(false),
+                queue: OrderedQueue::new("helm-recede"),
             }),
         }
     }
@@ -113,23 +134,53 @@ impl DesktopRecede {
     /// Snapshot the currently focused workspace off the main thread when Helm
     /// opens.
     pub fn on_open(&self) {
-        let generation = self.inner.generation.get().wrapping_add(1);
-        self.inner.generation.set(generation);
+        self.refresh_focused(true);
+    }
+
+    /// Queue a focused workspace lookup if none is cached and none is already
+    /// in flight (e.g. after a transient layer-shell remap).
+    pub fn ensure_focused(&self) {
+        if !self.inner.machine.borrow().has_focused() && !self.inner.lookup_in_flight.get() {
+            self.refresh_focused(false);
+        }
+    }
+
+    fn refresh_focused(&self, bump_generation: bool) {
+        let generation = if bump_generation {
+            let g = self.inner.generation.get().wrapping_add(1);
+            self.inner.generation.set(g);
+            g
+        } else {
+            self.inner.generation.get()
+        };
+        self.inner.lookup_in_flight.set(true);
         let weak = Rc::downgrade(&self.inner);
-        swaypplet_base::spawn::spawn_work(focused_workspace_name, move |ws| {
+        self.inner.queue.focused_workspace(move |ws| {
             let Some(inner) = weak.upgrade() else { return };
             if inner.generation.get() != generation {
                 return;
             }
+            inner.lookup_in_flight.set(false);
             let cmds = inner.machine.borrow_mut().set_focused(ws);
-            dispatch(cmds);
+            inner.queue.run_commands(cmds);
         });
     }
 
     /// Apply or clear desktop depth recession for the current phase.
     pub fn set_receded(&self, receded: bool) {
-        let cmds = self.inner.machine.borrow_mut().set_receded(receded);
-        dispatch(cmds);
+        let (was_desired, cmds, has_focused) = {
+            let mut m = self.inner.machine.borrow_mut();
+            let was = m.is_desired();
+            let cmds = m.set_receded(receded);
+            (was, cmds, m.has_focused())
+        };
+        self.inner.queue.run_commands(cmds);
+        // Self-heal if no workspace is cached yet, and verify the focused
+        // workspace once on a fresh `false -> true` entry in case a Sway
+        // binding switched workspaces while Helm was open at Rest.
+        if receded && (!has_focused || !was_desired) && !self.inner.lookup_in_flight.get() {
+            self.refresh_focused(false);
+        }
     }
 
     /// Immediately restore `1 1 0 0` and invalidate any in-flight open lookup
@@ -137,8 +188,9 @@ impl DesktopRecede {
     pub fn restore(&self) {
         let generation = self.inner.generation.get().wrapping_add(1);
         self.inner.generation.set(generation);
+        self.inner.lookup_in_flight.set(false);
         let cmds = self.inner.machine.borrow_mut().restore();
-        dispatch(cmds);
+        self.inner.queue.run_commands(cmds);
     }
 
     /// Restore `workspace_transform 1 1 0 0` and focus `con_id` (switching to
@@ -146,9 +198,10 @@ impl DesktopRecede {
     pub fn restore_and_focus(&self, con_id: i64, workspace: Option<&str>) {
         let generation = self.inner.generation.get().wrapping_add(1);
         self.inner.generation.set(generation);
+        self.inner.lookup_in_flight.set(false);
         let mut cmds = self.inner.machine.borrow_mut().restore();
         cmds.push(focus_command(con_id, workspace));
-        dispatch(cmds);
+        self.inner.queue.run_commands(cmds);
     }
 }
 
@@ -164,18 +217,6 @@ fn focus_command(con_id: i64, workspace: Option<&str>) -> String {
     }
 }
 
-fn dispatch(cmds: Vec<String>) {
-    if !cmds.is_empty() {
-        swaypplet_base::sway::ipc::run_commands(cmds);
-    }
-}
-
-fn focused_workspace_name() -> Option<String> {
-    let mut conn = swaypplet_base::sway::ipc::connect().ok()?;
-    let workspaces = conn.get_workspaces().ok()?;
-    workspaces.into_iter().find(|w| w.focused).map(|w| w.name)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -188,7 +229,7 @@ mod tests {
         // Entering Triptych recedes once.
         assert_eq!(
             m.set_receded(true),
-            vec!["workspace_transform \"3:dev\" 0.986 0.94 0 0"]
+            vec!["workspace_transform \"3:dev\" 0.965 0.82 0 0"]
         );
         // Repeated recede calls are no-ops.
         assert!(m.set_receded(true).is_empty());
@@ -207,7 +248,7 @@ mod tests {
         assert!(m.set_receded(true).is_empty());
         assert_eq!(
             m.set_focused(Some("1".into())),
-            vec!["workspace_transform \"1\" 0.986 0.94 0 0"]
+            vec!["workspace_transform \"1\" 0.965 0.82 0 0"]
         );
         assert_eq!(m.restore(), vec!["workspace_transform \"1\" 1 1 0 0"]);
     }
@@ -218,6 +259,46 @@ mod tests {
         assert!(m.set_receded(true).is_empty());
         assert!(m.restore().is_empty());
         assert!(m.set_focused(Some("1".into())).is_empty());
+    }
+
+    #[test]
+    fn workspace_switch_while_receded_restores_previous_and_recedes_new() {
+        let mut m = RecedeMachine::default();
+        assert!(m.set_focused(Some("1".into())).is_empty());
+        assert_eq!(
+            m.set_receded(true),
+            vec!["workspace_transform \"1\" 0.965 0.82 0 0"]
+        );
+        // Same workspace verification is a zero-IPC no-op.
+        assert!(m.set_focused(Some("1".into())).is_empty());
+        // Switching to another workspace restores the old one first.
+        assert_eq!(
+            m.set_focused(Some("2:web".into())),
+            vec![
+                "workspace_transform \"1\" 1 1 0 0",
+                "workspace_transform \"2:web\" 0.965 0.82 0 0",
+            ]
+        );
+        assert_eq!(m.restore(), vec!["workspace_transform \"2:web\" 1 1 0 0"]);
+    }
+
+    #[test]
+    fn rapid_toggle_and_reopen_sequences_stay_consistent() {
+        let mut m = RecedeMachine::default();
+        assert!(m.set_focused(Some("1".into())).is_empty());
+        assert_eq!(
+            m.set_receded(true),
+            vec!["workspace_transform \"1\" 0.965 0.82 0 0"]
+        );
+        // Hide restores and clears cached workspace.
+        assert_eq!(m.restore(), vec!["workspace_transform \"1\" 1 1 0 0"]);
+        assert!(!m.has_focused());
+        // Re-open and type before focused workspace arrives: applies once arrival lands.
+        assert!(m.set_receded(true).is_empty());
+        assert_eq!(
+            m.set_focused(Some("1".into())),
+            vec!["workspace_transform \"1\" 0.965 0.82 0 0"]
+        );
     }
 
     #[test]
