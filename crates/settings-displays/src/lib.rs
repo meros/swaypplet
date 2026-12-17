@@ -566,10 +566,9 @@ impl Pane {
                 }
                 if q.stale.get() {
                     q.read_service();
-                } else {
-                    // The pictures' capture stopped on unmap.
-                    q.relayout();
                 }
+                // The pictures' capture stopped on unmap.
+                q.wake_canvas();
             });
         }
         {

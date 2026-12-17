@@ -7,7 +7,8 @@
 //! GTK's) holding a [`LivePicture`] fed by `jump::feed`, the capture the
 //! pins and the bar's peek share, of the whole output (`live::output_id`).
 //! The frames are cut on the GPU to the tile's size, ten a second at most,
-//! and only while the canvas is on screen: the feed is dropped on unmap. An
+//! and only while the canvas is on screen: from [`SETTLE`] after it maps
+//! (a tab flicked past starts no capture) until it unmaps. An
 //! output not on yet (switched on in the draft, not applied) has nothing to
 //! show and keeps the plain ground with its name.
 //!
@@ -41,6 +42,9 @@ use crate::{Pane, SNAP};
 /// Frames a second each picture may take: enough to read as live, little
 /// for the compositor to copy.
 const FPS: u32 = 10;
+/// How long the canvas is on screen before its pictures are captured: a
+/// tab passed on the way to another starts and stops no capture.
+const SETTLE: std::time::Duration = std::time::Duration::from_millis(300);
 /// Capture sizes are rounded up to this many device pixels, so a canvas
 /// resized by a few pixels keeps its stream.
 const QUANTUM: u32 = 64;
@@ -88,6 +92,9 @@ pub(crate) struct Canvas {
     /// A glide in progress: where the tiles started and how far along.
     glide: RefCell<Option<(Boxes, anim::Frames)>>,
     progress: Cell<f64>,
+    /// On screen for [`SETTLE`]: the pictures may be captured.
+    awake: Cell<bool>,
+    wake: swaypplet_base::spawn::Timeout,
 }
 
 impl Canvas {
@@ -117,6 +124,8 @@ impl Canvas {
             feed: RefCell::default(),
             glide: RefCell::default(),
             progress: Cell::new(1.0),
+            awake: Cell::new(false),
+            wake: swaypplet_base::spawn::Timeout::new(),
         }
     }
 
@@ -139,6 +148,8 @@ impl Canvas {
 
     /// Stop the capture: the canvas is off screen.
     pub(crate) fn sleep(&self) {
+        self.wake.cancel();
+        self.awake.set(false);
         self.feed.borrow_mut().take();
         self.drag.set(None);
         self.drop.set_visible(false);
@@ -203,6 +214,18 @@ impl Canvas {
 }
 
 impl Pane {
+    /// The canvas is on screen: capture its pictures once it has stayed
+    /// there [`SETTLE`].
+    pub(crate) fn wake_canvas(self: &Rc<Pane>) {
+        let q = Rc::downgrade(self);
+        self.canvas.wake.arm(SETTLE, move || {
+            if let Some(p) = q.upgrade() {
+                p.canvas.awake.set(true);
+                p.relayout();
+            }
+        });
+    }
+
     /// Build the tiles again: the outputs, or which of them are on, changed.
     pub(crate) fn build_tiles(self: &Rc<Pane>, drafts: &[Draft]) {
         let c = &self.canvas;
@@ -557,7 +580,7 @@ impl Pane {
     /// when that changed. Off screen, nothing is captured.
     fn feed_pictures(&self) {
         let c = &self.canvas;
-        if !c.overlay.is_mapped() {
+        if !c.awake.get() || !c.overlay.is_mapped() {
             return;
         }
         let live = c.live.borrow().clone();
