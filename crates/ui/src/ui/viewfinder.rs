@@ -27,10 +27,11 @@ pub struct Viewfinder {
 
 /// Build the `#viewfinder` floating glass pill around `search_entry`.
 pub fn viewfinder(search_entry: &gtk4::SearchEntry) -> Viewfinder {
-    let root = hbox(3);
+    let root = hbox(4);
     root.set_widget_name("viewfinder");
     card::adopt(&root, Card::Floating);
     root.add_css_class("ui-viewfinder");
+    root.add_css_class("rest");
     root.set_valign(gtk4::Align::Fill);
     root.set_hexpand(true);
 
@@ -79,6 +80,13 @@ pub fn viewfinder(search_entry: &gtk4::SearchEntry) -> Viewfinder {
         chip,
         cog,
     }
+}
+
+/// Toggle the hero `Phase::Rest` paint state on `#viewfinder` (inset focus-ring
+/// rim, dark glass scrim, and light floating shadow while floating alone on the
+/// desktop).
+pub fn set_viewfinder_rest(vf: &Viewfinder, rest: bool) {
+    toggle(&vf.root, "rest", rest);
 }
 
 /// Update the viewfinder's leading morphing aperture glyph and active accent.

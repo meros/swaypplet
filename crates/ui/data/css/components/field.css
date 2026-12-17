@@ -365,6 +365,13 @@ searchentry.ui-entry.bare {
     background-image: none;
     box-shadow: none;
     font-size: var(--type-title);
+    font-weight: var(--w-medium);
+}
+
+entry.ui-entry.bare text placeholder,
+searchentry.ui-entry.bare text placeholder {
+    color: var(--fg-muted);
+    opacity: 1;
     font-weight: var(--w-regular);
 }
 

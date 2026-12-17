@@ -28,8 +28,12 @@ pub const NATURAL_DWELL_MS: u64 = 160;
 /// before releasing back to `Triptych` if domain confidence has faded.
 const STICKY_BACKSPACE_CHARS: usize = 2;
 
-/// Viewfinder pill height in logical pixels (spec §3.2).
-pub const VIEWFINDER_H: f64 = 52.0;
+/// Hero viewfinder pill height in logical pixels: exact `2 × --radius-card`
+/// (`66 px`) true capsule, concentric with the `40 px` (`--row-height`) cog at
+/// `--space-4` (`12 px`) padding + `1 px` border (`20 + 12 + 1 = 33`). Kept
+/// uniform across phases so `Rest <-> Triptych / SpatialPage` is a pure GPU
+/// vertical glide with zero per-frame `SearchEntry` re-layout.
+pub const VIEWFINDER_H: f64 = 66.0;
 
 /// The seven polymorphic Aperture Phase V3 stages plus `Rest`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -540,15 +544,15 @@ impl StageGeometry {
         let gutter = f64::from(swaypplet_tokens::space(4)); // 12 px air gap (--space-4)
         let max_w = (w - margin_x * 2.0).max(280.0);
 
-        // ── Rest pill: centered, 24vh clamped to [160, 300] (safe on 480px height) ──
-        let rest_w = (w * 0.38).clamp(420.0, 560.0).min(max_w);
+        // ── Rest pill: hero standalone command bar, centered at 24vh ──
+        let rest_w = (w * 0.48).clamp(540.0, 740.0).min(max_w);
         let rest_x = ((w - rest_w) * 0.5).round();
         let rest_floor = 160.0_f64.min((h * 0.20).max(16.0));
         let rest_y = (h * 0.24).clamp(rest_floor, 300.0).round();
         let viewfinder_rest = Pose::rect(rest_x, rest_y, rest_w.round(), VIEWFINDER_H);
 
-        // ── Triptych viewfinder: top 9vh, clamp(520, 44vw, 660) ──
-        let tri_vf_w = (w * 0.44).clamp(520.0, 660.0).min(max_w);
+        // ── Triptych viewfinder: top 9vh, matching Rest width for smooth glide ──
+        let tri_vf_w = rest_w;
         let tri_vf_x = ((w - tri_vf_w) * 0.5).round();
         let tri_vf_y = (h * 0.09).clamp(16.0, 120.0).round();
         let viewfinder_triptych = Pose::rect(tri_vf_x, tri_vf_y, tri_vf_w.round(), VIEWFINDER_H);
@@ -1018,5 +1022,26 @@ mod tests {
         assert_eq!(StageGeometry::compute(959.0, 720.0).cols, TriptychCols::Two);
         assert_eq!(StageGeometry::compute(700.0, 720.0).cols, TriptychCols::Two);
         assert_eq!(StageGeometry::compute(699.0, 720.0).cols, TriptychCols::One);
+    }
+
+    #[test]
+    fn rest_viewfinder_is_concentric_hero_capsule() {
+        // Exact 2 × --radius-card (66 px) so #viewfinder is a true capsule
+        // concentric with the 40 px (--row-height) cog at --space-4 (12 px) +
+        // 1 px border across every phase.
+        assert_eq!(
+            VIEWFINDER_H,
+            f64::from(swaypplet_tokens::radius("card")) * 2.0
+        );
+
+        let g = StageGeometry::compute(1440.0, 900.0);
+        assert_eq!(g.viewfinder_rest.height, VIEWFINDER_H);
+        assert!(g.viewfinder_rest.width >= 640.0);
+        // Same width & height across Rest, Triptych, and SpatialPage so
+        // vertical glides avoid per-frame SearchEntry re-layout.
+        assert_eq!(g.viewfinder_triptych.width, g.viewfinder_rest.width);
+        assert_eq!(g.viewfinder_triptych.height, g.viewfinder_rest.height);
+        assert_eq!(g.viewfinder_page.width, g.viewfinder_rest.width);
+        assert_eq!(g.viewfinder_page.height, g.viewfinder_rest.height);
     }
 }

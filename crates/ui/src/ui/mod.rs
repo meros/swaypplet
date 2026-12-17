@@ -109,7 +109,7 @@ pub use tile::{
 };
 pub use viewfinder::{
     Lane, Viewfinder, alt_keycap, lane, preview_calc, preview_card, set_alt_hints, set_lane_active,
-    set_viewfinder_chip, set_viewfinder_glyph, viewfinder,
+    set_viewfinder_chip, set_viewfinder_glyph, set_viewfinder_rest, viewfinder,
 };
 
 // ── Cairo ───────────────────────────────────────────────────────────────
