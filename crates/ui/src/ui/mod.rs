@@ -87,7 +87,7 @@ pub use grading::{
 };
 pub use layout::{clear_children, hbox, pad, pill_group, separator, toolbar, vbox};
 pub use media::{
-    choice_grid, icon_well, lifted, pick_thumb, placeholder, swatch, thumb, thumb_mark,
+    choice_grid, corners, icon_well, lifted, pick_thumb, placeholder, swatch, thumb, thumb_mark,
     thumb_nested,
 };
 pub use menu::{menu, menu_item};

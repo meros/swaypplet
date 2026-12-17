@@ -170,16 +170,43 @@ pub fn remember(frame: Frame) -> Option<(String, gdk::Texture)> {
     Some((frame.id, texture))
 }
 
+pub use swaypplet_ui::ui::corners::Radius as Corners;
+
+/// The corners of a `w` by `h` slot at `(x, y)` that lie on the `bw` by
+/// `bh` picture's own corners, top left first and clockwise.
+fn outer_corners((x, y): (f64, f64), (w, h): (i32, i32), (bw, bh): (i32, i32)) -> [bool; 4] {
+    // A slot is rounded down to whole GTK pixels (`on_grid`), so its far
+    // edge can stop a pixel short of the box's.
+    let left = x < 1.0;
+    let top = y < 1.0;
+    let right = x + f64::from(w) > f64::from(bw) - 1.5;
+    let bottom = y + f64::from(h) > f64::from(bh) - 1.5;
+    [top && left, top && right, bottom && right, bottom && left]
+}
+
 /// A live picture of a workspace in a box of `w` by `h`: every window at
 /// its place (`scene::fit`), each registered in `live` for its frames. An
 /// empty or vanished workspace says so.
+///
+/// The picture is one rounded shape: the windows' corners on the box's own
+/// corners take `corners`, concentric with the card it sits in
+/// (`Corners::Tile` in a card's corner, `Corners::Mark` in a row), and the
+/// corners where windows meet stay square. A square picture in a round card
+/// read as a screenshot pasted in.
 ///
 /// Windows are placed on the device grid at `scale`, not on GTK's: a
 /// rectangle rounded to whole GTK pixels was up to a device pixel off the
 /// window's shape at 2x, and its frame, contained in it, left a sliver of
 /// panel at one edge. Each picture carries its box in device pixels, which
 /// the capture is cut to and the frame is drawn in.
-pub fn preview(scene: Option<&Scene>, w: i32, h: i32, scale: f64, live: &mut Live) -> gtk4::Widget {
+pub fn preview(
+    scene: Option<&Scene>,
+    w: i32,
+    h: i32,
+    scale: f64,
+    corners: Corners,
+    live: &mut Live,
+) -> gtk4::Widget {
     // No clip anywhere in a picture: GTK draws a clipped node through an
     // offscreen, which is where resolution goes missing (see
     // `LivePicture::snapshot` for the one that did). So the box is a plain
@@ -204,7 +231,8 @@ pub fn preview(scene: Option<&Scene>, w: i32, h: i32, scale: f64, live: &mut Liv
                     f64::from(win.h) * s,
                 );
                 let ((x, y), (lw, lh), (dw, dh)) = on_grid(rect, w, h, scale);
-                let (slot, pic) = window_slot(&win.app, lw, lh);
+                let outer = outer_corners((x, y), (lw, lh), (w, h));
+                let (slot, pic) = window_slot(&win.app, lw, lh, corners, outer);
                 pic.set_device_box(dw, dh);
                 fixed.put(&slot, x, y);
                 if let Some(id) = &win.id {
@@ -271,8 +299,17 @@ fn on_grid(
 }
 
 /// A window's spot: the app icon on a panel, with the live picture over it.
-fn window_slot(app: &str, w: i32, h: i32) -> (gtk4::Overlay, LivePicture) {
+/// The corners on the picture's own corners (`outer`) take `corners`, the
+/// rest stay square; the panel, the shadow and the frame all follow.
+fn window_slot(
+    app: &str,
+    w: i32,
+    h: i32,
+    corners: Corners,
+    outer: [bool; 4],
+) -> (gtk4::Overlay, LivePicture) {
     let panel = swaypplet_ui::ui::vbox(0);
+    swaypplet_ui::ui::corners::adopt(&panel, corners, outer);
     swaypplet_ui::ui::placeholder::adopt(&panel);
     panel.add_css_class("jump-window-panel");
     panel.set_size_request(w, h);
@@ -284,10 +321,13 @@ fn window_slot(app: &str, w: i32, h: i32) -> (gtk4::Overlay, LivePicture) {
 
     let pic = LivePicture::new();
     pic.set_size_request(w, h);
+    // Never more than half the slot, or a small window's corners overlap.
+    let cap = (w.min(h) as f32 / 2.0).max(0.0);
+    pic.set_corners(outer.map(|on| if on { corners.px().min(cap) } else { 0.0 }));
 
-    // Square, not clipped to rounded corners: see `preview`.
     let slot = gtk4::Overlay::new();
     slot.add_css_class("jump-window");
+    swaypplet_ui::ui::corners::adopt(&slot, corners, outer);
     // The shadow is what lifts a picture off the desktop behind it.
     swaypplet_ui::ui::lifted::adopt(&slot);
     slot.set_child(Some(&panel));
@@ -334,7 +374,28 @@ fn placed((w, h): (f32, f32), (tw, th): (f32, f32), scale: f32) -> ((f32, f32, f
 
 #[cfg(test)]
 mod tests {
-    use super::{draw_size, on_grid, place_in, placed};
+    use super::{draw_size, on_grid, outer_corners, place_in, placed};
+
+    #[test]
+    fn only_the_windows_on_the_pictures_corners_take_its_radius() {
+        // Two windows side by side in a 400 by 250 picture, the right one
+        // a pixel short of the edge after rounding down.
+        assert_eq!(
+            outer_corners((0.0, 0.0), (199, 250), (400, 250)),
+            [true, false, false, true]
+        );
+        assert_eq!(
+            outer_corners((200.5, 0.0), (199, 250), (400, 250)),
+            [false, true, true, false]
+        );
+        // A floating window in the middle touches none.
+        assert_eq!(
+            outer_corners((100.0, 60.0), (200, 120), (400, 250)),
+            [false; 4]
+        );
+        // One window that is the whole picture takes all four.
+        assert_eq!(outer_corners((0.0, 0.0), (400, 250), (400, 250)), [true; 4]);
+    }
 
     #[test]
     fn a_frame_cut_to_the_box_is_drawn_one_pixel_to_one_on_the_grid() {
@@ -407,7 +468,7 @@ mod picture_imp {
 
     use gtk4::prelude::*;
     use gtk4::subclass::prelude::*;
-    use gtk4::{gdk, glib, graphene};
+    use gtk4::{gdk, glib, graphene, gsk};
 
     #[derive(Default)]
     pub struct LivePicture {
@@ -416,6 +477,8 @@ mod picture_imp {
         /// placed the picture on the device grid (`preview`); otherwise the
         /// widget's own size.
         pub device_box: std::cell::Cell<Option<(u32, u32)>>,
+        /// Corner radii, top left first and clockwise; all 0 is square.
+        pub corners: std::cell::Cell<[f32; 4]>,
     }
 
     #[glib::object_subclass]
@@ -453,7 +516,26 @@ mod picture_imp {
             // (nearest) or flat grey (linear); a plain node keeps it
             // (dev/render.sh with SWPP_SCALE=2). One to one, a plain node
             // samples the frame's own pixels; contained, it filters linearly.
+            //
+            // The rounded clip is a clip, not an offscreen: the GPU renderer
+            // draws a texture under a rounded clip in its own shader, one to
+            // one (`dev/render.sh` with SWPP_SCALE=2 keeps the checkerboard).
+            let corners = self.corners.get();
+            let clipped = corners.iter().any(|r| *r > 0.0);
+            if clipped {
+                let size = |r: f32| graphene::Size::new(r, r);
+                snapshot.push_rounded_clip(&gsk::RoundedRect::new(
+                    graphene::Rect::new(0.0, 0.0, w, h),
+                    size(corners[0]),
+                    size(corners[1]),
+                    size(corners[2]),
+                    size(corners[3]),
+                ));
+            }
             snapshot.append_texture(texture, &graphene::Rect::new(x, y, dw, dh));
+            if clipped {
+                snapshot.pop();
+            }
         }
     }
 }
@@ -489,6 +571,13 @@ impl LivePicture {
     pub fn device_box(&self) -> Option<(u32, u32)> {
         use gtk4::subclass::prelude::ObjectSubclassIsExt;
         self.imp().device_box.get()
+    }
+
+    /// Round the frame's corners, top left first and clockwise.
+    pub fn set_corners(&self, corners: [f32; 4]) {
+        use gtk4::subclass::prelude::ObjectSubclassIsExt;
+        self.imp().corners.set(corners);
+        self.queue_draw();
     }
 
     pub fn set_texture(&self, texture: gdk::Texture) {

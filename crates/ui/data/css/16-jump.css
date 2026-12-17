@@ -50,9 +50,12 @@ button.jump-view-action {
     opacity: 1;
 }
 
-/* Pins (crates/jump/src/jump/pin.rs): a small glass card in a corner around a view. */
+/* Pins (crates/jump/src/jump/pin.rs): a small glass card in a corner around a view.
+   The card gutter on the sides and the top, so the picture's --radius-tile
+   corners are concentric with the card's (20 + 12 + 1 = 33, §3.6); the
+   footer below needs less. */
 .jump-pin {
-    padding: var(--space-3) var(--space-3) var(--space-2) var(--space-3);
+    padding: var(--space-4) var(--space-4) var(--space-2) var(--space-4);
 }
 
 /* The window picker for screenshots (crates/screenshot/src/screenshot/window.rs): a glass
