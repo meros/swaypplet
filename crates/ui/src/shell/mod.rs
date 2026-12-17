@@ -20,4 +20,4 @@ mod surface;
 
 pub use namespace::Namespace;
 pub use per_monitor::PerMonitor;
-pub use surface::Surface;
+pub use surface::{Surface, input_region, rect_int};

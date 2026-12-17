@@ -177,5 +177,12 @@ fn the_other_blocks_are_freed_too() {
         let r = list_row(&gtk4::Label::new(Some("x")));
         assert_freed("list_row", r);
         assert_freed("check", check("x"));
+        let r = reticle().widget().clone();
+        assert_freed("reticle", r);
+        let stage = SpatialStage::new();
+        let ret = reticle();
+        ret.mount(&stage);
+        drop(ret);
+        assert_freed("spatial_stage with reticle", stage);
     });
 }

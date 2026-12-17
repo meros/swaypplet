@@ -485,7 +485,7 @@ fn measure(card: &gtk4::Widget, window: &gtk4::Window) -> Option<Shape> {
     if !card.is_drawable() {
         return None;
     }
-    let radius = crate::ui::card::glass_radius(card)?;
+    let radii = crate::ui::card::glass_radius(card)?;
     // Faded to nothing by a widget-side fade: no glass either.
     let mut opacity = 1.0;
     let mut w = Some(card.clone());
@@ -509,7 +509,7 @@ fn measure(card: &gtk4::Widget, window: &gtk4::Window) -> Option<Shape> {
         1.0
     };
     let rect = bounds;
-    let r = radius * scale;
+    let radii = radii.map(|r| r * scale);
     // EXPERIMENT (crate::scatter): a card in a mist has a soft edge, from
     // the nearest ScatterBin above it. Capped at half the shorter side, so a
     // small card still reaches full strength at its centre.
@@ -531,7 +531,7 @@ fn measure(card: &gtk4::Widget, window: &gtk4::Window) -> Option<Shape> {
         y: f64::from(rect.y()),
         w: f64::from(rect.width()),
         h: f64::from(rect.height()),
-        radii: [r; 4],
+        radii,
         feather,
     })
 }

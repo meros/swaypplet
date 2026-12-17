@@ -130,6 +130,10 @@ pub const RULES: &[(&str, &str)] = &[
         include_str!("../../data/css/components/motion.css"),
     ),
     (
+        "components/reticle.css",
+        include_str!("../../data/css/components/reticle.css"),
+    ),
+    (
         "components/gtk.css",
         include_str!("../../data/css/components/gtk.css"),
     ),

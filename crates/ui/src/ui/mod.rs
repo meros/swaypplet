@@ -44,9 +44,11 @@ mod menu;
 mod motion;
 mod popover;
 pub mod progress;
+pub mod reticle;
 mod row;
 mod scroll_fade;
 pub mod slider;
+pub mod spatial;
 pub mod surface;
 mod text;
 mod tile;
@@ -61,7 +63,7 @@ pub use button::{
     ARMED, Face, Kind, Size, arm, arm_watched, button, button_with, set_armed, set_button_kind,
     toggle_button,
 };
-pub use card::{Card, CardTint, group, set_card_tint, set_success, well};
+pub use card::{Card, CardTint, group, set_card_tint, set_flush_top, set_success, well};
 pub use chip::{
     BadgeTone, Handoff, Status, badge, chip, key, key_quiet, set_handoff, set_status, status, tag,
     toggle_chip,
@@ -81,6 +83,7 @@ pub use menu::{menu, menu_item};
 pub use motion::{clear_shake, highlight, page_stack, revealer, set_breathing, shake};
 pub use popover::popover;
 pub use progress::{progress, set_progress_status};
+pub use reticle::{Reticle, ReticleRadius, reticle};
 pub use row::{
     Row, list, list_row, row, row_button, set_busy, set_instant, set_pick, set_selected,
 };
@@ -89,6 +92,7 @@ pub use scroll_fade::{FADE as SCROLL_FADE, ScrollFade, scroll_fade};
 pub use slider::{
     Arrows, Density, Level, check, level, set_muted, set_over_range, slider_row, switch, switch_row,
 };
+pub use spatial::{Pose, SpatialStage};
 pub use surface::{canvas, window};
 pub use text::{
     Text, Tone, Weight, glyph, heading, hero_date, live_caption, on_shade, on_wallpaper, overline,
