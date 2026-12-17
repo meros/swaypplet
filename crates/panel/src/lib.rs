@@ -5,8 +5,12 @@
 //! polymorphically morphs into task-optimal glass stages:
 //! - `Phase::Rest`: centered `24vh` `#viewfinder` pill, crisp `1 1 0 0` desktop.
 //! - `Phase::Triptych`: `9vh` viewfinder + responsive 3-Lane air-gapped glass
-//!   Triptych (Settings/Controls · Apps/Windows · Contextual Preview) with
-//!   native compositor Desktop Z-Recede (`workspace_transform 0.965 0.82 0 0`).
+//!   Triptych (Settings/Controls · Apps/Windows · Contextual Preview) over a
+//!   calm `Layer::Top` atmospheric backdrop veil (`StageVeil`) while keeping
+//!   desktop windows geometrically still (`1 1 0 0`).
+//! - `Phase::CinemaScope`: panoramic 16:9 live window deck entered explicitly
+//!   via `Tab`, deepening `StageVeil` to frame the live cards while keeping the
+//!   desktop at `1 1 0 0` so 1:1 Spatial Zoom lands pixel-exact on `Enter`.
 //! - `Phase::SpatialPage`: top-docked viewfinder + centered glass page slab for
 //!   `:wifi`, `:audio`, `:bt`, `:disp`, `:clip`, `:notif`, `:power`, `:media`.
 //! - Two-Tier Anchor Latch (`PhaseController`): `0 ms` explicit prefixes
@@ -18,8 +22,8 @@ mod grading;
 mod monolith;
 mod phase;
 mod quake;
-mod recede;
 mod triptych;
+mod veil;
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -31,7 +35,6 @@ use grading::GradingRail;
 use monolith::Monolith;
 use phase::{Phase, PhaseController, QuerySignals, StageGeometry};
 use quake::QuakeCurtain;
-use recede::DesktopRecede;
 use swaypplet_launcher::route::{self, Route};
 use swaypplet_launcher::{LauncherView, Ran, SearchSnapshot, WINDOW_PROVIDER};
 use swaypplet_notifyd::store::NotificationStore;
@@ -48,6 +51,7 @@ use swaypplet_widgets::{
     tiles, users::UserSection,
 };
 use triptych::Triptych;
+use veil::StageVeil;
 
 /// A page of the Helm: its stack name, its title, and the omnibox prefixes that
 /// open it as they are typed. The one registry of pages: the router, the
@@ -308,7 +312,7 @@ pub struct Panel {
     grading: GradingRail,
     monolith: Monolith,
     quake: QuakeCurtain,
-    recede: DesktopRecede,
+    veil: StageVeil,
     apply_phase: Rc<dyn Fn(Phase, bool)>,
 }
 
@@ -426,7 +430,13 @@ impl Panel {
         deck_stack.add_named(&empty_page, Some("launcher"));
 
         let phase_ctrl = PhaseController::new();
-        let recede = DesktopRecede::new();
+        let veil = StageVeil::new(window.application().as_ref());
+        {
+            let veil = veil.clone();
+            swaypplet_ui::theme::watch_reloads(&stage, move |_| {
+                veil.refresh_theme();
+            });
+        }
 
         let pager = Rc::new(Pager {
             stack: deck_stack.clone(),
@@ -529,18 +539,20 @@ impl Panel {
         let on_zoom_hide: Rc<dyn Fn()> = {
             let surface = surface.clone();
             let phase_ctrl = phase_ctrl.clone();
+            let veil = veil.clone();
             Rc::new(move || {
                 phase_ctrl.cancel_pending();
+                veil.fade_out();
                 surface.hide();
             })
         };
         let on_quake_hide: Rc<dyn Fn()> = {
             let surface = surface.clone();
             let phase_ctrl = phase_ctrl.clone();
-            let recede = recede.clone();
+            let veil = veil.clone();
             Rc::new(move || {
                 phase_ctrl.cancel_pending();
-                recede.restore();
+                veil.fade_out();
                 surface.hide();
             })
         };
@@ -550,7 +562,6 @@ impl Panel {
             &stage,
             &viewfinder.root,
             phase_ctrl.clone(),
-            recede.clone(),
             initial_geom,
             on_zoom_hide,
         );
@@ -589,7 +600,7 @@ impl Panel {
             let quake = quake.clone();
             let page_slab_w = page_slab.downgrade();
             let pager_w = Rc::downgrade(&pager);
-            let recede = recede.clone();
+            let veil = veil.clone();
             let surface = surface.clone();
             let last_geom = last_geom.clone();
             Rc::new(move |phase: Phase, animate: bool| {
@@ -621,11 +632,9 @@ impl Panel {
                     .flatten();
                 ui::set_viewfinder_chip(&vf, page_chip.or_else(|| phase.chip()));
 
-                // Native compositor Desktop Z-Recede: only recede while Helm
-                // is actually shown and rendering a broad-search stage.
-                // Unobstructed stages (`Rest`, `SpatialPage`, `GradingRail`,
-                // `QuakeCurtain`) keep desktop `1 1 0 0`.
-                recede.set_receded(surface.is_shown() && stage_recedes_desktop(phase));
+                // Calm atmospheric depth veil behind glass slabs (zero desktop
+                // geometry shift or window scaling in every phase).
+                veil.set_phase(phase, surface.is_shown(), animate);
                 triptych.set_phase(phase);
 
                 let move_slab = |w: &gtk4::Box, target: Pose| {
@@ -754,7 +763,7 @@ impl Panel {
         // ── Shared dismiss path ──────────────────────────────────────────────
         let hide_menu: Rc<dyn Fn()> = {
             let surface = surface.clone();
-            let recede = recede.clone();
+            let veil = veil.clone();
             let phase_ctrl = phase_ctrl.clone();
             let cinemascope = cinemascope.clone();
             let grading = grading.clone();
@@ -766,29 +775,29 @@ impl Panel {
                 grading.commit_and_exit();
                 monolith.reset();
                 quake.cancel_stream();
-                recede.restore();
+                veil.fade_out();
                 surface.hide();
             })
         };
         notifications.set_on_activate(hide_menu.clone());
 
-        // Window lifecycle: network watch + recede sync on map + cleanup on unmap.
+        // Window lifecycle: network watch + veil sync on map + cleanup on unmap.
         {
             let n = network.clone();
             let surface = surface.clone();
-            let recede = recede.clone();
+            let veil = veil.clone();
             let phase_ctrl = phase_ctrl.clone();
             window.connect_map(move |_| {
                 n.set_helm_shown(true);
                 if surface.is_shown() {
-                    recede.ensure_focused();
-                    recede.set_receded(stage_recedes_desktop(phase_ctrl.phase()));
+                    veil.set_monitor(surface.monitor().as_ref());
+                    veil.set_phase(phase_ctrl.phase(), true, false);
                 }
             });
         }
         {
             let n = network.clone();
-            let recede = recede.clone();
+            let veil = veil.clone();
             let phase_ctrl = phase_ctrl.clone();
             let triptych = triptych.clone();
             let cinemascope = cinemascope.clone();
@@ -805,7 +814,7 @@ impl Panel {
                 monolith.reset();
                 quake.cancel_stream();
                 quake.set_alt_hints(false);
-                recede.restore();
+                veil.hide_now();
                 triptych.set_alt_hints(false);
             });
         }
@@ -1043,7 +1052,7 @@ impl Panel {
             grading,
             monolith,
             quake,
-            recede,
+            veil,
             apply_phase,
         }
     }
@@ -1078,11 +1087,9 @@ impl Panel {
             self.launcher.reset();
             self.pager.quiet.set(false);
             (self.apply_phase)(Phase::Rest, false);
-            // Map/re-pin the surface before snapshotting the focused workspace
-            // so a synchronous `set_monitor()` unmap during mid-hide re-open
-            // can never cancel `recede.on_open()`.
             self.surface.show_on_focused_output();
-            self.recede.on_open();
+            self.veil.set_monitor(self.surface.monitor().as_ref());
+            self.veil.set_phase(Phase::Rest, true, false);
             self.launcher.focus_entry();
 
             // Harness hooks for dev/render.sh visual verification.
@@ -1226,9 +1233,9 @@ impl Panel {
         self.grading.commit_and_exit();
         self.monolith.reset();
         self.quake.cancel_stream();
+        self.veil.fade_out();
         if !self.cinemascope.is_zooming() {
             self.cinemascope.stop_capture();
-            self.recede.restore();
         }
         if self.is_shown() {
             self.surface.hide();
@@ -1251,21 +1258,12 @@ impl Drop for Panel {
         self.grading.commit_and_exit();
         self.monolith.reset();
         self.quake.cancel_stream();
-        self.recede.restore();
+        self.veil.teardown();
         self.surface.teardown();
     }
 }
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
-
-/// Whether the stage currently rendered for `phase` recesses the live desktop.
-///
-/// Dedicated unobstructed stages (`Rest`, `SpatialPage`, `GradingRail`,
-/// `QuakeCurtain`) stay crisp at `1 1 0 0`; broad-search stages (`Triptych`,
-/// `CinemaScope`, `Monolith`, `LightTable`) recede behind Helm.
-const fn stage_recedes_desktop(phase: Phase) -> bool {
-    phase.recedes_desktop()
-}
 
 fn open_setting(on_settings: &OnSettings, entry: &gtk4::SearchEntry, id: &str) {
     if let Some(text) = id.strip_prefix('?') {
@@ -1775,7 +1773,7 @@ enum Step {
     ExitCinemaScope,
     /// Clear query / exit page and glide back to Rest pill (`24vh`).
     BackToRest,
-    /// Dismiss Helm (`Reveal::hide()`, restoring `workspace_transform 1 1 0 0`).
+    /// Dismiss Helm (`Reveal::hide()` and fade out `StageVeil`).
     Close,
 }
 
@@ -2528,8 +2526,15 @@ mod tests {
             let dropped_pid = panel.quake.stream_pid_for_test();
 
             let watched = swaypplet_ui::gtk_test::watch(panel.window());
+            let watched_veil = panel
+                .veil
+                .window_for_test()
+                .map(|w| swaypplet_ui::gtk_test::watch(&w));
             drop(panel);
             watched.assert_gone_within("the Helm", 10_000);
+            if let Some(wv) = watched_veil {
+                wv.assert_gone_within("the Helm veil", 10_000);
+            }
             if let Some(pid) = dropped_pid {
                 let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
                 while swaypplet_base::process::is_alive(pid) && std::time::Instant::now() < deadline
@@ -2545,18 +2550,6 @@ mod tests {
             assert_eq!(swaypplet_ambient::gamma::active_preview_kelvin(), None);
             assert_eq!(slots(&services), before, "the services' subscriptions");
         });
-    }
-
-    #[test]
-    fn stage_recede_never_snaps_back_behind_triptych() {
-        assert!(!stage_recedes_desktop(Phase::Rest));
-        assert!(!stage_recedes_desktop(Phase::SpatialPage));
-        assert!(stage_recedes_desktop(Phase::Triptych));
-        assert!(stage_recedes_desktop(Phase::CinemaScope));
-        assert!(!stage_recedes_desktop(Phase::GradingRail));
-        assert!(stage_recedes_desktop(Phase::Monolith));
-        assert!(!stage_recedes_desktop(Phase::QuakeCurtain));
-        assert!(stage_recedes_desktop(Phase::LightTable));
     }
 
     #[test]

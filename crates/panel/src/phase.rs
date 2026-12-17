@@ -49,13 +49,31 @@ pub enum Phase {
 }
 
 impl Phase {
-    /// Whether this phase recesses the live desktop behind Helm via
-    /// `workspace_transform 0.965 0.82 0 0` (spec §2.2).
-    pub const fn recedes_desktop(self) -> bool {
-        matches!(
-            self,
-            Phase::Triptych | Phase::CinemaScope | Phase::Monolith | Phase::LightTable
-        )
+    /// Atmospheric backdrop veil opacity (`StageVeil`) behind Helm's Liquid
+    /// Glass slabs for `mode`.
+    ///
+    /// Separates foreground glass planes cleanly without shifting or zooming
+    /// desktop geometry, avoiding typing startle, wallpaper edge-slivers, and
+    /// alpha-bleed through opaque windows:
+    /// - Live-desktop-clear stages (`Rest`, `GradingRail`, `QuakeCurtain`): `0.0`
+    ///   (unmapped, zero overhead, 100% true-color desktop).
+    /// - Single-slab stages (`Monolith`, `SpatialPage`): whisper-light veil so
+    ///   text and numbers behind the slab stay razor-sharp.
+    /// - Broad multi-slab search (`Triptych`, `LightTable`): calm focus veil
+    ///   lifting the 3 air-gapped glass lanes forward.
+    /// - Panoramic window overview (`CinemaScope`, entered explicitly via `Tab`):
+    ///   deeper theatrical veil framing the live 16:9 window cards while
+    ///   keeping the desktop at `1 1 0 0` so 1:1 Spatial Zoom lands pixel-exact.
+    pub const fn veil_alpha(self, mode: swaypplet_tokens::Mode) -> f64 {
+        match (self, mode) {
+            (Phase::Rest | Phase::GradingRail | Phase::QuakeCurtain, _) => 0.0,
+            (Phase::Monolith | Phase::SpatialPage, swaypplet_tokens::Mode::Dark) => 0.10,
+            (Phase::Monolith | Phase::SpatialPage, swaypplet_tokens::Mode::Light) => 0.05,
+            (Phase::Triptych | Phase::LightTable, swaypplet_tokens::Mode::Dark) => 0.22,
+            (Phase::Triptych | Phase::LightTable, swaypplet_tokens::Mode::Light) => 0.12,
+            (Phase::CinemaScope, swaypplet_tokens::Mode::Dark) => 0.38,
+            (Phase::CinemaScope, swaypplet_tokens::Mode::Light) => 0.22,
+        }
     }
 
     /// Leading morphing aperture glyph for `#viewfinder`.
@@ -1008,15 +1026,26 @@ mod tests {
     }
 
     #[test]
-    fn phase_recede_policy_matches_spec() {
-        assert!(!Phase::Rest.recedes_desktop());
-        assert!(Phase::Triptych.recedes_desktop());
-        assert!(Phase::CinemaScope.recedes_desktop());
-        assert!(!Phase::GradingRail.recedes_desktop());
-        assert!(Phase::Monolith.recedes_desktop());
-        assert!(!Phase::QuakeCurtain.recedes_desktop());
-        assert!(!Phase::SpatialPage.recedes_desktop());
-        assert!(Phase::LightTable.recedes_desktop());
+    fn veil_hierarchy_orders_stages_smoothly_in_both_modes() {
+        use swaypplet_tokens::Mode;
+
+        // Atmospheric veil hierarchy in both modes:
+        // Rest/GradingRail/Quake (0) < Monolith/SpatialPage < Triptych/LightTable < CinemaScope.
+        for mode in Mode::ALL {
+            assert_eq!(Phase::Rest.veil_alpha(mode), 0.0);
+            assert_eq!(Phase::GradingRail.veil_alpha(mode), 0.0);
+            assert_eq!(Phase::QuakeCurtain.veil_alpha(mode), 0.0);
+            let single = Phase::Monolith.veil_alpha(mode);
+            let broad = Phase::Triptych.veil_alpha(mode);
+            let cinema = Phase::CinemaScope.veil_alpha(mode);
+            assert_eq!(Phase::SpatialPage.veil_alpha(mode), single);
+            assert_eq!(Phase::LightTable.veil_alpha(mode), broad);
+            assert!(0.0 < single && single < broad && broad < cinema && cinema < 0.5);
+        }
+        // Light mode uses a lighter touch than dark mode across every veiled tier.
+        for phase in [Phase::Monolith, Phase::Triptych, Phase::CinemaScope] {
+            assert!(phase.veil_alpha(Mode::Light) < phase.veil_alpha(Mode::Dark));
+        }
     }
 
     #[test]
@@ -1155,17 +1184,15 @@ mod tests {
             assert_eq!(g.viewfinder_quake.y, 0.0);
             assert_eq!(g.viewfinder_quake.width, w);
         }
-        assert!(
-            !Phase::GradingRail.recedes_desktop(),
-            "GradingRail must restore workspace_transform 1 1 0 0"
+        assert_eq!(
+            Phase::GradingRail.veil_alpha(swaypplet_tokens::Mode::Dark),
+            0.0,
+            "GradingRail must keep desktop 100% clear and true-color"
         );
-        assert!(
-            Phase::Monolith.recedes_desktop(),
-            "Monolith must recede desktop"
-        );
-        assert!(
-            !Phase::QuakeCurtain.recedes_desktop(),
-            "QuakeCurtain must keep desktop at 1 1 0 0"
+        assert_eq!(
+            Phase::QuakeCurtain.veil_alpha(swaypplet_tokens::Mode::Dark),
+            0.0,
+            "QuakeCurtain must keep desktop below clear"
         );
     }
 

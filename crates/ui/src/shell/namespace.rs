@@ -64,10 +64,16 @@ pub enum Namespace {
     /// Deliberately without glass: it is plain black, and a `layer_effects`
     /// block on it would frost the desktop it is fading out.
     WallpaperCurtain,
+    /// The click-through atmospheric backdrop veil (`Layer::Top`) that sits
+    /// directly beneath Helm's `Layer::Overlay` Liquid Glass slabs
+    /// (`swaypplet_panel::veil`). Deliberately without glass: it separates
+    /// foreground glass from busy desktop windows without frosting or scaling
+    /// the desktop while typing.
+    HelmVeil,
 }
 
 impl Namespace {
-    pub const ALL: [Namespace; 20] = [
+    pub const ALL: [Namespace; 21] = [
         Namespace::Panel,
         Namespace::Bar,
         Namespace::Launcher,
@@ -88,6 +94,7 @@ impl Namespace {
         Namespace::SessionLock,
         Namespace::MotionProbe,
         Namespace::WallpaperCurtain,
+        Namespace::HelmVeil,
     ];
 
     /// The string the compositor sees.
@@ -113,6 +120,7 @@ impl Namespace {
             Namespace::SessionLock => "session-lock",
             Namespace::MotionProbe => "swaypplet-motion-probe",
             Namespace::WallpaperCurtain => "swaypplet-curtain",
+            Namespace::HelmVeil => "swaypplet-helm-veil",
         }
     }
 
@@ -152,7 +160,8 @@ impl Namespace {
             | Namespace::Greeter
             | Namespace::LockWarm
             | Namespace::MotionProbe
-            | Namespace::WallpaperCurtain => None,
+            | Namespace::WallpaperCurtain
+            | Namespace::HelmVeil => None,
         }
     }
 }
