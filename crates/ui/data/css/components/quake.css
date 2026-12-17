@@ -147,15 +147,16 @@ textview.ui-quake-view > text selection {
     padding: var(--space-1) var(--space-3);
     border-radius: var(--radius-nested);
     background-color: var(--fill-1);
-    transition: background-color var(--motion-state);
 }
 
 .ui-quake-shard:hover {
-    background-color: var(--fill-2);
+    background-image: linear-gradient(var(--state-hover), var(--state-hover));
 }
 
+/* The keyboard's pick (§3.3 selected): the selection fill, swapped in one
+   frame like the launcher's rows (row.css, `.ui-row.instant`). */
 .ui-quake-shard.active {
-    background-color: var(--state-selected);
+    background-color: var(--fill-2);
 }
 
 .ui-quake-shard-cmd {

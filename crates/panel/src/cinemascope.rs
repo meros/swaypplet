@@ -23,7 +23,7 @@ use swaypplet_jump::jump::card::{self, Live, LivePicture};
 use swaypplet_jump::jump::feed::{self, Feed};
 use swaypplet_jump::jump::live::Want;
 use swaypplet_launcher::{LauncherView, WindowEntry};
-use swaypplet_ui::ui::{self, Pose, Reticle, ReticleRadius, SpatialStage};
+use swaypplet_ui::ui::{self, Pose, SpatialStage};
 
 use crate::phase::{Phase, PhaseController, StageGeometry};
 use crate::recede::DesktopRecede;
@@ -90,7 +90,6 @@ struct CinemaInner {
     launcher: Weak<LauncherView>,
     stage: gtk4::glib::WeakRef<SpatialStage>,
     viewfinder_root: gtk4::glib::WeakRef<gtk4::Box>,
-    reticle: Reticle,
     phase_ctrl: PhaseController,
     recede: DesktopRecede,
     on_zoom_hide: Rc<dyn Fn()>,
@@ -108,7 +107,6 @@ impl CinemaScope {
         launcher: &Rc<LauncherView>,
         stage: &SpatialStage,
         viewfinder_root: &gtk4::Box,
-        reticle: Reticle,
         phase_ctrl: PhaseController,
         recede: DesktopRecede,
         initial_geom: StageGeometry,
@@ -143,7 +141,6 @@ impl CinemaScope {
             launcher: Rc::downgrade(launcher),
             stage: stage.downgrade(),
             viewfinder_root: viewfinder_root.downgrade(),
-            reticle,
             phase_ctrl,
             recede,
             on_zoom_hide,
@@ -165,8 +162,7 @@ impl CinemaScope {
         Self { inner }
     }
 
-    /// Mount the Workspace Rail and 3 panoramic card slabs on `stage` (before
-    /// the Focus Reticle so the reticle always renders on top).
+    /// Mount the Workspace Rail and 3 panoramic card slabs on `stage`.
     pub fn mount(&self, stage: &SpatialStage) {
         let g = self.inner.state.borrow().geom;
         stage.add(&self.inner.rail.root, g.workspace_rail);
@@ -576,9 +572,8 @@ fn zoom_to_window(inner: &Rc<CinemaInner>, entry: WindowEntry, slot_idx: usize) 
         .recede
         .restore_and_focus(entry.con_id, Some(&entry.workspace));
 
-    // 2. Hide all sibling glass slabs and reticle so ONLY the zooming preview
+    // 2. Hide all sibling glass slabs so ONLY the zooming preview
     //    card remains on SpatialStage (zero overlapping effect_shape rects).
-    inner.reticle.hide();
     inner.rail.root.set_visible(false);
     if let Some(vf) = inner.viewfinder_root.upgrade() {
         vf.set_visible(false);
@@ -713,16 +708,7 @@ fn sync_cards_and_feed(inner: &Rc<CinemaInner>, animate: bool, entering: bool) {
         return;
     };
 
-    let (
-        shown,
-        geom,
-        solo_mode,
-        desired_entries,
-        pos_to_slot,
-        newly_bound,
-        active_slot_idx,
-        active_pose,
-    ) = {
+    let (shown, geom, solo_mode, desired_entries, pos_to_slot, newly_bound) = {
         let mut s = inner.state.borrow_mut();
         if !s.shown || s.zooming {
             return;
@@ -753,12 +739,6 @@ fn sync_cards_and_feed(inner: &Rc<CinemaInner>, animate: bool, entering: bool) {
         s.slot_con_ids = next_con_ids;
         s.pos_to_slot = pos_to_slot;
 
-        let active_pose = if solo_mode {
-            s.geom.cinema_solo
-        } else {
-            s.geom.cinema_slots[1]
-        };
-
         (
             s.shown,
             s.geom,
@@ -766,8 +746,6 @@ fn sync_cards_and_feed(inner: &Rc<CinemaInner>, animate: bool, entering: bool) {
             desired_entries,
             pos_to_slot,
             newly_bound,
-            pos_to_slot[1],
-            active_pose,
         )
     };
 
@@ -888,18 +866,6 @@ fn sync_cards_and_feed(inner: &Rc<CinemaInner>, animate: bool, entering: bool) {
                 s.feed = feed::subscribe(wants, fps, &inner.live);
             }
         }
-    }
-
-    // Aim Focus Reticle onto the centered active CinemaScope card.
-    if active_slot_idx.is_some() {
-        inner.reticle.set_radius(ReticleRadius::Card);
-        if animate {
-            inner.reticle.aim_at(&stage, active_pose);
-        } else {
-            inner.reticle.snap_to(&stage, active_pose);
-        }
-    } else {
-        inner.reticle.hide();
     }
 }
 

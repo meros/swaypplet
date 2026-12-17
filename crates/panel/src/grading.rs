@@ -27,7 +27,7 @@ use swaypplet_model::store::{self, Settings};
 use swaypplet_settings::Open;
 use swaypplet_settings_kit::search::{self, Choice, ControlKind, ControlTarget, ResolvedControl};
 use swaypplet_ui::glass::{self, System, Tuning, TuningField};
-use swaypplet_ui::ui::{self, GradingPod, GradingRailCard, Reticle, ReticleRadius, SpatialStage};
+use swaypplet_ui::ui::{self, GradingPod, GradingRailCard, SpatialStage};
 
 use crate::OnSettings;
 use crate::phase::StageGeometry;
@@ -341,9 +341,6 @@ struct GradingState {
     /// Re-entrancy guard while programmatically syncing pod widgets from
     /// `store::current()` / `PreviewGuard`.
     syncing: Cell<bool>,
-    /// Cancels deferred reticle snap on hide/unmap/rebuild so it always lands
-    /// pixel-perfectly after the rail's entrance spring settles.
-    reticle_timer: Timeout,
     compare_press_at: Cell<Option<Instant>>,
     compare_was_active_on_press: Cell<bool>,
 }
@@ -352,7 +349,6 @@ struct GradingInner {
     card: GradingRailCard,
     state: RefCell<GradingState>,
     stage: gtk4::glib::WeakRef<SpatialStage>,
-    reticle: Reticle,
     on_settings: OnSettings,
 }
 
@@ -363,7 +359,7 @@ pub struct GradingRail {
 }
 
 impl GradingRail {
-    pub fn new(stage: &SpatialStage, reticle: Reticle, on_settings: OnSettings) -> Self {
+    pub fn new(stage: &SpatialStage, on_settings: OnSettings) -> Self {
         let card = ui::grading_rail();
         card.root.set_visible(false);
 
@@ -376,12 +372,10 @@ impl GradingRail {
                 visible: false,
                 alt_held: false,
                 syncing: Cell::new(false),
-                reticle_timer: Timeout::new(),
                 compare_press_at: Cell::new(None),
                 compare_was_active_on_press: Cell::new(false),
             }),
             stage: stage.downgrade(),
-            reticle,
             on_settings,
         });
 
@@ -460,9 +454,6 @@ impl GradingRail {
             return;
         }
         rebuild_pods(&self.inner, resolved);
-        if self.inner.state.borrow().visible {
-            schedule_reticle(&self.inner, false);
-        }
     }
 
     /// Show or hide the Grading Rail for the active phase, entering or
@@ -486,11 +477,8 @@ impl GradingRail {
             self.inner.card.root.set_visible(true);
             if animate {
                 stage.animate_to(&self.inner.card.root, g.grading_rail);
-                self.inner.reticle.hide();
-                schedule_reticle_after_settle(&self.inner);
             } else {
                 stage.set_pose(&self.inner.card.root, g.grading_rail);
-                schedule_reticle(&self.inner, false);
             }
         } else if was_visible
             || self.inner.state.borrow().visible
@@ -513,7 +501,6 @@ impl GradingRail {
             s.active_pod = (cur + delta).rem_euclid(len as i32) as usize;
         }
         sync_active_pod_styles(&self.inner);
-        schedule_reticle(&self.inner, true);
     }
 
     /// Adjust the active pod via `←`/`→` (`dir = -1 | 1`, `coarse = Shift`).
@@ -599,7 +586,6 @@ impl GradingRail {
             return false;
         }
         sync_active_pod_styles(&self.inner);
-        schedule_reticle(&self.inner, true);
         self.activate_active();
         true
     }
@@ -643,7 +629,6 @@ impl GradingRail {
             let mut s = self.inner.state.borrow_mut();
             let active = s.visible || s.guard.is_active();
             s.visible = false;
-            s.reticle_timer.cancel();
             s.compare_press_at.set(None);
             s.compare_was_active_on_press.set(false);
             s.guard.commit_and_exit();
@@ -927,7 +912,6 @@ fn focus_pod(inner: &Rc<GradingInner>, idx: usize) {
     };
     if changed {
         sync_active_pod_styles(inner);
-        schedule_reticle(inner, true);
     }
 }
 
@@ -979,60 +963,6 @@ fn sync_all_pods(inner: &Rc<GradingInner>) {
         }
     }
     s.syncing.set(false);
-}
-
-fn schedule_reticle_after_settle(inner: &Rc<GradingInner>) {
-    let weak = Rc::downgrade(inner);
-    let wait_ms =
-        (swaypplet_ui::anim::ms(swaypplet_tokens::motion::ENTER) as u64).saturating_add(120);
-    inner
-        .state
-        .borrow()
-        .reticle_timer
-        .arm(Duration::from_millis(wait_ms), move || {
-            if let Some(inner) = weak.upgrade() {
-                schedule_reticle(&inner, false);
-            }
-        });
-}
-
-fn schedule_reticle(inner: &Rc<GradingInner>, animate: bool) {
-    let weak = Rc::downgrade(inner);
-    glib::idle_add_local_once(move || {
-        let Some(inner) = weak.upgrade() else { return };
-        let Some(stage) = inner.stage.upgrade() else {
-            return;
-        };
-        let target_widget = {
-            let s = inner.state.borrow();
-            if !s.visible {
-                return;
-            }
-            s.pods.get(s.active_pod).map(|p| p.pod.root.clone())
-        };
-        let Some(widget) = target_widget else {
-            inner.reticle.hide();
-            return;
-        };
-        if !widget.is_mapped() {
-            return;
-        }
-        let Some(bounds) = widget.compute_bounds(&stage) else {
-            return;
-        };
-        let pose = ui::Pose::rect(
-            f64::from(bounds.x()),
-            f64::from(bounds.y()),
-            f64::from(bounds.width()),
-            f64::from(bounds.height()),
-        );
-        inner.reticle.set_radius(ReticleRadius::Tile);
-        if animate {
-            inner.reticle.aim_at(&stage, pose);
-        } else {
-            inner.reticle.snap_to(&stage, pose);
-        }
-    });
 }
 
 #[cfg(test)]

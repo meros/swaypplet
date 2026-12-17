@@ -9,23 +9,18 @@
 //!   `swaypplet_launcher::exec_in_sway` and dismisses Helm.
 //! - `Tab`: accepts ghost completion from history, elephant `"runner"`, or
 //!   curated diagnostics.
-//! - `Alt+1..5` (and `↑`/`↓` Focus Reticle): selects from the right `28%`
+//! - `Alt+1..5` (and `↑`/`↓`): selects from the right `28%`
 //!   history/runner shard rail.
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
-use std::time::Duration;
 
 use gtk4::prelude::*;
 
-use swaypplet_base::spawn::Timeout;
 use swaypplet_launcher::{
     CommandEvent, CommandStream, SearchSnapshot, StreamKind, elephant::SearchResult, sources,
 };
-use swaypplet_ui::ui::{
-    self, QuakeCurtainCard, QuakeShard, QuakeStatus, Reticle, ReticleRadius, SpatialStage,
-    Viewfinder,
-};
+use swaypplet_ui::ui::{self, QuakeCurtainCard, QuakeShard, QuakeStatus, SpatialStage, Viewfinder};
 
 use crate::phase::StageGeometry;
 
@@ -189,7 +184,6 @@ struct QuakeInner {
     stage: glib::WeakRef<SpatialStage>,
     entry: glib::WeakRef<gtk4::SearchEntry>,
     viewfinder: Viewfinder,
-    reticle: Reticle,
     on_hide: Rc<dyn Fn()>,
     visible: Cell<bool>,
     current_cmd: RefCell<String>,
@@ -200,7 +194,6 @@ struct QuakeInner {
     stream: RefCell<Option<CommandStream>>,
     stream_gen: Cell<u64>,
     has_output: Cell<bool>,
-    reticle_snap: Timeout,
 }
 
 /// Controller for `Phase::QuakeCurtain` (flush-top streaming shell runner).
@@ -214,7 +207,6 @@ impl QuakeCurtain {
         stage: &SpatialStage,
         entry: &gtk4::SearchEntry,
         viewfinder: Viewfinder,
-        reticle: Reticle,
         on_hide: Rc<dyn Fn()>,
     ) -> Self {
         let card = ui::quake_curtain();
@@ -225,7 +217,6 @@ impl QuakeCurtain {
             stage: stage.downgrade(),
             entry: entry.downgrade(),
             viewfinder,
-            reticle,
             on_hide,
             visible: Cell::new(false),
             current_cmd: RefCell::new(String::new()),
@@ -236,7 +227,6 @@ impl QuakeCurtain {
             stream: RefCell::new(None),
             stream_gen: Cell::new(0),
             has_output: Cell::new(false),
-            reticle_snap: Timeout::new(),
         });
 
         // Keep TextBuffer semantic tag colors synced on map.
@@ -270,7 +260,6 @@ impl QuakeCurtain {
                 return;
             }
             self.cancel_stream();
-            self.inner.reticle_snap.cancel();
             ui::set_viewfinder_ghost(&self.inner.viewfinder, None);
             self.inner.card.root.set_visible(false);
             return;
@@ -295,7 +284,6 @@ impl QuakeCurtain {
         } else {
             stage.set_pose(&self.inner.card.root, geom.quake_curtain);
         }
-        self.schedule_reticle_snap();
     }
 
     /// Update QuakeCurtain from a `SearchSnapshot`: auto-kills any running
@@ -510,7 +498,6 @@ impl QuakeCurtain {
     /// Cancel any running stream and reset transient UI state on Helm open.
     pub fn reset(&self) {
         self.cancel_stream();
-        self.inner.reticle_snap.cancel();
         self.inner.current_cmd.borrow_mut().clear();
         *self.inner.ghost_full.borrow_mut() = None;
         self.inner.selected_shard.set(None);
@@ -638,38 +625,6 @@ impl QuakeCurtain {
         for (i, w) in widgets.iter().enumerate() {
             ui::set_quake_shard_active(w, sel == Some(i));
         }
-        drop(widgets);
-        self.sync_reticle();
-    }
-
-    fn sync_reticle(&self) {
-        if !self.inner.visible.get() {
-            return;
-        }
-        let Some(stage) = self.inner.stage.upgrade() else {
-            return;
-        };
-        if let Some(idx) = self.inner.selected_shard.get()
-            && let Some(shard) = self.inner.shard_widgets.borrow().get(idx)
-        {
-            self.inner.reticle.set_radius(ReticleRadius::Nested);
-            self.inner.reticle.track(&stage, &shard.root);
-        } else {
-            self.inner.reticle.hide();
-        }
-    }
-
-    fn schedule_reticle_snap(&self) {
-        let weak = Rc::downgrade(&self.inner);
-        let wait_ms =
-            (swaypplet_ui::anim::ms(swaypplet_tokens::motion::ENTER) as u64).saturating_add(120);
-        self.inner
-            .reticle_snap
-            .arm(Duration::from_millis(wait_ms), move || {
-                if let Some(inner) = weak.upgrade() {
-                    QuakeCurtain { inner }.sync_reticle();
-                }
-            });
     }
 
     #[cfg(test)]
