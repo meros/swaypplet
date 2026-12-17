@@ -28,17 +28,15 @@ const APP_ID: &str = "dev.swaypplet.panel";
 /// The unit that owns the panel process. Nothing else may start one.
 const PANEL_UNIT: &str = "swaypplet.service";
 
-/// The panel's layer surface: Pilot's Helm popup, a floating card at the
-/// optical sweet spot (~25-28% down, placed by `shell::fit`) over a
-/// full-screen transparent backdrop that dismisses it. Exclusive keyboard,
-/// for the omnibox.
+/// The panel's layer surface: Aperture Phase V3 Spatial Director, a full-output
+/// multi-slab Liquid Glass surface covering exclusive zones so `#viewfinder`
+/// and every polymorphic stage slab float freely without an outer card wrapper.
 pub(crate) fn panel_surface(app: &gtk4::Application) -> Surface {
     Surface::builder(app, Namespace::Panel)
         .fill()
+        .over_exclusive_zones()
         .keyboard(gtk4_layer_shell::KeyboardMode::Exclusive)
-        .card(swaypplet_ui::ui::Card::Floating)
-        .slide(gtk4::Orientation::Vertical, swaypplet_ui::anim::SLIDE_PX)
-        .scatter()
+        .multi_card()
         .build()
 }
 

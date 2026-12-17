@@ -62,6 +62,13 @@ pub mod entry {
         super::super::class::toggle(input, "ghost", ghost.is_some());
         input.set_placeholder_text(Some(ghost.unwrap_or(plain)));
     }
+
+    /// Borderless entry variant for embedding directly inside a floating glass
+    /// pill (`ui::viewfinder`): strips the entry's own fill, shadow, and
+    /// padding while preserving title-scale typography and accent caret.
+    pub fn set_bare(input: &impl IsA<gtk4::Widget>, bare: bool) {
+        super::super::class::toggle(input, "bare", bare);
+    }
 }
 
 /// Several lines of text: a text view in a scroller that wears the entry's

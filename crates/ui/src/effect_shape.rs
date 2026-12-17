@@ -469,13 +469,11 @@ impl Tracker {
         if sent {
             // Usually a paint is already due (whatever moved the card
             // queued one), but a commit must follow either way or the new
-            // shapes wait for the next unrelated redraw.
-            let drawn: Vec<_> = cards.iter().filter(|c| c.is_drawable()).collect();
-            if drawn.is_empty() {
-                window.queue_draw();
-            } else {
-                drawn.iter().for_each(|c| c.queue_draw());
-            }
+            // shapes wait for the next unrelated redraw. Queueing on the
+            // window (rather than each card) commits the surface while keeping
+            // every card's cached GskRenderNode subtree intact during pure
+            // transform glides.
+            window.queue_draw();
         }
     }
 }

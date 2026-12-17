@@ -8449,6 +8449,10 @@ rec {
             packageId = "swaypplet-devices";
           }
           {
+            name = "swaypplet-jump";
+            packageId = "swaypplet-jump";
+          }
+          {
             name = "swaypplet-launcher";
             packageId = "swaypplet-launcher";
           }

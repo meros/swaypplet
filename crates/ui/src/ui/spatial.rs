@@ -280,8 +280,10 @@ mod imp {
                 };
                 let alloc_h = target_h.max(min_h);
 
-                let mut transform = gtk4::gsk::Transform::new()
-                    .translate(&graphene::Point::new(pose.x as f32, pose.y as f32));
+                let mut transform = gtk4::gsk::Transform::new().translate(&graphene::Point::new(
+                    pose.x.round() as f32,
+                    pose.y.round() as f32,
+                ));
                 if (pose.scale - 1.0).abs() > 1e-4 {
                     // Avoid a singular 0-scale matrix so GTK's inverse pick
                     // transform stays well-defined.

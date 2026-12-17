@@ -184,5 +184,16 @@ fn the_other_blocks_are_freed_too() {
         ret.mount(&stage);
         drop(ret);
         assert_freed("spatial_stage with reticle", stage);
+        let root = {
+            let e = gtk4::SearchEntry::new();
+            let vf = viewfinder(&e);
+            vf.root
+        };
+        assert_freed("viewfinder", root);
+        let root = {
+            let l = lane("Apps");
+            l.root
+        };
+        assert_freed("lane", root);
     });
 }

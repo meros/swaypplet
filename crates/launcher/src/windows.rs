@@ -107,8 +107,18 @@ pub(super) fn open_app_ids() -> Vec<String> {
 
 /// Whether `app` has a window among `open` (an [`open_app_ids`] read).
 pub(super) fn has_windows(app: &SearchResult, open: &[String]) -> bool {
+    open_window_count(app, open) > 0
+}
+
+/// How many open windows in `open` belong to `app` (for `Tab ▸ N` badges).
+pub(super) fn open_window_count(app: &SearchResult, open: &[String]) -> usize {
     let names = app_names(app);
-    !names.is_empty() && open.iter().any(|id| names.iter().any(|n| same_app(n, id)))
+    if names.is_empty() {
+        return 0;
+    }
+    open.iter()
+        .filter(|id| names.iter().any(|n| same_app(n, id)))
+        .count()
 }
 
 /// Every window of the app `app` is a result for, for Tab on its row. Empty

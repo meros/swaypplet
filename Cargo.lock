@@ -2524,6 +2524,7 @@ dependencies = [
  "swaypplet-audio",
  "swaypplet-base",
  "swaypplet-devices",
+ "swaypplet-jump",
  "swaypplet-launcher",
  "swaypplet-notifyd",
  "swaypplet-screenshot",
