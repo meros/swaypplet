@@ -172,24 +172,58 @@ pub fn remember(frame: Frame) -> Option<(String, gdk::Texture)> {
 
 pub use swaypplet_ui::ui::corners::Radius as Corners;
 
-/// The corners of a `w` by `h` slot at `(x, y)` that lie on the `bw` by
-/// `bh` picture's own corners, top left first and clockwise.
-fn outer_corners((x, y): (f64, f64), (w, h): (i32, i32), (bw, bh): (i32, i32)) -> [bool; 4] {
+/// The corners of a `w` by `h` slot at `(x, y)` that lie on the corners of
+/// `bounds` (left, top, right, bottom): the windows' own extent, top left
+/// first and clockwise.
+///
+/// The windows' extent, not the box's: sway's gaps keep every window off
+/// the workspace's edges, and `scene::fit` centres a workspace whose aspect
+/// is not the box's, so a window almost never reaches the box's corner, and
+/// a picture measured against the box kept all its corners square.
+fn outer_corners(
+    (x, y): (f64, f64),
+    (w, h): (i32, i32),
+    bounds: (f64, f64, f64, f64),
+) -> [bool; 4] {
+    let (bl, bt, br, bb) = bounds;
     // A slot is rounded down to whole GTK pixels (`on_grid`), so its far
-    // edge can stop a pixel short of the box's.
-    let left = x < 1.0;
-    let top = y < 1.0;
-    let right = x + f64::from(w) > f64::from(bw) - 1.5;
-    let bottom = y + f64::from(h) > f64::from(bh) - 1.5;
+    // edge can stop a pixel short of the extent's.
+    let left = x < bl + 1.0;
+    let top = y < bt + 1.0;
+    let right = x + f64::from(w) > br - 1.5;
+    let bottom = y + f64::from(h) > bb - 1.5;
     [top && left, top && right, bottom && right, bottom && left]
+}
+
+/// A window's slot in a picture: its corner and its size.
+type Slot = ((f64, f64), (i32, i32));
+
+/// The extent of `slots`: left, top, right, bottom.
+fn extent(slots: &[Slot]) -> (f64, f64, f64, f64) {
+    slots.iter().fold(
+        (
+            f64::INFINITY,
+            f64::INFINITY,
+            f64::NEG_INFINITY,
+            f64::NEG_INFINITY,
+        ),
+        |(l, t, r, b), &((x, y), (w, h))| {
+            (
+                l.min(x),
+                t.min(y),
+                r.max(x + f64::from(w)),
+                b.max(y + f64::from(h)),
+            )
+        },
+    )
 }
 
 /// A live picture of a workspace in a box of `w` by `h`: every window at
 /// its place (`scene::fit`), each registered in `live` for its frames. An
 /// empty or vanished workspace says so.
 ///
-/// The picture is one rounded shape: the windows' corners on the box's own
-/// corners take `corners`, concentric with the card it sits in
+/// The picture is one rounded shape: the windows' corners on their own
+/// extent's corners take `corners`, concentric with the card it sits in
 /// (`Corners::Tile` in a card's corner, `Corners::Mark` in a row), and the
 /// corners where windows meet stay square. A square picture in a round card
 /// read as a screenshot pasted in.
@@ -223,15 +257,27 @@ pub fn preview(
     match scene {
         Some(scene) if !scene.windows.is_empty() => {
             let (s, dx, dy) = scene::fit(scene.width, scene.height, w, h);
-            for win in &scene.windows {
-                let rect = (
-                    dx + f64::from(win.x) * s,
-                    dy + f64::from(win.y) * s,
-                    f64::from(win.w) * s,
-                    f64::from(win.h) * s,
-                );
-                let ((x, y), (lw, lh), (dw, dh)) = on_grid(rect, w, h, scale);
-                let outer = outer_corners((x, y), (lw, lh), (w, h));
+            let placed: Vec<_> = scene
+                .windows
+                .iter()
+                .map(|win| {
+                    let rect = (
+                        dx + f64::from(win.x) * s,
+                        dy + f64::from(win.y) * s,
+                        f64::from(win.w) * s,
+                        f64::from(win.h) * s,
+                    );
+                    on_grid(rect, w, h, scale)
+                })
+                .collect();
+            let bounds = extent(
+                &placed
+                    .iter()
+                    .map(|&(at, size, _)| (at, size))
+                    .collect::<Vec<_>>(),
+            );
+            for (win, &((x, y), (lw, lh), (dw, dh))) in scene.windows.iter().zip(&placed) {
+                let outer = outer_corners((x, y), (lw, lh), bounds);
                 let (slot, pic) = window_slot(&win.app, lw, lh, corners, outer);
                 pic.set_device_box(dw, dh);
                 fixed.put(&slot, x, y);
@@ -300,7 +346,7 @@ fn on_grid(
 
 /// A window's spot: the app icon on a panel, with the live picture over it.
 /// The corners on the picture's own corners (`outer`) take `corners`, the
-/// rest stay square; the panel, the shadow and the frame all follow.
+/// rest stay square; the panel and the frame both follow.
 fn window_slot(
     app: &str,
     w: i32,
@@ -328,8 +374,10 @@ fn window_slot(
     let slot = gtk4::Overlay::new();
     slot.add_css_class("jump-window");
     swaypplet_ui::ui::corners::adopt(&slot, corners, outer);
-    // The shadow is what lifts a picture off the desktop behind it.
-    swaypplet_ui::ui::lifted::adopt(&slot);
+    // No shadow (`ui::lifted`): a slot's shadow showed only inside its own
+    // square, so all it drew was a dark plate in the rounded corners'
+    // cut-outs, square behind the round window. And a pin and the peek
+    // sit on glass, which takes no shadows (card.css).
     slot.set_child(Some(&panel));
     slot.add_overlay(&pic);
     (slot, pic)
@@ -374,27 +422,46 @@ fn placed((w, h): (f32, f32), (tw, th): (f32, f32), scale: f32) -> ((f32, f32, f
 
 #[cfg(test)]
 mod tests {
-    use super::{draw_size, on_grid, outer_corners, place_in, placed};
+    use super::{draw_size, extent, on_grid, outer_corners, place_in, placed};
 
     #[test]
     fn only_the_windows_on_the_pictures_corners_take_its_radius() {
         // Two windows side by side in a 400 by 250 picture, the right one
         // a pixel short of the edge after rounding down.
+        let whole = (0.0, 0.0, 400.0, 250.0);
         assert_eq!(
-            outer_corners((0.0, 0.0), (199, 250), (400, 250)),
+            outer_corners((0.0, 0.0), (199, 250), whole),
             [true, false, false, true]
         );
         assert_eq!(
-            outer_corners((200.5, 0.0), (199, 250), (400, 250)),
+            outer_corners((200.5, 0.0), (199, 250), whole),
             [false, true, true, false]
         );
         // A floating window in the middle touches none.
-        assert_eq!(
-            outer_corners((100.0, 60.0), (200, 120), (400, 250)),
-            [false; 4]
-        );
+        assert_eq!(outer_corners((100.0, 60.0), (200, 120), whole), [false; 4]);
         // One window that is the whole picture takes all four.
-        assert_eq!(outer_corners((0.0, 0.0), (400, 250), (400, 250)), [true; 4]);
+        assert_eq!(outer_corners((0.0, 0.0), (400, 250), whole), [true; 4]);
+    }
+
+    #[test]
+    fn windows_inside_gaps_still_round_the_pictures_corners() {
+        // sway's gaps, and a workspace centred in a box of another aspect:
+        // two windows that reach no edge of the box still make the
+        // picture's outline, so its corners are theirs.
+        let slots = [((6.0, 20.0), (190, 210)), ((204.0, 20.0), (190, 210))];
+        let bounds = extent(&slots);
+        assert_eq!(bounds, (6.0, 20.0, 394.0, 230.0));
+        assert_eq!(
+            outer_corners(slots[0].0, slots[0].1, bounds),
+            [true, false, false, true]
+        );
+        assert_eq!(
+            outer_corners(slots[1].0, slots[1].1, bounds),
+            [false, true, true, false]
+        );
+        // One window alone, inset: all four.
+        let one = [((6.0, 20.0), (388, 210))];
+        assert_eq!(outer_corners(one[0].0, one[0].1, extent(&one)), [true; 4]);
     }
 
     #[test]
