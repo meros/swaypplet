@@ -416,11 +416,21 @@ impl GradingRail {
         {
             let weak = Rc::downgrade(&inner);
             store::watch(&inner.card.root, move |_| {
-                if let Some(inner) = weak.upgrade()
-                    && inner.state.borrow().visible
-                {
-                    sync_all_pods(&inner);
+                let Some(inner) = weak.upgrade() else { return };
+                // The store notifies synchronously, and the guard writes it
+                // while `state` is borrowed mutably (a pod edit, compare,
+                // commit or revert): borrowing here then would panic, so
+                // sync once that borrow is released.
+                if inner.state.try_borrow().is_err() {
+                    let weak = Rc::downgrade(&inner);
+                    glib::idle_add_local_once(move || {
+                        if let Some(inner) = weak.upgrade() {
+                            sync_if_visible(&inner);
+                        }
+                    });
+                    return;
                 }
+                sync_if_visible(&inner);
             });
         }
 
@@ -919,6 +929,13 @@ fn sync_active_pod_styles(inner: &Rc<GradingInner>) {
     let s = inner.state.borrow();
     for (i, binding) in s.pods.iter().enumerate() {
         ui::set_grading_pod_active(&binding.pod, i == s.active_pod);
+    }
+}
+
+fn sync_if_visible(inner: &Rc<GradingInner>) {
+    let visible = inner.state.borrow().visible;
+    if visible {
+        sync_all_pods(inner);
     }
 }
 
