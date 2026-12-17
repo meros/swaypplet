@@ -177,7 +177,13 @@ mod tests {
             ],
             "a glass card's radius changed in CSS: teach ui::card::glass_radius the same"
         );
-        assert_eq!(radius("card"), Some(f64::from(swaypplet_tokens::radius("card"))));
-        assert_eq!(radius("thin"), Some(f64::from(swaypplet_tokens::BAR_HEIGHT) / 2.0));
+        assert_eq!(
+            radius("card"),
+            Some(f64::from(swaypplet_tokens::radius("card")))
+        );
+        assert_eq!(
+            radius("thin"),
+            Some(f64::from(swaypplet_tokens::BAR_HEIGHT) / 2.0)
+        );
     }
 }

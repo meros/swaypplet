@@ -74,7 +74,7 @@ impl NotificationsSection {
         list_box.append(&empty_label);
 
         scroll.set_child(Some(&list_box));
-        section.body.append(&scroll);
+        section.body.append(&ui::scroll_fade(&scroll));
 
         let notifications = Self {
             clear_btn: clear_btn.clone(),

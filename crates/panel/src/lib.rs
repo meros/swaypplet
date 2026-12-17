@@ -1002,7 +1002,9 @@ fn build_page(
         .min_content_height(0)
         .child(content)
         .build();
-    container.append(&scroller);
+    // Rows dissolve into the card where the page runs on, rather than being
+    // cut by the stage's straight edge above the card's round corners.
+    container.append(&ui::scroll_fade(&scroller));
 
     (container, back_btn)
 }
