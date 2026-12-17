@@ -198,7 +198,7 @@ fn overlay_provider() -> Option<CssProvider> {
 
 /// Stop a running fade where it is: the overlay is emptied and the main
 /// provider's document shows. Idempotent.
-fn finish() {
+pub(super) fn finish() {
     let Some(run) = RUN.with(|r| r.borrow_mut().take()) else {
         return;
     };

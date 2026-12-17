@@ -416,26 +416,26 @@ impl AlertsPane {
 
 // ── Search ──────────────────────────────────────────────────────────────
 
-use swaypplet_settings_kit::search::{Entry, row};
+use swaypplet_settings_kit::search::{Choice, Entry, row};
 
 /// This tab's rows as the launcher finds them (`search.rs`). A row added
 /// to the tab gets a line here; the test there fails until it does.
 #[rustfmt::skip]
 pub const SEARCH: &[Entry] = &[
-    row("Notifications", "Linger", "How long a notification stays", &["notifications", "notification", "notification timeout", "duration", "popup", "toast", "dismiss"]).keys(&["alerts.linger"]),
-    row("Notifications", "Corner", "Where notifications appear", &["position", "notification position", "top right", "placement"]).keys(&["alerts.corner"]),
-    row("Notifications", "Stack", "Cards shown before older ones fold", &["notifications", "count", "collapse"]).keys(&["alerts.stack"]),
-    row("Quiet hours", "Quiet hours", "Do Not Disturb on a schedule", &["do not disturb", "dnd", "silence", "mute notifications", "focus"]).keys(&["alerts.quiet"]),
+    row("Notifications", "Linger", "How long a notification stays", &["notifications", "notification", "notification timeout", "duration", "popup", "toast", "dismiss"]).keys(&["alerts.linger"]).segmented("alerts.linger", &[Choice::new("Short", "short"), Choice::new("Normal", "normal"), Choice::new("Long", "long")]),
+    row("Notifications", "Corner", "Where notifications appear", &["position", "notification position", "top right", "placement"]).keys(&["alerts.corner"]).segmented("alerts.corner", &[Choice::new("Top R", "top_right"), Choice::new("Top L", "top_left"), Choice::new("Bot R", "bottom_right"), Choice::new("Bot L", "bottom_left")]),
+    row("Notifications", "Stack", "Cards shown before older ones fold", &["notifications", "count", "collapse"]).keys(&["alerts.stack"]).slider("alerts.stack", 1.0, 5.0, 1.0, 0, ""),
+    row("Quiet hours", "Quiet hours", "Do Not Disturb on a schedule", &["do not disturb", "dnd", "silence", "mute notifications", "focus"]).keys(&["alerts.quiet"]).toggle("alerts.quiet"),
     row("Quiet hours", "From", "When quiet hours start", &["start", "begin"]).keys(&["alerts.quiet_from_h"]),
     row("Quiet hours", "Until", "When quiet hours end", &["end", "stop"]).keys(&["alerts.quiet_to_h"]),
     row("Capture", "Folder", "Where screenshots are saved", &["screenshot", "screenshots", "save location", "directory", "path"]).keys(&["capture.folder"]),
     row("Capture", "After a shot", "Save, copy, or both", &["screenshot", "clipboard", "copy", "save"]).keys(&["capture.after"]),
-    row("Capture", "Annotate every shot", "Open the editor on each screenshot", &["annotate", "edit", "draw", "screenshot", "satty", "swappy"]).keys(&["capture.annotate"]),
-    row("Quiet by context", "Hold popups", "Hold popups while presenting or in full screen", &["dnd", "do not disturb", "focus", "presenting", "quiet mode", "focus assist"]).keys(&["alerts.context_quiet"]),
-    row("Quiet by context", "Screen shared", "Quiet while the screen is shared", &["screen share", "screencast", "presenting", "meeting"]).keys(&["alerts.quiet_when_sharing"]),
-    row("Quiet by context", "Display mirrored", "Quiet while a display mirrors another", &["projector", "mirror", "duplicate", "presentation"]).keys(&["alerts.quiet_when_mirrored"]),
-    row("Quiet by context", "Full screen", "Quiet while a window is full screen", &["fullscreen", "game", "video", "movie"]).keys(&["alerts.quiet_when_fullscreen"]),
-    row("Quiet by context", "In a call", "Quiet while the camera or a call app runs", &["call", "meeting", "camera", "microphone", "zoom", "teams"]).keys(&["alerts.quiet_in_calls"]),
+    row("Capture", "Annotate every shot", "Open the editor on each screenshot", &["annotate", "edit", "draw", "screenshot", "satty", "swappy"]).keys(&["capture.annotate"]).toggle("capture.annotate"),
+    row("Quiet by context", "Hold popups", "Hold popups while presenting or in full screen", &["dnd", "do not disturb", "focus", "presenting", "quiet mode", "focus assist"]).keys(&["alerts.context_quiet"]).toggle("alerts.context_quiet"),
+    row("Quiet by context", "Screen shared", "Quiet while the screen is shared", &["screen share", "screencast", "presenting", "meeting"]).keys(&["alerts.quiet_when_sharing"]).toggle("alerts.quiet_when_sharing"),
+    row("Quiet by context", "Display mirrored", "Quiet while a display mirrors another", &["projector", "mirror", "duplicate", "presentation"]).keys(&["alerts.quiet_when_mirrored"]).toggle("alerts.quiet_when_mirrored"),
+    row("Quiet by context", "Full screen", "Quiet while a window is full screen", &["fullscreen", "game", "video", "movie"]).keys(&["alerts.quiet_when_fullscreen"]).toggle("alerts.quiet_when_fullscreen"),
+    row("Quiet by context", "In a call", "Quiet while the camera or a call app runs", &["call", "meeting", "camera", "microphone", "zoom", "teams"]).keys(&["alerts.quiet_in_calls"]).toggle("alerts.quiet_in_calls"),
 ];
 
 #[cfg(test)]

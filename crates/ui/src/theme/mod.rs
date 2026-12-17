@@ -33,7 +33,7 @@
 //! It sits below `crate::glass`: the material is sent through the
 //! callback [`watch`] is given, not by a call up.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 
 use gdk4::Display;
 use glib::prelude::IsA;
@@ -49,6 +49,12 @@ thread_local! {
     static LOADED: RefCell<Option<swaypplet_tokens::Inputs>> = const { RefCell::new(None) };
     /// Called after every reload that changed the stylesheet.
     static WATCHERS: Changes = Changes::new();
+    /// Instant preview mode (`PreviewGuard` / Grading Rail): skips the 500 ms
+    /// `ThemeWindow` crossfade, pushes glass directly via `glass_fade::direct`,
+    /// and defers GSettings `apps::publish` + `settings.json` writes until exit.
+    static PREVIEW_INSTANT: Cell<bool> = const { Cell::new(false) };
+    /// Whether an `apps::publish` was deferred while [`PREVIEW_INSTANT`] was on.
+    static DEFERRED_APPS: Cell<bool> = const { Cell::new(false) };
 }
 
 /// The rules, one file per surface, in cascade order.
@@ -140,6 +146,10 @@ pub const RULES: &[(&str, &str)] = &[
     (
         "components/cinemascope.css",
         include_str!("../../data/css/components/cinemascope.css"),
+    ),
+    (
+        "components/grading.css",
+        include_str!("../../data/css/components/grading.css"),
     ),
     (
         "components/gtk.css",
@@ -275,10 +285,43 @@ pub fn load_css() {
     PROVIDER.with(|p| *p.borrow_mut() = Some(provider));
 }
 
+/// Switch live instant-preview mode on or off (`PreviewGuard` / Grading Rail).
+///
+/// While `on` is true:
+/// - [`reload`] skips the 500 ms `ThemeWindow` / token crossfade and finishes
+///   any running fade immediately.
+/// - `glass::replay` pushes via `glass_fade::direct` instead of a 20 Hz walk.
+/// - GSettings `apps::publish` and `model::store` disk saves are deferred.
+///
+/// Turning it off flushes any deferred `apps::publish` once and re-enables
+/// coalesced `settings.json` persistence. Idempotent.
+pub fn preview_instant(on: bool) {
+    let prev = PREVIEW_INSTANT.with(|p| p.replace(on));
+    if prev == on {
+        return;
+    }
+    if on {
+        fade::finish();
+        crossfade::finish();
+        swaypplet_model::store::set_defer_save(true);
+    } else {
+        swaypplet_model::store::set_defer_save(false);
+        if DEFERRED_APPS.with(|d| d.replace(false)) {
+            let now = LOADED.with(|l| *l.borrow()).unwrap_or_else(shown);
+            apps::publish(now);
+        }
+    }
+}
+
+/// Whether live instant-preview mode ([`preview_instant`]) is currently active.
+pub fn is_preview_instant() -> bool {
+    PREVIEW_INSTANT.with(Cell::get)
+}
+
 /// Reparse the stylesheet with the inputs as they are now. Every widget
 /// already on screen restyles itself; nothing is rebuilt. The colours that
 /// changed fade to their new values over `page` (`fade`), when a window is
-/// on screen to fade them on and motion is on.
+/// on screen to fade them on, motion is on, and [`preview_instant`] is off.
 ///
 /// Returns whether the inputs had in fact moved.
 pub fn reload() -> bool {
@@ -293,7 +336,10 @@ pub fn reload() -> bool {
             let tokens = swaypplet_tokens::css(inputs);
             let text = format!("{tokens}\n{}", rules());
             let built = clock.elapsed();
-            if let Some(before) = before {
+            if is_preview_instant() {
+                fade::finish();
+                crossfade::finish();
+            } else if let Some(before) = before {
                 fade::start(&swaypplet_tokens::css(before), &tokens);
             }
             let clock = std::time::Instant::now();
@@ -388,8 +434,14 @@ pub fn changed() {
         sway::apply_borders(now);
     }
     // In the same step as the stylesheet, so a sun switch that waited for
-    // nobody to be looking moves the apps with the shell.
-    apps::publish(now);
+    // nobody to be looking moves the apps with the shell. Deferred while
+    // `preview_instant` is active so Grading Rail scrubs / Compare peeks do
+    // not churn GSettings.
+    if is_preview_instant() {
+        DEFERRED_APPS.with(|d| d.set(true));
+    } else {
+        apps::publish(now);
+    }
 }
 
 /// Publish the appearance to apps from this process: at once, on every
@@ -400,7 +452,13 @@ pub fn publish_to_apps() {
     apps::start();
     let on_screen = || LOADED.with(|l| *l.borrow()).unwrap_or_else(shown);
     apps::publish(on_screen());
-    swaypplet_model::store::observe_forever(move || apps::publish(on_screen()));
+    swaypplet_model::store::observe_forever(move || {
+        if is_preview_instant() {
+            DEFERRED_APPS.with(|d| d.set(true));
+        } else {
+            apps::publish(on_screen());
+        }
+    });
 }
 
 /// Call `check` once a minute while the Look mode is automatic, and not at
@@ -619,5 +677,27 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn preview_instant_toggles_flag_and_store_deferral_idempotently() {
+        assert!(!super::is_preview_instant());
+        assert!(!swaypplet_model::store::is_save_deferred());
+
+        super::preview_instant(true);
+        assert!(super::is_preview_instant());
+        assert!(swaypplet_model::store::is_save_deferred());
+
+        // Idempotent second enable.
+        super::preview_instant(true);
+        assert!(super::is_preview_instant());
+
+        super::preview_instant(false);
+        assert!(!super::is_preview_instant());
+        assert!(!swaypplet_model::store::is_save_deferred());
+
+        // Idempotent second disable.
+        super::preview_instant(false);
+        assert!(!super::is_preview_instant());
     }
 }

@@ -118,7 +118,8 @@ button.ui-viewfinder-cog:focus-visible {
 }
 
 .ui-lane.alt-hints .ui-alt-keycap,
-.ui-cinema-card.alt-hints .ui-alt-keycap {
+.ui-cinema-card.alt-hints .ui-alt-keycap,
+.ui-grading-rail.alt-hints .ui-alt-keycap {
     opacity: 1;
     background-color: var(--accent-tint);
     color: var(--accent);

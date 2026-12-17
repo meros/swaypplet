@@ -7,7 +7,9 @@ license.workspace = true
 [dependencies]
 swaypplet-base.workspace = true
 swaypplet-tokens.workspace = true
+swaypplet-model.workspace = true
 swaypplet-ui.workspace = true
+swaypplet-ambient.workspace = true
 swaypplet-system.workspace = true
 swaypplet-audio.workspace = true
 swaypplet-devices.workspace = true
@@ -20,6 +22,7 @@ swaypplet-launcher.workspace = true
 swaypplet-settings.workspace = true
 gtk4.workspace = true
 glib.workspace = true
+serde_json.workspace = true
 log.workspace = true
 
 [lints]
