@@ -18,6 +18,7 @@ mod namespace;
 mod per_monitor;
 mod surface;
 
+pub use gtk4_layer_shell::{KeyboardMode, Layer};
 pub use namespace::Namespace;
 pub use per_monitor::PerMonitor;
 pub use surface::{Surface, input_region, rect_int};

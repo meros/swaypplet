@@ -251,6 +251,20 @@ impl Surface {
         self.show();
     }
 
+    /// Pin this layer surface to `monitor` (or unpin when `None`), skipping
+    /// the request when it is already pinned to the same monitor so no remap
+    /// occurs.
+    pub fn set_monitor(&self, monitor: Option<&gdk::Monitor>) {
+        if self.inner.window.monitor().as_ref() != monitor {
+            self.inner.window.set_monitor(monitor);
+        }
+    }
+
+    /// The monitor this layer surface is currently pinned to, if any.
+    pub fn monitor(&self) -> Option<gdk::Monitor> {
+        self.inner.window.monitor()
+    }
+
     /// Map, and fade in when there is a card to fade.
     pub fn show(&self) {
         match &self.inner.reveal {
