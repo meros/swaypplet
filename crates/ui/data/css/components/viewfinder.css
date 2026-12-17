@@ -1,12 +1,11 @@
 /* ══════════════════════════════════════════════════════════════════════
-   Viewfinder & Triptych Lanes (crates/ui/src/ui/viewfinder.rs).
+   Viewfinder & Alt Keycaps (crates/ui/src/ui/viewfinder.rs).
 
    Aperture Phase V3 spatial chrome: the persistent floating glass
    viewfinder pill, its morphing aperture glyph, mode chip, recessed
-   Settings cog, air-gapped Triptych lanes, Alt+1..9 direct-fire keycaps,
-   and right-lane contextual preview cards.
+   Settings cog, and Alt+1..9 direct-fire keycaps.
 
-   owns: ui-viewfinder ui-viewfinder-glyph ui-viewfinder-ghost ui-viewfinder-chip ui-viewfinder-cog ui-lane ui-lane-head ui-lane-count ui-alt-keycap ui-preview-card ui-preview-calc
+   owns: ui-viewfinder ui-viewfinder-glyph ui-viewfinder-ghost ui-viewfinder-chip ui-viewfinder-cog ui-alt-keycap
    ══════════════════════════════════════════════════════════════════════ */
 
 .ui-viewfinder {
@@ -107,29 +106,6 @@ button.ui-viewfinder-cog:focus-visible {
     outline-offset: 2px;
 }
 
-/* ── Air-gapped Triptych lane slabs ── */
-
-.ui-lane {
-    padding: var(--space-3);
-}
-
-.ui-lane.active {
-    outline: 1px solid var(--border-strong);
-    outline-offset: -2px;
-}
-
-.ui-lane-head {
-    padding: var(--space-1) var(--space-3) var(--space-2);
-}
-
-.ui-lane-count {
-    font-family: var(--mono);
-    font-size: var(--type-caption);
-    font-weight: var(--w-medium);
-    color: var(--fg-faint);
-    font-feature-settings: "tnum";
-}
-
 /* ── Alt+1..9 direct-fire keycaps ── */
 
 .ui-alt-keycap {
@@ -148,7 +124,13 @@ button.ui-viewfinder-cog:focus-visible {
                 color var(--motion-state);
 }
 
-.ui-lane.alt-hints .ui-alt-keycap,
+/* Search sheet hides Alt+1..9 keycaps at rest so rows stay uncluttered; they
+   illuminate strictly while Alt is held. */
+.ui-search-sheet .ui-alt-keycap {
+    opacity: 0;
+}
+
+.ui-search-sheet.alt-hints .ui-alt-keycap,
 .ui-cinema-card.alt-hints .ui-alt-keycap,
 .ui-grading-rail.alt-hints .ui-alt-keycap,
 .ui-monolith.alt-hints .ui-alt-keycap,
@@ -156,19 +138,4 @@ button.ui-viewfinder-cog:focus-visible {
     opacity: 1;
     background-color: var(--accent-tint);
     color: var(--accent);
-}
-
-/* ── Contextual Preview cards (Right lane) ── */
-
-.ui-preview-card {
-    padding: var(--space-4);
-    border-radius: var(--radius-tile);
-    background-color: var(--fill-1);
-}
-
-.ui-preview-calc {
-    font-size: var(--type-display);
-    font-weight: var(--w-strong);
-    color: var(--fg);
-    font-feature-settings: "tnum";
 }

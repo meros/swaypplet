@@ -1,0 +1,210 @@
+/* ══════════════════════════════════════════════════════════════════════
+   Helm Single-Slab Search Sheet (crates/ui/src/ui/search_sheet.rs).
+
+   One centered Liquid Glass slab matching #viewfinder width: unified
+   relevance-ranked rows, status medallions, live colour swatches, recessed
+   Docked Context Tray (--fill-1 / --warning-tint), tactile tray chips,
+   and quiet contextual footer.
+
+   owns: ui-search-sheet ui-search-notice ui-search-row ui-search-ico ui-search-dot ui-search-pill ui-search-swatch ui-search-tray ui-search-chip ui-search-code ui-search-footer ui-search-count
+   ══════════════════════════════════════════════════════════════════════ */
+
+.ui-search-sheet {
+    padding: var(--space-3);
+}
+
+.ui-search-notice {
+    padding: var(--space-1) var(--space-4) var(--space-2);
+}
+
+/* ── Search rows (48 px standard, 64 px open window with live 100×56 thumb) ── */
+
+.ui-search-row {
+    min-height: 48px;
+    padding: var(--space-2) var(--space-4);
+    border-radius: var(--radius-tile);
+    transition: none;
+}
+
+.ui-search-row.window {
+    min-height: 64px;
+}
+
+/* Armed destructive row: --danger-tint + 2 px 3 s linear drain bar along foot */
+.ui-search-row.armed {
+    background-color: var(--danger-tint);
+    background-image: linear-gradient(var(--danger), var(--danger));
+    background-repeat: no-repeat;
+    background-position: left bottom;
+    background-size: 0 2px;
+    animation: ui-search-armed-drain 3s linear 1 forwards;
+}
+
+@keyframes ui-search-armed-drain {
+    from { background-size: 100% 2px; }
+    to { background-size: 0 2px; }
+}
+
+/* ── Leading icon medallion & running-app dot ── */
+
+.ui-search-ico {
+    min-width: 28px;
+    min-height: 28px;
+    border-radius: var(--radius-mark);
+    background-color: var(--fill-1);
+    color: var(--fg-muted);
+    font-size: var(--type-title-sm);
+    font-weight: var(--w-regular);
+}
+
+.ui-search-ico.app {
+    background-color: transparent;
+}
+
+.ui-search-ico.on {
+    background-color: var(--accent-bg);
+    color: var(--on-accent);
+}
+
+.ui-search-ico.danger {
+    background-color: var(--danger-tint);
+    color: var(--danger);
+}
+
+.ui-search-dot {
+    min-width: 8px;
+    min-height: 8px;
+    border-radius: var(--radius-pill);
+    background-color: var(--accent-bg);
+    box-shadow: 0 0 0 1px var(--border-strong);
+}
+
+/* ── Compact trailing pill badges ── */
+
+.ui-search-pill {
+    padding: var(--space-1) var(--space-3);
+    border-radius: var(--radius-pill);
+    background-color: var(--fill-2);
+    color: var(--fg-muted);
+    font-family: var(--mono);
+    font-size: var(--type-caption);
+    font-weight: var(--w-strong);
+    font-feature-settings: "tnum";
+}
+
+.ui-search-pill.accent {
+    background-color: var(--accent-tint);
+    color: var(--accent);
+}
+
+.ui-search-pill.warn {
+    background-color: var(--warning-tint);
+    color: var(--warning);
+}
+
+.ui-search-pill.danger {
+    background-color: var(--danger-tint);
+    color: var(--danger);
+}
+
+/* ── Clipboard colour swatch ── */
+
+.ui-search-swatch {
+    border-radius: var(--radius-mark);
+    border: 1px solid var(--border-strong);
+}
+
+/* ── Recessed Docked Context Tray (zero row jitter) ── */
+
+.ui-search-tray {
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-tile);
+    background-color: var(--fill-1);
+    transition: outline-color var(--motion-state),
+                background-color var(--motion-state);
+}
+
+.ui-search-tray.focused {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: -2px;
+}
+
+.ui-search-tray.warn {
+    background-color: var(--warning-tint);
+}
+
+/* ── Tray chips (durations, open windows, >3-choice settings) ── */
+
+button.ui-search-chip {
+    min-height: var(--chip-height);
+    min-width: 0;
+    padding: var(--space-1) var(--space-3);
+    border: none;
+    border-radius: var(--radius-pill);
+    background-color: var(--fill-1);
+    background-image: none;
+    box-shadow: inset 0 0 0 1px var(--border-subtle);
+    outline: 0 solid transparent;
+    color: var(--fg-muted);
+    font-size: var(--type-label);
+    font-weight: var(--w-medium);
+    text-shadow: none;
+    -gtk-icon-shadow: none;
+    transition: background-color var(--motion-state),
+                background-image var(--motion-state),
+                color var(--motion-state),
+                outline-color var(--motion-state);
+}
+
+button.ui-search-chip:hover {
+    background-image: linear-gradient(var(--state-hover), var(--state-hover));
+    color: var(--fg);
+}
+
+button.ui-search-chip:active {
+    background-image: linear-gradient(var(--state-pressed), var(--state-pressed));
+}
+
+button.ui-search-chip.on {
+    background-color: var(--accent-bg);
+    box-shadow: none;
+    color: var(--on-accent);
+    font-weight: var(--w-strong);
+}
+
+button.ui-search-chip.ring {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 1px;
+    background-color: var(--fill-2);
+    color: var(--fg);
+}
+
+button.ui-search-chip.on.ring {
+    background-color: var(--accent-bg);
+    color: var(--on-accent);
+}
+
+/* ── Monospace clipboard preview block ── */
+
+.ui-search-code {
+    padding: var(--space-3);
+    border-radius: var(--radius-nested);
+    background-color: var(--scrim);
+    color: var(--fg);
+    font-family: var(--mono);
+    font-size: var(--type-label);
+}
+
+/* ── Quiet contextual footer ── */
+
+.ui-search-footer {
+    padding: var(--space-1) var(--space-3) 0;
+}
+
+.ui-search-count {
+    font-family: var(--mono);
+    font-size: var(--type-caption);
+    font-weight: var(--w-medium);
+    color: var(--fg-faint);
+    font-feature-settings: "tnum";
+}
