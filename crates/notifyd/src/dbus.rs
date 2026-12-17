@@ -149,6 +149,37 @@ fn hint_image_data(hints: &HashMap<String, Value<'_>>, key: &str) -> Option<Imag
     }))
 }
 
+/// Whether the sender is a web browser relaying a page's notification.
+///
+/// The Web Notifications API has no urgency, only `requireInteraction`
+/// ("keep this until the user acts"). Chromium on Linux sends that as
+/// `urgency=2`, so Teams, Slack and Gmail in a browser arrive Critical for
+/// every chat message. A browser's Critical is never a real alarm.
+fn is_browser(app_name: &str, desktop_entry: Option<&str>) -> bool {
+    const BROWSERS: &[&str] = &[
+        "google-chrome",
+        "chrome",
+        "chromium",
+        "brave",
+        "microsoft-edge",
+        "vivaldi",
+        "opera",
+        "firefox",
+        "librewolf",
+        "zen",
+    ];
+    let norm = |s: &str| s.trim().to_ascii_lowercase().replace(' ', "-");
+    let app = norm(app_name);
+    let entry = desktop_entry.map(norm).unwrap_or_default();
+    BROWSERS.iter().any(|b| {
+        app == *b
+            || app.starts_with(&format!("{b}-"))
+            || entry == *b
+            || entry.starts_with(&format!("{b}-"))
+            || entry.ends_with(&format!(".{b}"))
+    })
+}
+
 // ── D-Bus interface struct (must be Send + Sync) ─────────────────────────
 
 /// One `Notify` call as a [`Notification`], before the store gives it an id.
@@ -197,6 +228,18 @@ fn notification_from(
 
     let category = hint_str(hints, "category");
     let desktop_entry = hint_str(hints, "desktop-entry");
+
+    // A browser's Critical only means `requireInteraction` (see
+    // `is_browser`): keep the "stay until dismissed" part, drop the
+    // URGENT chip, the red glass and the Do Not Disturb breakthrough.
+    let mut urgency = urgency;
+    let mut expire_timeout = expire_timeout;
+    if urgency == Urgency::Critical && is_browser(app_name, desktop_entry.as_deref()) {
+        urgency = Urgency::Normal;
+        if expire_timeout < 0 {
+            expire_timeout = 0;
+        }
+    }
     // Both spellings are in the wild: the spec says the first, GLib and
     // several toolkits send the second.
     let sync_tag = hint_str(hints, "x-canonical-private-synchronous")
@@ -629,7 +672,7 @@ mod tests {
             "",
             &[],
             [
-                ("desktop-entry", Value::from("firefox")),
+                ("desktop-entry", Value::from("foot")),
                 ("urgency", Value::U8(2)),
                 (
                     "x-dunst-stack-tag",
@@ -637,11 +680,47 @@ mod tests {
                 ),
             ],
         );
-        assert!(matches!(n.icon, Some(ImageSource::Named(ref s)) if s == "firefox"));
+        assert!(matches!(n.icon, Some(ImageSource::Named(ref s)) if s == "foot"));
         assert_eq!(n.urgency, Urgency::Critical);
         assert_eq!(n.sync_tag.as_deref(), Some("volume"));
         let n = parse("/usr/share/icons/a.png", &[], []);
         assert!(matches!(n.icon, Some(ImageSource::Path(_))));
+    }
+
+    #[test]
+    fn a_browser_s_critical_stays_on_screen_but_is_not_urgent() {
+        let hints: HashMap<String, Value> = [
+            ("desktop-entry".to_string(), Value::from("google-chrome")),
+            ("urgency".to_string(), Value::U8(2)),
+        ]
+        .into_iter()
+        .collect();
+        let n = notification_from("Google Chrome", 0, "", "s", "b", &[], &hints, -1);
+        assert_eq!(n.urgency, Urgency::Normal);
+        assert_eq!(n.expire_timeout, 0);
+
+        // An explicit timeout from the browser is kept as it is.
+        let n = notification_from("Chromium", 0, "", "s", "b", &[], &hints, 5000);
+        assert_eq!(n.urgency, Urgency::Normal);
+        assert_eq!(n.expire_timeout, 5000);
+
+        // Anyone else's Critical is still Critical.
+        let hints: HashMap<String, Value> = [("urgency".to_string(), Value::U8(2))]
+            .into_iter()
+            .collect();
+        let n = notification_from("Battery", 0, "", "s", "b", &[], &hints, -1);
+        assert_eq!(n.urgency, Urgency::Critical);
+    }
+
+    #[test]
+    fn browsers_are_known_by_name_or_desktop_entry() {
+        assert!(is_browser("Google Chrome", None));
+        assert!(is_browser("Chromium", None));
+        assert!(is_browser("", Some("org.mozilla.firefox")));
+        assert!(is_browser("", Some("chromium-browser")));
+        assert!(is_browser("Brave Browser", None));
+        assert!(!is_browser("Teams for Linux", Some("teams-for-linux")));
+        assert!(!is_browser("notify-send", None));
     }
 
     #[test]
