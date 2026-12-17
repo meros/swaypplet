@@ -17,13 +17,13 @@
 }
 
 /* Hero Rest state (Phase::Rest): paint-only contrast boost while floating
-   alone over the live desktop. Deepened glass scrim in dark mode, floating
-   drop shadow in light mode, and an inset focus-ring rim in both modes.
+   alone over the live desktop: a deepened glass scrim and an inset
+   focus-ring rim. No drop shadow: the rim already lifts it, and a wide soft
+   blur bands visibly on a flat light backdrop.
    Geometry stays constant across phases so vertical glides never re-layout. */
 .ui-viewfinder.rest {
     background-image: linear-gradient(var(--scrim), var(--scrim));
     outline-color: var(--focus-ring);
-    box-shadow: var(--shadow-float);
 }
 
 .ui-viewfinder.docked {
