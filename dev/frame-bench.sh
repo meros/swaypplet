@@ -40,6 +40,10 @@
 #           what an open costs when its pages were paged out. Needs a
 #           cgroup of its own the user may write, so run the bench under
 #           `systemd-run --user --scope -p MemoryAccounting=yes`.
+#   keys    not in the default list: Super+F11 (`exec swaypplet toggle`)
+#           and Super+F12 (`nop swaypplet toggle`) typed ROUNDS times each,
+#           timed from the key to the Helm's first painted frame;
+#           SWPP_BENCH_LOAD=N adds N busy loops. Reported, not gated.
 # After the steps, one line times every Helm open from the key to its first
 # painted frame, build included when the open had to build it ("helm: open
 # to first frame" in the app's log, crates/app/src/surfaces.rs): the first
@@ -95,6 +99,10 @@ SOCK="$RUNTIME/sway-bench-$$.sock"
   printf 'output HEADLESS-1 bg #505860 solid_color\n'
   printf 'default_border none\nxwayland disable\n'
   printf 'blur enable\nblur_passes 1\nblur_radius 5\n'
+  # The `keys` step's two ways from a key to the panel: a client process
+  # (what sway.nix bound until 2026-12), and sway's binding event.
+  printf 'bindsym Mod4+F11 exec %s toggle\n' "$(realpath "$BIN")"
+  printf 'bindsym Mod4+F12 nop swaypplet toggle\n'
 } > "$CFG"
 
 PIDFILE="$RUNTIME/swaypplet.pid"
@@ -205,6 +213,45 @@ step_notify() {
     i=$((i + 1))
   done
 }
+# Key to first painted frame, through sway, for each way a binding can
+# reach the panel: F11 execs `swaypplet toggle` (a process that forwards
+# the word over D-Bus), F12 is `nop swaypplet toggle` (sway's binding
+# event, read in-process). Timed from just before wtype, so both include
+# wtype's own start; their difference is the path. SWPP_BENCH_LOAD=N runs
+# N busy loops during the step: the same keys with every core contended.
+KEYS=""
+step_keys() {
+  local hogs="" i key t0 pairs=""
+  for i in $(seq 1 "${SWPP_BENCH_LOAD:-0}"); do
+    timeout 120 sh -c 'while :; do :; done' & hogs="$hogs $!"
+  done
+  [ -n "$hogs" ] && sleep 1
+  for key in F11 F12; do
+    i=0
+    while [ "$i" -lt "$ROUNDS" ]; do
+      t0=$(date +%s%3N)
+      keys -M logo -k "$key" -m logo
+      sleep 1.0
+      pairs="$pairs$key $t0
+"
+      kill -USR1 "$p"; sleep 1.0
+      i=$((i + 1))
+    done
+  done
+  [ -n "$hogs" ] && kill $hogs 2>/dev/null
+  KEYS="$(printf '%s' "$pairs" | awk -v hogs="${SWPP_BENCH_LOAD:-0}" '
+    NR == FNR { if ($0 ~ /first frame painted at/) at[++n] = $NF; next }
+    { for (j = 1; j <= n; j++) if (at[j] >= $2) { d[$1, ++c[$1]] = at[j] - $2; break } }
+    END {
+      for (k = 1; k <= 2; k++) {
+        key = (k == 1) ? "F11" : "F12"; name = (k == 1) ? "exec client" : "sway event "
+        m = c[key]; if (m == 0) continue
+        for (i = 1; i <= m; i++) v[i] = d[key, i]
+        for (i = 2; i <= m; i++) { x = v[i]; j = i - 1; while (j > 0 && v[j] > x) { v[j + 1] = v[j]; j-- } v[j + 1] = x }
+        printf "keys %s: key to first frame p50 %d max %d ms (%d, %d busy loops)\n", name, v[int(m * 0.5) + 1], v[m], m, hogs
+      }
+    }' "$APP" -)"
+}
 # The main thread's wakeups: its voluntary context switches.
 wakeups() { awk '/^voluntary_ctxt_switches/ { print $2 }' "/proc/$p/task/$p/status" 2>/dev/null || echo 0; }
 HIDDEN=""
@@ -240,7 +287,7 @@ for s in "${steps[@]}"; do
   from=$(wc -l < "$STATS")
   "step_$s"
   sleep 1
-  [ "$s" = hidden ] || [ "$s" = cold ] || SEGMENTS="$SEGMENTS$s $((from + 1)) $(wc -l < "$STATS")
+  [ "$s" = hidden ] || [ "$s" = cold ] || [ "$s" = keys ] || SEGMENTS="$SEGMENTS$s $((from + 1)) $(wc -l < "$STATS")
 "
 done
 
@@ -279,6 +326,7 @@ while read -r name a b; do
 done <<< "$SEGMENTS"
 [ -n "$HIDDEN" ] && echo "$HIDDEN"
 [ -n "$COLD" ] && echo "$COLD"
+[ -n "$KEYS" ] && echo "$KEYS"
 opens | awk '{ v[++n] = $1 }
   END {
     if (n == 0) exit
