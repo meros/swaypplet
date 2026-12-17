@@ -88,8 +88,12 @@ fn ensure_built(
 
 /// Write `text` to the terminal of the process that sent the command.
 /// (`print_literal` is gio 2.80's; this is the same call through `%s`.)
-fn print_to(cmdline: &gio::ApplicationCommandLine, text: &str) {
+fn print_to(cmdline: Option<&gio::ApplicationCommandLine>, text: &str) {
     use glib::translate::ToGlibPtr;
+    let Some(cmdline) = cmdline else {
+        log::info!("{}", text.trim_end());
+        return;
+    };
     let Ok(text) = std::ffi::CString::new(text) else {
         return;
     };
@@ -256,6 +260,190 @@ fn defer_to_service() -> bool {
         log::warn!("could not start {PANEL_UNIT}: {e}");
     }
     true
+}
+
+/// Do what one `swaypplet <words>` asks, whether it came as a command line
+/// over D-Bus (`cmdline`, which `census` prints to) or as a sway binding
+/// event (`None`: printed output goes to the log).
+fn dispatch(
+    app: &gtk4::Application,
+    state: &Rc<RefCell<AppState>>,
+    store: &Rc<RefCell<NotificationStore>>,
+    command: PanelCommand,
+    cmdline: Option<&gio::ApplicationCommandLine>,
+) {
+    match command {
+        PanelCommand::Launcher => {
+            ensure_built(app, state, |st| st.launcher.is_some());
+            if let Some(ref launcher) = state.borrow().launcher {
+                launcher.toggle();
+            }
+        }
+        PanelCommand::Jump(action) => {
+            // Every press is its own client, so the surface has to exist
+            // already: activating here would build it after the keypress
+            // that wanted it. On a cold session `defer_to_service` has
+            // started the panel by now and this first press is simply
+            // dropped, which is the same trade the keybind sheet makes.
+            if let Some(ref jump) = state.borrow().jump {
+                match action {
+                    JumpAction::Step => jump.step(),
+                    JumpAction::StepBack => jump.step_back(),
+                    JumpAction::Cancel => jump.cancel(),
+                    JumpAction::Pin => jump.pin(),
+                }
+            }
+        }
+        PanelCommand::Label(rest) => {
+            // Like `jump`, a request to the running panel: a cold session
+            // has no pill yet and the first press is dropped.
+            if let Some(ref labels) = state.borrow().labels {
+                let rest: Vec<&str> = rest.iter().map(String::as_str).collect();
+                labels.command(&rest);
+            }
+        }
+        PanelCommand::Pin(action) => {
+            let Some(pins) = state.borrow().pins.clone() else {
+                return;
+            };
+            match action {
+                PinAction::Region(area) => {
+                    swaypplet_base::spawn::spawn_work(
+                        move || {
+                            let output = swaypplet_base::sway::ipc::focused_output()?;
+                            let tree =
+                                swaypplet_base::sway::ipc::connect().ok()?.get_tree().ok()?;
+                            Some((
+                                swaypplet_jump::jump::scene::window_at(&tree, &output, area)?,
+                                output,
+                            ))
+                        },
+                        move |found| {
+                            if let Some((region, output)) = found {
+                                pins.pin_region(region, Some(output));
+                            }
+                        },
+                    );
+                }
+                // Drag a rectangle on the frozen screen, and pin that
+                // piece of the window under it.
+                PinAction::SelectRegion => {
+                    swaypplet_screenshot::screenshot::select::region(
+                        app,
+                        swaypplet_screenshot::screenshot::select::Mode::Region,
+                        move |selection| {
+                            let Some(selection) = selection else { return };
+                            let Some(area) = selection.area else { return };
+                            let output = selection.output.clone();
+                            swaypplet_base::spawn::spawn_work(
+                                {
+                                    let output = output.clone();
+                                    move || {
+                                        let tree = swaypplet_base::sway::ipc::connect()
+                                            .ok()?
+                                            .get_tree()
+                                            .ok()?;
+                                        swaypplet_jump::jump::scene::window_at(&tree, &output, area)
+                                    }
+                                },
+                                move |region| {
+                                    if let Some(region) = region {
+                                        pins.pin_region(region, Some(output));
+                                    }
+                                },
+                            );
+                        },
+                    );
+                }
+                PinAction::Focused => pins.toggle_focused(),
+            }
+        }
+        PanelCommand::Screenshot(kind) => {
+            let shot = swaypplet_screenshot::screenshot::Shot::parse(kind.as_deref());
+            ensure_built(app, state, |st| st.built);
+            swaypplet_screenshot::screenshot::take(app, store, shot);
+        }
+        PanelCommand::Report(area) => {
+            // A screenshot and a description, on their way to an issue.
+            let area = swaypplet_screenshot::quality::report::Area::parse(area.as_deref());
+            ensure_built(app, state, |st| st.built);
+            swaypplet_screenshot::quality::report::start(app, store, area);
+        }
+        PanelCommand::Census { windows } => {
+            // Printed to the caller's terminal, not the journal.
+            if windows && swaypplet_base::census::counting() {
+                print_to(
+                    cmdline,
+                    &swaypplet_base::census::render_by_window(|w| {
+                        use gtk4_layer_shell::LayerShell;
+                        let ns = w
+                            .namespace()
+                            .map(|n| n.to_string())
+                            .unwrap_or_else(|| w.type_().name().to_string());
+                        // The Helm and settings share a namespace: the
+                        // card's class tells them apart.
+                        match swaypplet_ui::ui::card::own_class(w.upcast_ref()) {
+                            Some(card) => format!("{ns}/{card}"),
+                            None => ns,
+                        }
+                    }),
+                );
+            } else if swaypplet_base::census::counting() {
+                let counts = swaypplet_base::census::snapshot();
+                if let Some(line) = swaypplet_base::census::since_start() {
+                    print_to(cmdline, &format!("{line}\n"));
+                }
+                print_to(
+                    cmdline,
+                    &format!(
+                        "{} live widgets\n{}",
+                        swaypplet_base::census::widgets(&counts),
+                        swaypplet_base::census::render(&counts)
+                    ),
+                );
+            } else {
+                print_to(cmdline, "the census is not installed in this process\n");
+            }
+        }
+        PanelCommand::Page(prefix) => {
+            ensure_built(app, state, |st| st.built);
+            // A settings prefix opens settings, as Enter on it in the
+            // omnibox does; anything else goes to the Helm.
+            if let Some(surfaces) = surfaces(state) {
+                match swaypplet_panel::settings_route(&prefix) {
+                    Some(open) => surfaces.open_settings(open),
+                    None => surfaces.panel().open_page(&prefix),
+                }
+            }
+        }
+        PanelCommand::Keybinds(action) => {
+            ensure_built(app, state, |st| st.keybinds.is_some());
+            if let Some(ref keybinds) = state.borrow().keybinds {
+                match action {
+                    KeybindsAction::Show => keybinds.show(),
+                    KeybindsAction::Hide => keybinds.hide(),
+                    KeybindsAction::Reload => keybinds.invalidate(),
+                    KeybindsAction::Toggle => keybinds.toggle(),
+                }
+            }
+        }
+        PanelCommand::Osd(cmd) => {
+            ensure_built(app, state, |st| st.osd.is_some());
+            trigger_osd(&state.borrow(), cmd);
+        }
+        PanelCommand::BadOsd(words) => log::warn!("Unknown OSD command: {words:?}"),
+        // Super+Space (the nixos repo's sway.nix): sway's binding event
+        // for `nop swaypplet toggle`, or a `swaypplet toggle` client over
+        // D-Bus. Never a signal to a pid file's pid: a second activation
+        // shows or hides the panel.
+        PanelCommand::Toggle | PanelCommand::Activate => app.activate(),
+        PanelCommand::Unknown(word) => {
+            // Kept as it always was: an unknown word shows or hides the
+            // panel. Said here, so a typo in a keybind is findable.
+            log::warn!("Unknown command {word:?}; toggling the panel");
+            app.activate();
+        }
+    }
 }
 
 pub fn run() {
@@ -633,182 +821,43 @@ pub fn run() {
             .skip(1)
             .map(|a| a.to_string_lossy().to_string())
             .collect();
-
-        match PanelCommand::parse(&args) {
-            PanelCommand::Launcher => {
-                ensure_built(app, &state_clone, |st| st.launcher.is_some());
-                if let Some(ref launcher) = state_clone.borrow().launcher {
-                    launcher.toggle();
-                }
-            }
-            PanelCommand::Jump(action) => {
-                // Every press is its own client, so the surface has to exist
-                // already: activating here would build it after the keypress
-                // that wanted it. On a cold session `defer_to_service` has
-                // started the panel by now and this first press is simply
-                // dropped, which is the same trade the keybind sheet makes.
-                if let Some(ref jump) = state_clone.borrow().jump {
-                    match action {
-                        JumpAction::Step => jump.step(),
-                        JumpAction::StepBack => jump.step_back(),
-                        JumpAction::Cancel => jump.cancel(),
-                        JumpAction::Pin => jump.pin(),
-                    }
-                }
-            }
-            PanelCommand::Label(rest) => {
-                // Like `jump`, a request to the running panel: a cold session
-                // has no pill yet and the first press is dropped.
-                if let Some(ref labels) = state_clone.borrow().labels {
-                    let rest: Vec<&str> = rest.iter().map(String::as_str).collect();
-                    labels.command(&rest);
-                }
-            }
-            PanelCommand::Pin(action) => {
-                let Some(pins) = state_clone.borrow().pins.clone() else {
-                    return glib::ExitCode::SUCCESS;
-                };
-                match action {
-                    PinAction::Region(area) => {
-                        swaypplet_base::spawn::spawn_work(
-                            move || {
-                                let output = swaypplet_base::sway::ipc::focused_output()?;
-                                let tree =
-                                    swaypplet_base::sway::ipc::connect().ok()?.get_tree().ok()?;
-                                Some((
-                                    swaypplet_jump::jump::scene::window_at(&tree, &output, area)?,
-                                    output,
-                                ))
-                            },
-                            move |found| {
-                                if let Some((region, output)) = found {
-                                    pins.pin_region(region, Some(output));
-                                }
-                            },
-                        );
-                    }
-                    // Drag a rectangle on the frozen screen, and pin that
-                    // piece of the window under it.
-                    PinAction::SelectRegion => {
-                        swaypplet_screenshot::screenshot::select::region(
-                            app,
-                            swaypplet_screenshot::screenshot::select::Mode::Region,
-                            move |selection| {
-                                let Some(selection) = selection else { return };
-                                let Some(area) = selection.area else { return };
-                                let output = selection.output.clone();
-                                swaypplet_base::spawn::spawn_work(
-                                    {
-                                        let output = output.clone();
-                                        move || {
-                                            let tree = swaypplet_base::sway::ipc::connect()
-                                                .ok()?
-                                                .get_tree()
-                                                .ok()?;
-                                            swaypplet_jump::jump::scene::window_at(
-                                                &tree, &output, area,
-                                            )
-                                        }
-                                    },
-                                    move |region| {
-                                        if let Some(region) = region {
-                                            pins.pin_region(region, Some(output));
-                                        }
-                                    },
-                                );
-                            },
-                        );
-                    }
-                    PinAction::Focused => pins.toggle_focused(),
-                }
-            }
-            PanelCommand::Screenshot(kind) => {
-                let shot = swaypplet_screenshot::screenshot::Shot::parse(kind.as_deref());
-                ensure_built(app, &state_clone, |st| st.built);
-                swaypplet_screenshot::screenshot::take(app, &store_cmdline, shot);
-            }
-            PanelCommand::Report(area) => {
-                // A screenshot and a description, on their way to an issue.
-                let area = swaypplet_screenshot::quality::report::Area::parse(area.as_deref());
-                ensure_built(app, &state_clone, |st| st.built);
-                swaypplet_screenshot::quality::report::start(app, &store_cmdline, area);
-            }
-            PanelCommand::Census { windows } => {
-                // Printed to the caller's terminal, not the journal.
-                if windows && swaypplet_base::census::counting() {
-                    print_to(
-                        cmdline,
-                        &swaypplet_base::census::render_by_window(|w| {
-                            use gtk4_layer_shell::LayerShell;
-                            let ns = w
-                                .namespace()
-                                .map(|n| n.to_string())
-                                .unwrap_or_else(|| w.type_().name().to_string());
-                            // The Helm and settings share a namespace: the
-                            // card's class tells them apart.
-                            match swaypplet_ui::ui::card::own_class(w.upcast_ref()) {
-                                Some(card) => format!("{ns}/{card}"),
-                                None => ns,
-                            }
-                        }),
-                    );
-                } else if swaypplet_base::census::counting() {
-                    let counts = swaypplet_base::census::snapshot();
-                    if let Some(line) = swaypplet_base::census::since_start() {
-                        print_to(cmdline, &format!("{line}\n"));
-                    }
-                    print_to(
-                        cmdline,
-                        &format!(
-                            "{} live widgets\n{}",
-                            swaypplet_base::census::widgets(&counts),
-                            swaypplet_base::census::render(&counts)
-                        ),
-                    );
-                } else {
-                    print_to(cmdline, "the census is not installed in this process\n");
-                }
-            }
-            PanelCommand::Page(prefix) => {
-                ensure_built(app, &state_clone, |st| st.built);
-                // A settings prefix opens settings, as Enter on it in the
-                // omnibox does; anything else goes to the Helm.
-                if let Some(surfaces) = surfaces(&state_clone) {
-                    match swaypplet_panel::settings_route(&prefix) {
-                        Some(open) => surfaces.open_settings(open),
-                        None => surfaces.panel().open_page(&prefix),
-                    }
-                }
-            }
-            PanelCommand::Keybinds(action) => {
-                ensure_built(app, &state_clone, |st| st.keybinds.is_some());
-                if let Some(ref keybinds) = state_clone.borrow().keybinds {
-                    match action {
-                        KeybindsAction::Show => keybinds.show(),
-                        KeybindsAction::Hide => keybinds.hide(),
-                        KeybindsAction::Reload => keybinds.invalidate(),
-                        KeybindsAction::Toggle => keybinds.toggle(),
-                    }
-                }
-            }
-            PanelCommand::Osd(cmd) => {
-                ensure_built(app, &state_clone, |st| st.osd.is_some());
-                trigger_osd(&state_clone.borrow(), cmd);
-            }
-            PanelCommand::BadOsd(words) => log::warn!("Unknown OSD command: {words:?}"),
-            // Super+Space (the nixos repo's sway.nix). Over D-Bus to the
-            // running panel, never a signal to a pid file's pid: a second
-            // activation shows or hides the panel.
-            PanelCommand::Toggle | PanelCommand::Activate => app.activate(),
-            PanelCommand::Unknown(word) => {
-                // Kept as it always was: an unknown word shows or hides the
-                // panel. Said here, so a typo in a keybind is findable.
-                log::warn!("Unknown command {word:?}; toggling the panel");
-                app.activate();
-            }
-        }
+        dispatch(
+            app,
+            &state_clone,
+            &store_cmdline,
+            PanelCommand::parse(&args),
+            Some(cmdline),
+        );
 
         glib::ExitCode::SUCCESS
+    });
+
+    // ── Keys from sway with no process in between ───────────────────────────
+    // `bindsym … nop swaypplet <words>` (sway.nix): sway tells this process
+    // the binding it ran, over its IPC socket, and the words are dispatched
+    // here exactly as `swaypplet <words>` would be over D-Bus, minus the
+    // 40-150 ms that starting that client costs (`watch_panel_bindings`).
+    // `startup` runs in the primary instance only: a client never listens.
+    let state_bindings = state.clone();
+    let store_bindings = store.clone();
+    app.connect_startup(move |app| {
+        // The main thread draws every frame the key leads to: it gets the
+        // same priority as the thread that reads the key.
+        swaypplet_base::priority::raise_thread_soon(
+            "gtk main",
+            swaypplet_base::priority::this_tid(),
+        );
+        let rx = swaypplet_base::sway::ipc::watch_panel_bindings();
+        let app = app.downgrade();
+        let state = state_bindings.clone();
+        let store = store_bindings.clone();
+        glib::spawn_future_local(async move {
+            while let Ok(words) = rx.recv().await {
+                let Some(app) = app.upgrade() else { return };
+                log::debug!(target: "swaypplet::metrics", "sway binding: swaypplet {}", words.join(" "));
+                dispatch(&app, &state, &store, PanelCommand::parse(&words), None);
+            }
+        });
     });
 
     app.connect_shutdown(|_| {

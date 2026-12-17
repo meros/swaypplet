@@ -332,6 +332,12 @@ fn log_first_frame(window: &gtk4::Window, asked: Instant) {
                 "helm: open to first frame {} ms",
                 asked.elapsed().as_millis()
             );
+            // The wall clock, for dev/frame-bench.sh's `keys` step, which
+            // times from the key it typed and not from the ask.
+            let at = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |d| d.as_millis());
+            log::info!(target: "swaypplet::metrics", "helm: first frame painted at {at}");
             if let Some(id) = handler.take() {
                 clock.disconnect(id);
             }

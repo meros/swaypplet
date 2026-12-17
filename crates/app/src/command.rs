@@ -1,7 +1,9 @@
 //! What a `swaypplet <word> …` client asks the running panel for.
 //!
 //! Every invocation of the binary that is not one of `main.rs`'s own
-//! subcommands reaches the panel process as a command line, over D-Bus.
+//! subcommands reaches the panel process as a command line, over D-Bus. A
+//! sway binding `nop swaypplet <words>` brings the same words with no
+//! process at all (`sway::ipc::watch_panel_bindings`).
 //! This reads it; `run` does what it says.
 
 use swaypplet_osd::OsdCommand;
@@ -11,8 +13,9 @@ use swaypplet_osd::OsdCommand;
 pub enum PanelCommand {
     /// No word: activate, which shows or hides the panel.
     Activate,
-    /// `toggle`: Super+Space (the nixos repo's sway.nix). The same as
-    /// [`PanelCommand::Activate`], named.
+    /// `toggle`: Super+Space (the nixos repo's sway.nix, as `nop swaypplet
+    /// toggle`, which reaches the panel as a sway binding event with no
+    /// process started). The same as [`PanelCommand::Activate`], named.
     Toggle,
     Launcher,
     Jump(JumpAction),
