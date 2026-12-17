@@ -416,8 +416,7 @@ impl SpatialStage {
     }
 
     /// Add `child` to the stage, snapped immediately to `pose`. Children draw
-    /// and hit-test in insertion order (last added is on top, e.g. a
-    /// [`crate::ui::Reticle`]).
+    /// and hit-test in insertion order (last added is on top).
     pub fn add(&self, child: &impl IsA<gtk4::Widget>, pose: Pose) {
         let w = child.upcast_ref();
         w.set_parent(self);
@@ -461,7 +460,7 @@ impl SpatialStage {
     }
 
     /// Spring-animate `child` to `pose` with explicit `(stiffness, damping)`
-    /// constants (e.g. `Spring::RETICLE_STIFFNESS, Spring::RETICLE_DAMPING`).
+    /// constants (e.g. `540.0, 38.0` for a slightly underdamped glide).
     pub fn animate_to_with(
         &self,
         child: &impl IsA<gtk4::Widget>,

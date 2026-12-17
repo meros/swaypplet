@@ -8,7 +8,7 @@
 //! - Tactile `↵ Copy` action pill that transitions to a semantic `--success`
 //!   `"✓ Copied"` clipboard toast on `Enter` or click.
 //! - Recent calculation tape strip of interactive chips (`Alt+1..5` recall or
-//!   `↑`/`↓` Focus Reticle navigation).
+//!   `↑`/`↓` selection).
 
 use gtk4::prelude::*;
 

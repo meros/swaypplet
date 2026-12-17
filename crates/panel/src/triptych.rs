@@ -19,7 +19,7 @@ use gtk4::prelude::*;
 
 use swaypplet_launcher::elephant::SearchResult;
 use swaypplet_launcher::{LauncherView, SearchSnapshot, WINDOW_PROVIDER, sources};
-use swaypplet_ui::ui::{self, Pose, Reticle, ReticleRadius, SpatialStage, Text, Tone};
+use swaypplet_ui::ui::{self, Text, Tone};
 
 use crate::phase::{Phase, TriptychCols};
 
@@ -143,8 +143,8 @@ pub fn next_lane(current: LaneId, forward: bool, available: [bool; 3]) -> LaneId
 #[derive(Default)]
 struct LaneState {
     items: Vec<SearchResult>,
-    /// Row widgets matching `items` 1:1 (for selection updates, scrolling, and
-    /// Reticle tracking without touching non-selectable headers/preview cards).
+    /// Row widgets matching `items` 1:1 (for selection updates and scrolling
+    /// without touching non-selectable headers/preview cards).
     rows: Vec<gtk4::Box>,
     selected: usize,
     pointer: Option<(f64, f64)>,
@@ -155,8 +155,6 @@ struct TriptychInner {
     lanes: [ui::Lane; 3],
     state: RefCell<State>,
     launcher: std::rc::Weak<LauncherView>,
-    stage: gtk4::glib::WeakRef<SpatialStage>,
-    reticle: Reticle,
 }
 
 struct State {
@@ -208,7 +206,7 @@ pub struct Triptych {
 }
 
 impl Triptych {
-    pub fn new(launcher: &Rc<LauncherView>, stage: &SpatialStage, reticle: Reticle) -> Self {
+    pub fn new(launcher: &Rc<LauncherView>) -> Self {
         let left = ui::lane("Settings & Controls");
         let center = ui::lane("Apps & Windows");
         let right = ui::lane("Context");
@@ -217,8 +215,6 @@ impl Triptych {
             lanes: [left, center, right],
             state: RefCell::new(State::default()),
             launcher: Rc::downgrade(launcher),
-            stage: stage.downgrade(),
-            reticle,
         });
 
         // Install POINTER_SLOP motion controllers on every lane body.
@@ -275,9 +271,7 @@ impl Triptych {
         self.inner.lanes[LaneId::Right.idx()]
             .root
             .set_visible(shown && cols == TriptychCols::Three);
-        if !shown {
-            self.inner.reticle.hide();
-        } else if changed_cols {
+        if shown && changed_cols {
             let snap = self.inner.state.borrow().last_snapshot.clone();
             if let Some(snap) = snap {
                 self.update(&snap);
@@ -313,11 +307,10 @@ impl Triptych {
             s.active = lane_id;
             drop(s);
             sync_selection_styles(&self.inner);
-            schedule_reticle(&self.inner, false);
         }
     }
 
-    /// Clear cached results and hide the focus reticle (called on open/reset).
+    /// Clear cached results (called on open/reset).
     pub fn reset(&self) {
         {
             let mut s = self.inner.state.borrow_mut();
@@ -344,7 +337,6 @@ impl Triptych {
             ui::set_lane_active(&lane.root, false);
         }
         self.set_alt_hints(false);
-        self.inner.reticle.hide();
     }
 
     /// Illuminate or dim `Alt+1..9` direct-fire keycap badges across all lanes.
@@ -420,7 +412,6 @@ impl Triptych {
         rebuild_right_widgets(&self.inner);
         sync_selection_styles(&self.inner);
         refresh_selected_app_windows(&self.inner);
-        schedule_reticle(&self.inner, false);
     }
 
     /// Move keyboard selection up or down inside the active lane.
@@ -457,7 +448,6 @@ impl Triptych {
             rebuild_right_widgets(&self.inner);
             sync_selection_styles(&self.inner);
         }
-        schedule_reticle(&self.inner, false);
     }
 
     /// Cycle keyboard focus across visible non-empty lanes (`Tab` / `Shift+Tab`).
@@ -486,7 +476,6 @@ impl Triptych {
                 let ui_lane = &self.inner.lanes[active.idx()];
                 scroll_row_into_view(&ui_lane.scroller, &ui_lane.body, row.upcast_ref());
             }
-            schedule_reticle(&self.inner, false);
         }
         changed
     }
@@ -564,12 +553,6 @@ impl Triptych {
             });
         }
         None
-    }
-
-    /// Re-snap the focus reticle after a stage resize so it stays locked to
-    /// the active row without trailing behind.
-    pub fn resnap_reticle(&self) {
-        schedule_reticle(&self.inner, true);
     }
 }
 
@@ -653,7 +636,6 @@ fn refresh_selected_app_windows(inner: &Rc<TriptychInner>) {
         }
         rebuild_right_widgets(&inner);
         sync_selection_styles(&inner);
-        schedule_reticle(&inner, false);
     });
 }
 
@@ -1015,7 +997,6 @@ fn on_pointer_motion(inner: &Rc<TriptychInner>, lane_id: LaneId, x: f64, y: f64)
         rebuild_right_widgets(inner);
         sync_selection_styles(inner);
     }
-    schedule_reticle(inner, false);
 }
 
 fn scroll_row_into_view(scroller: &gtk4::ScrolledWindow, body: &gtk4::Box, row: &gtk4::Widget) {
@@ -1026,86 +1007,6 @@ fn scroll_row_into_view(scroller: &gtk4::ScrolledWindow, body: &gtk4::Box, row: 
     let top = f64::from(bounds.y()) - SCROLL_MARGIN;
     let bottom = f64::from(bounds.y() + bounds.height()) + SCROLL_MARGIN;
     vadj.clamp_page(top.max(vadj.lower()), bottom.min(vadj.upper()));
-}
-
-/// Aim (or snap on resize) the focus reticle onto the active lane's selected
-/// row once GTK has allocated the freshly built row widgets.
-fn schedule_reticle(inner: &Rc<TriptychInner>, snap: bool) {
-    let weak = Rc::downgrade(inner);
-    glib::idle_add_local_once(move || {
-        let Some(inner) = weak.upgrade() else { return };
-        let Some(stage) = inner.stage.upgrade() else {
-            return;
-        };
-        let (lane_id, row) = {
-            let s = inner.state.borrow();
-            let lane = &s.lanes[s.active.idx()];
-            (s.active, lane.rows.get(lane.selected).cloned())
-        };
-        let ui_lane = &inner.lanes[lane_id.idx()];
-        if !ui_lane.root.is_visible() {
-            inner.reticle.hide();
-            return;
-        }
-        let Some(row) = row else {
-            inner.reticle.hide();
-            return;
-        };
-        let (Some(rb_local), Some(sb_local), Some(lane_own), Some(target_slab)) = (
-            row.compute_bounds(&ui_lane.root),
-            ui_lane.scroller.compute_bounds(&ui_lane.root),
-            ui_lane.root.compute_bounds(&ui_lane.root),
-            stage.target_pose(&ui_lane.root),
-        ) else {
-            inner.reticle.hide();
-            return;
-        };
-        if rb_local.width() <= 0.0
-            || rb_local.height() <= 0.0
-            || rb_local.y() < sb_local.y() - 1.0
-            || rb_local.y() + rb_local.height() > sb_local.y() + sb_local.height() + 1.0
-        {
-            inner.reticle.hide();
-            return;
-        }
-        inner.reticle.set_radius(ReticleRadius::Tile);
-        // `compute_bounds(&ui_lane.root)` is in the lane's content-box space,
-        // while `target_slab` places the lane's border-box origin; subtracting
-        // `lane_own.{x,y}` converts cleanly into border-box offset with zero
-        // hardcoded padding literals.
-        let target_pose = Pose::rect(
-            target_slab.x + f64::from(rb_local.x() - lane_own.x()),
-            target_slab.y + f64::from(rb_local.y() - lane_own.y()),
-            f64::from(rb_local.width()),
-            f64::from(rb_local.height()),
-        );
-        let cur_slab = stage.pose(&ui_lane.root).unwrap_or(target_slab);
-        let slab_moving = (cur_slab.x - target_slab.x).abs() > 0.5
-            || (cur_slab.y - target_slab.y).abs() > 0.5
-            || (cur_slab.scale - target_slab.scale).abs() > 0.01;
-        if snap {
-            inner.reticle.snap_to(&stage, target_pose);
-        } else if slab_moving {
-            if let Some(cur_b) = row.compute_bounds(&stage)
-                && !inner.reticle.is_visible()
-            {
-                inner.reticle.snap_to(
-                    &stage,
-                    Pose::rect(
-                        f64::from(cur_b.x()),
-                        f64::from(cur_b.y()),
-                        f64::from(cur_b.width()),
-                        f64::from(cur_b.height()),
-                    ),
-                );
-            }
-            // Ride the same morph spring as the entering slab so the reticle
-            // stays locked onto the selected row all the way to settlement.
-            stage.animate_to(inner.reticle.widget(), target_pose);
-        } else {
-            inner.reticle.aim_at(&stage, target_pose);
-        }
-    });
 }
 
 #[cfg(test)]

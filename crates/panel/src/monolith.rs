@@ -5,7 +5,7 @@
 //! - Async elephant `"calc"` fallback for unit and FX conversions (e.g.
 //!   `=120 usd to sek`, `=5 km in miles`).
 //! - Tabular display tokens (`--type-display` / `--type-display-sm`, `tnum`),
-//!   recent calculation tape (`Alt+1..5` recall + `↑`/`↓` Focus Reticle), and
+//!   recent calculation tape (`Alt+1..5` recall + `↑`/`↓` selection), and
 //!   `Enter` clipboard copy toast (`"✓ Copied"`).
 
 use std::cell::{Cell, RefCell};
@@ -16,9 +16,7 @@ use gtk4::prelude::*;
 
 use swaypplet_base::spawn::Timeout;
 use swaypplet_launcher::{SearchSnapshot, elephant::SearchResult};
-use swaypplet_ui::ui::{
-    self, MonolithCard, MonolithTapeChip, Reticle, ReticleRadius, SpatialStage,
-};
+use swaypplet_ui::ui::{self, MonolithCard, MonolithTapeChip, SpatialStage};
 
 use crate::phase::StageGeometry;
 
@@ -118,7 +116,6 @@ struct MonolithInner {
     card: MonolithCard,
     stage: glib::WeakRef<SpatialStage>,
     entry: glib::WeakRef<gtk4::SearchEntry>,
-    reticle: Reticle,
     visible: Cell<bool>,
     live: RefCell<Option<LiveAnswer>>,
     /// `0` = live display answer; `1..=chips.len()` = recent tape chip.
@@ -126,7 +123,6 @@ struct MonolithInner {
     chips: RefCell<Vec<MonolithTapeChip>>,
     tape_entries: RefCell<Vec<TapeEntry>>,
     toast_timer: Timeout,
-    reticle_snap: Timeout,
 }
 
 /// Controller for `Phase::Monolith` (centered Braun Calculator).
@@ -136,20 +132,18 @@ pub struct Monolith {
 }
 
 impl Monolith {
-    pub fn new(stage: &SpatialStage, entry: &gtk4::SearchEntry, reticle: Reticle) -> Self {
+    pub fn new(stage: &SpatialStage, entry: &gtk4::SearchEntry) -> Self {
         let card = ui::monolith_card();
         let inner = Rc::new(MonolithInner {
             card: card.clone(),
             stage: stage.downgrade(),
             entry: entry.downgrade(),
-            reticle,
             visible: Cell::new(false),
             live: RefCell::new(None),
             selected: Cell::new(0),
             chips: RefCell::new(Vec::new()),
             tape_entries: RefCell::new(Vec::new()),
             toast_timer: Timeout::new(),
-            reticle_snap: Timeout::new(),
         });
 
         let weak = Rc::downgrade(&inner);
@@ -178,7 +172,6 @@ impl Monolith {
                 return;
             }
             self.inner.toast_timer.cancel();
-            self.inner.reticle_snap.cancel();
             ui::set_monolith_copied(&self.inner.card, false);
             self.inner.card.root.set_visible(false);
             return;
@@ -188,7 +181,6 @@ impl Monolith {
             return;
         };
         if !was_visible {
-            self.inner.reticle.hide();
             self.rebuild_tape();
             if animate {
                 stage.set_pose(&self.inner.card.root, geom.enter_monolith(from_vf_y));
@@ -197,10 +189,8 @@ impl Monolith {
         self.inner.card.root.set_visible(true);
         if animate {
             stage.animate_to(&self.inner.card.root, geom.monolith_slab);
-            self.schedule_reticle_after_settle();
         } else {
             stage.set_pose(&self.inner.card.root, geom.monolith_slab);
-            self.sync_reticle(false);
         }
     }
 
@@ -360,7 +350,6 @@ impl Monolith {
     /// Clear transient timers and selection on Helm open / hide / drop.
     pub fn reset(&self) {
         self.inner.toast_timer.cancel();
-        self.inner.reticle_snap.cancel();
         self.inner.selected.set(0);
         *self.inner.live.borrow_mut() = None;
         ui::set_monolith_copied(&self.inner.card, false);
@@ -430,65 +419,9 @@ impl Monolith {
         for (i, chip) in chips.iter().enumerate() {
             ui::set_monolith_chip_active(chip, sel == i + 1);
         }
-        drop(chips);
-        if !self.inner.reticle_snap.is_armed() {
-            self.sync_reticle(true);
-        }
-    }
-
-    fn sync_reticle(&self, animate: bool) {
-        if !self.inner.visible.get() {
-            return;
-        }
-        let Some(stage) = self.inner.stage.upgrade() else {
-            return;
-        };
-        let sel = self.inner.selected.get();
-        let target: Option<gtk4::Widget> = if sel == 0 {
-            self.inner.reticle.set_radius(ReticleRadius::Tile);
-            Some(self.inner.card.screen.clone().upcast())
-        } else if let Some(chip) = self.inner.chips.borrow().get(sel - 1) {
-            self.inner.reticle.set_radius(ReticleRadius::Nested);
-            Some(chip.root.clone().upcast())
-        } else {
-            None
-        };
-        let Some(target) = target else {
-            self.inner.reticle.hide();
-            return;
-        };
-        let Some(bounds) = target.compute_bounds(&stage) else {
-            self.inner.reticle.hide();
-            return;
-        };
-        if bounds.width() <= 0.0 || bounds.height() <= 0.0 {
-            self.inner.reticle.hide();
-            return;
-        }
-        let pose = ui::Pose::rect(
-            f64::from(bounds.x()),
-            f64::from(bounds.y()),
-            f64::from(bounds.width()),
-            f64::from(bounds.height()),
-        );
-        if animate {
-            self.inner.reticle.aim_at(&stage, pose);
-        } else {
-            self.inner.reticle.snap_to(&stage, pose);
-        }
-    }
-
-    fn schedule_reticle_after_settle(&self) {
-        let weak = Rc::downgrade(&self.inner);
-        let wait_ms =
-            (swaypplet_ui::anim::ms(swaypplet_tokens::motion::ENTER) as u64).saturating_add(120);
-        self.inner
-            .reticle_snap
-            .arm(Duration::from_millis(wait_ms), move || {
-                if let Some(inner) = weak.upgrade() {
-                    Monolith { inner }.sync_reticle(false);
-                }
-            });
+        // With no tape chip picked, Enter copies the live answer: the display
+        // carries the selection fill instead.
+        ui::set_pick(&self.inner.card.screen, sel == 0);
     }
 
     #[cfg(test)]

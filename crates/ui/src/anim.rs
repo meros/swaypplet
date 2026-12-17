@@ -1352,9 +1352,6 @@ impl Spring {
     pub const DEFAULT_VEL_EPS: f64 = 1.5;
     /// Default stiffness for spatial layout morphs (critically damped, crisp ~280 ms settle).
     pub const MORPH_STIFFNESS: f64 = 680.0;
-    /// Default Focus Reticle spring constants (Aperture V3 §3.1).
-    pub const RETICLE_STIFFNESS: f64 = 540.0;
-    pub const RETICLE_DAMPING: f64 = 38.0;
 
     /// A spring at rest at `initial` with given `stiffness` (> 0) and `damping` (> 0).
     pub fn new(stiffness: f64, damping: f64, initial: f64) -> Self {
@@ -1379,11 +1376,6 @@ impl Spring {
     /// Critically-damped preset for spatial slab morphs.
     pub fn morph(initial: f64) -> Self {
         Self::critically_damped(Self::MORPH_STIFFNESS, initial)
-    }
-
-    /// Focus Reticle preset (`stiffness = 540, damping = 38`).
-    pub fn reticle(initial: f64) -> Self {
-        Self::new(Self::RETICLE_STIFFNESS, Self::RETICLE_DAMPING, initial)
     }
 
     /// Override settling tolerances (e.g. `0.0005, 0.005` for unit scale values).
@@ -1680,8 +1672,8 @@ mod tests {
     }
 
     #[test]
-    fn spring_reticle_handles_large_dt_and_retargeting() {
-        let mut s = Spring::reticle(10.0);
+    fn spring_handles_large_dt_and_retargeting() {
+        let mut s = Spring::new(540.0, 38.0, 10.0);
         s.set_target(110.0);
         // Step a few frames, then retarget mid-flight: velocity carries across.
         for _ in 0..4 {

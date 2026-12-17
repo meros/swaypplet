@@ -518,11 +518,10 @@ impl Panel {
         page_slab.append(&settle);
         page_slab.set_visible(false);
 
-        // ── 3-Lane Triptych, CinemaScope, GradingRail, Monolith, QuakeCurtain & Focus Reticle ──
-        let reticle = ui::reticle();
-        let triptych = Triptych::new(&launcher, &stage, reticle.clone());
-        let grading = GradingRail::new(&stage, reticle.clone(), on_settings.clone());
-        let monolith = Monolith::new(&stage, &field, reticle.clone());
+        // ── 3-Lane Triptych, CinemaScope, GradingRail, Monolith, QuakeCurtain ──
+        let triptych = Triptych::new(&launcher);
+        let grading = GradingRail::new(&stage, on_settings.clone());
+        let monolith = Monolith::new(&stage, &field);
 
         let initial_geom = StageGeometry::compute(1440.0, 900.0);
         let last_geom = Rc::new(Cell::new(initial_geom));
@@ -545,18 +544,11 @@ impl Panel {
                 surface.hide();
             })
         };
-        let quake = QuakeCurtain::new(
-            &stage,
-            &field,
-            viewfinder.clone(),
-            reticle.clone(),
-            on_quake_hide,
-        );
+        let quake = QuakeCurtain::new(&stage, &field, viewfinder.clone(), on_quake_hide);
         let cinemascope = CinemaScope::new(
             &launcher,
             &stage,
             &viewfinder.root,
-            reticle.clone(),
             phase_ctrl.clone(),
             recede.clone(),
             initial_geom,
@@ -567,7 +559,7 @@ impl Panel {
         // docked (non-`.ui-card`) inside `QuakeCurtain`.
         surface.track_card(&viewfinder.root);
 
-        // ── Mount all children on SpatialStage (reticle last, on top) ────────
+        // ── Mount all children on SpatialStage ────────
         // Mount `quake` before `#viewfinder` so the docked viewfinder paints
         // above the curtain's reserved top band and receives pointer input.
         quake.mount(&stage, initial_geom);
@@ -579,7 +571,6 @@ impl Panel {
         cinemascope.mount(&stage);
         grading.mount(&stage);
         monolith.mount(&stage, initial_geom);
-        reticle.mount(&stage);
 
         triptych.set_visible_for(false, initial_geom.cols);
 
@@ -597,7 +588,6 @@ impl Panel {
             let monolith = monolith.clone();
             let quake = quake.clone();
             let page_slab_w = page_slab.downgrade();
-            let reticle = reticle.clone();
             let pager_w = Rc::downgrade(&pager);
             let recede = recede.clone();
             let surface = surface.clone();
@@ -654,7 +644,6 @@ impl Panel {
                         monolith.set_visible(false, g, animate, cur_vf_y);
                         quake.set_visible(false, g, animate);
                         page_slab.set_visible(false);
-                        reticle.hide();
                         move_slab(&vf_root, g.viewfinder_rest);
                     }
                     Phase::SpatialPage => {
@@ -663,7 +652,6 @@ impl Panel {
                         grading.set_visible(false, g, animate);
                         monolith.set_visible(false, g, animate, cur_vf_y);
                         quake.set_visible(false, g, animate);
-                        reticle.hide();
                         let was_hidden = !page_slab.is_visible();
                         if was_hidden && animate {
                             stage.set_pose(&page_slab, g.enter_from_below(g.page_slab, cur_vf_y));
@@ -734,9 +722,6 @@ impl Panel {
                         move_slab(triptych.left_widget(), g.triptych_left);
                         move_slab(triptych.center_widget(), g.triptych_center);
                         move_slab(triptych.right_widget(), g.triptych_right);
-                        if !animate {
-                            triptych.resnap_reticle();
-                        }
                     }
                 }
             })
@@ -2348,8 +2333,8 @@ mod tests {
     use super::*;
 
     /// The Helm is dropped once it stays closed and built again on the next
-    /// open: every page, Triptych rebuild, SpatialStage slab, and Reticle goes
-    /// with it, and every shared service subscription returns to its baseline.
+    /// open: every page, Triptych rebuild, and SpatialStage slab goes with it,
+    /// and every shared service subscription returns to its baseline.
     #[test]
     fn a_dropped_helm_is_freed() {
         swaypplet_ui::gtk_test::run("helm freed", || {

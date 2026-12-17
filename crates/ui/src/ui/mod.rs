@@ -48,7 +48,6 @@ mod motion;
 mod popover;
 pub mod progress;
 mod quake;
-pub mod reticle;
 mod row;
 mod scroll_fade;
 pub mod slider;
@@ -104,7 +103,6 @@ pub use quake::{
     QuakeCurtainCard, QuakeShard, QuakeStatus, quake_curtain, quake_shard,
     refresh_quake_tag_colors, set_quake_prompt, set_quake_shard_active, set_quake_status,
 };
-pub use reticle::{Reticle, ReticleRadius, reticle};
 pub use row::{
     Row, list, list_row, row, row_button, set_busy, set_instant, set_pick, set_selected,
 };
