@@ -228,7 +228,9 @@ impl PhaseMachine {
         // Determine unambiguous Tier-2 candidate intent.
         let candidate = if signals.natural_calc {
             Some(Phase::Monolith)
-        } else if signals.clear_setting {
+        } else if signals.clear_setting && !signals.has_app_match {
+            // An app or window match outranks a setting: stay in the
+            // Triptych so the Apps lane keeps focus.
             Some(Phase::GradingRail)
         } else {
             None
