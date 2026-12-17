@@ -45,6 +45,7 @@ mod motion;
 mod popover;
 pub mod progress;
 mod row;
+mod scroll_fade;
 pub mod slider;
 pub mod surface;
 mod text;
@@ -84,6 +85,7 @@ pub use row::{
     Row, list, list_row, row, row_button, set_busy, set_instant, set_pick, set_selected,
 };
 #[allow(unused_imports)]
+pub use scroll_fade::{FADE as SCROLL_FADE, ScrollFade, scroll_fade};
 pub use slider::{
     Arrows, Density, Level, check, level, set_muted, set_over_range, slider_row, switch, switch_row,
 };
