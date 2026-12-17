@@ -25,7 +25,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
-use wayland_client::protocol::{wl_buffer, wl_registry};
+use wayland_client::protocol::{wl_buffer, wl_output, wl_registry};
 use wayland_client::{Connection, Dispatch, Proxy, QueueHandle, delegate_noop};
 use wayland_protocols::ext::foreign_toplevel_list::v1::client::{
     ext_foreign_toplevel_handle_v1::{self, ExtForeignToplevelHandleV1},
@@ -34,6 +34,7 @@ use wayland_protocols::ext::foreign_toplevel_list::v1::client::{
 use wayland_protocols::ext::image_capture_source::v1::client::{
     ext_foreign_toplevel_image_capture_source_manager_v1::ExtForeignToplevelImageCaptureSourceManagerV1,
     ext_image_capture_source_v1::ExtImageCaptureSourceV1,
+    ext_output_image_capture_source_manager_v1::ExtOutputImageCaptureSourceManagerV1,
 };
 use wayland_protocols::ext::image_copy_capture::v1::client::{
     ext_image_copy_capture_frame_v1::{self, ExtImageCopyCaptureFrameV1},
@@ -65,7 +66,18 @@ pub struct Stream {
 /// A piece of a window, as fractions of it: x, y, width, height in 0..=1.
 pub type Crop = (f64, f64, f64, f64);
 
-/// One window a stream captures.
+/// What a [`Want`]'s `id` starts with when it names a whole output by its
+/// connector (`output:eDP-1`) instead of a window: the Displays tab's
+/// pictures of each screen. Everything after the worker (the feed, the
+/// pictures, the last-frame cache) keys by the id and needs no other case.
+pub const OUTPUT: &str = "output:";
+
+/// The [`Want`] id of output `connector`.
+pub fn output_id(connector: &str) -> String {
+    format!("{OUTPUT}{connector}")
+}
+
+/// One window, or one output (`output_id`), a stream captures.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Want {
     /// The `foreign_toplevel_identifier` sway reports for the window.
@@ -228,10 +240,10 @@ fn run(
         .manager
         .clone()
         .ok_or("compositor does not advertise ext-image-copy-capture-v1")?;
-    let sources = state
-        .toplevel_sources
-        .clone()
-        .ok_or("compositor does not advertise ext-foreign-toplevel-image-capture-source-v1")?;
+    // Each kind of source is needed only by the wants of that kind; one
+    // the compositor lacks leaves those wants without frames, said once.
+    let sources = state.toplevel_sources.clone();
+    let output_sources = state.output_sources.clone();
     let dmabuf = state
         .dmabuf
         .clone()
@@ -252,6 +264,7 @@ fn run(
         // A toplevel came or went since the last pass: a window waiting for
         // its identifier looks again now instead of after its delay.
         let toplevels_changed = std::mem::take(&mut state.toplevels_changed);
+        let outputs = &state.outputs;
 
         for (index, s) in state.sessions.iter_mut().enumerate() {
             if !s.stalled && now.saturating_duration_since(s.last_frame) > STALL {
@@ -293,23 +306,47 @@ fn run(
                     wake = wake.min(s.retry_at);
                     continue;
                 }
-                let handle = state
-                    .toplevels
-                    .iter()
-                    .find(|(_, ident)| ident.as_deref() == Some(s.want.id.as_str()))
-                    .map(|(h, _)| h.clone());
-                let Some(handle) = handle else {
-                    // The first miss of a run; the retries after it say
-                    // nothing new.
-                    if s.backoff == RESTART_MIN {
-                        log::info!("jump: capture {}: no such window yet", s.want.id);
-                    }
-                    s.retry_at = now + s.backoff;
-                    s.backoff = next_backoff(s.backoff);
-                    wake = wake.min(s.retry_at);
-                    continue;
+                let source = match s.want.id.strip_prefix(OUTPUT) {
+                    Some(connector) => match (
+                        &output_sources,
+                        outputs
+                            .iter()
+                            .find(|(_, _, n)| n.as_deref() == Some(connector)),
+                    ) {
+                        (Some(m), Some((_, o, _))) => Ok(m.create_source(o, &qh, ())),
+                        (None, _) => {
+                            Err("compositor does not advertise ext-output-image-capture-source-v1")
+                        }
+                        (_, None) => Err("no such output yet"),
+                    },
+                    None => match (
+                        &sources,
+                        state
+                            .toplevels
+                            .iter()
+                            .find(|(_, ident)| ident.as_deref() == Some(s.want.id.as_str())),
+                    ) {
+                        (Some(m), Some((h, _))) => Ok(m.create_source(h, &qh, ())),
+                        (None, _) => Err(
+                            "compositor does not advertise ext-foreign-toplevel-image-capture-source-v1",
+                        ),
+                        (_, None) => Err("no such window yet"),
+                    },
                 };
-                let source = sources.create_source(&handle, &qh, ());
+                let source = match source {
+                    Ok(source) => source,
+                    Err(why) => {
+                        // The first miss of a run; the retries after it say
+                        // nothing new.
+                        if s.backoff == RESTART_MIN {
+                            log::info!("jump: capture {}: {why}", s.want.id);
+                        }
+                        s.retry_at = now + s.backoff;
+                        s.backoff = next_backoff(s.backoff);
+                        wake = wake.min(s.retry_at);
+                        continue;
+                    }
+                };
                 let session = manager.create_session(
                     &source,
                     ext_image_copy_capture_manager_v1::Options::empty(),
@@ -764,6 +801,10 @@ impl Session {
 struct State {
     manager: Option<ExtImageCopyCaptureManagerV1>,
     toplevel_sources: Option<ExtForeignToplevelImageCaptureSourceManagerV1>,
+    output_sources: Option<ExtOutputImageCaptureSourceManagerV1>,
+    /// Every output: its global's name, the proxy, and its connector once
+    /// `wl_output` v4 sent it.
+    outputs: Vec<(u32, wl_output::WlOutput, Option<String>)>,
     dmabuf: Option<ZwpLinuxDmabufV1>,
     toplevels: Vec<(ExtForeignToplevelHandleV1, Option<String>)>,
     /// A toplevel was named or closed since the loop last looked.
@@ -780,13 +821,22 @@ impl Dispatch<wl_registry::WlRegistry, ()> for State {
         _: &Connection,
         qh: &QueueHandle<Self>,
     ) {
-        let wl_registry::Event::Global {
-            name,
-            interface,
-            version,
-        } = event
-        else {
-            return;
+        let (name, interface, version) = match event {
+            wl_registry::Event::Global {
+                name,
+                interface,
+                version,
+            } => (name, interface, version),
+            // An output unplugged: its sessions stop by themselves, and it
+            // must not be captured again.
+            wl_registry::Event::GlobalRemove { name } => {
+                if let Some(i) = state.outputs.iter().position(|(n, _, _)| *n == name) {
+                    let (_, output, _) = state.outputs.remove(i);
+                    output.release();
+                }
+                return;
+            }
+            _ => return,
         };
         match interface.as_str() {
             "ext_image_copy_capture_manager_v1" => {
@@ -797,6 +847,14 @@ impl Dispatch<wl_registry::WlRegistry, ()> for State {
             }
             "ext_foreign_toplevel_list_v1" => {
                 let _: ExtForeignToplevelListV1 = registry.bind(name, 1, qh, ());
+            }
+            "ext_output_image_capture_source_manager_v1" => {
+                state.output_sources = Some(registry.bind(name, 1, qh, ()));
+            }
+            // Version 4 for `name`, the connector an output want names.
+            "wl_output" if version >= 4 => {
+                let output: wl_output::WlOutput = registry.bind(name, 4, qh, ());
+                state.outputs.push((name, output, None));
             }
             // Version 3 has `create_immed`; the formats come from the
             // capture session, not from this global.
@@ -991,6 +1049,28 @@ impl Dispatch<ExtForeignToplevelHandleV1, ()> for State {
     }
 }
 
+impl Dispatch<wl_output::WlOutput, ()> for State {
+    fn event(
+        state: &mut Self,
+        output: &wl_output::WlOutput,
+        event: wl_output::Event,
+        _: &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+        if let wl_output::Event::Name { name } = event
+            && let Some(slot) = state
+                .outputs
+                .iter_mut()
+                .find(|(_, o, _)| o.id() == output.id())
+        {
+            slot.2 = Some(name);
+            state.toplevels_changed = true;
+        }
+    }
+}
+
+delegate_noop!(State: ignore ExtOutputImageCaptureSourceManagerV1);
 delegate_noop!(State: ignore ExtImageCopyCaptureManagerV1);
 delegate_noop!(State: ignore ExtForeignToplevelImageCaptureSourceManagerV1);
 delegate_noop!(State: ignore ExtImageCaptureSourceV1);

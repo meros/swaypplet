@@ -593,6 +593,44 @@ impl Fit {
         }
     }
 
+    /// The fit while `rects[i]` is carried: the others, with room for it
+    /// against every side of them, so wherever it lands is on the canvas.
+    /// Not padded further: the room is the padding.
+    pub fn carrying(rects: &[Rect], i: usize, w: f64, h: f64, margin: f64) -> Fit {
+        let r = rects[i];
+        let others: Vec<Rect> = rects
+            .iter()
+            .enumerate()
+            .filter(|(j, _)| *j != i)
+            .map(|(_, o)| *o)
+            .collect();
+        if others.is_empty() {
+            return Fit::new(rects, w, h, margin);
+        }
+        let min_x = others.iter().map(|o| o.x).min().unwrap_or(0) - r.w;
+        let min_y = others.iter().map(|o| o.y).min().unwrap_or(0) - r.h;
+        let max_x = others.iter().map(|o| o.right()).max().unwrap_or(0) + r.w;
+        let max_y = others.iter().map(|o| o.bottom()).max().unwrap_or(0) + r.h;
+        let (bw, bh) = (
+            f64::from(max_x - min_x).max(1.0),
+            f64::from(max_y - min_y).max(1.0),
+        );
+        let scale = ((w - 2.0 * margin).max(1.0) / bw).min((h - 2.0 * margin).max(1.0) / bh);
+        Fit {
+            scale,
+            origin: (min_x, min_y),
+            offset: ((w - bw * scale) / 2.0, (h - bh * scale) / 2.0),
+        }
+    }
+
+    /// The layout point at canvas point `(x, y)`.
+    pub fn to_layout_point(self, (x, y): (f64, f64)) -> (i32, i32) {
+        (
+            self.origin.0 + ((x - self.offset.0) / self.scale).round() as i32,
+            self.origin.1 + ((y - self.offset.1) / self.scale).round() as i32,
+        )
+    }
+
     pub fn to_canvas(self, (x, y): (i32, i32)) -> (f64, f64) {
         (
             self.offset.0 + f64::from(x - self.origin.0) * self.scale,
@@ -865,5 +903,25 @@ mod tests {
         assert!((x0 + x1 - 500.0).abs() < 1e-6, "centred");
         assert!(x1 - x0 <= 480.0);
         assert_eq!(f.to_layout(f.scale * 100.0), 100);
+    }
+
+    #[test]
+    fn a_carried_output_has_room_on_every_side() {
+        // Two side by side; the right one carried. Below, above, left and
+        // right of the left one must all be on the canvas.
+        let rects = [r(0, 0, 1920, 1080), r(1920, 0, 1920, 1080)];
+        let (w, h) = (600.0, 300.0);
+        let f = Fit::carrying(&rects, 1, w, h, 10.0);
+        for p in [(0, 1080), (0, -1080), (-1920, 0), (1920, 0)] {
+            let (x, y) = f.to_canvas(p);
+            let (x2, y2) = f.to_canvas((p.0 + 1920, p.1 + 1080));
+            assert!(
+                x >= 9.9 && y >= 9.9 && x2 <= w - 9.9 && y2 <= h - 9.9,
+                "{p:?}"
+            );
+        }
+        // A canvas point and back.
+        let (x, y) = f.to_canvas((1920, 0));
+        assert_eq!(f.to_layout_point((x, y)), (1920, 0));
     }
 }

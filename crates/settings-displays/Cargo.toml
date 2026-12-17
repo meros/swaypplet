@@ -12,6 +12,7 @@ swaypplet-ui.workspace = true
 swaypplet-devices.workspace = true
 swaypplet-displays.workspace = true
 swaypplet-widgets.workspace = true
+swaypplet-jump.workspace = true
 swaypplet-settings-kit.workspace = true
 gtk4.workspace = true
 glib.workspace = true

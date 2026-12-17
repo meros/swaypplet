@@ -2640,6 +2640,7 @@ dependencies = [
  "swaypplet-base",
  "swaypplet-devices",
  "swaypplet-displays",
+ "swaypplet-jump",
  "swaypplet-model",
  "swaypplet-settings-kit",
  "swaypplet-tokens",
