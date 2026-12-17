@@ -192,6 +192,7 @@ fn rows(ui: &Rc<Ui>, scenes: &[(String, Option<swaypplet_jump::jump::scene::Scen
             ROW_W,
             ROW_H,
             card::device_scale(&btn),
+            card::Corners::Mark,
             &mut ui.live.borrow_mut(),
         );
         row.append(&picture);

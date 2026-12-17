@@ -190,6 +190,7 @@ impl View {
             w,
             h,
             self.scale,
+            card::Corners::Tile,
             &mut self.live.borrow_mut(),
         );
         self.holder.append(&picture);
@@ -216,6 +217,8 @@ impl View {
             ((ph * s).round() as i32).max(8),
         );
         picture.set_halign(gtk4::Align::Center);
+        // One window, so the whole picture is on the card's corners.
+        picture.set_corners([swaypplet_tokens::radius("tile") as f32; 4]);
         self.holder.append(&picture);
         self.live.borrow_mut().add(id.to_string(), picture);
         let wants = self.live.borrow().wants(Some(crop), self.scale);

@@ -2,9 +2,10 @@
    Media (crates/ui/src/ui/media.rs).
 
    Pictures: the thumbnail frame, the picked thumbnail and its mark, the
-   choice grid, the swatch, the ring, the placeholder and the lifted picture.
+   choice grid, the swatch, the ring, the placeholder, the lifted picture
+   and the corners of a picture made of pieces.
 
-   owns: ui-thumb ui-icon-well ui-pick-thumb ui-thumb-mark ui-choice-grid ui-swatch ui-placeholder ui-lifted
+   owns: ui-thumb ui-icon-well ui-pick-thumb ui-thumb-mark ui-choice-grid ui-swatch ui-placeholder ui-lifted ui-corners
    ══════════════════════════════════════════════════════════════════════ */
 
 /* An image in a rounded frame: album art, with a fill while it loads or
@@ -149,3 +150,19 @@ button.ui-swatch:focus-visible {
 .ui-lifted {
     box-shadow: var(--shadow-solid);
 }
+
+/* ── Corners ──
+   A piece of a larger picture: a window in a workspace picture. The
+   corners on the picture's own corners round, concentric with what the
+   picture sits in; the rest stay square, so the pieces make one rounded
+   shape. A piece that also clips its drawing uses the same radius
+   (`Radius::px`). */
+
+.ui-corners.r-tile.tl { border-top-left-radius: var(--radius-tile); }
+.ui-corners.r-tile.tr { border-top-right-radius: var(--radius-tile); }
+.ui-corners.r-tile.br { border-bottom-right-radius: var(--radius-tile); }
+.ui-corners.r-tile.bl { border-bottom-left-radius: var(--radius-tile); }
+.ui-corners.r-mark.tl { border-top-left-radius: var(--radius-mark); }
+.ui-corners.r-mark.tr { border-top-right-radius: var(--radius-mark); }
+.ui-corners.r-mark.br { border-bottom-right-radius: var(--radius-mark); }
+.ui-corners.r-mark.bl { border-bottom-left-radius: var(--radius-mark); }

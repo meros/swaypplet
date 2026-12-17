@@ -1,10 +1,12 @@
 //! Pictures: the thumbnail frame, the picked thumbnail and its mark, the
-//! choice grid, the swatch, the placeholder and the lifted picture.
+//! choice grid, the swatch, the placeholder, the lifted picture and the
+//! corners of a picture made of pieces.
 //!
 //! `ui::thumb()`, `ui::thumb::adopt(&picture)`, `ui::pick_thumb(child)`,
 //! `ui::thumb_mark(glyph, label)`,
 //! `ui::choice_grid::adopt(&flowbox)`, `ui::swatch(child)`,
-//! `ui::placeholder::adopt(&w)`, `ui::lifted::adopt(&w)`.
+//! `ui::placeholder::adopt(&w)`, `ui::lifted::adopt(&w)`,
+//! `ui::corners::adopt(&w, radius, on)`.
 
 use gtk4::Align;
 use gtk4::prelude::*;
@@ -105,5 +107,51 @@ pub mod lifted {
     /// A picture lifted off what is behind it by a shadow.
     pub fn adopt(w: &impl IsA<gtk4::Widget>) {
         w.add_css_class("ui-lifted");
+    }
+}
+
+pub mod corners {
+    use gtk4::prelude::*;
+
+    /// How round a picture's outer corners are, on the radius ladder (§3.6):
+    /// concentric with what the picture sits in.
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    pub enum Radius {
+        /// In a card's corner, at the card gutter: `--radius-tile`.
+        Tile,
+        /// A small picture in a row: `--radius-mark`.
+        Mark,
+    }
+
+    impl Radius {
+        /// The radius in px, for a widget that clips its own drawing to
+        /// the same corners.
+        pub fn px(self) -> f32 {
+            match self {
+                Radius::Tile => swaypplet_tokens::radius("tile") as f32,
+                Radius::Mark => swaypplet_tokens::radius("mark") as f32,
+            }
+        }
+
+        fn class(self) -> &'static str {
+            match self {
+                Radius::Tile => "r-tile",
+                Radius::Mark => "r-mark",
+            }
+        }
+    }
+
+    /// A piece of a larger picture (a window in a workspace picture): its
+    /// corners on the picture's own corners (`on`, top left first and
+    /// clockwise) take `radius`, the others stay square, so the pieces
+    /// together make one rounded shape.
+    pub fn adopt(w: &impl IsA<gtk4::Widget>, radius: Radius, on: [bool; 4]) {
+        w.add_css_class("ui-corners");
+        w.add_css_class(radius.class());
+        for (on, class) in on.iter().zip(["tl", "tr", "br", "bl"]) {
+            if *on {
+                w.add_css_class(class);
+            }
+        }
     }
 }
