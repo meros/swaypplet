@@ -152,6 +152,14 @@ pub const RULES: &[(&str, &str)] = &[
         include_str!("../../data/css/components/grading.css"),
     ),
     (
+        "components/monolith.css",
+        include_str!("../../data/css/components/monolith.css"),
+    ),
+    (
+        "components/quake.css",
+        include_str!("../../data/css/components/quake.css"),
+    ),
+    (
         "components/gtk.css",
         include_str!("../../data/css/components/gtk.css"),
     ),

@@ -21,6 +21,7 @@ use super::{hbox, vbox};
 pub struct Viewfinder {
     pub root: gtk4::Box,
     pub glyph: gtk4::Label,
+    pub ghost: gtk4::Label,
     pub chip: gtk4::Label,
     pub cog: gtk4::Button,
 }
@@ -52,6 +53,12 @@ pub fn viewfinder(search_entry: &gtk4::SearchEntry) -> Viewfinder {
         first.set_visible(false);
     }
 
+    let ghost = gtk4::Label::new(None);
+    ghost.add_css_class("ui-viewfinder-ghost");
+    ghost.set_valign(gtk4::Align::Center);
+    ghost.set_ellipsize(gtk4::pango::EllipsizeMode::End);
+    ghost.set_visible(false);
+
     let chip = gtk4::Label::new(None);
     chip.add_css_class("ui-viewfinder-chip");
     chip.set_valign(gtk4::Align::Center);
@@ -71,12 +78,14 @@ pub fn viewfinder(search_entry: &gtk4::SearchEntry) -> Viewfinder {
 
     root.append(&glyph);
     root.append(search_entry);
+    root.append(&ghost);
     root.append(&chip);
     root.append(&cog);
 
     Viewfinder {
         root,
         glyph,
+        ghost,
         chip,
         cog,
     }
@@ -108,6 +117,32 @@ pub fn set_viewfinder_chip(vf: &Viewfinder, text: Option<&str>) {
         }
         _ => vf.chip.set_visible(false),
     }
+}
+
+/// Show or hide the inline `Tab` ghost completion cue inside `#viewfinder`.
+pub fn set_viewfinder_ghost(vf: &Viewfinder, text: Option<&str>) {
+    match text {
+        Some(t) if !t.is_empty() => {
+            if vf.ghost.label() != t {
+                vf.ghost.set_label(t);
+            }
+            vf.ghost.set_visible(true);
+        }
+        _ => vf.ghost.set_visible(false),
+    }
+}
+
+/// Dock `#viewfinder` seamlessly into a flush-top host slab (such as
+/// `QuakeCurtain`) by suppressing its standalone `.ui-card` glass outline so
+/// the host slab submits a single non-overlapping `[0, 0, R, R]` compositor
+/// shape while `#viewfinder` retains `SearchEntry` focus without reparenting.
+pub fn set_viewfinder_docked(vf: &Viewfinder, docked: bool) {
+    if vf.root.has_css_class("docked") == docked {
+        return;
+    }
+    toggle(&vf.root, "docked", docked);
+    toggle(&vf.root, "ui-card", !docked);
+    crate::effect_shape::moved(&vf.root);
 }
 
 /// One air-gapped Liquid Glass lane slab in the 3-Lane Triptych.

@@ -43,9 +43,11 @@ mod layout;
 mod leak_tests;
 mod media;
 mod menu;
+mod monolith;
 mod motion;
 mod popover;
 pub mod progress;
+mod quake;
 pub mod reticle;
 mod row;
 mod scroll_fade;
@@ -91,9 +93,17 @@ pub use media::{
     thumb_nested,
 };
 pub use menu::{menu, menu_item};
+pub use monolith::{
+    MonolithCard, MonolithTapeChip, monolith_card, monolith_tape_chip, set_monolith_chip_active,
+    set_monolith_compact, set_monolith_copied, set_monolith_muted,
+};
 pub use motion::{clear_shake, highlight, page_stack, revealer, set_breathing, shake};
 pub use popover::popover;
 pub use progress::{progress, set_progress_status};
+pub use quake::{
+    QuakeCurtainCard, QuakeShard, QuakeStatus, quake_curtain, quake_shard,
+    refresh_quake_tag_colors, set_quake_prompt, set_quake_shard_active, set_quake_status,
+};
 pub use reticle::{Reticle, ReticleRadius, reticle};
 pub use row::{
     Row, list, list_row, row, row_button, set_busy, set_instant, set_pick, set_selected,
@@ -115,7 +125,8 @@ pub use tile::{
 };
 pub use viewfinder::{
     Lane, Viewfinder, alt_keycap, lane, preview_calc, preview_card, set_alt_hints, set_lane_active,
-    set_viewfinder_chip, set_viewfinder_glyph, set_viewfinder_rest, viewfinder,
+    set_viewfinder_chip, set_viewfinder_docked, set_viewfinder_ghost, set_viewfinder_glyph,
+    set_viewfinder_rest, viewfinder,
 };
 
 // ── Cairo ───────────────────────────────────────────────────────────────

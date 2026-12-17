@@ -6,7 +6,7 @@
    Settings cog, air-gapped Triptych lanes, Alt+1..9 direct-fire keycaps,
    and right-lane contextual preview cards.
 
-   owns: ui-viewfinder ui-viewfinder-glyph ui-viewfinder-chip ui-viewfinder-cog ui-lane ui-lane-head ui-lane-count ui-alt-keycap ui-preview-card ui-preview-calc
+   owns: ui-viewfinder ui-viewfinder-glyph ui-viewfinder-ghost ui-viewfinder-chip ui-viewfinder-cog ui-lane ui-lane-head ui-lane-count ui-alt-keycap ui-preview-card ui-preview-calc
    ══════════════════════════════════════════════════════════════════════ */
 
 .ui-viewfinder {
@@ -24,6 +24,23 @@
     background-image: linear-gradient(var(--scrim), var(--scrim));
     outline-color: var(--focus-ring);
     box-shadow: var(--shadow-float);
+}
+
+.ui-viewfinder.docked {
+    background-color: transparent;
+    border: none;
+    border-radius: 0;
+    padding: 0 var(--space-5);
+}
+
+.ui-viewfinder-ghost {
+    padding: var(--space-1) var(--space-3);
+    border-radius: var(--radius-pill);
+    background-color: var(--fill-1);
+    color: var(--fg-faint);
+    font-family: var(--mono);
+    font-size: var(--type-caption);
+    font-weight: var(--w-medium);
 }
 
 .ui-viewfinder-glyph {
@@ -133,7 +150,9 @@ button.ui-viewfinder-cog:focus-visible {
 
 .ui-lane.alt-hints .ui-alt-keycap,
 .ui-cinema-card.alt-hints .ui-alt-keycap,
-.ui-grading-rail.alt-hints .ui-alt-keycap {
+.ui-grading-rail.alt-hints .ui-alt-keycap,
+.ui-monolith.alt-hints .ui-alt-keycap,
+.ui-quake.alt-hints .ui-alt-keycap {
     opacity: 1;
     background-color: var(--accent-tint);
     color: var(--accent);
