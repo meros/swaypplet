@@ -216,6 +216,15 @@ impl PhaseMachine {
         }
 
         // Plain natural-language query.
+        // While inside CinemaScope, stay in CinemaScope so typing additional
+        // filter words narrows the panoramic window deck in place (CinemaScope
+        // itself calls `force(Phase::Triptych)` if the user replaces the query
+        // completely).
+        if self.phase == Phase::CinemaScope {
+            self.pending = None;
+            return LatchAction::Stay(Phase::CinemaScope);
+        }
+
         // Determine unambiguous Tier-2 candidate intent.
         let candidate = if signals.natural_calc {
             Some(Phase::Monolith)
@@ -487,17 +496,39 @@ pub enum TriptychCols {
     One,
 }
 
+/// Flanking scale factor for CinemaScope side cards (`1.0×` center, `0.88×`
+/// flanking — spec §3.4 #2).
+pub const CINEMA_FLANK_SCALE: f64 = 0.88;
+
 /// All slab target poses for a given `(stage_w, stage_h)`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct StageGeometry {
+    pub stage_w: f64,
+    pub stage_h: f64,
     pub cols: TriptychCols,
     pub viewfinder_rest: Pose,
     pub viewfinder_triptych: Pose,
     pub viewfinder_page: Pose,
+    pub viewfinder_cinema: Pose,
+    pub workspace_rail: Pose,
     pub triptych_left: Pose,
     pub triptych_center: Pose,
     pub triptych_right: Pose,
     pub page_slab: Pose,
+    /// Whether the stage is wide enough (`>= 860 px`) for the 3-card
+    /// panoramic CinemaScope deck; narrow outputs display the centered solo
+    /// card cleanly without clipping or overlap.
+    pub cinema_wide: bool,
+    /// `[left_flank (0.88x), center_active (1.0x), right_flank (0.88x)]`
+    /// panoramic glass card poses.
+    pub cinema_slots: [Pose; 3],
+    /// Centered panoramic solo card pose (used when 1 window matches or on
+    /// narrow outputs).
+    pub cinema_solo: Pose,
+    /// 16:9 `LivePicture` box inside each 3-card deck slot (logical pixels).
+    pub cinema_pic_size: (i32, i32),
+    /// 16:9 `LivePicture` box inside the solo panoramic card (logical pixels).
+    pub cinema_solo_pic_size: (i32, i32),
 }
 
 impl StageGeometry {
@@ -584,15 +615,93 @@ impl StageGeometry {
         let page_h = (h - page_y - bottom_pad).clamp(180.0, 620.0).round();
         let page_slab = Pose::rect(page_x, page_y, page_w, page_h);
 
+        // ── CinemaScope: top: 18px viewfinder + Workspace Rail + 94vw 16:9 deck ──
+        let cinema_top_y = 18.0;
+        let cinema_total_w = (w * 0.94).min(1680.0).min(max_w).floor();
+        let cinema_start_x = ((w - cinema_total_w) * 0.5).round();
+        let (viewfinder_cinema, workspace_rail, deck_top_y) = if cinema_total_w >= 720.0 {
+            let vf_w = (cinema_total_w * 0.40).clamp(320.0, 480.0).round();
+            let rail_w = (cinema_total_w - vf_w - gutter).max(200.0).floor();
+            let vf = Pose::rect(cinema_start_x, cinema_top_y, vf_w, VIEWFINDER_H);
+            let rail = Pose::rect(
+                cinema_start_x + vf_w + gutter,
+                cinema_top_y,
+                rail_w,
+                VIEWFINDER_H,
+            );
+            (vf, rail, cinema_top_y + VIEWFINDER_H + gutter * 1.5)
+        } else {
+            let vf = Pose::rect(cinema_start_x, cinema_top_y, cinema_total_w, VIEWFINDER_H);
+            let rail_h = 44.0;
+            let rail_y = cinema_top_y + VIEWFINDER_H + gutter;
+            let rail = Pose::rect(cinema_start_x, rail_y, cinema_total_w, rail_h);
+            (vf, rail, rail_y + rail_h + gutter)
+        };
+
+        let deck_gutter = f64::from(swaypplet_tokens::space(5)); // 16 px panoramic air gap
+        let deck_avail_h = (h - deck_top_y - bottom_pad).max(160.0);
+        // Card padding (space-3 * 2 = 16 px) + footer (~56 px) = 72 px vertical chrome,
+        // 16 px horizontal padding.
+        let card_pad_x = f64::from(swaypplet_tokens::space(3)) * 2.0;
+        let card_chrome_h = 74.0;
+        let cinema_wide = w >= 860.0;
+
+        // 3-card panoramic deck: center (1.0x) + two flanks (0.88x) inside 94vw.
+        let max_slot_w = ((cinema_total_w - deck_gutter * 2.0) / (1.0 + 2.0 * CINEMA_FLANK_SCALE))
+            .floor()
+            .clamp(240.0, 620.0);
+        let max_slot_h = deck_avail_h.min(480.0);
+        let (slot_w, slot_h, cinema_pic_size) =
+            fit_cinema_card(max_slot_w, max_slot_h, card_pad_x, card_chrome_h);
+
+        let slot_y = (deck_top_y + ((deck_avail_h - slot_h) * 0.5).max(0.0)).round();
+        let center_x = ((w - slot_w) * 0.5).round();
+        let flank_vis_w = slot_w * CINEMA_FLANK_SCALE;
+        // Centered scale shrinks each side by `(slot_w - flank_vis_w) / 2`.
+        // Compute unscaled `pose.x` so the scaled visual rects sit exactly
+        // `deck_gutter` apart from the center card with zero overlap.
+        let scale_inset = (slot_w - flank_vis_w) * 0.5;
+        let left_vis_x = (center_x - deck_gutter - flank_vis_w).floor();
+        let right_vis_x = (center_x + slot_w + deck_gutter).ceil();
+        let left_x = (left_vis_x - scale_inset).floor();
+        let right_x = (right_vis_x - scale_inset).ceil();
+
+        let cinema_slots = [
+            Pose::rect(left_x, slot_y, slot_w, slot_h).with_scale(CINEMA_FLANK_SCALE),
+            Pose::rect(center_x, slot_y, slot_w, slot_h),
+            Pose::rect(right_x, slot_y, slot_w, slot_h).with_scale(CINEMA_FLANK_SCALE),
+        ];
+
+        // Solo panoramic card: generous 16:9 focal stage when 1 window matches
+        // or on narrow screens.
+        let solo_max_w = (cinema_total_w * 0.72)
+            .clamp(280.0, 880.0)
+            .min(cinema_total_w);
+        let solo_max_h = deck_avail_h.min(560.0);
+        let (solo_w, solo_h, cinema_solo_pic_size) =
+            fit_cinema_card(solo_max_w, solo_max_h, card_pad_x, card_chrome_h);
+        let solo_x = ((w - solo_w) * 0.5).round();
+        let solo_y = (deck_top_y + ((deck_avail_h - solo_h) * 0.5).max(0.0)).round();
+        let cinema_solo = Pose::rect(solo_x, solo_y, solo_w, solo_h);
+
         Self {
+            stage_w: w,
+            stage_h: h,
             cols,
             viewfinder_rest,
             viewfinder_triptych,
             viewfinder_page,
+            viewfinder_cinema,
+            workspace_rail,
             triptych_left,
             triptych_center,
             triptych_right,
             page_slab,
+            cinema_wide,
+            cinema_slots,
+            cinema_solo,
+            cinema_pic_size,
+            cinema_solo_pic_size,
         }
     }
 
@@ -604,8 +713,25 @@ impl StageGeometry {
     pub fn enter_from_below(&self, target: Pose, from_vf_y: f64) -> Pose {
         let gutter = f64::from(swaypplet_tokens::space(4));
         let min_y = (from_vf_y + VIEWFINDER_H + gutter).max(target.y);
-        Pose::rect(target.x, min_y, target.width, target.height)
+        Pose::rect(target.x, min_y, target.width, target.height).with_scale(target.scale)
     }
+}
+
+/// Size a 16:9 CinemaScope card within `(max_w, max_h)` so its live picture
+/// stays exact 16:9 without overflowing either dimension.
+fn fit_cinema_card(max_w: f64, max_h: f64, pad_x: f64, chrome_h: f64) -> (f64, f64, (i32, i32)) {
+    let max_pic_w = (max_w - pad_x).max(160.0);
+    let max_pic_h = (max_h - chrome_h).max(90.0);
+    let (pic_w, pic_h) = if max_pic_w * 9.0 / 16.0 <= max_pic_h {
+        (max_pic_w, max_pic_w * 9.0 / 16.0)
+    } else {
+        (max_pic_h * 16.0 / 9.0, max_pic_h)
+    };
+    let pic_w = pic_w.floor().max(160.0);
+    let pic_h = pic_h.floor().max(90.0);
+    let card_w = (pic_w + pad_x).round().min(max_w);
+    let card_h = (pic_h + chrome_h).round().min(max_h);
+    (card_w, card_h, (pic_w as i32, pic_h as i32))
 }
 
 #[cfg(test)]
@@ -828,7 +954,55 @@ mod tests {
                 Ok(()),
                 "page overlap at {w}x{h}"
             );
+
+            // CinemaScope viewfinder + Workspace Rail + solo card never overlap.
+            assert_eq!(
+                check_non_overlapping(&[g.viewfinder_cinema, g.workspace_rail, g.cinema_solo]),
+                Ok(()),
+                "cinemascope solo overlap at {w}x{h}"
+            );
+
+            // CinemaScope viewfinder + Workspace Rail + all 3 panoramic cards never overlap.
+            if g.cinema_wide {
+                let cinema_all = [
+                    g.viewfinder_cinema,
+                    g.workspace_rail,
+                    g.cinema_slots[0],
+                    g.cinema_slots[1],
+                    g.cinema_slots[2],
+                ];
+                assert_eq!(
+                    check_non_overlapping(&cinema_all),
+                    Ok(()),
+                    "cinemascope 3-card overlap at {w}x{h}: {cinema_all:?}"
+                );
+            }
         }
+    }
+
+    #[test]
+    fn cinemascope_stays_latched_during_filter_typing_and_exits_on_clear_or_prefix() {
+        let mut m = PhaseMachine::new();
+        m.force(Phase::CinemaScope);
+        assert_eq!(
+            m.on_query("fire youtube", QuerySignals::default()),
+            LatchAction::Stay(Phase::CinemaScope)
+        );
+        assert_eq!(
+            m.on_query(
+                ":wifi",
+                QuerySignals {
+                    routes_page: true,
+                    ..Default::default()
+                }
+            ),
+            LatchAction::Commit(Phase::SpatialPage)
+        );
+        m.force(Phase::CinemaScope);
+        assert_eq!(
+            m.on_query("", QuerySignals::default()),
+            LatchAction::Commit(Phase::Rest)
+        );
     }
 
     #[test]

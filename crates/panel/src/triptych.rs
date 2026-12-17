@@ -30,6 +30,16 @@ pub const POINTER_SLOP: f64 = 2.0;
 /// Scroll margin so the selected row never sits flush against the edge fade.
 const SCROLL_MARGIN: f64 = ui::SCROLL_FADE as f64;
 
+/// What `Tab` in `Triptych` can drill into in `Phase::CinemaScope`.
+#[derive(Clone, Debug)]
+pub enum CinemaTrigger {
+    /// Selected row is a running app (`Tab ▸ N`): show all its open windows.
+    App(SearchResult),
+    /// Selected row is a direct open-window match: open CinemaScope focused on
+    /// `con_id`.
+    Window { query: String, con_id: i64 },
+}
+
 /// Which Triptych lane owns keyboard navigation.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LaneId {
@@ -526,6 +536,29 @@ impl Triptych {
         }
     }
 
+    /// Whether the currently selected Triptych item can drill into
+    /// `Phase::CinemaScope` on `Tab` (a running application with open windows,
+    /// or a direct open-window match).
+    pub fn cinema_trigger(&self) -> Option<CinemaTrigger> {
+        let s = self.inner.state.borrow();
+        let lane = &s.lanes[s.active.idx()];
+        let item = lane.items.get(lane.selected)?;
+        if item.provider == "desktopapplications"
+            && swaypplet_launcher::open_window_count(item, &s.open_apps) > 0
+        {
+            return Some(CinemaTrigger::App(item.clone()));
+        }
+        if item.provider == WINDOW_PROVIDER
+            && let Some(con_id) = swaypplet_launcher::parse_con_id(&item.identifier)
+        {
+            return Some(CinemaTrigger::Window {
+                query: s.query.clone(),
+                con_id,
+            });
+        }
+        None
+    }
+
     /// Re-snap the focus reticle after a stage resize so it stays locked to
     /// the active row without trailing behind.
     pub fn resnap_reticle(&self) {
@@ -885,16 +918,19 @@ fn build_triptych_row(
         }
     }
 
-    // Running app badge: `Tab ▸ N`.
+    // Running app badge: `Tab ▸ N`, or direct window match badge: `Tab ▸ Deck`.
     if result.provider == "desktopapplications" {
         let count = swaypplet_launcher::open_window_count(result, open_apps);
         if count > 0 {
             let badge = ui::badge(&format!("Tab ▸ {count}"), ui::BadgeTone::Neutral);
             r.end.append(&badge);
         }
+    } else if result.provider == WINDOW_PROVIDER {
+        let badge = ui::badge("Tab ▸ Deck", ui::BadgeTone::Neutral);
+        r.end.append(&badge);
     } else if let Some(place) = crumb {
         r.end.append(&ui::text(place, Text::Caption, Tone::Faint));
-    } else if result.provider != WINDOW_PROVIDER {
+    } else {
         let label = swaypplet_launcher::provider_badge(&result.provider);
         if !label.is_empty() {
             r.end.append(&ui::text(label, Text::Caption, Tone::Faint));
