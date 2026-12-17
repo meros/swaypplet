@@ -22,13 +22,12 @@
     border-radius: var(--radius-tile);
     background-color: var(--fill-1);
     box-shadow: inset 0 0 0 1px var(--border-subtle);
-    transition: background-color var(--motion-state),
-                box-shadow var(--motion-state);
 }
 
+/* The keyboard's pod (§3.3 selected): the selection fill, swapped in one
+   frame like the launcher's rows (row.css, `.ui-row.instant`). */
 .ui-grading-pod.active {
     background-color: var(--fill-2);
-    box-shadow: inset 0 0 0 1px var(--border-strong);
 }
 
 .ui-grading-pod-head {

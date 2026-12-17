@@ -177,13 +177,12 @@ fn the_other_blocks_are_freed_too() {
         let r = list_row(&gtk4::Label::new(Some("x")));
         assert_freed("list_row", r);
         assert_freed("check", check("x"));
-        let r = reticle().widget().clone();
-        assert_freed("reticle", r);
         let stage = SpatialStage::new();
-        let ret = reticle();
-        ret.mount(&stage);
-        drop(ret);
-        assert_freed("spatial_stage with reticle", stage);
+        stage.add(
+            &gtk4::Box::new(gtk4::Orientation::Horizontal, 0),
+            Pose::rect(0.0, 0.0, 0.0, 0.0),
+        );
+        assert_freed("spatial_stage with a child", stage);
         let root = {
             let e = gtk4::SearchEntry::new();
             let vf = viewfinder(&e);
