@@ -46,7 +46,7 @@ pub enum Phase {
 
 impl Phase {
     /// Whether this phase recesses the live desktop behind Helm via
-    /// `workspace_transform 0.986 0.94 0 0` (spec §2.2).
+    /// `workspace_transform 0.965 0.82 0 0` (spec §2.2).
     pub const fn recedes_desktop(self) -> bool {
         matches!(
             self,

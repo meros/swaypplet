@@ -6,7 +6,7 @@
 //! - `Phase::Rest`: centered `24vh` `#viewfinder` pill, crisp `1 1 0 0` desktop.
 //! - `Phase::Triptych`: `9vh` viewfinder + responsive 3-Lane air-gapped glass
 //!   Triptych (Settings/Controls · Apps/Windows · Contextual Preview) with
-//!   native compositor Desktop Z-Recede (`workspace_transform 0.986 0.94 0 0`).
+//!   native compositor Desktop Z-Recede (`workspace_transform 0.965 0.82 0 0`).
 //! - `Phase::SpatialPage`: top-docked viewfinder + centered glass page slab for
 //!   `:wifi`, `:audio`, `:bt`, `:disp`, `:clip`, `:notif`, `:power`, `:media`.
 //! - Two-Tier Anchor Latch (`PhaseController`): `0 ms` explicit prefixes
@@ -560,6 +560,7 @@ impl Panel {
             let reticle = reticle.clone();
             let pager_w = Rc::downgrade(&pager);
             let recede = recede.clone();
+            let surface = surface.clone();
             let last_geom = last_geom.clone();
             Rc::new(move |phase: Phase, animate: bool| {
                 if cinemascope.is_zooming() {
@@ -584,8 +585,13 @@ impl Panel {
                     .flatten();
                 ui::set_viewfinder_chip(&vf, page_chip.or_else(|| phase.chip()));
 
-                // Native compositor Desktop Z-Recede.
-                recede.set_receded(phase.recedes_desktop());
+                // Native compositor Desktop Z-Recede: only recede while Helm
+                // is actually shown and rendering a broad-search stage. Phases
+                // that do not yet have their own unobstructed stage
+                // (`GradingRail`, `QuakeCurtain`) still render the 3-Lane
+                // Triptych below, so keep recession active instead of snapping
+                // windows back to 1:1 behind the Triptych.
+                recede.set_receded(surface.is_shown() && stage_recedes_desktop(phase));
                 triptych.set_phase(phase);
 
                 let move_slab = |w: &gtk4::Box, target: Pose| {
@@ -696,10 +702,19 @@ impl Panel {
         };
         notifications.set_on_activate(hide_menu.clone());
 
-        // Window lifecycle: network watch + cleanup on unmap.
+        // Window lifecycle: network watch + recede sync on map + cleanup on unmap.
         {
             let n = network.clone();
-            window.connect_map(move |_| n.set_helm_shown(true));
+            let surface = surface.clone();
+            let recede = recede.clone();
+            let phase_ctrl = phase_ctrl.clone();
+            window.connect_map(move |_| {
+                n.set_helm_shown(true);
+                if surface.is_shown() {
+                    recede.ensure_focused();
+                    recede.set_receded(stage_recedes_desktop(phase_ctrl.phase()));
+                }
+            });
         }
         {
             let n = network.clone();
@@ -719,12 +734,16 @@ impl Panel {
 
         // ── Wire LauncherView snapshots -> Triptych + CinemaScope + Phase ────
         {
+            let surface = surface.clone();
             let triptych = triptych.clone();
             let cinemascope = cinemascope.clone();
             let phase_ctrl = phase_ctrl.clone();
             let pager_w = Rc::downgrade(&pager);
             let network = network.clone();
             launcher.set_on_results(move |snap: &SearchSnapshot| {
+                if !surface.is_shown() {
+                    return;
+                }
                 let Some(pager) = pager_w.upgrade() else {
                     return;
                 };
@@ -935,7 +954,6 @@ impl Panel {
             self.hide();
         } else {
             self.opened.set(Some(std::time::Instant::now()));
-            self.recede.on_open();
             self.pager.clear_page();
             self.phase_ctrl.reset();
             self.triptych.reset();
@@ -944,7 +962,11 @@ impl Panel {
             self.launcher.reset();
             self.pager.quiet.set(false);
             (self.apply_phase)(Phase::Rest, false);
+            // Map/re-pin the surface before snapshotting the focused workspace
+            // so a synchronous `set_monitor()` unmap during mid-hide re-open
+            // can never cancel `recede.on_open()`.
             self.surface.show_on_focused_output();
+            self.recede.on_open();
             self.launcher.focus_entry();
 
             // Harness hooks for dev/render.sh visual verification.
@@ -1082,6 +1104,23 @@ impl Drop for Panel {
 }
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
+
+/// Whether the stage currently rendered for `phase` recesses the live desktop.
+///
+/// Dedicated unobstructed stages (`Rest`, `SpatialPage`) stay crisp at `1 1 0 0`.
+/// Phases whose dedicated unobstructed stage is not yet mounted here
+/// (`GradingRail`, `QuakeCurtain`) still render the 3-Lane Triptych slabs, so
+/// they keep desktop Z-Recede active rather than snapping windows back to full
+/// size behind the Triptych.
+const fn stage_recedes_desktop(phase: Phase) -> bool {
+    match phase {
+        // Phases whose dedicated unobstructed stage is not yet mounted here
+        // still render the 3-Lane Triptych slabs, so keep desktop Z-Recede
+        // active rather than snapping windows back to 1:1 behind the Triptych.
+        Phase::GradingRail | Phase::QuakeCurtain => true,
+        _ => phase.recedes_desktop(),
+    }
+}
 
 fn open_setting(on_settings: &OnSettings, entry: &gtk4::SearchEntry, id: &str) {
     if let Some(text) = id.strip_prefix('?') {
@@ -2102,6 +2141,18 @@ mod tests {
             watched.assert_gone_within("the Helm", 10_000);
             assert_eq!(slots(&services), before, "the services' subscriptions");
         });
+    }
+
+    #[test]
+    fn stage_recede_never_snaps_back_behind_triptych() {
+        assert!(!stage_recedes_desktop(Phase::Rest));
+        assert!(!stage_recedes_desktop(Phase::SpatialPage));
+        assert!(stage_recedes_desktop(Phase::Triptych));
+        assert!(stage_recedes_desktop(Phase::CinemaScope));
+        assert!(stage_recedes_desktop(Phase::GradingRail));
+        assert!(stage_recedes_desktop(Phase::Monolith));
+        assert!(stage_recedes_desktop(Phase::QuakeCurtain));
+        assert!(stage_recedes_desktop(Phase::LightTable));
     }
 
     #[test]
