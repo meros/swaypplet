@@ -195,7 +195,9 @@ button.ui-mark:hover .ui-faint {
 /* Selection is a step on the fill ladder, achromatic: hue is spoken for by
    task identity (the categorical tones). `current` is what a screen shows
    (a soft floating capsule); `focused` is current on the screen holding
-   input, stepped up with a crisp hairline rim and strong ink. */
+   input, stepped up with a crisp hairline rim and full ink. The weight
+   never changes with selection: a bolder label is wider, so every segment
+   after it would shift a pixel each time focus moves. */
 .ui-segment.current,
 .ui-segmented > .ui-segment.current {
     background-color: var(--fill-2);
@@ -208,7 +210,6 @@ button.ui-mark:hover .ui-faint {
     background-image: linear-gradient(var(--fill-1), var(--fill-1));
     box-shadow: inset 0 0 0 1px var(--border-subtle);
     color: var(--fg);
-    font-weight: var(--w-strong);
 }
 
 button.ui-segment.current.focused:hover,
