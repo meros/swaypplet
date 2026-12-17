@@ -584,7 +584,8 @@ impl Panel {
                 let cur_vf_y = cur_vf.y;
                 vf_root.set_visible(true);
 
-                // Viewfinder glyph + mode/page chip.
+                // Viewfinder rest prominence, morphing glyph, and mode/page chip.
+                ui::set_viewfinder_rest(&vf, phase == Phase::Rest);
                 ui::set_viewfinder_glyph(&vf, phase.glyph(), phase != Phase::Rest);
                 let page_chip = (phase == Phase::SpatialPage)
                     .then(|| pager_w.upgrade().and_then(|p| p.page_prefix()))
