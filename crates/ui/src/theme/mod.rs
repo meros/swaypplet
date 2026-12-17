@@ -140,6 +140,10 @@ pub const RULES: &[(&str, &str)] = &[
         include_str!("../../data/css/components/viewfinder.css"),
     ),
     (
+        "components/search_sheet.css",
+        include_str!("../../data/css/components/search_sheet.css"),
+    ),
+    (
         "components/cinemascope.css",
         include_str!("../../data/css/components/cinemascope.css"),
     ),

@@ -1,14 +1,15 @@
 //! Aperture Phase V3 state machine (`PhaseController`), Two-Tier Anchor Latch,
 //! and responsive `SpatialStage` pose geometry.
 //!
-//! Two-Tier Anchor Latch (spec §3.3):
-//! 1. **Tier 1 — Explicit Prefixes (`=`, `>`, `:`, `!`, `@`, `/`):** Commit at
-//!    `0 ms` because the user consciously invoked a mode.
+//! Two-Tier Anchor Latch:
+//! 1. **Tier 1 — Explicit Prefixes (`=`, `>`, `:`):** Commit at `0 ms` because
+//!    the user consciously invoked a mode.
 //! 2. **Tier 2 — Natural-Language Queries (`blur`, `dark`, `night light`, `2*21`):**
-//!    Keep typing echo at `0 ms` inside `Triptych` (`9vh`); migrate into
-//!    `GradingRail` or `Monolith` only when top-intent confidence is
-//!    unambiguous AND [`NATURAL_DWELL_MS`] (`160 ms`) has elapsed since the
-//!    last keystroke (or immediately on `Down`/`Tab` via [`PhaseController::commit_pending`]).
+//!    Keep typing echo at `0 ms` inside `Search` (`9vh`); migrate into
+//!    `GradingRail` (visual controls only) or `Monolith` only when top-intent
+//!    confidence is unambiguous AND [`NATURAL_DWELL_MS`] (`160 ms`) has elapsed
+//!    since the last keystroke (or immediately on `Down`/`Tab` via
+//!    [`PhaseController::commit_pending`]).
 //! 3. **Sticky Reverse-Hysteresis:** Once latched into `GradingRail` or
 //!    `Monolith`, backspacing 1–2 characters never yanks the viewfinder back up
 //!    to `9vh` until the query is cleared to empty or flips decisively to a
@@ -20,32 +21,31 @@ use std::time::Duration;
 
 use swaypplet_ui::ui::Pose;
 
-/// Natural-language dwell duration before migrating off `Triptych` (`9vh`)
+/// Natural-language dwell duration before migrating off `Search` (`9vh`)
 /// into a task-specific phase (`GradingRail` or `Monolith`).
 pub const NATURAL_DWELL_MS: u64 = 160;
 
 /// How many backspaced characters remain sticky inside a Tier-2 latched phase
-/// before releasing back to `Triptych` if domain confidence has faded.
+/// before releasing back to `Search` if domain confidence has faded.
 const STICKY_BACKSPACE_CHARS: usize = 2;
 
 /// Hero viewfinder pill height in logical pixels: exact `2 × --radius-card`
 /// (`66 px`) true capsule, concentric with the `40 px` (`--row-height`) cog at
 /// `--space-4` (`12 px`) padding + `1 px` border (`20 + 12 + 1 = 33`). Kept
-/// uniform across phases so `Rest <-> Triptych / SpatialPage` is a pure GPU
+/// uniform across phases so `Rest <-> Search / SpatialPage` is a pure GPU
 /// vertical glide with zero per-frame `SearchEntry` re-layout.
 pub const VIEWFINDER_H: f64 = 66.0;
 
-/// The seven polymorphic Aperture Phase V3 stages plus `Rest`.
+/// The polymorphic Aperture Phase V3 stages plus `Rest`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Phase {
     Rest,
-    Triptych,
+    Search,
     CinemaScope,
     GradingRail,
     Monolith,
     QuakeCurtain,
     SpatialPage,
-    LightTable,
 }
 
 impl Phase {
@@ -53,14 +53,13 @@ impl Phase {
     /// Glass slabs for `mode`.
     ///
     /// Separates foreground glass planes cleanly without shifting or zooming
-    /// desktop geometry, avoiding typing startle, wallpaper edge-slivers, and
-    /// alpha-bleed through opaque windows:
+    /// desktop geometry:
     /// - Live-desktop-clear stages (`Rest`, `GradingRail`, `QuakeCurtain`): `0.0`
     ///   (unmapped, zero overhead, 100% true-color desktop).
-    /// - Single-slab stages (`Monolith`, `SpatialPage`): whisper-light veil so
-    ///   text and numbers behind the slab stay razor-sharp.
-    /// - Broad multi-slab search (`Triptych`, `LightTable`): calm focus veil
-    ///   lifting the 3 air-gapped glass lanes forward.
+    /// - Compact single-slab stages (`Monolith`, `SpatialPage`): whisper-light
+    ///   veil (`0.10` dark / `0.05` light).
+    /// - Single-slab inline search (`Search`): calm whisper-light separation
+    ///   (`0.16` dark / `0.09` light) lifting the 680 px slab cleanly.
     /// - Panoramic window overview (`CinemaScope`, entered explicitly via `Tab`):
     ///   deeper theatrical veil framing the live 16:9 window cards while
     ///   keeping the desktop at `1 1 0 0` so 1:1 Spatial Zoom lands pixel-exact.
@@ -69,8 +68,8 @@ impl Phase {
             (Phase::Rest | Phase::GradingRail | Phase::QuakeCurtain, _) => 0.0,
             (Phase::Monolith | Phase::SpatialPage, swaypplet_tokens::Mode::Dark) => 0.10,
             (Phase::Monolith | Phase::SpatialPage, swaypplet_tokens::Mode::Light) => 0.05,
-            (Phase::Triptych | Phase::LightTable, swaypplet_tokens::Mode::Dark) => 0.22,
-            (Phase::Triptych | Phase::LightTable, swaypplet_tokens::Mode::Light) => 0.12,
+            (Phase::Search, swaypplet_tokens::Mode::Dark) => 0.16,
+            (Phase::Search, swaypplet_tokens::Mode::Light) => 0.09,
             (Phase::CinemaScope, swaypplet_tokens::Mode::Dark) => 0.38,
             (Phase::CinemaScope, swaypplet_tokens::Mode::Light) => 0.22,
         }
@@ -79,26 +78,24 @@ impl Phase {
     /// Leading morphing aperture glyph for `#viewfinder`.
     pub const fn glyph(self) -> &'static str {
         match self {
-            Phase::Rest | Phase::Triptych => "󰍉",
+            Phase::Rest | Phase::Search => "󰍉",
             Phase::CinemaScope => "󰖯",
             Phase::GradingRail => "󰒓",
             Phase::Monolith => "󰃬",
             Phase::QuakeCurtain => swaypplet_ui::ui::icons::TERMINAL,
             Phase::SpatialPage => "󰀻",
-            Phase::LightTable => "󰅍",
         }
     }
 
     /// Compact mode chip label shown inside `#viewfinder`, if any.
     pub const fn chip(self) -> Option<&'static str> {
         match self {
-            Phase::Rest | Phase::Triptych => None,
+            Phase::Rest | Phase::Search => None,
             Phase::CinemaScope => Some("Windows"),
             Phase::GradingRail => Some("Settings"),
             Phase::Monolith => Some("Calc"),
             Phase::QuakeCurtain => Some("Run"),
             Phase::SpatialPage => None,
-            Phase::LightTable => Some("Browse"),
         }
     }
 }
@@ -187,7 +184,7 @@ impl PhaseMachine {
         self.latched_query = None;
         self.explicit = matches!(
             phase,
-            Phase::SpatialPage | Phase::QuakeCurtain | Phase::LightTable | Phase::CinemaScope
+            Phase::SpatialPage | Phase::QuakeCurtain | Phase::CinemaScope
         );
         phase
     }
@@ -202,7 +199,6 @@ impl PhaseMachine {
         match first {
             '=' => Some(Phase::Monolith),
             '>' => Some(Phase::QuakeCurtain),
-            '!' | '@' | '/' => Some(Phase::LightTable),
             ':' => Some(Phase::SpatialPage),
             _ => None,
         }
@@ -240,7 +236,7 @@ impl PhaseMachine {
         // Plain natural-language query.
         // While inside CinemaScope, stay in CinemaScope so typing additional
         // filter words narrows the panoramic window deck in place (CinemaScope
-        // itself calls `force(Phase::Triptych)` if the user replaces the query
+        // itself calls `force(Phase::Search)` if the user replaces the query
         // completely).
         if self.phase == Phase::CinemaScope {
             self.pending = None;
@@ -251,8 +247,8 @@ impl PhaseMachine {
         let candidate = if signals.natural_calc {
             Some(Phase::Monolith)
         } else if signals.clear_setting && !signals.has_app_match {
-            // An app or window match outranks a setting: stay in the
-            // Triptych so the Apps lane keeps focus.
+            // An app or window match outranks a setting: stay in Search so the
+            // ranked list keeps focus.
             Some(Phase::GradingRail)
         } else {
             None
@@ -260,7 +256,7 @@ impl PhaseMachine {
 
         // Sticky reverse-hysteresis: if we are already latched in a Tier-2
         // phase (`GradingRail` or `Monolith`), resist yanking the viewfinder
-        // back to `Triptych` on 1–2 backspaced characters unless the query
+        // back to `Search` on 1–2 backspaced characters unless the query
         // flipped decisively to a non-matching domain.
         if !self.explicit && matches!(self.phase, Phase::GradingRail | Phase::Monolith) {
             let keep = self.should_stay_latched(trimmed, signals, candidate);
@@ -273,41 +269,41 @@ impl PhaseMachine {
                 self.pending = None;
                 return LatchAction::Stay(self.phase);
             }
-            // Decisive flip away from latched domain: release to Triptych (or
+            // Decisive flip away from latched domain: release to Search (or
             // arm a new dwell if the other Tier-2 intent is clear).
             self.latched_query = None;
-            self.phase = Phase::Triptych;
+            self.phase = Phase::Search;
             if let Some(next) = candidate {
                 self.pending = Some((next, trimmed.to_string()));
                 return LatchAction::ArmDwell {
-                    current: Phase::Triptych,
+                    current: Phase::Search,
                     pending: next,
                 };
             }
             self.pending = None;
-            return LatchAction::Commit(Phase::Triptych);
+            return LatchAction::Commit(Phase::Search);
         }
 
         // Coming from Rest or an explicit prefix phase -> move immediately to
-        // Triptych at 0 ms so typing echo happens immediately inside the anchor.
+        // Search at 0 ms so typing echo happens immediately inside the anchor.
         let prev = self.phase;
         self.explicit = false;
         self.latched_query = None;
-        self.phase = Phase::Triptych;
+        self.phase = Phase::Search;
 
         if let Some(next) = candidate {
             self.pending = Some((next, trimmed.to_string()));
             return LatchAction::ArmDwell {
-                current: Phase::Triptych,
+                current: Phase::Search,
                 pending: next,
             };
         }
 
         self.pending = None;
-        if prev != Phase::Triptych {
-            LatchAction::Commit(Phase::Triptych)
+        if prev != Phase::Search {
+            LatchAction::Commit(Phase::Search)
         } else {
-            LatchAction::Stay(Phase::Triptych)
+            LatchAction::Stay(Phase::Search)
         }
     }
 
@@ -509,16 +505,8 @@ pub fn looks_calc_like(text: &str) -> bool {
 
 // ── Responsive SpatialStage Pose Geometry ────────────────────────────────────
 
-/// Responsive column count for the 3-Lane Triptych (spec §3.4).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum TriptychCols {
-    /// `width >= 960 px`: Left (26%), Center (46%), Right (28%).
-    Three,
-    /// `700 px <= width < 960 px`: Left (34%), Center (66%); Right hidden.
-    Two,
-    /// `width < 700 px`: Center (100% unified); Left & Right hidden.
-    One,
-}
+/// Maximum height of the Single-Slab Inline Search sheet (`min(480, usable)`).
+pub const SEARCH_MAX_H: f64 = 480.0;
 
 /// Flanking scale factor for CinemaScope side cards (`1.0×` center, `0.88×`
 /// flanking — spec §3.4 #2).
@@ -542,18 +530,22 @@ pub const QUAKE_MAX_VH: f64 = 0.40;
 pub struct StageGeometry {
     pub stage_w: f64,
     pub stage_h: f64,
-    pub cols: TriptychCols,
     pub viewfinder_rest: Pose,
-    pub viewfinder_triptych: Pose,
+    pub viewfinder_search: Pose,
     pub viewfinder_page: Pose,
     pub viewfinder_cinema: Pose,
     pub viewfinder_grading: Pose,
     pub viewfinder_monolith: Pose,
     pub viewfinder_quake: Pose,
     pub workspace_rail: Pose,
-    pub triptych_left: Pose,
-    pub triptych_center: Pose,
-    pub triptych_right: Pose,
+    /// Upper-bound bounding box of the centered Single-Slab Search sheet
+    /// (`width == viewfinder_search.width`, `height <= 480 px`). Use
+    /// [`Self::search_pose`] for natural content-fitted allocation on
+    /// `SpatialStage`.
+    pub search_slab: Pose,
+    /// Whether usable height below `#viewfinder` is `>= 480 px` (hides the
+    /// quiet footer strip on short outputs so rows keep maximum room).
+    pub search_show_footer: bool,
     pub page_slab: Pose,
     pub grading_rail: Pose,
     pub monolith_slab: Pose,
@@ -588,66 +580,27 @@ impl StageGeometry {
         let gutter = f64::from(swaypplet_tokens::space(4)); // 12 px air gap (--space-4)
         let max_w = (w - margin_x * 2.0).max(280.0);
 
-        // ── Rest pill: hero standalone command bar, centered at 24vh ──
-        let rest_w = (w * 0.48).clamp(540.0, 740.0).min(max_w);
+        // ── Constant #viewfinder width across Rest, Search, SpatialPage, GradingRail ──
+        let rest_w = (w * 0.48).clamp(540.0, 680.0).min(max_w);
         let rest_x = ((w - rest_w) * 0.5).round();
         let rest_floor = 160.0_f64.min((h * 0.20).max(16.0));
         let rest_y = (h * 0.24).clamp(rest_floor, 300.0).round();
         let viewfinder_rest = Pose::rect(rest_x, rest_y, rest_w.round(), VIEWFINDER_H);
 
-        // ── Triptych viewfinder: top 9vh, matching Rest width for smooth glide ──
-        let tri_vf_w = rest_w;
-        let tri_vf_x = ((w - tri_vf_w) * 0.5).round();
-        let tri_vf_y = (h * 0.09).clamp(16.0, 120.0).round();
-        let viewfinder_triptych = Pose::rect(tri_vf_x, tri_vf_y, tri_vf_w.round(), VIEWFINDER_H);
+        // ── Search viewfinder: top 9vh, exact Rest width for pure vertical GPU glide ──
+        let search_vf_w = rest_w;
+        let search_vf_x = ((w - search_vf_w) * 0.5).round();
+        let search_vf_y = (h * 0.09).clamp(16.0, 120.0).round();
+        let viewfinder_search =
+            Pose::rect(search_vf_x, search_vf_y, search_vf_w.round(), VIEWFINDER_H);
 
-        // ── Triptych 3-Lane slabs: width min(1260, 92vw), responsive 3 -> 2 -> 1 ──
-        let cols = if w >= 960.0 {
-            TriptychCols::Three
-        } else if w >= 700.0 {
-            TriptychCols::Two
-        } else {
-            TriptychCols::One
-        };
-        let slab_y = (tri_vf_y + VIEWFINDER_H + gutter).round();
+        // ── Single Search Slab: exact #viewfinder width, content-fitted up to min(480, usable) ──
+        let slab_y = (search_vf_y + VIEWFINDER_H + gutter).round();
         let bottom_pad = (h * 0.06).clamp(16.0, 48.0).round();
-        let slab_h = (h - slab_y - bottom_pad).clamp(160.0, 560.0).round();
-        let total_w = (w * 0.92).min(1260.0).min(max_w).round();
-        let start_x = ((w - total_w) * 0.5).round();
-
-        let (triptych_left, triptych_center, triptych_right) = match cols {
-            TriptychCols::Three => {
-                let inner_w = (total_w - gutter * 2.0).max(240.0);
-                let lw = (inner_w * 0.26).round();
-                let cw = (inner_w * 0.46).round();
-                let rw = (inner_w - lw - cw).max(120.0);
-                let lx = start_x;
-                let cx = lx + lw + gutter;
-                let rx = cx + cw + gutter;
-                (
-                    Pose::rect(lx, slab_y, lw, slab_h),
-                    Pose::rect(cx, slab_y, cw, slab_h),
-                    Pose::rect(rx, slab_y, rw, slab_h),
-                )
-            }
-            TriptychCols::Two => {
-                let inner_w = (total_w - gutter).max(240.0);
-                let lw = (inner_w * 0.34).round();
-                let cw = (inner_w - lw).max(160.0);
-                let lx = start_x;
-                let cx = lx + lw + gutter;
-                (
-                    Pose::rect(lx, slab_y, lw, slab_h),
-                    Pose::rect(cx, slab_y, cw, slab_h),
-                    Pose::rect(cx + cw + gutter, slab_y, 0.0, 0.0),
-                )
-            }
-            TriptychCols::One => (
-                Pose::rect(start_x, slab_y, 0.0, 0.0),
-                Pose::rect(start_x, slab_y, total_w, slab_h),
-                Pose::rect(start_x, slab_y, 0.0, 0.0),
-            ),
-        };
+        let usable_h = (h - slab_y - bottom_pad).max(120.0);
+        let search_show_footer = usable_h >= SEARCH_MAX_H;
+        let search_max_h = usable_h.min(SEARCH_MAX_H).round();
+        let search_slab = Pose::rect(search_vf_x, slab_y, search_vf_w.round(), search_max_h);
 
         // ── SpatialPage: top-docked viewfinder + centered 780px glass page slab ──
         // Keep the Rest pill's width so Rest <-> SpatialPage is a pure vertical
@@ -783,18 +736,16 @@ impl StageGeometry {
         Self {
             stage_w: w,
             stage_h: h,
-            cols,
             viewfinder_rest,
-            viewfinder_triptych,
+            viewfinder_search,
             viewfinder_page,
             viewfinder_cinema,
             viewfinder_grading,
             viewfinder_monolith,
             viewfinder_quake,
             workspace_rail,
-            triptych_left,
-            triptych_center,
-            triptych_right,
+            search_slab,
+            search_show_footer,
             page_slab,
             grading_rail,
             monolith_slab,
@@ -807,6 +758,18 @@ impl StageGeometry {
             cinema_pic_size,
             cinema_solo_pic_size,
         }
+    }
+
+    /// Natural content-fitted pose for `SearchSheet` on `SpatialStage`
+    /// (`height = 0.0` delegates exact height to GTK's natural measurement,
+    /// capped by `search_slab.height` via the list scroller's budget).
+    pub fn search_pose(&self) -> Pose {
+        Pose::rect(
+            self.search_slab.x,
+            self.search_slab.y,
+            self.search_slab.width,
+            0.0,
+        )
     }
 
     /// Starting pose for the centered Monolith slab entering from below its
@@ -900,13 +863,14 @@ mod tests {
         );
         assert_eq!(m.phase(), Phase::SpatialPage);
 
+        // Former LightTable prefixes (!, @, /) now stay in unified Search.
         for q in ["!clip", "@arrow", "/readme"] {
             assert_eq!(
                 m.on_query(q, QuerySignals::default()),
-                LatchAction::Commit(Phase::LightTable),
-                "prefix query {q}"
+                LatchAction::Commit(Phase::Search),
+                "query {q} stays in Search"
             );
-            assert_eq!(m.phase(), Phase::LightTable);
+            assert_eq!(m.phase(), Phase::Search);
             assert_eq!(
                 m.on_query("", QuerySignals::default()),
                 LatchAction::Commit(Phase::Rest)
@@ -918,17 +882,17 @@ mod tests {
     fn tier2_natural_dwell_and_sticky_reverse_hysteresis() {
         let mut m = PhaseMachine::new();
 
-        // Typing "b", "bl", "blu" stays in Triptych with no pending latch.
+        // Typing "b", "bl", "blu" stays in Search with no pending latch.
         assert_eq!(
             m.on_query("b", QuerySignals::default()),
-            LatchAction::Commit(Phase::Triptych)
+            LatchAction::Commit(Phase::Search)
         );
         assert_eq!(
             m.on_query("bl", QuerySignals::default()),
-            LatchAction::Stay(Phase::Triptych)
+            LatchAction::Stay(Phase::Search)
         );
 
-        // Typing "blur" (clear setting match) stays in Triptych and arms 160 ms dwell.
+        // Typing "blur" (clear visual setting match) stays in Search and arms 160 ms dwell.
         assert_eq!(
             m.on_query(
                 "blur",
@@ -939,18 +903,18 @@ mod tests {
                 }
             ),
             LatchAction::ArmDwell {
-                current: Phase::Triptych,
+                current: Phase::Search,
                 pending: Phase::GradingRail,
             }
         );
-        assert_eq!(m.phase(), Phase::Triptych);
+        assert_eq!(m.phase(), Phase::Search);
 
         // Dwell fires -> latches into GradingRail.
         assert_eq!(m.commit_pending(), Some(Phase::GradingRail));
         assert_eq!(m.phase(), Phase::GradingRail);
 
         // Sticky reverse-hysteresis: backspacing 1-2 chars ("blu", "bl") must
-        // NOT yank the viewfinder back to Triptych!
+        // NOT yank the viewfinder back to Search!
         assert_eq!(
             m.on_query(
                 "blu",
@@ -966,7 +930,7 @@ mod tests {
             LatchAction::Stay(Phase::GradingRail)
         );
 
-        // Decisive flip to an unrelated app query releases back to Triptych.
+        // Decisive flip to an unrelated app query releases back to Search.
         assert_eq!(
             m.on_query(
                 "firefox",
@@ -975,9 +939,9 @@ mod tests {
                     ..Default::default()
                 }
             ),
-            LatchAction::Commit(Phase::Triptych)
+            LatchAction::Commit(Phase::Search)
         );
-        assert_eq!(m.phase(), Phase::Triptych);
+        assert_eq!(m.phase(), Phase::Search);
 
         // Clearing query returns immediately to Rest.
         assert_eq!(
@@ -1000,7 +964,7 @@ mod tests {
                 }
             ),
             LatchAction::ArmDwell {
-                current: Phase::Triptych,
+                current: Phase::Search,
                 pending: Phase::Monolith,
             }
         );
@@ -1030,20 +994,19 @@ mod tests {
         use swaypplet_tokens::Mode;
 
         // Atmospheric veil hierarchy in both modes:
-        // Rest/GradingRail/Quake (0) < Monolith/SpatialPage < Triptych/LightTable < CinemaScope.
+        // Rest/GradingRail/Quake (0) < Monolith/SpatialPage < Search < CinemaScope.
         for mode in Mode::ALL {
             assert_eq!(Phase::Rest.veil_alpha(mode), 0.0);
             assert_eq!(Phase::GradingRail.veil_alpha(mode), 0.0);
             assert_eq!(Phase::QuakeCurtain.veil_alpha(mode), 0.0);
-            let single = Phase::Monolith.veil_alpha(mode);
-            let broad = Phase::Triptych.veil_alpha(mode);
+            let compact = Phase::Monolith.veil_alpha(mode);
+            let search = Phase::Search.veil_alpha(mode);
             let cinema = Phase::CinemaScope.veil_alpha(mode);
-            assert_eq!(Phase::SpatialPage.veil_alpha(mode), single);
-            assert_eq!(Phase::LightTable.veil_alpha(mode), broad);
-            assert!(0.0 < single && single < broad && broad < cinema && cinema < 0.5);
+            assert_eq!(Phase::SpatialPage.veil_alpha(mode), compact);
+            assert!(0.0 < compact && compact < search && search < cinema && cinema < 0.5);
         }
         // Light mode uses a lighter touch than dark mode across every veiled tier.
-        for phase in [Phase::Monolith, Phase::Triptych, Phase::CinemaScope] {
+        for phase in [Phase::Monolith, Phase::Search, Phase::CinemaScope] {
             assert!(phase.veil_alpha(Mode::Light) < phase.veil_alpha(Mode::Dark));
         }
     }
@@ -1060,34 +1023,24 @@ mod tests {
             (640.0, 480.0),
         ] {
             let g = StageGeometry::compute(w, h);
-            let mut visible = vec![g.viewfinder_triptych, g.triptych_center];
-            if g.cols != TriptychCols::One {
-                visible.push(g.triptych_left);
-            }
-            if g.cols == TriptychCols::Three {
-                visible.push(g.triptych_right);
-            }
+            // Single Search slab matches #viewfinder width exactly and never overlaps it.
+            assert_eq!(g.search_slab.width, g.viewfinder_search.width);
+            assert_eq!(g.search_slab.x, g.viewfinder_search.x);
+            assert!(g.search_slab.height <= SEARCH_MAX_H);
             assert_eq!(
-                check_non_overlapping(&visible),
+                check_non_overlapping(&[g.viewfinder_search, g.search_slab]),
                 Ok(()),
-                "triptych overlap at {w}x{h}: {visible:?}"
+                "search overlap at {w}x{h}"
             );
 
-            // Check entering poses from Rest never overlap viewfinder_rest.
-            let mut entering = vec![
-                g.viewfinder_rest,
-                g.enter_from_below(g.triptych_center, g.viewfinder_rest.y),
-            ];
-            if g.cols != TriptychCols::One {
-                entering.push(g.enter_from_below(g.triptych_left, g.viewfinder_rest.y));
-            }
-            if g.cols == TriptychCols::Three {
-                entering.push(g.enter_from_below(g.triptych_right, g.viewfinder_rest.y));
-            }
+            // Check entering pose from Rest never overlaps viewfinder_rest.
             assert_eq!(
-                check_non_overlapping(&entering),
+                check_non_overlapping(&[
+                    g.viewfinder_rest,
+                    g.enter_from_below(g.search_slab, g.viewfinder_rest.y),
+                ]),
                 Ok(()),
-                "entering overlap at {w}x{h}: {entering:?}"
+                "entering search overlap at {w}x{h}"
             );
 
             // SpatialPage viewfinder + page slab never overlap.
@@ -1132,9 +1085,9 @@ mod tests {
                 "grading rail entry overlap at {w}x{h}"
             );
             assert_eq!(
-                check_non_overlapping(&[g.viewfinder_triptych, g.enter_grading_rail()]),
+                check_non_overlapping(&[g.viewfinder_search, g.enter_grading_rail()]),
                 Ok(()),
-                "grading rail entry vs triptych vf overlap at {w}x{h}"
+                "grading rail entry vs search vf overlap at {w}x{h}"
             );
             if w >= 1280.0 && h >= 800.0 {
                 let covered = g.grading_rail.width * g.grading_rail.height
@@ -1160,11 +1113,11 @@ mod tests {
             );
             assert_eq!(
                 check_non_overlapping(&[
-                    g.viewfinder_triptych,
-                    g.enter_monolith(g.viewfinder_triptych.y),
+                    g.viewfinder_search,
+                    g.enter_monolith(g.viewfinder_search.y),
                 ]),
                 Ok(()),
-                "monolith entry from Triptych overlap at {w}x{h}"
+                "monolith entry from Search overlap at {w}x{h}"
             );
             if w >= 600.0 && h >= 600.0 {
                 assert_eq!(g.monolith_slab.width, MONOLITH_W);
@@ -1231,10 +1184,7 @@ mod tests {
             ..Default::default()
         };
         // "fyr" names both an app and a setting: no GradingRail dwell.
-        assert_eq!(
-            m.on_query("fyr", both),
-            LatchAction::Commit(Phase::Triptych)
-        );
+        assert_eq!(m.on_query("fyr", both), LatchAction::Commit(Phase::Search));
         assert_eq!(m.commit_pending(), None);
 
         // Latched on the setting alone, then the app rows arrive: release.
@@ -1246,25 +1196,27 @@ mod tests {
         };
         m.on_query("fyr", setting_only);
         assert_eq!(m.commit_pending(), Some(Phase::GradingRail));
-        assert_eq!(
-            m.on_query("fyr", both),
-            LatchAction::Commit(Phase::Triptych)
-        );
+        assert_eq!(m.on_query("fyr", both), LatchAction::Commit(Phase::Search));
     }
 
     #[test]
-    fn responsive_triptych_breakpoints() {
-        assert_eq!(
-            StageGeometry::compute(1440.0, 900.0).cols,
-            TriptychCols::Three
-        );
-        assert_eq!(
-            StageGeometry::compute(960.0, 720.0).cols,
-            TriptychCols::Three
-        );
-        assert_eq!(StageGeometry::compute(959.0, 720.0).cols, TriptychCols::Two);
-        assert_eq!(StageGeometry::compute(700.0, 720.0).cols, TriptychCols::Two);
-        assert_eq!(StageGeometry::compute(699.0, 720.0).cols, TriptychCols::One);
+    fn search_sheet_geometry_clamps_width_and_hides_footer_on_short_outputs() {
+        let wide = StageGeometry::compute(1440.0, 900.0);
+        assert_eq!(wide.viewfinder_rest.width, 680.0);
+        assert_eq!(wide.viewfinder_search.width, 680.0);
+        assert_eq!(wide.viewfinder_page.width, 680.0);
+        assert_eq!(wide.viewfinder_grading.width, 680.0);
+        assert_eq!(wide.search_slab.width, 680.0);
+        assert_eq!(wide.search_slab.height, SEARCH_MAX_H);
+        assert!(wide.search_show_footer);
+
+        let narrow = StageGeometry::compute(440.0, 720.0);
+        assert_eq!(narrow.search_slab.width, 416.0); // 440 - 24
+        assert_eq!(narrow.viewfinder_search.width, 416.0);
+
+        let short = StageGeometry::compute(1200.0, 480.0);
+        assert!(!short.search_show_footer);
+        assert!(short.search_slab.height < SEARCH_MAX_H);
     }
 
     #[test]
@@ -1279,12 +1231,14 @@ mod tests {
 
         let g = StageGeometry::compute(1440.0, 900.0);
         assert_eq!(g.viewfinder_rest.height, VIEWFINDER_H);
-        assert!(g.viewfinder_rest.width >= 640.0);
-        // Same width & height across Rest, Triptych, and SpatialPage so
-        // vertical glides avoid per-frame SearchEntry re-layout.
-        assert_eq!(g.viewfinder_triptych.width, g.viewfinder_rest.width);
-        assert_eq!(g.viewfinder_triptych.height, g.viewfinder_rest.height);
+        assert_eq!(g.viewfinder_rest.width, 680.0);
+        // Same width & height across Rest, Search, SpatialPage, and GradingRail
+        // so vertical glides avoid per-frame SearchEntry re-layout.
+        assert_eq!(g.viewfinder_search.width, g.viewfinder_rest.width);
+        assert_eq!(g.viewfinder_search.height, g.viewfinder_rest.height);
         assert_eq!(g.viewfinder_page.width, g.viewfinder_rest.width);
         assert_eq!(g.viewfinder_page.height, g.viewfinder_rest.height);
+        assert_eq!(g.viewfinder_grading.width, g.viewfinder_rest.width);
+        assert_eq!(g.viewfinder_grading.height, g.viewfinder_rest.height);
     }
 }

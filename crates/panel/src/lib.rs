@@ -4,8 +4,9 @@
 //! pure floating `#viewfinder` rest pill (`24vh`) + Settings cog and
 //! polymorphically morphs into task-optimal glass stages:
 //! - `Phase::Rest`: centered `24vh` `#viewfinder` pill, crisp `1 1 0 0` desktop.
-//! - `Phase::Triptych`: `9vh` viewfinder + responsive 3-Lane air-gapped glass
-//!   Triptych (Settings/Controls · Apps/Windows · Contextual Preview) over a
+//! - `Phase::Search`: `9vh` viewfinder + single centered `680 px` floating
+//!   Liquid Glass slab (unified relevance-ranked list, inline toggles & compact
+//!   segmented controls, recessed Docked Context Tray, and quiet footer) over a
 //!   calm `Layer::Top` atmospheric backdrop veil (`StageVeil`) while keeping
 //!   desktop windows geometrically still (`1 1 0 0`).
 //! - `Phase::CinemaScope`: panoramic 16:9 live window deck entered explicitly
@@ -14,15 +15,15 @@
 //! - `Phase::SpatialPage`: top-docked viewfinder + centered glass page slab for
 //!   `:wifi`, `:audio`, `:bt`, `:disp`, `:clip`, `:notif`, `:power`, `:media`.
 //! - Two-Tier Anchor Latch (`PhaseController`): `0 ms` explicit prefixes
-//!   (`=`, `>`, `:`, `!`, `@`, `/`), `160 ms` natural-language dwell with sticky
-//!   reverse hysteresis.
+//!   (`=`, `>`, `:`), `160 ms` natural-language dwell with sticky reverse
+//!   hysteresis into `GradingRail` (visual controls only) or `Monolith`.
 
 mod cinemascope;
 mod grading;
 mod monolith;
 mod phase;
 mod quake;
-mod triptych;
+mod search_sheet;
 mod veil;
 
 use std::cell::{Cell, RefCell};
@@ -35,6 +36,7 @@ use grading::GradingRail;
 use monolith::Monolith;
 use phase::{Phase, PhaseController, QuerySignals, StageGeometry};
 use quake::QuakeCurtain;
+use search_sheet::{QuickHost, SearchSheet};
 use swaypplet_launcher::route::{self, Route};
 use swaypplet_launcher::{LauncherView, Ran, SearchSnapshot, WINDOW_PROVIDER};
 use swaypplet_notifyd::store::NotificationStore;
@@ -50,7 +52,6 @@ use swaypplet_widgets::{
     network::NetworkSection, notifications::NotificationsSection, power, power::PowerSection,
     tiles, users::UserSection,
 };
-use triptych::Triptych;
 use veil::StageVeil;
 
 /// A page of the Helm: its stack name, its title, and the omnibox prefixes that
@@ -180,8 +181,8 @@ impl HelmServices {
 // ── Quick-control live state (widget-free at Rest) ───────────────────────────
 
 /// Cached state of one quick-action switch (`Wi-Fi`, `Bluetooth`, `Night Light`,
-/// `No Sleep`, `No Lock`) surfaced in the Triptych's Left lane without keeping
-/// hidden FlightDeck widgets alive at rest.
+/// `No Sleep`, `No Lock`) surfaced in the Search sheet without keeping hidden
+/// FlightDeck widgets alive at rest.
 struct SwitchEntry {
     spec: tiles::TileSpec,
     active: Cell<bool>,
@@ -307,7 +308,7 @@ pub struct Panel {
     opened: Rc<Cell<Option<std::time::Instant>>>,
     pager: Rc<Pager>,
     phase_ctrl: PhaseController,
-    triptych: Triptych,
+    search_sheet: SearchSheet,
     cinemascope: CinemaScope,
     grading: GradingRail,
     monolith: Monolith,
@@ -528,8 +529,25 @@ impl Panel {
         page_slab.append(&settle);
         page_slab.set_visible(false);
 
-        // ── 3-Lane Triptych, CinemaScope, GradingRail, Monolith, QuakeCurtain ──
-        let triptych = Triptych::new(&launcher);
+        // ── Sections bundle (shared by SpatialPage, SearchSheet quick switches & actions) ──
+        let sections = Rc::new(Sections {
+            audio,
+            brightness,
+            network: network.clone(),
+            bluetooth,
+            display,
+            media,
+            notifications,
+            clipboard,
+            power,
+            users,
+            backup,
+            switches,
+            store: store.clone(),
+            armed: Cell::new(None),
+        });
+
+        // ── SearchSheet, CinemaScope, GradingRail, Monolith, QuakeCurtain ────
         let grading = GradingRail::new(&stage, on_settings.clone());
         let monolith = Monolith::new(&stage, &field);
 
@@ -566,6 +584,88 @@ impl Panel {
             on_zoom_hide,
         );
 
+        let hide_for_inhibitor: Rc<dyn Fn()> = {
+            let surface = surface.clone();
+            let veil = veil.clone();
+            let phase_ctrl = phase_ctrl.clone();
+            let cinemascope = cinemascope.clone();
+            let grading = grading.clone();
+            let monolith = monolith.clone();
+            let quake = quake.clone();
+            Rc::new(move || {
+                phase_ctrl.cancel_pending();
+                cinemascope.stop_capture();
+                grading.commit_and_exit();
+                monolith.reset();
+                quake.cancel_stream();
+                veil.fade_out();
+                surface.hide();
+            })
+        };
+
+        let quick_host = QuickHost {
+            switch_state: {
+                let sec = Rc::downgrade(&sections);
+                Rc::new(move |id: &str| {
+                    let s = sec.upgrade()?;
+                    if id == "dnd" {
+                        let (on, text) = tiles::dnd_view(&s.store.borrow());
+                        return Some((on, "󰂛", state_line_str(on, &text)));
+                    }
+                    let label = id.strip_prefix("tile:")?;
+                    let sw = s.switches.iter().find(|sw| sw.spec.label == label)?;
+                    let on = sw.active.get();
+                    Some((on, sw.spec.icon, state_line_str(on, &sw.status.borrow())))
+                })
+            },
+            toggle_switch: {
+                let sec = Rc::downgrade(&sections);
+                Rc::new(move |id: &str| {
+                    let s = sec.upgrade()?;
+                    if id == "dnd" {
+                        let mut st = s.store.borrow_mut();
+                        let next = !st.is_dnd();
+                        st.set_dnd(next);
+                        let (on, text) = tiles::dnd_view(&st);
+                        return Some((on, state_line_str(on, &text)));
+                    }
+                    let label = id.strip_prefix("tile:")?;
+                    let sw = s.switches.iter().find(|sw| sw.spec.label == label)?;
+                    sw.toggle();
+                    let on = sw.active.get();
+                    let sub = state_line_str(on, &sw.status.borrow());
+                    Some((on, sub))
+                })
+            },
+            arm_inhibitor: {
+                let sec = Rc::downgrade(&sections);
+                let hide = hide_for_inhibitor.clone();
+                Rc::new(move |label: &str, minutes: Option<u32>| {
+                    let which = swaypplet_system::inhibit::Inhibitor::ALL
+                        .into_iter()
+                        .find(|w| w.label() == label);
+                    if let Some(which) = which {
+                        if let Some(s) = sec.upgrade()
+                            && let Some(sw) = s.switches.iter().find(|sw| sw.spec.label == label)
+                        {
+                            sw.active.set(true);
+                        }
+                        swaypplet_base::spawn::spawn_work(
+                            move || which.arm_for(true, minutes),
+                            |_| {},
+                        );
+                    }
+                    hide();
+                })
+            },
+            is_armed: {
+                let sec = Rc::downgrade(&sections);
+                Rc::new(move |id: &str| sec.upgrade().is_some_and(|s| is_armed(&s, id)))
+            },
+            on_settings: on_settings.clone(),
+        };
+        let search_sheet = SearchSheet::new(&launcher, quick_host);
+
         // Track `#viewfinder` explicitly so backdrop-click ignores it even when
         // docked (non-`.ui-card`) inside `QuakeCurtain`.
         surface.track_card(&viewfinder.root);
@@ -575,15 +675,13 @@ impl Panel {
         // above the curtain's reserved top band and receives pointer input.
         quake.mount(&stage, initial_geom);
         stage.add(&viewfinder.root, initial_geom.viewfinder_rest);
-        stage.add(triptych.left_widget(), initial_geom.triptych_left);
-        stage.add(triptych.center_widget(), initial_geom.triptych_center);
-        stage.add(triptych.right_widget(), initial_geom.triptych_right);
+        stage.add(search_sheet.widget(), initial_geom.search_pose());
         stage.add(&page_slab, initial_geom.page_slab);
         cinemascope.mount(&stage);
         grading.mount(&stage);
         monolith.mount(&stage, initial_geom);
 
-        triptych.set_visible_for(false, initial_geom.cols);
+        search_sheet.set_visible(false, initial_geom);
 
         // Multi-card surface fades the whole stage through Reveal.
         surface.set_content(&stage);
@@ -593,7 +691,7 @@ impl Panel {
             let stage_w = stage.downgrade();
             let vf_root_w = viewfinder.root.downgrade();
             let vf = viewfinder.clone();
-            let triptych = triptych.clone();
+            let search_sheet = search_sheet.clone();
             let cinemascope = cinemascope.clone();
             let grading = grading.clone();
             let monolith = monolith.clone();
@@ -635,7 +733,6 @@ impl Panel {
                 // Calm atmospheric depth veil behind glass slabs (zero desktop
                 // geometry shift or window scaling in every phase).
                 veil.set_phase(phase, surface.is_shown(), animate);
-                triptych.set_phase(phase);
 
                 let move_slab = |w: &gtk4::Box, target: Pose| {
                     if animate {
@@ -647,7 +744,7 @@ impl Panel {
 
                 match phase {
                     Phase::Rest => {
-                        triptych.set_visible_for(false, g.cols);
+                        search_sheet.set_visible(false, g);
                         cinemascope.set_visible(false, g, animate, cur_vf);
                         grading.set_visible(false, g, animate);
                         monolith.set_visible(false, g, animate, cur_vf_y);
@@ -656,7 +753,7 @@ impl Panel {
                         move_slab(&vf_root, g.viewfinder_rest);
                     }
                     Phase::SpatialPage => {
-                        triptych.set_visible_for(false, g.cols);
+                        search_sheet.set_visible(false, g);
                         cinemascope.set_visible(false, g, animate, cur_vf);
                         grading.set_visible(false, g, animate);
                         monolith.set_visible(false, g, animate, cur_vf_y);
@@ -670,7 +767,7 @@ impl Panel {
                         move_slab(&page_slab, g.page_slab);
                     }
                     Phase::CinemaScope => {
-                        triptych.set_visible_for(false, g.cols);
+                        search_sheet.set_visible(false, g);
                         grading.set_visible(false, g, animate);
                         monolith.set_visible(false, g, animate, cur_vf_y);
                         quake.set_visible(false, g, animate);
@@ -679,7 +776,7 @@ impl Panel {
                         cinemascope.set_visible(true, g, animate, cur_vf);
                     }
                     Phase::GradingRail => {
-                        triptych.set_visible_for(false, g.cols);
+                        search_sheet.set_visible(false, g);
                         cinemascope.set_visible(false, g, animate, cur_vf);
                         monolith.set_visible(false, g, animate, cur_vf_y);
                         quake.set_visible(false, g, animate);
@@ -688,7 +785,7 @@ impl Panel {
                         grading.set_visible(true, g, animate);
                     }
                     Phase::Monolith => {
-                        triptych.set_visible_for(false, g.cols);
+                        search_sheet.set_visible(false, g);
                         cinemascope.set_visible(false, g, animate, cur_vf);
                         grading.set_visible(false, g, animate);
                         quake.set_visible(false, g, animate);
@@ -697,7 +794,7 @@ impl Panel {
                         monolith.set_visible(true, g, animate, cur_vf_y);
                     }
                     Phase::QuakeCurtain => {
-                        triptych.set_visible_for(false, g.cols);
+                        search_sheet.set_visible(false, g);
                         cinemascope.set_visible(false, g, animate, cur_vf);
                         grading.set_visible(false, g, animate);
                         monolith.set_visible(false, g, animate, cur_vf_y);
@@ -705,32 +802,23 @@ impl Panel {
                         quake.set_visible(true, g, animate);
                         move_slab(&vf_root, g.viewfinder_quake);
                     }
-                    Phase::Triptych | Phase::LightTable => {
+                    Phase::Search => {
                         cinemascope.set_visible(false, g, animate, cur_vf);
                         grading.set_visible(false, g, animate);
                         monolith.set_visible(false, g, animate, cur_vf_y);
                         quake.set_visible(false, g, animate);
                         page_slab.set_visible(false);
-                        let was_hidden = !triptych.center_widget().is_visible();
+                        let was_hidden = !search_sheet.widget().is_visible();
+                        let search_target = g.search_pose();
                         if was_hidden && animate {
                             stage.set_pose(
-                                triptych.left_widget(),
-                                g.enter_from_below(g.triptych_left, cur_vf_y),
-                            );
-                            stage.set_pose(
-                                triptych.center_widget(),
-                                g.enter_from_below(g.triptych_center, cur_vf_y),
-                            );
-                            stage.set_pose(
-                                triptych.right_widget(),
-                                g.enter_from_below(g.triptych_right, cur_vf_y),
+                                search_sheet.widget(),
+                                g.enter_from_below(search_target, cur_vf_y),
                             );
                         }
-                        triptych.set_visible_for(true, g.cols);
-                        move_slab(&vf_root, g.viewfinder_triptych);
-                        move_slab(triptych.left_widget(), g.triptych_left);
-                        move_slab(triptych.center_widget(), g.triptych_center);
-                        move_slab(triptych.right_widget(), g.triptych_right);
+                        search_sheet.set_visible(true, g);
+                        move_slab(&vf_root, g.viewfinder_search);
+                        move_slab(search_sheet.widget(), search_target);
                     }
                 }
             })
@@ -765,12 +853,15 @@ impl Panel {
             let surface = surface.clone();
             let veil = veil.clone();
             let phase_ctrl = phase_ctrl.clone();
+            let search_sheet = search_sheet.clone();
             let cinemascope = cinemascope.clone();
             let grading = grading.clone();
             let monolith = monolith.clone();
             let quake = quake.clone();
             Rc::new(move || {
                 phase_ctrl.cancel_pending();
+                search_sheet.stop_capture();
+                search_sheet.commit_preview();
                 cinemascope.stop_capture();
                 grading.commit_and_exit();
                 monolith.reset();
@@ -779,7 +870,7 @@ impl Panel {
                 surface.hide();
             })
         };
-        notifications.set_on_activate(hide_menu.clone());
+        sections.notifications.set_on_activate(hide_menu.clone());
 
         // Window lifecycle: network watch + veil sync on map + cleanup on unmap.
         {
@@ -799,7 +890,7 @@ impl Panel {
             let n = network.clone();
             let veil = veil.clone();
             let phase_ctrl = phase_ctrl.clone();
-            let triptych = triptych.clone();
+            let search_sheet = search_sheet.clone();
             let cinemascope = cinemascope.clone();
             let grading = grading.clone();
             let monolith = monolith.clone();
@@ -807,6 +898,9 @@ impl Panel {
             window.connect_unmap(move |_| {
                 n.set_helm_shown(false);
                 phase_ctrl.cancel_pending();
+                search_sheet.stop_capture();
+                search_sheet.commit_preview();
+                search_sheet.set_alt_hints(false);
                 cinemascope.stop_capture();
                 cinemascope.set_alt_hints(false);
                 grading.commit_and_exit();
@@ -815,14 +909,13 @@ impl Panel {
                 quake.cancel_stream();
                 quake.set_alt_hints(false);
                 veil.hide_now();
-                triptych.set_alt_hints(false);
             });
         }
 
-        // ── Wire LauncherView snapshots -> Triptych + CinemaScope + Grading + Monolith + Quake ──
+        // ── Wire LauncherView snapshots -> SearchSheet + CinemaScope + Grading + Monolith + Quake ──
         {
             let surface = surface.clone();
-            let triptych = triptych.clone();
+            let search_sheet = search_sheet.clone();
             let cinemascope = cinemascope.clone();
             let grading = grading.clone();
             let monolith = monolith.clone();
@@ -858,7 +951,7 @@ impl Panel {
                     }
                     // Intermediate `:` typing (":w", ":wi", ":glass") stays on
                     // SpatialPage (showing the prefix sheet if no page is open
-                    // yet) instead of flapping into Triptych on every character.
+                    // yet) instead of flapping into Search on every character.
                     Route::Unknown | Route::Pane(_) | Route::Settings if is_colon => {
                         if pager.page().is_none() {
                             pager.show_typed("prefixes");
@@ -876,7 +969,7 @@ impl Panel {
 
                 // When inside CinemaScope on a non-prefix non-empty query,
                 // narrow the window deck live unless the user replaced the
-                // base query completely (in which case return to Triptych).
+                // base query completely (in which case return to Search).
                 if phase_ctrl.phase() == Phase::CinemaScope
                     && !routes_page
                     && !text.trim().is_empty()
@@ -886,7 +979,7 @@ impl Panel {
                         return;
                     }
                     cinemascope.stop_capture();
-                    phase_ctrl.force(Phase::Triptych);
+                    phase_ctrl.force(Phase::Search);
                 }
 
                 let clear_setting = grading::has_clear_control(snap);
@@ -909,7 +1002,7 @@ impl Panel {
                         monolith.update(snap);
                     }
                     if !is_quake_prefix && !is_calc_prefix {
-                        triptych.update(snap);
+                        search_sheet.update(snap);
                         if clear_setting || phase_ctrl.phase() == Phase::GradingRail {
                             grading.update(snap, last_geom.get().grading_max_pods);
                         }
@@ -945,7 +1038,9 @@ impl Panel {
         }
         {
             let on_settings = on_settings.clone();
-            display.set_on_arrange(move || on_settings(Open::Pane("displays")));
+            sections
+                .display
+                .set_on_arrange(move || on_settings(Open::Pane("displays")));
         }
         {
             let on_settings = on_settings.clone();
@@ -963,31 +1058,13 @@ impl Panel {
             surface.connect_backdrop_click(move || hide());
         }
 
-        // ── Sections bundle ──────────────────────────────────────────────────
-        let sections = Rc::new(Sections {
-            audio,
-            brightness,
-            network,
-            bluetooth,
-            display,
-            media,
-            notifications,
-            clipboard,
-            power,
-            users,
-            backup,
-            switches,
-            store: store.clone(),
-            armed: Cell::new(None),
-        });
-
         // ── Keys (Capture on SearchEntry, Bubble on Window) ──────────────────
         install_keys(
             &window,
             &launcher,
             &pager,
             &phase_ctrl,
-            &triptych,
+            &search_sheet,
             &cinemascope,
             &grading,
             &monolith,
@@ -1020,11 +1097,20 @@ impl Panel {
             }));
         }
 
-        // ── Quick controls & session actions offered in Triptych Left lane ───
+        // ── Quick controls & session actions offered in SearchSheet ──────────
         {
             let list = {
                 let weak = Rc::downgrade(&sections);
-                move || weak.upgrade().map(|s| deck_actions(&s)).unwrap_or_default()
+                let entry = launcher.entry().downgrade();
+                move || {
+                    let query = entry
+                        .upgrade()
+                        .map(|e| e.text().to_string())
+                        .unwrap_or_default();
+                    weak.upgrade()
+                        .map(|s| deck_actions(&s, &query))
+                        .unwrap_or_default()
+                }
             };
             let run = {
                 let weak = Rc::downgrade(&sections);
@@ -1047,7 +1133,7 @@ impl Panel {
             opened,
             pager,
             phase_ctrl,
-            triptych,
+            search_sheet,
             cinemascope,
             grading,
             monolith,
@@ -1078,7 +1164,7 @@ impl Panel {
             self.opened.set(Some(std::time::Instant::now()));
             self.pager.clear_page();
             self.phase_ctrl.reset();
-            self.triptych.reset();
+            self.search_sheet.reset();
             self.cinemascope.reset();
             self.grading.reset();
             self.monolith.reset();
@@ -1128,7 +1214,7 @@ impl Panel {
                 {
                     let ms = v.parse::<u64>().ok().filter(|ms| *ms > 1).unwrap_or(1800);
                     let launcher = self.launcher.clone();
-                    let triptych = self.triptych.clone();
+                    let search_sheet = self.search_sheet.clone();
                     let cinemascope = self.cinemascope.clone();
                     let grading = self.grading.clone();
                     let monolith = self.monolith.clone();
@@ -1143,7 +1229,7 @@ impl Panel {
                             monolith.copy_active();
                         } else if phase_ctrl.phase() == Phase::QuakeCurtain {
                             quake.run_stream();
-                        } else if !triptych.activate_selected() {
+                        } else if !search_sheet.activate_selected() {
                             launcher.press_enter();
                         }
                     });
@@ -1230,6 +1316,8 @@ impl Panel {
 
     pub fn hide(&self) {
         self.phase_ctrl.cancel_pending();
+        self.search_sheet.stop_capture();
+        self.search_sheet.commit_preview();
         self.grading.commit_and_exit();
         self.monolith.reset();
         self.quake.cancel_stream();
@@ -1254,6 +1342,8 @@ impl Panel {
 impl Drop for Panel {
     fn drop(&mut self) {
         self.phase_ctrl.cancel_pending();
+        self.search_sheet.stop_capture();
+        self.search_sheet.commit_preview();
         self.cinemascope.stop_capture();
         self.grading.commit_and_exit();
         self.monolith.reset();
@@ -1384,8 +1474,44 @@ fn state_line_str(on: bool, status: &str) -> String {
     }
 }
 
-fn deck_actions(sections: &Sections) -> Vec<swaypplet_launcher::Action> {
+/// Whether `query` explicitly mentions a timed duration (e.g. `"no sleep for 1 hour"`,
+/// `"no sleep 30m"`, `"caffeine 2h"`). Plain `"no sleep"` / `"caffeine"` / `"no lock"`
+/// queries keep a single switch row whose durations live in the Docked Context Tray.
+pub(crate) fn query_mentions_duration(query: &str) -> bool {
+    query
+        .to_lowercase()
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .any(|w| {
+            matches!(
+                w,
+                "for"
+                    | "min"
+                    | "mins"
+                    | "minute"
+                    | "minutes"
+                    | "h"
+                    | "hr"
+                    | "hrs"
+                    | "hour"
+                    | "hours"
+            ) || w.starts_with(|c: char| c.is_ascii_digit())
+        })
+}
+
+fn duration_shorthand(minutes: u32) -> &'static str {
+    match minutes {
+        30 => "30m",
+        60 => "1h",
+        120 => "2h",
+        240 => "4h",
+        _ => "",
+    }
+}
+
+fn deck_actions(sections: &Sections, query: &str) -> Vec<swaypplet_launcher::Action> {
     use swaypplet_launcher::Action;
+    let emit_durations = query_mentions_duration(query);
     let mut out = Vec::new();
     for sw in &sections.switches {
         let status = sw.status.borrow();
@@ -1395,14 +1521,19 @@ fn deck_actions(sections: &Sections) -> Vec<swaypplet_launcher::Action> {
             &state_line_str(sw.active.get(), &status),
             synonyms(sw.spec.label),
         ));
-        if inhibitor_of(&sw.spec).is_some() {
+        if emit_durations && inhibitor_of(&sw.spec).is_some() {
             for (label, minutes) in tiles::DURATIONS {
                 let Some(m) = minutes else { continue };
+                let short = duration_shorthand(m);
+                let mut syns: Vec<&str> = synonyms(sw.spec.label).to_vec();
+                if !short.is_empty() {
+                    syns.push(short);
+                }
                 out.push(Action::new(
                     &format!("for:{}:{m}", sw.spec.label),
                     &format!("{} for {label}", sw.spec.label),
                     "Then off by itself",
-                    synonyms(sw.spec.label),
+                    &syns,
                 ));
             }
         }
@@ -1769,7 +1900,9 @@ impl Pager {
 enum Step {
     /// Take back an armed destructive confirmation; focus stays.
     Disarm,
-    /// Exit CinemaScope drilldown back to Triptych.
+    /// Exit Docked Context Tray focus back to `#viewfinder`.
+    ExitTray,
+    /// Exit CinemaScope drilldown back to Search.
     ExitCinemaScope,
     /// Clear query / exit page and glide back to Rest pill (`24vh`).
     BackToRest,
@@ -1777,10 +1910,20 @@ enum Step {
     Close,
 }
 
-/// Layered `Esc` unwind ladder (spec §3.5).
-fn escape_step(armed: bool, phase: Phase, door: Door, query_non_empty: bool) -> Step {
+/// Layered `Esc` unwind ladder:
+/// Disarm -> ExitTray -> ExitCinemaScope -> BackToRest -> Close.
+fn escape_step(
+    armed: bool,
+    tray_focused: bool,
+    phase: Phase,
+    door: Door,
+    query_non_empty: bool,
+) -> Step {
     if armed {
         return Step::Disarm;
+    }
+    if tray_focused && phase == Phase::Search {
+        return Step::ExitTray;
     }
     if phase == Phase::CinemaScope {
         return Step::ExitCinemaScope;
@@ -1826,7 +1969,7 @@ fn install_keys(
     launcher: &Rc<LauncherView>,
     pager: &Rc<Pager>,
     phase_ctrl: &PhaseController,
-    triptych: &Triptych,
+    search_sheet: &SearchSheet,
     cinemascope: &CinemaScope,
     grading: &GradingRail,
     monolith: &Monolith,
@@ -1842,6 +1985,7 @@ fn install_keys(
         let sections = Rc::downgrade(sections);
         let pager = Rc::downgrade(pager);
         let phase_ctrl = phase_ctrl.clone();
+        let search_sheet = search_sheet.clone();
         let cinemascope = cinemascope.clone();
         let monolith = monolith.clone();
         let quake = quake.clone();
@@ -1855,7 +1999,14 @@ fn install_keys(
             });
             let query_non_empty = entry.upgrade().is_some_and(|e| !e.text().trim().is_empty());
             let door = pager.upgrade().map_or(Door::Typed, |p| p.door.get());
-            match escape_step(armed, phase_ctrl.phase(), door, query_non_empty) {
+            let tray_focused = search_sheet.is_tray_focused();
+            match escape_step(
+                armed,
+                tray_focused,
+                phase_ctrl.phase(),
+                door,
+                query_non_empty,
+            ) {
                 Step::Disarm => {
                     if let Some(s) = sections.upgrade() {
                         s.armed.set(None);
@@ -1864,15 +2015,19 @@ fn install_keys(
                         e.emit_by_name::<()>("search-changed", &[]);
                     }
                 }
+                Step::ExitTray => {
+                    search_sheet.set_tray_focus(false);
+                }
                 Step::ExitCinemaScope => {
                     cinemascope.stop_capture();
                     if query_non_empty {
-                        phase_ctrl.force(Phase::Triptych);
+                        phase_ctrl.force(Phase::Search);
                     } else {
                         phase_ctrl.reset();
                     }
                 }
                 Step::BackToRest => {
+                    search_sheet.set_tray_focus(false);
                     quake.cancel_stream();
                     monolith.reset();
                     if let Some(p) = pager.upgrade() {
@@ -1882,6 +2037,7 @@ fn install_keys(
                     }
                 }
                 Step::Close => {
+                    search_sheet.set_tray_focus(false);
                     quake.cancel_stream();
                     monolith.reset();
                     hide();
@@ -1899,7 +2055,7 @@ fn install_keys(
         let entry_w = launcher.entry().downgrade();
         let pager_w = Rc::downgrade(pager);
         let phase_ctrl = phase_ctrl.clone();
-        let triptych = triptych.clone();
+        let search_sheet = search_sheet.clone();
         let cinemascope = cinemascope.clone();
         let grading = grading.clone();
         let monolith = monolith.clone();
@@ -1930,7 +2086,7 @@ fn install_keys(
                     Phase::GradingRail => grading.activate_index(idx),
                     Phase::Monolith => idx < 5 && monolith.recall_index(idx),
                     Phase::QuakeCurtain => idx < 5 && quake.select_shard_index(idx),
-                    _ => triptych.activate_index(idx),
+                    _ => search_sheet.activate_index(idx),
                 };
                 return Propagation::Stop;
             }
@@ -1961,6 +2117,7 @@ fn install_keys(
 
             let ctrl = mods.contains(ModifierType::CONTROL_MASK);
             let alt = mods.contains(ModifierType::ALT_MASK);
+            let shift = mods.contains(ModifierType::SHIFT_MASK);
             let move_down = key == Key::Down || (ctrl && matches!(key, Key::n | Key::j));
             let move_up = key == Key::Up || (ctrl && matches!(key, Key::p | Key::k));
 
@@ -1992,7 +2149,7 @@ fn install_keys(
                     Key::ISO_Left_Tab => {
                         cinemascope.stop_capture();
                         if !entry.text().trim().is_empty() {
-                            phase_ctrl.force(Phase::Triptych);
+                            phase_ctrl.force(Phase::Search);
                         } else {
                             phase_ctrl.reset();
                         }
@@ -2008,7 +2165,6 @@ fn install_keys(
 
             if phase_ctrl.phase() == Phase::GradingRail {
                 let at_end = entry.position() as usize >= entry.text().chars().count();
-                let shift = mods.contains(ModifierType::SHIFT_MASK);
                 let step_left = (key == Key::Left && (at_end || alt)) || (ctrl && key == Key::h);
                 let step_right = (key == Key::Right && (at_end || alt)) || (ctrl && key == Key::l);
                 if step_left {
@@ -2053,7 +2209,6 @@ fn install_keys(
                     monolith.step(-1);
                     return Propagation::Stop;
                 }
-                let shift = mods.contains(ModifierType::SHIFT_MASK);
                 return match key {
                     Key::Tab => {
                         let _ = monolith.recall_selected();
@@ -2115,35 +2270,86 @@ fn install_keys(
                 };
             }
 
+            // ── Phase::Search keyboard contract ──
             if move_down {
-                phase_ctrl.commit_pending();
-                triptych.move_selection(1);
+                if !phase_ctrl.commit_pending() {
+                    search_sheet.move_selection(1);
+                }
                 return Propagation::Stop;
             }
             if move_up {
-                triptych.move_selection(-1);
+                search_sheet.move_selection(-1);
                 return Propagation::Stop;
             }
+
+            // Alt+←/→ adjusts a live slider or >3-choice segmented setting in the tray.
+            if alt && matches!(key, Key::Left | Key::Right) {
+                let dir = if key == Key::Left { -1 } else { 1 };
+                if search_sheet.adjust_tray_alt(dir, shift) {
+                    return Propagation::Stop;
+                }
+            }
+
+            // Docked Context Tray navigation (`→` at end of entry enters tray;
+            // bare `←` when not in tray always moves text caret normally).
+            if search_sheet.is_tray_focused() {
+                match key {
+                    Key::Left => {
+                        search_sheet.step_tray(-1, shift);
+                        return Propagation::Stop;
+                    }
+                    Key::Right => {
+                        search_sheet.step_tray(1, shift);
+                        return Propagation::Stop;
+                    }
+                    Key::Shift_L
+                    | Key::Shift_R
+                    | Key::Control_L
+                    | Key::Control_R
+                    | Key::Alt_L
+                    | Key::Alt_R
+                    | Key::Super_L
+                    | Key::Super_R
+                    | Key::Meta_L
+                    | Key::Meta_R
+                    | Key::Escape
+                    | Key::Return
+                    | Key::KP_Enter
+                    | Key::Tab
+                    | Key::ISO_Left_Tab => {}
+                    _ => {
+                        // Any typed character, BackSpace, or Delete exits tray_focus
+                        // back to the search entry naturally.
+                        search_sheet.set_tray_focus(false);
+                        return Propagation::Proceed;
+                    }
+                }
+            } else if key == Key::Right && !alt && !ctrl {
+                let at_end = entry.position() as usize >= entry.text().chars().count();
+                if at_end && search_sheet.enter_tray() {
+                    return Propagation::Stop;
+                }
+            }
+
             match key {
                 Key::Tab => {
                     phase_ctrl.commit_pending();
-                    if let Some(trigger) = triptych.cinema_trigger() {
+                    if phase_ctrl.phase() == Phase::Search
+                        && let Some(trigger) = search_sheet.cinema_trigger()
+                    {
                         cinemascope.open(trigger, entry.text().to_string());
-                    } else {
-                        triptych.cycle_lane(true);
                     }
                     Propagation::Stop
                 }
-                Key::ISO_Left_Tab => {
-                    phase_ctrl.commit_pending();
-                    triptych.cycle_lane(false);
-                    Propagation::Stop
-                }
+                Key::ISO_Left_Tab => Propagation::Stop,
                 Key::Return | Key::KP_Enter => {
+                    if shift && search_sheet.open_selected_setting() {
+                        return Propagation::Stop;
+                    }
                     if let Some(open) = settings_open(resolve(entry.text().trim())) {
                         on_settings(open);
                     } else {
-                        triptych.activate_selected();
+                        search_sheet.activate_selected();
                     }
                     Propagation::Stop
                 }
@@ -2158,7 +2364,7 @@ fn install_keys(
     {
         let launcher_w = Rc::downgrade(launcher);
         let phase_ctrl = phase_ctrl.clone();
-        let triptych = triptych.clone();
+        let search_sheet = search_sheet.clone();
         let cinemascope = cinemascope.clone();
         let grading = grading.clone();
         let monolith = monolith.clone();
@@ -2167,7 +2373,7 @@ fn install_keys(
         let ladder = ladder.clone();
         keys.connect_key_pressed(move |_, key, _, mods| {
             if is_alt_key(key) {
-                triptych.set_alt_hints(true);
+                search_sheet.set_alt_hints(true);
                 cinemascope.set_alt_hints(true);
                 grading.set_alt_hints(true);
                 monolith.set_alt_hints(true);
@@ -2194,7 +2400,7 @@ fn install_keys(
                     Phase::GradingRail => grading.activate_index(idx),
                     Phase::Monolith => idx < 5 && monolith.recall_index(idx),
                     Phase::QuakeCurtain => idx < 5 && quake.select_shard_index(idx),
-                    _ => triptych.activate_index(idx),
+                    _ => search_sheet.activate_index(idx),
                 };
                 return Propagation::Stop;
             }
@@ -2229,14 +2435,14 @@ fn install_keys(
         });
     }
     {
-        let triptych = triptych.clone();
+        let search_sheet = search_sheet.clone();
         let cinemascope = cinemascope.clone();
         let grading = grading.clone();
         let monolith = monolith.clone();
         let quake = quake.clone();
         keys.connect_key_released(move |_, key, _, _| {
             if is_alt_key(key) {
-                triptych.set_alt_hints(false);
+                search_sheet.set_alt_hints(false);
                 cinemascope.set_alt_hints(false);
                 grading.set_alt_hints(false);
                 monolith.set_alt_hints(false);
@@ -2248,14 +2454,14 @@ fn install_keys(
 
     // Clear Alt keycap glow if the surface loses focus while Alt is held.
     {
-        let triptych = triptych.clone();
+        let search_sheet = search_sheet.clone();
         let cinemascope = cinemascope.clone();
         let grading = grading.clone();
         let monolith = monolith.clone();
         let quake = quake.clone();
         window.connect_is_active_notify(move |w| {
             if !w.is_active() {
-                triptych.set_alt_hints(false);
+                search_sheet.set_alt_hints(false);
                 cinemascope.set_alt_hints(false);
                 grading.set_alt_hints(false);
                 monolith.set_alt_hints(false);
@@ -2380,7 +2586,29 @@ mod tests {
             panel.pager.back();
             assert_eq!(panel.phase_ctrl.phase(), Phase::Rest);
 
-            // Type a clear setting query to exercise Triptych -> 160 ms dwell
+            // Non-visual setting ("24h") stays in Phase::Search (never jumps to
+            // GradingRail), renders inline, and toggles in place without closing.
+            panel.launcher.entry().set_text("24h");
+            swaypplet_ui::gtk_test::settle(250);
+            assert_eq!(panel.phase_ctrl.phase(), Phase::Search);
+            assert!(!swaypplet_ui::theme::is_preview_instant());
+            assert!(!panel.search_sheet.is_tray_visible_for_test());
+
+            // Folded inhibitor ("no sleep") shows a single row + Docked Context Tray
+            // with keyboard focus enter/step/exit.
+            panel.launcher.entry().set_text("no sleep");
+            swaypplet_ui::gtk_test::settle(60);
+            assert_eq!(panel.phase_ctrl.phase(), Phase::Search);
+            assert!(panel.search_sheet.is_tray_visible_for_test());
+            assert!(panel.search_sheet.enter_tray());
+            assert!(panel.search_sheet.is_tray_focused());
+            assert!(panel.search_sheet.step_tray(1, false));
+            assert!(panel.search_sheet.step_tray(-1, false));
+            // Stepping left from chip 0 exits tray focus cleanly.
+            assert!(panel.search_sheet.step_tray(-1, false));
+            assert!(!panel.search_sheet.is_tray_focused());
+
+            // Type a clear visual setting query to exercise Search -> 160 ms dwell
             // -> DaVinci GradingRail, PreviewGuard, pods, and Compare (Before).
             panel.launcher.entry().set_text("dark");
             swaypplet_ui::gtk_test::settle(250);
@@ -2578,42 +2806,75 @@ mod tests {
         use Door::*;
         // 1. Disarm always comes first.
         assert_eq!(
-            escape_step(true, Phase::Triptych, Typed, true),
+            escape_step(true, true, Phase::Search, Typed, true),
             Step::Disarm
         );
         assert_eq!(
-            escape_step(true, Phase::CinemaScope, Typed, true),
+            escape_step(true, false, Phase::CinemaScope, Typed, true),
             Step::Disarm
         );
-        // 2. CinemaScope unwinds back to Triptych.
+        // 2. Exit Docked Context Tray focus before clearing Search.
         assert_eq!(
-            escape_step(false, Phase::CinemaScope, Typed, true),
+            escape_step(false, true, Phase::Search, Typed, true),
+            Step::ExitTray
+        );
+        // 3. CinemaScope unwinds back to Search.
+        assert_eq!(
+            escape_step(false, false, Phase::CinemaScope, Typed, true),
             Step::ExitCinemaScope
         );
-        // 3. Outside-opened SpatialPage with empty query closes directly.
+        // 4. Outside-opened SpatialPage with empty query closes directly.
         assert_eq!(
-            escape_step(false, Phase::SpatialPage, Outside, false),
+            escape_step(false, false, Phase::SpatialPage, Outside, false),
             Step::Close
         );
-        // 4. Typed/Pointer SpatialPage or any non-Rest search phase unwinds to Rest.
+        // 5. Typed/Pointer SpatialPage or any non-Rest search phase unwinds to Rest.
         assert_eq!(
-            escape_step(false, Phase::SpatialPage, Typed, true),
+            escape_step(false, false, Phase::SpatialPage, Typed, true),
             Step::BackToRest
         );
         assert_eq!(
-            escape_step(false, Phase::SpatialPage, Pointer, false),
+            escape_step(false, false, Phase::SpatialPage, Pointer, false),
             Step::BackToRest
         );
         assert_eq!(
-            escape_step(false, Phase::Triptych, Typed, true),
+            escape_step(false, false, Phase::Search, Typed, true),
             Step::BackToRest
         );
         assert_eq!(
-            escape_step(false, Phase::GradingRail, Typed, true),
+            escape_step(false, false, Phase::GradingRail, Typed, true),
             Step::BackToRest
         );
-        // 5. Rest with empty query closes Helm.
-        assert_eq!(escape_step(false, Phase::Rest, Typed, false), Step::Close);
+        // 6. Rest with empty query closes Helm.
+        assert_eq!(
+            escape_step(false, false, Phase::Rest, Typed, false),
+            Step::Close
+        );
+    }
+
+    #[test]
+    fn duration_folding_only_emits_explicit_duration_rows_when_typed() {
+        // Plain inhibitor queries fold into the single switch row (durations in tray).
+        for q in ["no sleep", "caffeine", "no lock", "keep awake", "inhibit"] {
+            assert!(
+                !query_mentions_duration(q),
+                "plain query {q:?} must fold duration rows"
+            );
+        }
+        // Explicit duration queries still match directly for keyboard power-users.
+        for q in [
+            "no sleep for 1 hour",
+            "no sleep for 1h",
+            "no sleep 30m",
+            "no sleep 30 min",
+            "no lock for 2 hours",
+            "caffeine 4h",
+        ] {
+            assert!(
+                query_mentions_duration(q),
+                "explicit duration query {q:?} must emit duration rows"
+            );
+        }
     }
 
     #[test]
