@@ -54,22 +54,24 @@ impl Phase {
     ///
     /// Separates foreground glass planes cleanly without shifting or zooming
     /// desktop geometry:
-    /// - Live-desktop-clear stages (`Rest`, `GradingRail`, `QuakeCurtain`): `0.0`
+    /// - Live-desktop-clear stages (`GradingRail`, `QuakeCurtain`): `0.0`
     ///   (unmapped, zero overhead, 100% true-color desktop).
     /// - Compact single-slab stages (`Monolith`, `SpatialPage`): whisper-light
     ///   veil (`0.10` dark / `0.05` light).
-    /// - Single-slab inline search (`Search`): calm whisper-light separation
-    ///   (`0.16` dark / `0.09` light) lifting the 680 px slab cleanly.
+    /// - Idle pill and single-slab inline search (`Rest`, `Search`): calm
+    ///   separation (`0.16` dark / `0.09` light). The veil, not a ring around
+    ///   the pill, gives the empty pill its focus, and typing the first
+    ///   character changes nothing behind it.
     /// - Panoramic window overview (`CinemaScope`, entered explicitly via `Tab`):
     ///   deeper theatrical veil framing the live 16:9 window cards while
     ///   keeping the desktop at `1 1 0 0` so 1:1 Spatial Zoom lands pixel-exact.
     pub const fn veil_alpha(self, mode: swaypplet_tokens::Mode) -> f64 {
         match (self, mode) {
-            (Phase::Rest | Phase::GradingRail | Phase::QuakeCurtain, _) => 0.0,
+            (Phase::GradingRail | Phase::QuakeCurtain, _) => 0.0,
             (Phase::Monolith | Phase::SpatialPage, swaypplet_tokens::Mode::Dark) => 0.10,
             (Phase::Monolith | Phase::SpatialPage, swaypplet_tokens::Mode::Light) => 0.05,
-            (Phase::Search, swaypplet_tokens::Mode::Dark) => 0.16,
-            (Phase::Search, swaypplet_tokens::Mode::Light) => 0.09,
+            (Phase::Rest | Phase::Search, swaypplet_tokens::Mode::Dark) => 0.16,
+            (Phase::Rest | Phase::Search, swaypplet_tokens::Mode::Light) => 0.09,
             (Phase::CinemaScope, swaypplet_tokens::Mode::Dark) => 0.38,
             (Phase::CinemaScope, swaypplet_tokens::Mode::Light) => 0.22,
         }
@@ -994,9 +996,9 @@ mod tests {
         use swaypplet_tokens::Mode;
 
         // Atmospheric veil hierarchy in both modes:
-        // Rest/GradingRail/Quake (0) < Monolith/SpatialPage < Search < CinemaScope.
+        // GradingRail/Quake (0) < Monolith/SpatialPage < Rest = Search < CinemaScope.
         for mode in Mode::ALL {
-            assert_eq!(Phase::Rest.veil_alpha(mode), 0.0);
+            assert_eq!(Phase::Rest.veil_alpha(mode), Phase::Search.veil_alpha(mode));
             assert_eq!(Phase::GradingRail.veil_alpha(mode), 0.0);
             assert_eq!(Phase::QuakeCurtain.veil_alpha(mode), 0.0);
             let compact = Phase::Monolith.veil_alpha(mode);
@@ -1006,7 +1008,7 @@ mod tests {
             assert!(0.0 < compact && compact < search && search < cinema && cinema < 0.5);
         }
         // Light mode uses a lighter touch than dark mode across every veiled tier.
-        for phase in [Phase::Monolith, Phase::Search, Phase::CinemaScope] {
+        for phase in [Phase::Rest, Phase::Monolith, Phase::Search, Phase::CinemaScope] {
             assert!(phase.veil_alpha(Mode::Light) < phase.veil_alpha(Mode::Dark));
         }
     }

@@ -13,7 +13,7 @@
 //! - The veil is click-through (empty input region), pinned to Helm's monitor,
 //!   rendered as a single GPU `GskColorNode` (zero texture upload), animated
 //!   on the shared motion scale (`--motion-enter` decelerate / `--motion-exit`
-//!   accelerate), and unmapped whenever at `0.0` so `Rest`, `GradingRail`,
+//!   accelerate), and unmapped whenever at `0.0` so `GradingRail`,
 //!   `QuakeCurtain`, and closed states pay zero frame or compositor cost.
 
 use std::cell::{Cell, RefCell};
