@@ -106,6 +106,12 @@ pub fn is_compact_segmented(choices: &[Choice]) -> bool {
         && choices.iter().all(|c| c.label.chars().count() <= 10)
 }
 
+/// `(x, y)` in `list`'s coordinates, in `viewport`'s (which does not scroll).
+fn viewport_point(list: &gtk4::Box, viewport: &gtk4::ScrolledWindow, x: f64, y: f64) -> (f64, f64) {
+    list.compute_point(viewport, &gtk4::graphene::Point::new(x as f32, y as f32))
+        .map_or((x, y), |p| (f64::from(p.x()), f64::from(p.y())))
+}
+
 /// Pointer slop helper shared for hover protection.
 pub fn moved_enough(from: (f64, f64), to: (f64, f64)) -> bool {
     let (dx, dy) = (to.0 - from.0, to.1 - from.1);
@@ -690,6 +696,9 @@ impl SearchSheet {
                 return;
             }
             s.tray_focus = false;
+            // The keyboard has the selection now: the pointer takes it back
+            // only once it moves again.
+            s.pointer_live = false;
             let len = s.items.len();
             let old = s.selected;
             let new = if delta < 0 {
@@ -2452,14 +2461,17 @@ fn update_scroller_budget(inner: &Rc<SearchSheetInner>) {
 // ── Pointer Hover & Scrolling ────────────────────────────────────────────────
 
 fn on_pointer_motion(inner: &Rc<SearchSheetInner>, x: f64, y: f64) {
+    // Travel is measured where the pointer is on screen, not in the list:
+    // a list scrolled by the keyboard moves under a still pointer.
+    let at = viewport_point(&inner.card.list, &inner.card.scroller, x, y);
     let changed = {
         let mut s = inner.state.borrow_mut();
-        let Some((px, py)) = s.pointer.replace((x, y)) else {
+        let Some(from) = s.pointer.replace(at) else {
             return;
         };
         if !s.pointer_live {
-            if !moved_enough((px, py), (x, y)) {
-                s.pointer = Some((px, py));
+            if !moved_enough(from, at) {
+                s.pointer = Some(from);
                 return;
             }
             s.pointer_live = true;

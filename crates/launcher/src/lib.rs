@@ -821,14 +821,22 @@ fn bump_generation(state: &Rc<RefCell<LauncherState>>) -> u64 {
 /// reports when the rows change under a still pointer, or a wobble under
 /// [`POINTER_SLOP`] px since the last rebuild, does not (R1-15).
 fn pointer_moved(state: &Rc<RefCell<LauncherState>>, results_box: &gtk4::Box, x: f64, y: f64) {
+    // Travel is measured in the scroller, which does not move: a list
+    // scrolled by the keyboard moves under a still pointer.
+    let at = results_box
+        .ancestor(gtk4::ScrolledWindow::static_type())
+        .and_then(|v| {
+            results_box.compute_point(&v, &gtk4::graphene::Point::new(x as f32, y as f32))
+        })
+        .map_or((x, y), |p| (f64::from(p.x()), f64::from(p.y())));
     let mut s = state.borrow_mut();
-    let Some((px, py)) = s.pointer.replace((x, y)) else {
+    let Some(from) = s.pointer.replace(at) else {
         return;
     };
     if !s.pointer_live {
-        if !moved_enough((px, py), (x, y)) {
+        if !moved_enough(from, at) {
             // Keep the baseline where it was.
-            s.pointer = Some((px, py));
+            s.pointer = Some(from);
             return;
         }
         s.pointer_live = true;
@@ -891,6 +899,9 @@ fn move_selection_state(
     if s.results.is_empty() {
         return;
     }
+    // The keyboard has the selection now: the pointer takes it back only
+    // once it moves again.
+    s.pointer_live = false;
     let old = s.selected;
     let len = s.results.len();
     let new = if delta < 0 {
