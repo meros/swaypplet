@@ -40,7 +40,7 @@ enum Cmd {
 pub struct TrayService {
     items: Rc<Observed<Vec<TrayItem>>>,
     /// Items of the messaging clients, whatever their status: the Messages
-    /// cluster draws Slack from its Active item, which `items` never holds.
+    /// cluster draws Slack from its item, Passive included.
     presence: Rc<Observed<Vec<SniPresence>>>,
     cmd: async_channel::Sender<Cmd>,
 }
@@ -132,8 +132,8 @@ impl TrayService {
 
 // ── Worker (tokio task) ─────────────────────────────────────────────────
 
-/// What the worker ships: the attention list the bar tray draws, and the
-/// messaging clients' items.
+/// What the worker ships: the items the bar tray draws, and the messaging
+/// clients' items.
 type Snap = (Vec<TrayItem>, Vec<SniPresence>);
 
 async fn run(tx: async_channel::Sender<Snap>, cmd: async_channel::Receiver<Cmd>) {
@@ -199,8 +199,8 @@ async fn session(
 }
 
 /// Send `snap` unless it equals the last one sent. The crate's types have no
-/// `PartialEq`, but all of them serialize, and the attention list holds only
-/// NeedsAttention items, so it is almost always empty.
+/// `PartialEq`, but all of them serialize, and a tray holds a handful of
+/// items, so the key stays small.
 async fn send_changed(
     tx: &async_channel::Sender<Snap>,
     snap: Snap,
@@ -222,14 +222,15 @@ async fn send_changed(
 fn snapshot(client: &Client) -> Snap {
     let map = client.items();
     let map = map.lock().expect("tray item mutex");
-    // NeedsAttention only (vision "Right cluster"): Active/Passive items
-    // are ambient app presence, not a call on the owner — they simply
-    // don't exist to the bar, which then hides the empty container. The
-    // predicate lives in the snapshot so a status change flows through
-    // the normal event path as an item appearing or vanishing.
+    // Every item but a Passive one, as other StatusNotifier hosts draw
+    // them (waybar, KDE, GNOME's AppIndicator extension): the spec lets a
+    // host hide Passive items, and an app that never sets Status (Unknown)
+    // means to be seen. The predicate lives in the snapshot so a status
+    // change flows through the normal event path as an item appearing or
+    // vanishing.
     let mut items: Vec<TrayItem> = map
         .iter()
-        .filter(|(_, (sni, _))| sni.status == Status::NeedsAttention)
+        .filter(|(_, (sni, _))| sni.status != Status::Passive)
         .map(|(address, (sni, menu))| TrayItem {
             address: address.clone(),
             sni: sni.clone(),
