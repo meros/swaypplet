@@ -46,7 +46,12 @@ The Displays pane (`displays_pane.rs`) is the one that does not apply
 live: a layout can turn the only screen dark. Its arithmetic is pure and
 tested (`arrange.rs`): a dragged output lands flush against the nearest
 edge of another, snaps its free edge to theirs, never overlaps and never
-leaves one stranded, and the layout goes back against 0,0. Apply sends the
+leaves one stranded, and the layout goes back against 0,0. The canvas
+(`canvas.rs`) shows each output as a live picture of its screen (the
+pins' GPU capture, of a whole output, 10 fps, only while on screen); a
+carried tile follows the hand, the canvas zooms out to give it room on
+every side, a dashed slot shows where it lands, and it glides there on
+release. Apply sends the
 draft through `services::displays::configure` (tested, then applied); a
 layout that took is on trial for 15 s (`keep.rs`): Keep, or the layout from
 before is sent back, and it is sent back at once when the page goes away
@@ -430,7 +435,12 @@ The Launcher pane's "Pages and settings" switch turns the rows off.
   `settings.displays` drives the nested compositor's outputs;
   `SWAYPPLET_PREVIEW_DISPLAYS_APPLY=1` moves one and applies it after two
   seconds (the keep question, then the revert), `=leave` also hides the
-  page three seconds later.
+  page three seconds later. `SWAYPPLET_DEMO_DISPLAYS_DRAG=1` carries the
+  first output's tile past the last through the canvas's own drag steps
+  (a headless seat has no pointer), held `SWAYPPLET_DEMO_DRAG_HOLD_MS`
+  before the drop; `SWPP_STEPS='shot:/tmp/a.png | nop | shot:/tmp/b.png'`
+  shoots it mid-way, e.g. with `--mode panel` and
+  `SWAYPPLET_PANEL_QUERY=:displays SWAYPPLET_PANEL_ACTIVATE=900`.
 - `SWAYPPLET_SETTINGS_CONFIG=/path/to/defaults.json` points the system
   layer somewhere else, as `SWAYPPLET_GLASS_CONFIG` does for glass.
 - `journalctl -t swaypplet-idle -f` shows the re-arm as

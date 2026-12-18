@@ -12,18 +12,19 @@
 //!
 //! Event-driven: the service says when the outputs change, and a tab that
 //! is not on screen only notes that it is stale and reads them when it is
-//! shown again. The canvas is widgets on a `gtk4::Fixed` (a toggle button
-//! per output, so selection, focus and the arrow keys are GTK's), not
-//! drawing.
+//! shown again. The canvas (`canvas.rs`) is a live picture of each screen,
+//! dragged into place.
 
 pub mod arrange;
+mod canvas;
 pub mod keep;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use gtk4::prelude::*;
 
-use crate::arrange::{Draft, Fit, Rect};
+use crate::arrange::{Draft, Rect};
+use crate::canvas::Canvas;
 use crate::keep::{Effect, End, Keep, Why};
 use swaypplet_devices as devices;
 use swaypplet_displays as displays;
@@ -88,23 +89,13 @@ const EXTRA_ROWS: &[ExtraRow] = &[
 ];
 
 /// How close, in canvas pixels, an edge has to come to another to snap.
-const SNAP: usize = 4;
+pub(crate) const SNAP: usize = 4;
 /// Logical pixels an arrow key moves an output; with Shift, ten times as far.
-const STEP: i32 = 10;
+pub(crate) const STEP: i32 = 10;
 
 /// What a revert sends: the heads as they were, and the plans that put
 /// them back.
 type Before = (Vec<HeadState>, Vec<HeadPlan>);
-
-/// A drag in progress: the output, where it started, and the canvas fit
-/// frozen at its start (refitting under the pointer would make it swim).
-#[derive(Clone, Copy)]
-struct Drag {
-    index: usize,
-    from: (i32, i32),
-    fit: Fit,
-    moved: bool,
-}
 
 struct Details {
     group: gtk4::Box,
@@ -135,10 +126,7 @@ struct Pane {
     /// Everything that edits; insensitive while a layout is on trial.
     body: gtk4::Box,
     unavailable: gtk4::Label,
-    area: gtk4::DrawingArea,
-    fixed: gtk4::Fixed,
-    /// One per enabled output: the draft's index and its button.
-    tiles: RefCell<Vec<(usize, gtk4::ToggleButton)>>,
+    canvas: Canvas,
     chips_box: gtk4::Box,
     chips: RefCell<Vec<gtk4::ToggleButton>>,
     details: Details,
@@ -160,7 +148,8 @@ struct Pane {
     updating: Cell<bool>,
     /// The outputs changed while the tab was not on screen.
     stale: Cell<bool>,
-    drag: Cell<Option<Drag>>,
+    /// The harness's drag demo ran (`demo_drag`).
+    demoed: Cell<bool>,
     keep: RefCell<Keep<Before>>,
     ticker: swaypplet_base::spawn::Timeout,
     /// Itself, for the handlers made after it was built.
@@ -209,18 +198,11 @@ impl DisplaysPane {
             "Arrangement",
             "Drag a display to move it; it lands against the nearest edge. Arrow keys move the selected one, Shift for larger steps.",
         );
-        let canvas = ui::well();
-        canvas.add_css_class("displays-canvas");
-        let area = gtk4::DrawingArea::new();
-        area.set_hexpand(true);
-        area.set_vexpand(true);
-        let fixed = gtk4::Fixed::new();
-        let overlay = gtk4::Overlay::new();
-        overlay.set_child(Some(&area));
-        overlay.add_overlay(&fixed);
-        overlay.set_vexpand(true);
-        canvas.append(&overlay);
-        arrangement.append(&canvas);
+        let well = ui::well();
+        well.add_css_class("displays-canvas");
+        let canvas = Canvas::new();
+        well.append(&canvas.overlay);
+        arrangement.append(&well);
         let chips_box = ui::hbox(2);
         chips_box.add_css_class("displays-chips");
         arrangement.append(&chips_box);
@@ -363,9 +345,7 @@ impl DisplaysPane {
             footer: footer.clone(),
             footer_buttons,
             unavailable,
-            area,
-            fixed,
-            tiles: RefCell::default(),
+            canvas,
             chips_box,
             chips: RefCell::default(),
             details: Details {
@@ -397,7 +377,7 @@ impl DisplaysPane {
             dirty: Cell::new(false),
             updating: Cell::new(false),
             stale: Cell::new(true),
-            drag: Cell::new(None),
+            demoed: Cell::new(false),
             keep: RefCell::new(Keep::default()),
             ticker: swaypplet_base::spawn::Timeout::new(),
             me: RefCell::default(),
@@ -432,6 +412,48 @@ impl DisplaysPane {
         p.relayout();
         p.edited();
         p.send();
+    }
+
+    /// For the render harness: drag the first output's tile by the hand's
+    /// own path, through the same steps the canvas gesture takes, past the
+    /// last output and down, `SWAYPPLET_DEMO_DRAG_HOLD_MS` (1500) held
+    /// before the release, so the carried tile, the drop outline and the
+    /// glide can be shot. A headless seat has no pointer to do it with.
+    pub fn demo_drag(&self) {
+        let p = self.pane.clone();
+        let n = p.drafts.borrow().len();
+        let (Some(a), Some(b)) = (p.tile_centre(0), p.tile_centre(n.saturating_sub(1))) else {
+            log::warn!("displays-drag: no tiles");
+            return;
+        };
+        if !p.drag_begin(a.0, a.1) {
+            log::warn!("displays-drag: not on a tile");
+            return;
+        }
+        let to = (b.0 - a.0 + 30.0, b.1 - a.1 + 60.0);
+        let hold: u64 = std::env::var("SWAYPPLET_DEMO_DRAG_HOLD_MS")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(1500);
+        const STEPS: u32 = 24;
+        for k in 1..=STEPS {
+            let q = p.clone();
+            let t = f64::from(k) / f64::from(STEPS);
+            glib::timeout_add_local_once(
+                std::time::Duration::from_millis(u64::from(k) * 16),
+                move || {
+                    q.drag_update(to.0 * t, to.1 * t);
+                },
+            );
+        }
+        let q = p.clone();
+        glib::timeout_add_local_once(
+            std::time::Duration::from_millis(u64::from(STEPS) * 16 + hold),
+            move || {
+                q.drag_end();
+                log::warn!("displays-drag: released");
+            },
+        );
     }
 
     /// For `dev/displays-stall.sh`: pick every choice of the selected
@@ -532,9 +554,21 @@ impl Pane {
         {
             let q = p.clone();
             p.root.connect_map(move |_| {
+                // SWAYPPLET_DEMO_DISPLAYS_DRAG=1: once, a second after the
+                // tab first shows (`DisplaysPane::demo_drag`).
+                if std::env::var_os("SWAYPPLET_DEMO_DISPLAYS_DRAG").is_some()
+                    && !q.demoed.replace(true)
+                {
+                    let r = q.clone();
+                    glib::timeout_add_local_once(std::time::Duration::from_secs(1), move || {
+                        DisplaysPane { pane: r }.demo_drag();
+                    });
+                }
                 if q.stale.get() {
                     q.read_service();
                 }
+                // The pictures' capture stopped on unmap.
+                q.wake_canvas();
             });
         }
         {
@@ -542,14 +576,10 @@ impl Pane {
             // a layout still on trial goes back.
             let q = p.clone();
             p.root.connect_unmap(move |_| {
-                q.drag.set(None);
+                q.canvas.sleep();
                 let e = q.keep.borrow_mut().left();
                 q.run(e);
             });
-        }
-        {
-            let q = p.clone();
-            p.area.connect_resize(move |_, _, _| q.relayout());
         }
         {
             let q = p.clone();
@@ -577,6 +607,7 @@ impl Pane {
             });
         }
         Pane::connect_details(p);
+        p.connect_canvas();
     }
 
     fn connect_details(p: &Rc<Pane>) {
@@ -775,7 +806,7 @@ impl Pane {
             }
         }
         self.show_details();
-        self.relayout();
+        self.rc().relayout_glide();
         self.edited();
     }
 
@@ -821,11 +852,7 @@ impl Pane {
         }
         self.selected.set(i);
         self.updating.set(true);
-        for (j, tile) in self.tiles.borrow().iter() {
-            if *j == i {
-                tile.set_active(true);
-            }
-        }
+        self.canvas.mark(i);
         if let Some(chip) = self.chips.borrow().get(i) {
             chip.set_active(true);
         }
@@ -934,10 +961,7 @@ impl Pane {
     /// are on, changed.
     fn rebuild(&self) {
         let me = self.rc();
-        let refocus = self.tiles.borrow().iter().any(|(_, t)| t.has_focus());
-        for (_, t) in self.tiles.borrow_mut().drain(..) {
-            self.fixed.remove(&t);
-        }
+        let refocus = self.canvas.has_focus();
         for c in self.chips.borrow_mut().drain(..) {
             self.chips_box.remove(&c);
         }
@@ -946,7 +970,6 @@ impl Pane {
         if drafts.get(sel).is_none() {
             sel = 0;
         }
-        let mut first_tile: Option<gtk4::ToggleButton> = None;
         let mut first_chip: Option<gtk4::ToggleButton> = None;
         for (i, d) in drafts.iter().enumerate() {
             let chip_label = if d.enabled {
@@ -970,123 +993,15 @@ impl Pane {
             }
             self.chips_box.append(&chip);
             self.chips.borrow_mut().push(chip);
-            if !d.enabled {
-                continue;
-            }
-            let tile = me.tile(i, d);
-            match &first_tile {
-                Some(f) => tile.set_group(Some(f)),
-                None => first_tile = Some(tile.clone()),
-            }
-            self.fixed.put(&tile, 0.0, 0.0);
-            self.tiles.borrow_mut().push((i, tile));
         }
+        me.build_tiles(&drafts);
         self.updating.set(false);
         self.selected.set(usize::MAX);
         self.select(sel);
         self.relayout();
-        if refocus && let Some((_, t)) = self.tiles.borrow().iter().find(|(i, _)| *i == sel) {
-            t.grab_focus();
+        if refocus {
+            self.canvas.focus(sel);
         }
-    }
-
-    /// One output on the canvas: its connector and product, draggable, and
-    /// moved by the arrow keys when it has the focus.
-    fn tile(self: &Rc<Pane>, i: usize, d: &Draft) -> gtk4::ToggleButton {
-        // The name over the connector, which stays findable here.
-        // The name over the connector, or the connector once when the
-        // display has no name of its own (a nested or virtual output).
-        let text = if d.shown_name() == d.name {
-            d.name.clone()
-        } else {
-            format!("{}\n{}", d.shown_name(), d.name)
-        };
-        let label = gtk4::Label::new(Some(&text));
-        label.set_justify(gtk4::Justification::Center);
-        label.set_ellipsize(gtk4::pango::EllipsizeMode::End);
-        let tile = ui::toggle_button(
-            ui::Face::Child(label.upcast_ref()),
-            Kind::Secondary,
-            ui::Size::Small,
-        );
-        tile.set_tooltip_text(Some(&text.replace('\n', " · ")));
-        {
-            let q = self.clone();
-            tile.connect_toggled(move |t| {
-                if t.is_active() {
-                    q.select(i);
-                }
-            });
-        }
-        let drag = gtk4::GestureDrag::new();
-        drag.set_propagation_phase(gtk4::PropagationPhase::Capture);
-        {
-            let q = self.clone();
-            drag.connect_drag_begin(move |_, _, _| {
-                let fit = q.fit();
-                let from = q.drafts.borrow()[i].position;
-                if let Some(fit) = fit {
-                    q.drag.set(Some(Drag {
-                        index: i,
-                        from,
-                        fit,
-                        moved: false,
-                    }));
-                }
-            });
-        }
-        {
-            let q = self.clone();
-            drag.connect_drag_update(move |g, dx, dy| {
-                let Some(mut d) = q.drag.get() else { return };
-                if !d.moved {
-                    // A press that barely moves is a click: it selects.
-                    if dx.hypot(dy) < f64::from(swaypplet_tokens::space(2)) {
-                        return;
-                    }
-                    g.set_state(gtk4::EventSequenceState::Claimed);
-                    d.moved = true;
-                    q.drag.set(Some(d));
-                    q.select(i);
-                }
-                q.drag_to(d, dx, dy);
-            });
-        }
-        {
-            let q = self.clone();
-            drag.connect_drag_end(move |_, _, _| {
-                let Some(d) = q.drag.take() else { return };
-                if d.moved {
-                    arrange::normalize(&mut q.drafts.borrow_mut());
-                    q.relayout();
-                    q.edited();
-                }
-            });
-        }
-        tile.add_controller(drag);
-        let keys = gtk4::EventControllerKey::new();
-        {
-            let q = self.clone();
-            keys.connect_key_pressed(move |_, key, _, mods| {
-                use gtk4::gdk::Key;
-                let dir = match key {
-                    Key::Left => (-1, 0),
-                    Key::Right => (1, 0),
-                    Key::Up => (0, -1),
-                    Key::Down => (0, 1),
-                    _ => return glib::Propagation::Proceed,
-                };
-                let step = if mods.contains(gtk4::gdk::ModifierType::SHIFT_MASK) {
-                    STEP * 10
-                } else {
-                    STEP
-                };
-                q.nudge(i, dir, step);
-                glib::Propagation::Stop
-            });
-        }
-        tile.add_controller(keys);
-        tile
     }
 
     /// The enabled outputs' rectangles, and where draft `i` is among them.
@@ -1108,18 +1023,6 @@ impl Pane {
         (rects, at)
     }
 
-    fn drag_to(&self, d: Drag, dx: f64, dy: f64) {
-        let want = (
-            d.from.0 + d.fit.to_layout(dx),
-            d.from.1 + d.fit.to_layout(dy),
-        );
-        let (rects, k) = self.rects(d.index);
-        let snap = d.fit.to_layout(f64::from(swaypplet_tokens::space(SNAP)));
-        let p = arrange::settle(&rects, k, want, snap);
-        self.drafts.borrow_mut()[d.index].position = p;
-        self.relayout();
-    }
-
     fn nudge(&self, i: usize, dir: (i32, i32), step: i32) {
         if !self.keep.borrow().idle() {
             return;
@@ -1134,50 +1037,8 @@ impl Pane {
             drafts[i].position = p;
             arrange::normalize(&mut drafts);
         }
-        self.relayout();
+        self.rc().relayout_glide();
         self.edited();
-    }
-
-    /// How the layout fits the canvas now: frozen during a drag.
-    fn fit(&self) -> Option<Fit> {
-        if let Some(d) = self.drag.get() {
-            return Some(d.fit);
-        }
-        let (w, h) = (self.area.width(), self.area.height());
-        if w <= 0 || h <= 0 {
-            return None;
-        }
-        let rects: Vec<Rect> = self
-            .drafts
-            .borrow()
-            .iter()
-            .filter(|d| d.enabled)
-            .map(Draft::rect)
-            .collect();
-        Some(Fit::new(
-            &rects,
-            f64::from(w),
-            f64::from(h),
-            f64::from(swaypplet_tokens::space(4)),
-        ))
-    }
-
-    /// Put every tile where its output is, at its size.
-    fn relayout(&self) {
-        let Some(fit) = self.fit() else { return };
-        // Each tile stands a little inside its rectangle, so two outputs
-        // that touch read as two.
-        let inset = f64::from(swaypplet_tokens::space(1));
-        let drafts = self.drafts.borrow();
-        for (i, tile) in self.tiles.borrow().iter() {
-            let r = drafts[*i].rect();
-            let (x, y) = fit.to_canvas((r.x, r.y));
-            let w = (f64::from(r.w) * fit.scale - 2.0 * inset).round().max(1.0) as i32;
-            let h = (f64::from(r.h) * fit.scale - 2.0 * inset).round().max(1.0) as i32;
-            tile.set_size_request(w, h);
-            self.fixed
-                .move_(tile, (x + inset).round(), (y + inset).round());
-        }
     }
 
     /// Fill the rows from the selected output.

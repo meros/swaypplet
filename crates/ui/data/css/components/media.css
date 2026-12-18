@@ -2,10 +2,11 @@
    Media (crates/ui/src/ui/media.rs).
 
    Pictures: the thumbnail frame, the picked thumbnail and its mark, the
-   choice grid, the swatch, the ring, the placeholder, the lifted picture
-   and the corners of a picture made of pieces.
+   choice grid, the swatch, the ring, the placeholder, the lifted picture,
+   the corners of a picture made of pieces, and the screen tile with its
+   plate and drop slot.
 
-   owns: ui-thumb ui-icon-well ui-pick-thumb ui-thumb-mark ui-choice-grid ui-swatch ui-placeholder ui-lifted ui-corners
+   owns: ui-thumb ui-icon-well ui-pick-thumb ui-thumb-mark ui-choice-grid ui-swatch ui-placeholder ui-lifted ui-corners ui-screen-tile ui-screen-plate ui-drop-slot
    ══════════════════════════════════════════════════════════════════════ */
 
 /* An image in a rounded frame: album art, with a fill while it loads or
@@ -166,3 +167,56 @@ button.ui-swatch:focus-visible {
 .ui-corners.r-mark.tr { border-top-right-radius: var(--radius-mark); }
 .ui-corners.r-mark.br { border-bottom-right-radius: var(--radius-mark); }
 .ui-corners.r-mark.bl { border-bottom-left-radius: var(--radius-mark); }
+
+/* ── Screen tile ──
+   A screen you pick and drag (Settings → Displays): its live picture edge
+   to edge, on a plain ground until the first frame. The frame says which
+   one is picked; a carried one is lifted. The plate at its foot names the
+   screen on a solid ground, so it reads over any picture. */
+
+button.ui-screen-tile {
+    padding: 0;
+    min-width: 0;
+    min-height: 0;
+    border: 2px solid var(--border-strong);
+    border-radius: var(--radius-tile);
+    background-color: var(--fill-2);
+    background-image: none;
+    box-shadow: none;
+    transition:
+        border-color var(--motion-state),
+        box-shadow var(--motion-state);
+}
+
+button.ui-screen-tile:hover {
+    border-color: var(--focus-ring);
+}
+
+button.ui-screen-tile:checked {
+    border-color: var(--accent-bg);
+}
+
+button.ui-screen-tile:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+}
+
+button.ui-screen-tile.carried {
+    box-shadow: var(--shadow-solid);
+}
+
+.ui-screen-plate {
+    margin: var(--space-2);
+    padding: var(--space-1) var(--space-2);
+    border-radius: var(--radius-mark);
+    background-color: var(--surface-raised);
+}
+
+/* ── Drop slot ──
+   Where a carried thing lands, drawn before it does. */
+
+.ui-drop-slot {
+    border: 2px dashed var(--accent-bg);
+    border-radius: var(--radius-tile);
+    background-color: var(--accent-tint);
+}
