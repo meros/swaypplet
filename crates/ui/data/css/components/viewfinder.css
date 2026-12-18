@@ -10,19 +10,14 @@
 
 .ui-viewfinder {
     padding: 0 var(--space-4) 0 var(--space-6);
-    outline: 2px solid var(--border-strong);
-    outline-offset: -3px;
-    transition: outline-color var(--motion-state);
 }
 
-/* Hero Rest state (Phase::Rest): paint-only contrast boost while floating
-   alone over the live desktop: a deepened glass scrim and an inset
-   focus-ring rim. No drop shadow: the rim already lifts it, and a wide soft
-   blur bands visibly on a flat light backdrop.
+/* Hero Rest state (Phase::Rest): a deepened glass scrim for contrast. No
+   rim and no drop shadow: StageVeil dims the desktop behind the idle pill,
+   and that is what gives it focus.
    Geometry stays constant across phases so vertical glides never re-layout. */
 .ui-viewfinder.rest {
     background-image: linear-gradient(var(--scrim), var(--scrim));
-    outline-color: var(--focus-ring);
 }
 
 .ui-viewfinder.docked {
