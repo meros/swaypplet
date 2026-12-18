@@ -1,9 +1,11 @@
 //! System tray — SNI items as icon buttons with native GTK4 DBusMenu
 //! popovers (replaces waybar's tray module).
 //!
-//! The service snapshot ships NeedsAttention items only (vision "Right
-//! cluster"), so the segment is zero width at rest — the empty container
-//! hides — and every button here is an attention state by construction.
+//! The service ships every item but a Passive one, as waybar and the
+//! GNOME and KDE panels draw them, so nm-applet, blueman, Steam and the
+//! like show here. A NeedsAttention item takes the danger fill. A chat
+//! client the Messages cluster already draws is left out while that
+//! cluster is on, so it never shows twice. No item, no pill.
 //!
 //! Left click activates the app (menu-only items open the menu instead),
 //! right click opens the menu, middle click sends the secondary activate.
@@ -20,6 +22,7 @@ use std::time::Duration;
 use gtk4::{gdk, prelude::*};
 use system_tray::item::{Status, StatusNotifierItem};
 
+use swaypplet_base::clients::client_for_sni;
 use swaypplet_system::tray::{TrayItem, TrayService};
 
 /// Layout pushes into an *open* popover are batched — chatty apps fire
@@ -56,14 +59,14 @@ pub fn build(tray: &Rc<TrayService>) -> gtk4::Box {
         }
     };
     sync();
-    tray.changes().watch(&container, move |_| sync());
-
-    let items_seen = Rc::downgrade(&items);
-    swaypplet_model::store::watch(&container, move |container| {
-        if let Some(items) = items_seen.upgrade() {
-            show_if_wanted(container, !items.borrow().is_empty());
-        }
+    tray.changes().watch(&container, {
+        let sync = sync.clone();
+        move |_| sync()
     });
+
+    // The Bar tab's tray switch, and the Messages switch that decides
+    // whether chat clients show here, both live in the settings store.
+    swaypplet_model::store::watch(&container, move |_| sync());
 
     container
 }
@@ -83,7 +86,12 @@ fn sync_items(
     items: &Rc<RefCell<HashMap<String, ItemUi>>>,
     tray: &Rc<TrayService>,
 ) {
-    let snapshot = tray.items();
+    let messages_on = swaypplet_model::store::with(|s| s.bar().messages);
+    let snapshot: Vec<TrayItem> = tray
+        .items()
+        .into_iter()
+        .filter(|i| !(messages_on && client_for_sni(&i.sni.id).is_some()))
+        .collect();
     let mut map = items.borrow_mut();
 
     map.retain(|address, ui| {
@@ -149,10 +157,7 @@ struct ItemUi {
 impl ItemUi {
     fn new(container: &gtk4::Box, tray: &Rc<TrayService>, item: &TrayItem) -> Self {
         let image = gtk4::Image::new();
-        // The attention fill is unconditional: the service predicate
-        // already filtered everything else out.
         let button = swaypplet_ui::ui::mark(&image, false);
-        swaypplet_ui::ui::set_danger(&button, true);
         button.add_css_class("bar-tray-item");
         container.append(&button);
 
@@ -201,6 +206,7 @@ impl ItemUi {
     }
 
     fn update(&self, item: &TrayItem, tray: &Rc<TrayService>) {
+        swaypplet_ui::ui::set_danger(&self.button, item.sni.status == Status::NeedsAttention);
         let key = IconKey::of(&item.sni);
         if self.icon_key.borrow().as_ref() != Some(&key) {
             icon::apply(&self.image, &item.sni);

@@ -3,10 +3,9 @@
 //! beside the icon. A click brings the client's window back, and a click on
 //! the window that is in front puts it away in the scratchpad.
 //!
-//! Chat clients hide to the tray when their window closes, and a hidden
-//! Slack was invisible here: the tray shows `NeedsAttention` items only and
-//! Slack's item is `Active`. This cluster is the exception the vision doc
-//! names (docs/BAR_VISION.md, "Messages"): it lists only the clients in
+//! Chat clients hide to the tray when their window closes. This cluster
+//! draws them instead of the tray, which leaves them out while the cluster
+//! is on (docs/BAR_VISION.md, "Messages"): it lists only the clients in
 //! `swaypplet_base::clients::CLIENTS`, only while one runs or has something
 //! waiting, and it draws no red, which stays "act now".
 //!
