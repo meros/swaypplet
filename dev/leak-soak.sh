@@ -95,12 +95,19 @@ APP_PID=$!
 for _ in $(seq 100); do "$BIN" census >/dev/null 2>&1 && break; sleep 0.2; done
 "$BIN" census >/dev/null 2>&1 || { echo "the panel never answered" >&2; tail -20 "$WORK/app.log" >&2; exit 2; }
 
-case "$("$BIN" census 2>&1 | head -1)" in
+# Once the panel has taken its settled baseline (a minute or more in, on a
+# loaded host well into the run), `swaypplet census` starts with a
+# `grown since start: +N (was -> is): …` line (crates/base/src/census.rs,
+# `since_start`). That line is the panel's own growth since then, not this
+# scenario's: read the census without it, so the first line is always the
+# total and the rest the types.
+counts() { "$BIN" census "$@" | grep -v '^grown since start:'; }
+case "$(counts 2>&1 | head -1)" in
   *"live widgets") ;;
-  *) echo "the panel is not counting widgets: $("$BIN" census 2>&1 | head -1)" >&2; exit 2 ;;
+  *) echo "the panel is not counting widgets: $(counts 2>&1 | head -1)" >&2; exit 2 ;;
 esac
-census() { "$BIN" census 2>/dev/null | tail -n +2; }
-widgets() { "$BIN" census 2>/dev/null | head -1 | cut -d' ' -f1; }
+census() { counts 2>/dev/null | tail -n +2; }
+widgets() { counts 2>/dev/null | head -1 | cut -d' ' -f1; }
 quiet() { "$BIN" "$@" >/dev/null 2>&1; }
 
 PAGES=(:wifi :bt :disp :audio :clip :notif :power :media
