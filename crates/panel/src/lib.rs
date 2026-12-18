@@ -3,7 +3,8 @@
 //! Full-output multi-slab Liquid Glass surface (`SpatialStage`) that opens as a
 //! pure floating `#viewfinder` rest pill (`24vh`) + Settings cog and
 //! polymorphically morphs into task-optimal glass stages:
-//! - `Phase::Rest`: centered `24vh` `#viewfinder` pill, crisp `1 1 0 0` desktop.
+//! - `Phase::Rest`: centered `24vh` `#viewfinder` pill over the same calm
+//!   `StageVeil` as `Search`, so the idle pill has focus without a ring.
 //! - `Phase::Search`: `9vh` viewfinder + single centered `680 px` floating
 //!   Liquid Glass slab (unified relevance-ranked list, inline toggles & compact
 //!   segmented controls, recessed Docked Context Tray, and quiet footer) over a
@@ -882,7 +883,7 @@ impl Panel {
                 n.set_helm_shown(true);
                 if surface.is_shown() {
                     veil.set_monitor(surface.monitor().as_ref());
-                    veil.set_phase(phase_ctrl.phase(), true, false);
+                    veil.set_phase(phase_ctrl.phase(), true, true);
                 }
             });
         }
@@ -1175,7 +1176,8 @@ impl Panel {
             (self.apply_phase)(Phase::Rest, false);
             self.surface.show_on_focused_output();
             self.veil.set_monitor(self.surface.monitor().as_ref());
-            self.veil.set_phase(Phase::Rest, true, false);
+            // The idle pill is veiled too: fade it in with the pill's reveal.
+            self.veil.set_phase(Phase::Rest, true, true);
             self.launcher.focus_entry();
 
             // Harness hooks for dev/render.sh visual verification.
