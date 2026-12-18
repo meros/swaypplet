@@ -17,8 +17,9 @@
 //!   usable height).
 
 use std::cell::{Cell, RefCell};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::rc::Rc;
+use std::time::Duration;
 
 use gtk4::prelude::*;
 
@@ -30,6 +31,7 @@ use swaypplet_launcher::{LauncherView, SearchSnapshot, WINDOW_PROVIDER, sources}
 use swaypplet_model::store;
 use swaypplet_settings::Open;
 use swaypplet_settings_kit::search::{self, Choice, ControlKind, ControlTarget, InlineControl};
+use swaypplet_ui::anim;
 use swaypplet_ui::ui::{self, MedallionTone, SearchPillTone, SearchSheetCard, Text, Tone};
 
 use crate::OnSettings;
@@ -43,6 +45,15 @@ pub const POINTER_SLOP: f64 = 2.0;
 /// Live thumbnail dimensions for `WINDOW_PROVIDER` rows (`100×56`, exact 16:9).
 const WINDOW_THUMB_W: i32 = 100;
 const WINDOW_THUMB_H: i32 = 56;
+
+/// Longest a keystroke's local pass waits for elephant's answer before it is
+/// drawn anyway. Each keystroke draws twice: the local rows at once, then
+/// elephant's ranked list ~40 ms+ later, usually with other rows in another
+/// order and another height. Drawing both made the list jump on every key;
+/// holding the first lets the second replace the old list in one step. The
+/// wait does not restart per key, so fast typing still updates the list
+/// every `LOCAL_HOLD_MS` from the newest local pass.
+const LOCAL_HOLD_MS: u64 = 140;
 
 /// Scroll margin so the selected row never sits flush against the edge fade.
 const SCROLL_MARGIN: f64 = ui::SCROLL_FADE as f64;
@@ -372,8 +383,14 @@ enum RowControl {
 
 struct RowBinding {
     root: gtk4::Box,
-    alt_cap: Option<gtk4::Label>,
+    alt_cap: gtk4::Label,
     control: Option<RowControl>,
+    /// What the row draws ([`row_signature`]): a row of the next list with
+    /// the same one is this widget, kept, instead of a new one.
+    sig: String,
+    /// The window and picture of an open-window row, registered again in
+    /// `Live` whenever the list changes.
+    live: Option<(String, LivePicture)>,
 }
 
 // ── Docked Context Tray bindings ─────────────────────────────────────────────
@@ -490,6 +507,12 @@ struct SearchSheetInner {
     feed_wants: RefCell<Vec<Want>>,
     launcher: std::rc::Weak<LauncherView>,
     host: QuickHost,
+    /// A local pass held back for elephant's answer ([`LOCAL_HOLD_MS`]).
+    pending: RefCell<Option<SearchSnapshot>>,
+    hold: swaypplet_base::spawn::Timeout,
+    holding: Cell<bool>,
+    /// The list's height easing between result sets.
+    glide: ListGlide,
 }
 
 /// Controller for the single floating Liquid Glass search slab (`Phase::Search`).
@@ -513,6 +536,10 @@ impl SearchSheet {
             feed_wants: RefCell::default(),
             launcher: Rc::downgrade(launcher),
             host,
+            pending: RefCell::default(),
+            hold: swaypplet_base::spawn::Timeout::new(),
+            holding: Cell::new(false),
+            glide: ListGlide::default(),
         });
 
         // POINTER_SLOP hover protection on the results list.
@@ -570,6 +597,8 @@ impl SearchSheet {
             update_scroller_budget(&self.inner);
             sync_live_feed(&self.inner);
         } else {
+            drop_pending(&self.inner);
+            self.inner.glide.stop(&self.inner);
             self.stop_capture();
             self.commit_preview();
         }
@@ -593,6 +622,8 @@ impl SearchSheet {
 
     /// Clear cached results and stop captures (called on open/reset).
     pub fn reset(&self) {
+        drop_pending(&self.inner);
+        self.inner.glide.stop(&self.inner);
         self.stop_capture();
         self.commit_preview();
         self.set_alt_hints(false);
@@ -632,7 +663,7 @@ impl SearchSheet {
                 return;
             }
             s.alt_held = held;
-            s.rows.iter().filter_map(|r| r.alt_cap.clone()).collect()
+            s.rows.iter().take(9).map(|r| r.alt_cap.clone()).collect()
         };
         ui::set_alt_hints(&self.inner.card.root, held);
         for cap in caps {
@@ -642,10 +673,84 @@ impl SearchSheet {
     }
 
     /// Update the unified list, live thumbnails, Docked Context Tray, and
-    /// footer from a fresh `SearchSnapshot`.
+    /// footer from a fresh `SearchSnapshot`. A local pass while rows show
+    /// waits for elephant's answer ([`LOCAL_HOLD_MS`]); elephant's answer
+    /// is drawn at once, in place of any pass still waiting.
     pub fn update(&self, snap: &SearchSnapshot) {
+        let showing = !self.inner.state.borrow().rows.is_empty();
+        if snap.is_local_pass && showing {
+            self.inner.pending.replace(Some(snap.clone()));
+            if !self.inner.holding.replace(true) {
+                let weak = Rc::downgrade(&self.inner);
+                self.inner
+                    .hold
+                    .arm(Duration::from_millis(LOCAL_HOLD_MS), move || {
+                        if let Some(inner) = weak.upgrade() {
+                            hold_elapsed(&inner);
+                        }
+                    });
+            }
+            return;
+        }
+        log::debug!(
+            "search sheet: {:?} drawn ({} pass)",
+            snap.query,
+            if snap.is_local_pass {
+                "local"
+            } else {
+                "elephant"
+            }
+        );
+        drop_pending(&self.inner);
+        apply_snapshot(&self.inner, snap);
+    }
+
+    /// Draw a held local pass now, before a key acts on the list, so it
+    /// acts on the rows for what is typed.
+    fn flush(&self) {
+        flush_pending(&self.inner);
+    }
+}
+
+fn drop_pending(inner: &Rc<SearchSheetInner>) {
+    inner.hold.cancel();
+    inner.holding.set(false);
+    inner.pending.borrow_mut().take();
+}
+
+/// The hold ran out before elephant answered. A local pass with rows is
+/// drawn; one with none is not: it would fold the list away for the
+/// moment until elephant's rows unfold it again, so the rows showing stay
+/// until elephant answers (it always does, with an empty list when down).
+fn hold_elapsed(inner: &Rc<SearchSheetInner>) {
+    inner.holding.set(false);
+    let empty = inner
+        .pending
+        .borrow()
+        .as_ref()
+        .is_some_and(|snap| snap.results.is_empty() && snap.notice.is_none());
+    if !empty {
+        flush_pending(inner);
+    }
+}
+
+fn flush_pending(inner: &Rc<SearchSheetInner>) {
+    inner.hold.cancel();
+    inner.holding.set(false);
+    let snap = inner.pending.borrow_mut().take();
+    if let Some(snap) = snap {
+        log::debug!("search sheet: {:?} drawn (held local pass)", snap.query);
+        apply_snapshot(inner, &snap);
+    }
+}
+
+fn apply_snapshot(inner: &Rc<SearchSheetInner>, snap: &SearchSnapshot) {
+    {
+        let this = SearchSheet {
+            inner: inner.clone(),
+        };
         let (preserve_selected_id, was_tray_focused) = {
-            let s = self.inner.state.borrow();
+            let s = this.inner.state.borrow();
             let id = if s.query == snap.query && s.selected > 0 {
                 s.items
                     .get(s.selected)
@@ -665,7 +770,7 @@ impl SearchSheet {
             .unwrap_or(0);
 
         {
-            let mut s = self.inner.state.borrow_mut();
+            let mut s = this.inner.state.borrow_mut();
             s.query = snap.query.clone();
             s.notice = snap.notice.clone();
             s.open_apps = snap.open_apps.clone();
@@ -677,13 +782,18 @@ impl SearchSheet {
             }
         }
 
-        rebuild_rows(&self.inner);
-        sync_selection_and_tray(&self.inner, false);
-        update_scroller_budget(&self.inner);
+        let from = inner.glide.shown_height(inner);
+        rebuild_rows(&this.inner);
+        sync_selection_and_tray(&this.inner, false);
+        update_scroller_budget(&this.inner);
+        inner.glide.to_content(inner, from);
     }
+}
 
+impl SearchSheet {
     /// Move selection up or down in the unified list; exits `tray_focus`.
     pub fn move_selection(&self, delta: i32) {
+        self.flush();
         let row_to_scroll = {
             let mut s = self.inner.state.borrow_mut();
             if s.items.is_empty() {
@@ -744,6 +854,7 @@ impl SearchSheet {
     /// Enter the Docked Context Tray on `→` (when caret is at end of entry).
     /// Returns `true` if the tray is interactive and accepted focus.
     pub fn enter_tray(&self) -> bool {
+        self.flush();
         let entered = {
             let mut s = self.inner.state.borrow_mut();
             if !s.tray.is_interactive() {
@@ -899,6 +1010,7 @@ impl SearchSheet {
     /// `Shift+Enter`: open the currently selected setting row in `SettingsWindow`,
     /// even when it carries an inline control.
     pub fn open_selected_setting(&self) -> bool {
+        self.flush();
         let id = {
             let s = self.inner.state.borrow();
             s.items
@@ -917,6 +1029,7 @@ impl SearchSheet {
     /// Activate the currently focused tray chip (if `tray_focus`) or the
     /// selected row (`Enter`).
     pub fn activate_selected(&self) -> bool {
+        self.flush();
         let tray_action = {
             let s = self.inner.state.borrow();
             if s.tray_focus {
@@ -970,6 +1083,7 @@ impl SearchSheet {
     /// open; quick actions, apps, windows, pages, clipboard, and plain settings
     /// run/open via `LauncherView::activate_result`.
     pub fn activate_index(&self, index: usize) -> bool {
+        self.flush();
         enum RowAction {
             Toggle(ControlTarget),
             CycleChoice(ControlTarget, &'static [Choice]),
@@ -1039,6 +1153,7 @@ impl SearchSheet {
     /// Whether the currently selected row can drill into `Phase::CinemaScope`
     /// on `Tab` (running app or direct open-window match).
     pub fn cinema_trigger(&self) -> Option<CinemaTrigger> {
+        self.flush();
         let s = self.inner.state.borrow();
         let item = s.items.get(s.selected)?;
         if item.provider == "desktopapplications"
@@ -1078,18 +1193,21 @@ enum TrayActivate {
 
 // ── Row Building ─────────────────────────────────────────────────────────────
 
+/// Put the rows of `state.items` in the list. A row that draws the same
+/// as one already there ([`row_signature`]) keeps its widget and moves to
+/// its new place, so a keystroke changes only the rows that changed: no
+/// row is torn down and drawn again, and an open window's picture never
+/// starts over.
 fn rebuild_rows(inner: &Rc<SearchSheetInner>) {
-    ui::clear_children(&inner.card.list);
-
-    let (items, open_apps, notice, selected, alt_held) = {
+    let (items, open_apps, notice, selected, alt_held, old_rows) = {
         let mut s = inner.state.borrow_mut();
-        s.rows.clear();
         (
             s.items.clone(),
             s.open_apps.clone(),
             s.notice.clone(),
             s.selected,
             s.alt_held,
+            std::mem::take(&mut s.rows),
         )
     };
 
@@ -1100,14 +1218,59 @@ fn rebuild_rows(inner: &Rc<SearchSheetInner>) {
         inner.card.notice.set_visible(false);
     }
 
-    // Reset live-thumbnail registry before rebuilding window rows.
-    *inner.live.borrow_mut() = Live::default();
+    let mut reusable: HashMap<String, Vec<RowBinding>> = HashMap::new();
+    for row in old_rows.into_iter().rev() {
+        reusable.entry(row.sig.clone()).or_default().push(row);
+    }
 
     let mut rows = Vec::with_capacity(items.len());
+    let mut built = 0;
     for (i, item) in items.iter().enumerate() {
-        let binding = build_row(inner, item, i, i == selected, alt_held, &open_apps);
-        inner.card.list.append(&binding.root);
+        let sig = row_signature(inner, item, &open_apps);
+        let binding = match reusable.get_mut(&sig).and_then(Vec::pop) {
+            Some(kept) => kept,
+            None => {
+                built += 1;
+                build_row(inner, item, sig, alt_held, &open_apps)
+            }
+        };
+        ui::set_selected(&binding.root, i == selected);
+        binding.alt_cap.set_label(&(i + 1).to_string());
+        binding.alt_cap.set_visible(alt_held && i < 9);
         rows.push(binding);
+    }
+
+    log::debug!(
+        "search sheet: {} rows, {} built, {} kept",
+        rows.len(),
+        built,
+        rows.len() - built
+    );
+
+    // Rows no longer in the results leave; the rest take their order.
+    for row in reusable.into_values().flatten() {
+        inner.card.list.remove(&row.root);
+    }
+    let mut prev: Option<gtk4::Widget> = None;
+    for row in &rows {
+        if row.root.parent().is_some() {
+            inner
+                .card
+                .list
+                .reorder_child_after(&row.root, prev.as_ref());
+        } else {
+            inner.card.list.insert_child_after(&row.root, prev.as_ref());
+        }
+        prev = Some(row.root.clone().upcast());
+    }
+
+    // The window pictures of the rows now shown; a kept one keeps its frame.
+    {
+        let mut live = inner.live.borrow_mut();
+        *live = Live::default();
+        for (id, picture) in rows.iter().filter_map(|r| r.live.as_ref()) {
+            live.add(id.clone(), picture.clone());
+        }
     }
 
     inner.state.borrow_mut().rows = rows;
@@ -1115,11 +1278,54 @@ fn rebuild_rows(inner: &Rc<SearchSheetInner>) {
     sync_live_feed(inner);
 }
 
+/// Everything `build_row` draws from: the result and the live states it
+/// reads (a switch's state, an armed action, a running app's windows, a
+/// setting's stored value). Equal signatures draw equal rows.
+fn row_signature(
+    inner: &Rc<SearchSheetInner>,
+    result: &SearchResult,
+    open_apps: &[String],
+) -> String {
+    let switch = if result.provider == sources::ACTION {
+        (inner.host.switch_state)(&result.identifier)
+            .map(|(on, glyph, sub)| format!("{on}{glyph}{sub}"))
+    } else {
+        None
+    };
+    let armed = result.provider == sources::ACTION
+        && is_destructive_action(&result.identifier)
+        && (inner.host.is_armed)(&result.identifier);
+    let running = if result.provider == "desktopapplications" {
+        swaypplet_launcher::open_window_count(result, open_apps)
+    } else {
+        0
+    };
+    let badge = if result.provider == sources::SETTING {
+        setting_badge(&result.identifier)
+    } else {
+        None
+    };
+    format!(
+        "{}\u{1f}{}\u{1f}{}\u{1f}{}\u{1f}{}\u{1f}{:?}\u{1f}{armed}\u{1f}{running}\u{1f}{:?}",
+        result.provider, result.identifier, result.text, result.subtext, result.icon, switch, badge,
+    )
+}
+
+/// The stored-value pill of a setting row without an inline control.
+fn setting_badge(id: &str) -> Option<String> {
+    let (_, entry) = search::entry_for_id(id)?;
+    if entry.control.is_some() {
+        return None;
+    }
+    let key = entry.keys.first()?;
+    let val = store::with(|s| s.get(key))?;
+    format_store_badge(key, &val)
+}
+
 fn build_row(
     inner: &Rc<SearchSheetInner>,
     result: &SearchResult,
-    index: usize,
-    selected: bool,
+    sig: String,
     alt_held: bool,
     open_apps: &[String],
 ) -> RowBinding {
@@ -1171,7 +1377,6 @@ fn build_row(
     let row_root = r.root.clone();
     ui::search_row_adopt(&row_root, is_window);
     ui::set_instant(&row_root, true);
-    ui::set_selected(&row_root, selected);
 
     let is_destructive =
         result.provider == sources::ACTION && is_destructive_action(&result.identifier);
@@ -1234,6 +1439,7 @@ fn build_row(
 
     // ── Trailing edge per archetype ──
     let mut control: Option<RowControl> = None;
+    let mut live: Option<(String, LivePicture)> = None;
 
     if is_window {
         // 100×56 live LivePicture thumbnail via shared jump::feed::Feed.
@@ -1244,7 +1450,7 @@ fn build_row(
         if let Some(id) = result.identifier.split_whitespace().nth(1)
             && !id.is_empty()
         {
-            inner.live.borrow_mut().add(id.to_string(), picture.clone());
+            live = Some((id.to_string(), picture.clone()));
         }
         r.end.append(&picture);
     } else if running_count > 0 {
@@ -1368,11 +1574,7 @@ fn build_row(
             if let Some(place) = crumb {
                 r.end.append(&ui::text(place, Text::Caption, Tone::Faint));
             }
-            if let Some((_, entry)) = entry_opt
-                && let Some(key) = entry.keys.first()
-                && let Some(val) = store::with(|s| s.get(key))
-                && let Some(badge_text) = format_store_badge(key, &val)
-            {
+            if let Some(badge_text) = setting_badge(&result.identifier) {
                 r.end
                     .append(&ui::search_pill(&badge_text, SearchPillTone::Neutral));
             }
@@ -1419,25 +1621,23 @@ fn build_row(
     }
 
     // Direct-fire Alt+1..9 keycap (hidden at rest, illuminates on Alt hold).
-    let alt_cap = if index < 9 {
-        let cap = ui::alt_keycap(index + 1);
-        cap.set_visible(alt_held);
-        r.end.append(&cap);
-        Some(cap)
-    } else {
-        None
-    };
+    // Its number and visibility follow the row's place in `rebuild_rows`.
+    let alt_cap = ui::alt_keycap(1);
+    alt_cap.set_visible(alt_held);
+    r.end.append(&alt_cap);
 
-    wire_row_click(inner, &row_root, index);
+    wire_row_click(inner, &row_root);
 
     RowBinding {
         root: row_root,
         alt_cap,
         control,
+        sig,
+        live,
     }
 }
 
-fn wire_row_click(inner: &Rc<SearchSheetInner>, row: &gtk4::Box, index: usize) {
+fn wire_row_click(inner: &Rc<SearchSheetInner>, row: &gtk4::Box) {
     let gesture = gtk4::GestureClick::new();
     gesture.set_button(gtk4::gdk::BUTTON_PRIMARY);
     let weak = Rc::downgrade(inner);
@@ -1453,13 +1653,18 @@ fn wire_row_click(inner: &Rc<SearchSheetInner>, row: &gtk4::Box, index: usize) {
         {
             return;
         }
-        {
+        // A kept row moves between result sets: its place is where it is now.
+        let index = {
             let mut s = inner.state.borrow_mut();
+            let Some(index) = s.rows.iter().position(|r| r.root == row) else {
+                return;
+            };
             if index < s.items.len() {
                 s.selected = index;
                 s.tray_focus = false;
             }
-        }
+            index
+        };
         SearchSheet { inner }.activate_index(index);
     });
     row.add_controller(gesture);
@@ -2444,8 +2649,115 @@ fn update_scroller_budget(inner: &Rc<SearchSheetInner>) {
     }
 
     let max_list_h = (max_slab_h - chrome).max(64);
-    if inner.card.scroller.max_content_height() != max_list_h {
+    inner.glide.budget.set(max_list_h);
+    if !inner.glide.is_running() && inner.card.scroller.max_content_height() != max_list_h {
         inner.card.scroller.set_max_content_height(max_list_h);
+    }
+}
+
+// ── List height glide ────────────────────────────────────────────────────────
+
+/// The result list's height eased from one result set to the next over the
+/// `EXPAND` token, instead of snapping. While it runs the scroller is held
+/// at exactly the drawn height (min = max content height); at the end it
+/// goes back to wrapping its rows under [`update_scroller_budget`]'s cap. A
+/// new result set mid-way starts from the height on screen.
+#[derive(Default)]
+struct ListGlide {
+    shown: Rc<Cell<f64>>,
+    run: Rc<RefCell<Option<anim::Frames>>>,
+    budget: Rc<Cell<i32>>,
+}
+
+impl ListGlide {
+    fn is_running(&self) -> bool {
+        self.run.borrow().is_some()
+    }
+
+    /// The list's height on screen now.
+    fn shown_height(&self, inner: &SearchSheetInner) -> f64 {
+        if self.is_running() {
+            self.shown.get()
+        } else {
+            f64::from(inner.card.scroller.height())
+        }
+    }
+
+    /// Stop where it is and let the list wrap its rows again.
+    fn stop(&self, inner: &SearchSheetInner) {
+        if let Some(run) = self.run.borrow_mut().take() {
+            run.cancel();
+        }
+        release_height(&inner.card.scroller, self.budget.get());
+    }
+
+    /// Ease from `from` to the height the list's rows now want.
+    fn to_content(&self, inner: &SearchSheetInner, from: f64) {
+        if let Some(run) = self.run.borrow_mut().take() {
+            run.cancel();
+        }
+        let scroller = inner.card.scroller.clone();
+        let budget = self.budget.get();
+        let width = inner.card.list.width();
+        let (_, natural, _, _) = inner.card.list.measure(
+            gtk4::Orientation::Vertical,
+            if width > 0 { width } else { -1 },
+        );
+        let target = f64::from(natural.min(budget).max(0));
+        // Nothing drawn yet (the slab is arriving), or no change: wrap now.
+        if !scroller.is_mapped() || from <= 0.0 || (from - target).abs() < 1.0 {
+            release_height(&scroller, budget);
+            return;
+        }
+        if !anim::animations_enabled() {
+            release_height(&scroller, budget);
+            return;
+        }
+        self.shown.set(from);
+        hold_height(&scroller, from);
+        let frame = {
+            let (shown, scroller) = (self.shown.clone(), scroller.clone());
+            move |t: f64| {
+                let h = from + (target - from) * anim::standard(t);
+                shown.set(h);
+                hold_height(&scroller, h);
+            }
+        };
+        let done = {
+            let (run, budget, scroller) = (self.run.clone(), self.budget.clone(), scroller.clone());
+            move || {
+                run.borrow_mut().take();
+                release_height(&scroller, budget.get());
+            }
+        };
+        if let Some(run) =
+            anim::Frames::start(anim::ms(swaypplet_tokens::motion::EXPAND), frame, done)
+        {
+            *self.run.borrow_mut() = Some(run);
+        } else {
+            release_height(&scroller, budget);
+        }
+    }
+}
+
+/// Hold the scroller at exactly `h` px. GTK refuses a min above the max, so
+/// the bound that moves away from the other goes first.
+fn hold_height(scroller: &gtk4::ScrolledWindow, h: f64) {
+    let h = h.round() as i32;
+    if h > scroller.max_content_height() {
+        scroller.set_max_content_height(h);
+        scroller.set_min_content_height(h);
+    } else {
+        scroller.set_min_content_height(h);
+        scroller.set_max_content_height(h);
+    }
+}
+
+/// Let the scroller wrap its rows again, up to `budget`.
+fn release_height(scroller: &gtk4::ScrolledWindow, budget: i32) {
+    scroller.set_min_content_height(-1);
+    if budget > 0 {
+        scroller.set_max_content_height(budget);
     }
 }
 
