@@ -51,6 +51,9 @@ BIN="${SWAYPPLET_BIN:-swaypplet}"
 # does not compile headless; SWAY_BIN and GRIM_BIN name working ones.
 SWAY_BIN="${SWAY_BIN:-sway}"
 GRIM_BIN="${GRIM_BIN:-grim}"
+# SWPP_APP_LOG: where the app's log goes; give a run its own when another
+# session may be rendering at the same time.
+APP_LOG="${SWPP_APP_LOG:-/tmp/swpp-app.log}"
 RES="1200x1600"; OUT="/tmp/swaypplet-shot.png"; MODE="panel"; CSS="${SWAYPPLET_CSS:-}"
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -206,11 +209,11 @@ export RUST_LOG="${RUST_LOG:-warn},swaypplet::focus=debug"
 [ -n "${SWPP_SETTINGS:-}" ] && export SWAYPPLET_PREVIEW_SETTINGS=1
 
 case "$MODE" in
-  polkit)    "$BIN" polkit-agent >/tmp/swpp-app.log 2>&1 & ;;
+  polkit)    "$BIN" polkit-agent >"$APP_LOG" 2>&1 & ;;
   jump)
     SWAYPPLET_PEEK_OPEN="${SWPP_PEEK:-}" SWAYPPLET_PINS_OPEN="${SWPP_PINS_OPEN:-}" \
       SWAYPPLET_PICK_FIRST="${SWPP_WINDOW_SHOT:-}" \
-      SWAYPPLET_LAUNCHER_QUERY="${SWPP_LAUNCH_QUERY:-}" "$BIN" >/tmp/swpp-app.log 2>&1 &
+      SWAYPPLET_LAUNCHER_QUERY="${SWPP_LAUNCH_QUERY:-}" "$BIN" >"$APP_LOG" 2>&1 &
     for _ in $(seq 1 200); do
       [ -e "$RUNTIME/swaypplet.pid" ] && break; sleep 0.1
     done
@@ -244,7 +247,7 @@ case "$MODE" in
     # (SWAYPPLET_LAUNCHER_QUERY on the main process), for its rows of
     # windows already open.
     elif [ -n "${SWPP_LAUNCH_QUERY:-}" ]; then
-      "$BIN" launcher >>/tmp/swpp-app.log 2>&1 || true
+      "$BIN" launcher >>"$APP_LOG" 2>&1 || true
       # Two seconds, and 1.5 more for each further `|` step of the query.
       steps=$(printf '%s' "$SWPP_LAUNCH_QUERY" | tr -cd '|' | wc -c)
       sleep "$(( 2 + (steps * 3 + 1) / 2 ))"
@@ -252,7 +255,7 @@ case "$MODE" in
     # the first window by itself after 1.5 s (SWAYPPLET_PICK_FIRST, set on
     # the main process above: the picker runs there, not in the client).
     elif [ -n "${SWPP_WINDOW_SHOT:-}" ]; then
-      "$BIN" screenshot window >>/tmp/swpp-app.log 2>&1 || true
+      "$BIN" screenshot window >>"$APP_LOG" 2>&1 || true
       sleep 0.8
     # SWPP_PIN_REGION=x,y,w,h pins that rectangle of workspace 24's windows
     # (`swaypplet pin region x,y,w,h`, the selector's result without the
@@ -260,7 +263,7 @@ case "$MODE" in
     elif [ -n "${SWPP_PIN_REGION:-}" ]; then
       swaymsg "workspace number 24" >/dev/null 2>&1 || true
       sleep 0.6
-      "$BIN" pin region "$SWPP_PIN_REGION" >>/tmp/swpp-app.log 2>&1 || true
+      "$BIN" pin region "$SWPP_PIN_REGION" >>"$APP_LOG" 2>&1 || true
       sleep 0.8
       swaymsg "workspace number 1" >/dev/null 2>&1 || true
       sleep 1.2
@@ -269,7 +272,7 @@ case "$MODE" in
     elif [ -n "${SWPP_PIN:-}" ]; then
       swaymsg "workspace number $SWPP_PIN" >/dev/null 2>&1 || true
       sleep 0.4
-      "$BIN" pin >>/tmp/swpp-app.log 2>&1 || true
+      "$BIN" pin >>"$APP_LOG" 2>&1 || true
       # SWPP_PIN_STAY=1 stays on the pinned workspace, for the shot of what
       # pinning says: the OSD card, and the pin showing itself for a moment.
       if [ -z "${SWPP_PIN_STAY:-}" ]; then
@@ -302,12 +305,12 @@ case "$MODE" in
         swaymsg -t get_outputs 2>/dev/null | grep -E '"name"|"focused"|"x"|"current_workspace"' > /tmp/swpp-outputs.txt || true
       fi
     else
-      "$BIN" jump >>/tmp/swpp-app.log 2>&1 || true
+      "$BIN" jump >>"$APP_LOG" 2>&1 || true
       sleep 0.6
     fi
     ;;
   notifications)
-    "$BIN" >/tmp/swpp-app.log 2>&1 &
+    "$BIN" >"$APP_LOG" 2>&1 &
     for _ in $(seq 1 200); do
       [ -e "$RUNTIME/swaypplet.pid" ] && break; sleep 0.1
     done
@@ -350,7 +353,7 @@ case "$MODE" in
     fi
     # Signalled by its own pid, not the pid file: another harness run can
     # rewrite that file between here and the USR1.
-    "$BIN" >/tmp/swpp-app.log 2>&1 &
+    "$BIN" >"$APP_LOG" 2>&1 &
     app_pid=$!
     for _ in $(seq 1 200); do
       [ -e "$RUNTIME/swaypplet.pid" ] && break; sleep 0.1
@@ -373,7 +376,7 @@ case "$MODE" in
     sleep 0.8
     # The OSD card is held while shared (it would be in the stream); caps
     # lock is the card that reads a LED and changes nothing.
-    [ -n "${SWPP_QUIET_SHARE:-}" ] && { "$BIN" osd --caps-lock >>/tmp/swpp-app.log 2>&1 || true; }
+    [ -n "${SWPP_QUIET_SHARE:-}" ] && { "$BIN" osd --caps-lock >>"$APP_LOG" 2>&1 || true; }
     if [ "${SWPP_QUIET_STAGE:-during}" = during ]; then
       kill -USR1 "$app_pid" 2>/dev/null || true
       sleep 1.5
@@ -387,7 +390,7 @@ case "$MODE" in
     fi
     ;;
   screenshot)
-    "$BIN" >/tmp/swpp-app.log 2>&1 &
+    "$BIN" >"$APP_LOG" 2>&1 &
     for _ in $(seq 1 200); do
       [ -e "$RUNTIME/swaypplet.pid" ] && break; sleep 0.1
     done
@@ -416,7 +419,7 @@ case "$MODE" in
       echo "SWPP_REPORT_SEND needs SWAYPPLET_DRY_RUN=1"; exit 2
     fi
     SWAYPPLET_REPORT_TEXT="${SWPP_REPORT_TEXT:-}" SWAYPPLET_REPORT_SEND="${SWPP_REPORT_SEND:-}" \
-      "$BIN" >/tmp/swpp-app.log 2>&1 &
+      "$BIN" >"$APP_LOG" 2>&1 &
     for _ in $(seq 1 200); do
       [ -e "$RUNTIME/swaypplet.pid" ] && break; sleep 0.1
     done
@@ -426,19 +429,19 @@ case "$MODE" in
       [ -n "$p" ] && kill -USR1 "$p" 2>/dev/null || true
       sleep 1.5
     fi
-    "$BIN" report "${SWPP_REPORT_AREA:-screen}" >>/tmp/swpp-app.log 2>&1 || true
+    "$BIN" report "${SWPP_REPORT_AREA:-screen}" >>"$APP_LOG" 2>&1 || true
     sleep "${SWPP_REPORT_WAIT:-2.5}"
     ;;
   osd)
     # The caps-lock card: it reads the LED and changes nothing, where a
     # volume or brightness key would move the real machine's level (the
     # audio service talks to the user's own sound server).
-    "$BIN" >/tmp/swpp-app.log 2>&1 &
+    "$BIN" >"$APP_LOG" 2>&1 &
     for _ in $(seq 1 200); do
       [ -e "$RUNTIME/swaypplet.pid" ] && break; sleep 0.1
     done
     sleep 1.5
-    "$BIN" osd --caps-lock >>/tmp/swpp-app.log 2>&1 || true
+    "$BIN" osd --caps-lock >>"$APP_LOG" 2>&1 || true
     ;;
   lock)
     # The real locker, through ext-session-lock, rather than preview:lock's
@@ -446,30 +449,30 @@ case "$MODE" in
     # around the lock (the `session-lock` glass, the wallpaper under it) is
     # only there for a real lock. The panel runs first, because it owns the
     # theme the locker follows.
-    "$BIN" >/tmp/swpp-app.log 2>&1 &
+    "$BIN" >"$APP_LOG" 2>&1 &
     for _ in $(seq 1 200); do
       [ -e "$RUNTIME/swaypplet.pid" ] && break; sleep 0.1
     done
     sleep 1.5
-    timeout 120 "$BIN" lock >>/tmp/swpp-app.log 2>&1 &
+    timeout 120 "$BIN" lock >>"$APP_LOG" 2>&1 &
     sleep "${SWPP_LOCK_WAIT:-3}"
     ;;
   keybinds)
-    "$BIN" >/tmp/swpp-app.log 2>&1 &
+    "$BIN" >"$APP_LOG" 2>&1 &
     # The sheet is a surface of the running panel, so it needs the panel up
     # before the show command has anything to talk to.
     for _ in $(seq 1 200); do
       [ -e "$RUNTIME/swaypplet.pid" ] && break; sleep 0.1
     done
     sleep 1.5
-    "$BIN" keybinds show >>/tmp/swpp-app.log 2>&1 || true
+    "$BIN" keybinds show >>"$APP_LOG" 2>&1 || true
     ;;
   preview:*)
     # Previews on a layer surface with the real glass behind them, as the
     # session shows them (crates/app/src/preview.rs); SWPP_PREVIEW_LAYER=0 for the old
     # plain toplevel.
     [ "${SWPP_PREVIEW_LAYER:-1}" = 1 ] && export SWAYPPLET_PREVIEW_LAYER=1
-    "$BIN" --preview "${MODE#preview:}" >/tmp/swpp-app.log 2>&1 &
+    "$BIN" --preview "${MODE#preview:}" >"$APP_LOG" 2>&1 &
     # SWPP_SEED_CLIPBOARD=1 puts three selections on the nested session so
     # the clipboard section has rows to draw. It has to happen *after* the
     # app starts: the data-control watcher only ever sees selections made
@@ -481,7 +484,7 @@ case "$MODE" in
       done
     fi
     ;;
-  *)         "$BIN" >/tmp/swpp-app.log 2>&1 & ;;
+  *)         "$BIN" >"$APP_LOG" 2>&1 & ;;
 esac
 
 mapped=""
@@ -537,9 +540,30 @@ if [ -n "${SWPP_KEYS:-}" ]; then
   eval "keys=( $SWPP_KEYS )"
   "${WTYPE_BIN:-wtype}" -s "${SWPP_KEYS_DELAY_MS:-800}" "${keys[@]}" \
     || echo "render.sh: wtype failed" >&2
-  grep -q "keyboard focus" /tmp/swpp-app.log 2>/dev/null \
+  grep -q "keyboard focus" "$APP_LOG" 2>/dev/null \
     || echo "render.sh: no surface took the keyboard; the keys were lost" >&2
   sleep "${SWPP_KEYS_SETTLE:-1.0}"
+fi
+
+# SWPP_STEPS="step | step | ...": after the surface is up (and after
+# SWPP_KEYS), each step SWPP_STEP_S (0.12 s) apart: a sway command, or
+# shot:FILE for a frame mid-way. Sway moves the pointer itself, so a drag
+# needs no input tool (absolute layout coordinates for `set`, relative for
+# `move`):
+#   SWPP_STEPS='seat - cursor set 2150 260 | seat - cursor press button1 |
+#     seat - cursor move 40 0 | seat - cursor move 40 30 | shot:/tmp/mid.png |
+#     seat - cursor release button1'
+if [ -n "${SWPP_STEPS:-}" ]; then
+  IFS='|' read -ra pointer_steps <<< "$SWPP_STEPS"
+  for step in "${pointer_steps[@]}"; do
+    step="$(echo "$step" | sed 's/^ *//; s/ *$//')"
+    case "$step" in
+      shot:*) "$GRIM_BIN" "${step#shot:}" 2>/dev/null || echo "render.sh: $step failed" >&2 ;;
+      *) swaymsg "$step" >/dev/null 2>&1 || echo "render.sh: swaymsg '$step' failed" >&2 ;;
+    esac
+    sleep "${SWPP_STEP_S:-0.12}"
+  done
+  sleep 0.8
 fi
 
 # SWPP_BG: what is behind the glass, set after swaypplet has replayed its
@@ -586,7 +610,7 @@ if [ "${SWPP_SHOTS:-0}" -gt 0 ]; then
   echo "changed pixels, first to last shot: $changed"
 fi
 
-[ -z "$mapped" ] && { echo "WARNING: no swaypplet surface in tree"; echo "--- app log ---"; head -30 /tmp/swpp-app.log; }
+[ -z "$mapped" ] && { echo "WARNING: no swaypplet surface in tree"; echo "--- app log ---"; head -30 "$APP_LOG"; }
 [ -z "$captured" ] && echo "WARNING: capture stayed blank after retries"
 # SWPP_TOPLEVELS=1: every window as the compositor captures it (grim -T,
 # ext-image-copy-capture), at its own resolution, as OUT-<id>.png: the

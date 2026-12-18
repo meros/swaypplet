@@ -147,7 +147,7 @@
    and a column of two, which the tiles are fitted into; the chips under it
    pick an output, the switched-off ones included. */
 .displays-canvas {
-    min-height: 220px;
+    min-height: 260px;
 }
 
 /* The profile and extra-screen lists: rows shared with the Helm, here in

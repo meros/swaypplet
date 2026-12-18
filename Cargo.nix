@@ -8840,6 +8840,10 @@ rec {
             packageId = "swaypplet-displays";
           }
           {
+            name = "swaypplet-jump";
+            packageId = "swaypplet-jump";
+          }
+          {
             name = "swaypplet-model";
             packageId = "swaypplet-model";
           }

@@ -101,6 +101,61 @@ pub mod placeholder {
     }
 }
 
+/// A screen you pick and drag, its live picture as `child` (Settings →
+/// Displays): a toggle in a frame, so selection and focus are GTK's.
+/// `screen_tile::carry` lifts it while a hand carries it.
+pub mod screen_tile {
+    use gtk4::prelude::*;
+
+    pub fn new(child: &impl IsA<gtk4::Widget>) -> gtk4::ToggleButton {
+        let b = gtk4::ToggleButton::new();
+        b.add_css_class("ui-screen-tile");
+        b.set_child(Some(child));
+        b.set_cursor_from_name(Some("grab"));
+        b
+    }
+
+    /// Lifted, with the grabbing hand, while carried.
+    pub fn carry(b: &gtk4::ToggleButton, carried: bool) {
+        if carried {
+            b.add_css_class("carried");
+        } else {
+            b.remove_css_class("carried");
+        }
+        b.set_cursor_from_name(Some(if carried { "grabbing" } else { "grab" }));
+    }
+
+    /// The screen's name on a plate, the connector under it when the name
+    /// is not already it; for an overlay at the tile's foot.
+    pub fn plate(name: &str, connector: Option<&str>) -> gtk4::Box {
+        use super::super::{Text, Tone, text};
+        let plate = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+        plate.add_css_class("ui-screen-plate");
+        plate.set_halign(gtk4::Align::Center);
+        plate.set_valign(gtk4::Align::End);
+        plate.set_can_target(false);
+        let n = text(name, Text::Label, Tone::Fg);
+        n.set_xalign(0.5);
+        n.set_ellipsize(gtk4::pango::EllipsizeMode::End);
+        plate.append(&n);
+        if let Some(c) = connector {
+            let c = text(c, Text::Caption, Tone::Muted);
+            c.set_xalign(0.5);
+            c.set_ellipsize(gtk4::pango::EllipsizeMode::End);
+            plate.append(&c);
+        }
+        plate
+    }
+
+    /// Where a carried tile lands, drawn before it does.
+    pub fn drop_slot() -> gtk4::Box {
+        let b = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+        b.add_css_class("ui-drop-slot");
+        b.set_can_target(false);
+        b
+    }
+}
+
 pub mod lifted {
     use gtk4::prelude::*;
 
