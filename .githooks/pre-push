@@ -19,6 +19,9 @@
 # Enable once per clone: git config core.hooksPath .githooks
 # Skip once, knowingly: SWPP_SKIP_GATE=1 git push
 set -uo pipefail
+# This hook's own checkout: core.hooksPath may point every worktree at one
+# clone, so the branch being pushed may be older than the hook.
+here="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$(git rev-parse --show-toplevel)" || exit 1
 
 # The compiler cache's server, started here with nothing of ours: cargo
@@ -34,24 +37,39 @@ else
 fi
 # The dev profile: incremental, so an edit recompiles the tests in about
 # 17 s, where a release test build recompiled the whole crate (2.5 min).
-nix develop -c cargo test --quiet 2>&1 | tail -3
-[ "${PIPESTATUS[0]}" -eq 0 ] || { echo "pre-push: tests failed"; exit 1; }
+#
+# A failure prints what failed, so nobody runs the tests again to find out:
+# every failing test (--no-fail-fast: one run names them all) with its
+# output, less the lines of what passed. The whole log stays in target/.
+target="${CARGO_TARGET_DIR:-target}"
+mkdir -p "$target"
+log="$target/pre-push-tests.log"
+if nix develop -c cargo test --quiet --no-fail-fast >"$log" 2>&1; then
+  awk '/^test result: ok/ { n += $4 } END { print "pre-push: " n " tests passed" }' "$log"
+else
+  grep -vE '^(running [0-9]+ tests?|test result: ok\..*|[.iF]+( [0-9]+/[0-9]+)?|)$' "$log" | tail -n 300
+  echo "pre-push: tests failed (whole log: $log)"
+  sed -nE 's/^---- (.*) stdout ----$/  failed: \1/p' "$log"
+  exit 1
+fi
 
 [ -n "${SWPP_SKIP_GATE:-}" ] && { echo "pre-push: leak soak and frame gate skipped"; exit 0; }
 
 # The dev build: the tests compiled nearly all of it already.
 nix develop -c cargo build --quiet || exit 1
-target="${CARGO_TARGET_DIR:-target}"
 # nix develop for notify-send; the session's sway stays on PATH.
 if ! timeout 600 nix develop -c dev/leak-soak.sh --bin "$target/debug/swaypplet" --reps 10 \
      2>&1 | tail -16; then
   echo "pre-push: leak soak failed"
   exit 1
 fi
-nix develop -c cargo build --release --quiet || exit 1
+# The release build happens in a tree all worktrees share (dev/gate-build.sh):
+# a fresh worktree compiles what its branch changed, not the whole graph.
+gate_bin="$target/gate/swaypplet"
+nix develop -c "$here/dev/gate-build.sh" "$gate_bin" || { echo "pre-push: release build failed"; exit 1; }
 sway_bin="${SWAYPPLET_SWAY:-$(command -v sway)}"
 for try in 1 2; do
-  if timeout 300 dev/frame-bench.sh --bin "$target/release/swaypplet" --sway "$sway_bin" --gate 2>/dev/null | tail -4; then
+  if timeout 300 dev/frame-bench.sh --bin "$gate_bin" --sway "$sway_bin" --gate 2>/dev/null | tail -4; then
     exit 0
   fi
   echo "pre-push: frame gate failed (try $try)"

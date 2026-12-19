@@ -83,6 +83,9 @@
               mold
               clang
               sccache
+              # dev/gate-build.sh
+              rsync
+              util-linux
               # Cargo.nix, the per-crate Nix build (dev/cargo-nix.sh)
               crate2nix
               # pam-sys generates its libpam bindings at build time
@@ -111,6 +114,15 @@
             LD_LIBRARY_PATH = pkgs.lib.makeLibraryPath runtimeDeps;
             RUSTFLAGS = "-C linker=clang -C link-arg=-fuse-ld=mold";
             RUSTC_WRAPPER = "sccache";
+            # A cache and server of our own. The default ones are shared
+            # with every project on the machine, and at 10 GiB they dropped
+            # our dependencies within two days; a new worktree then compiled
+            # them all again. The server reads its directory only when it
+            # starts, so a separate directory needs a separate port.
+            SCCACHE_SERVER_PORT = "4227";
+            shellHook = ''
+              export SCCACHE_DIR="''${XDG_CACHE_HOME:-$HOME/.cache}/sccache-swaypplet"
+            '';
           };
         }
       );
