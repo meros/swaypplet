@@ -311,7 +311,7 @@ impl Surfaces {
             log::info!("surfaces: dropped the closed {which:?}");
             // What the tree freed lies scattered through the heap, and
             // stays resident until it is given back.
-            swaypplet_base::process_tune::trim_soon();
+            swaypplet_base_core::process_tune::trim_soon();
         }
     }
 }

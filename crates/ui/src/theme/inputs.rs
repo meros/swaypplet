@@ -82,7 +82,7 @@ pub fn own_mode() {
 /// (the render harness) or the greeter has its own. In the runtime
 /// directory, so a new session never reads the last one's answer.
 pub fn theme_file() -> std::path::PathBuf {
-    swaypplet_base::paths::per_display_file("swaypplet/theme", "json", "wayland-0")
+    swaypplet_base_core::paths::per_display_file("swaypplet/theme", "json", "wayland-0")
 }
 
 /// The inputs the owner published, or `None` before it has (the panel is not
@@ -100,7 +100,7 @@ fn publish(inputs: Inputs) {
     let path = theme_file();
     let written = serde_json::to_string(&inputs)
         .map_err(std::io::Error::other)
-        .and_then(|json| swaypplet_base::fs::write_atomic(&path, json));
+        .and_then(|json| swaypplet_base_core::fs::write_atomic(&path, json));
     if let Err(e) = written {
         log::warn!("theme: cannot write {}: {e}", path.display());
         PUBLISHED.with(|p| p.set(None));

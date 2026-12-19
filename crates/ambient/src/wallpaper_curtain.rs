@@ -124,7 +124,7 @@ struct Inner {
     done: RefCell<Option<Box<dyn FnOnce()>>>,
     /// Lands the run if no frame clock does: an output that is off ticks
     /// nothing, and the worker must not wait on it.
-    guard: swaypplet_base::spawn::Timeout,
+    guard: swaypplet_base_core::spawn::Timeout,
     /// The whole fade in ms, before `anim::duration`, which is applied per
     /// fade so a Motion change lands on the next one.
     full_ms: f64,
@@ -147,7 +147,7 @@ impl Curtain {
             run: Cell::new(Run::CLEAR),
             landed: Cell::new(true),
             done: RefCell::new(None),
-            guard: swaypplet_base::spawn::Timeout::new(),
+            guard: swaypplet_base_core::spawn::Timeout::new(),
             full_ms,
         });
         let weak = Rc::downgrade(&inner);

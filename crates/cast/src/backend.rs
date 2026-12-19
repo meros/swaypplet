@@ -129,7 +129,7 @@ pub fn for_target(target: &Target) -> Option<&'static dyn Backend> {
 }
 
 fn runtime_dir() -> PathBuf {
-    swaypplet_base::paths::runtime_dir()
+    swaypplet_base_core::paths::runtime_dir()
         .unwrap_or_else(std::env::temp_dir)
         .join("swaypplet")
 }
@@ -992,7 +992,7 @@ mod tests {
                 n.starts_with("cast-hls-") || n.starts_with("cast-live-")
             });
         assert!(!stale, "segments removed");
-        let outputs = swaypplet_base::sway::ipc::connect()
+        let outputs = swaypplet_base_core::sway::ipc::connect()
             .unwrap()
             .get_outputs()
             .unwrap();
@@ -1009,12 +1009,12 @@ mod tests {
     #[ignore = "needs a sway (nested) and wayvnc on PATH"]
     fn extra_screen_round_trip() {
         use std::io::{Read, Write};
-        let before = swaypplet_base::sway::ipc::connect()
+        let before = swaypplet_base_core::sway::ipc::connect()
             .unwrap()
             .get_outputs()
             .unwrap();
         let name = output::create(&Default::default()).expect("create");
-        let after = swaypplet_base::sway::ipc::connect()
+        let after = swaypplet_base_core::sway::ipc::connect()
             .unwrap()
             .get_outputs()
             .unwrap();

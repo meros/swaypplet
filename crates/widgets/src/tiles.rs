@@ -18,7 +18,7 @@ use std::sync::Arc;
 
 use gtk4::prelude::*;
 
-use swaypplet_base::spawn;
+use swaypplet_base_core::spawn;
 use swaypplet_notifyd::store::NotificationStore;
 use swaypplet_system::{inhibit, inhibit::Inhibitor};
 

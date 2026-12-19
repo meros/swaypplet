@@ -139,13 +139,13 @@ struct Engine {
     shown: Cell<f64>,
     /// Where the running ramp started and ends, in mired.
     ramp: RefCell<Option<Ramp>>,
-    tick: swaypplet_base::spawn::Timeout,
-    minute: swaypplet_base::spawn::Timeout,
+    tick: swaypplet_base_core::spawn::Timeout,
+    minute: swaypplet_base_core::spawn::Timeout,
     settings: Cell<NightLight>,
     /// Last direct preview write timestamp (20 Hz throttle).
     last_preview: Cell<Option<Instant>>,
     /// Trailing-edge timer ensuring the final slider value always lands.
-    preview_timer: swaypplet_base::spawn::Timeout,
+    preview_timer: swaypplet_base_core::spawn::Timeout,
     pending_preview: Cell<Option<f64>>,
 }
 
@@ -268,11 +268,11 @@ pub fn follow_settings() {
         gamma,
         shown: Cell::new(f64::from(NightLight::DAY_K)),
         ramp: RefCell::new(None),
-        tick: swaypplet_base::spawn::Timeout::new(),
-        minute: swaypplet_base::spawn::Timeout::new(),
+        tick: swaypplet_base_core::spawn::Timeout::new(),
+        minute: swaypplet_base_core::spawn::Timeout::new(),
         settings: Cell::new(settings),
         last_preview: Cell::new(None),
-        preview_timer: swaypplet_base::spawn::Timeout::new(),
+        preview_timer: swaypplet_base_core::spawn::Timeout::new(),
         pending_preview: Cell::new(None),
     });
     ENGINE.with(|e| *e.borrow_mut() = Rc::downgrade(&engine));

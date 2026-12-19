@@ -185,7 +185,7 @@ thread_local! {
     /// `None` until the file has been read.
     static STORE: RefCell<Option<Store>> = const { RefCell::new(None) };
     static LOADING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
-    static SAVE: swaypplet_base::spawn::Timeout = swaypplet_base::spawn::Timeout::new();
+    static SAVE: swaypplet_base_core::spawn::Timeout = swaypplet_base_core::spawn::Timeout::new();
 }
 
 pub fn now() -> f64 {
@@ -196,7 +196,7 @@ pub fn now() -> f64 {
 
 fn path() -> Option<PathBuf> {
     Some(
-        swaypplet_base::paths::state_dir()?
+        swaypplet_base_core::paths::state_dir()?
             .join("swaypplet")
             .join("launcher-frecency.json"),
     )
@@ -208,7 +208,7 @@ pub fn load() {
     if LOADING.with(|l| l.replace(true)) {
         return;
     }
-    swaypplet_base::spawn::spawn_work(
+    swaypplet_base_core::spawn::spawn_work(
         || {
             path()
                 .and_then(|p| std::fs::read(p).ok())
@@ -251,7 +251,7 @@ pub fn record(r: &SearchResult) {
 pub fn forget() {
     STORE.with(|s| *s.borrow_mut() = Some(Store::default()));
     if let Some(p) = path() {
-        swaypplet_base::spawn::spawn_work(
+        swaypplet_base_core::spawn::spawn_work(
             move || {
                 let _ = std::fs::remove_file(p);
             },
@@ -267,7 +267,7 @@ fn schedule_save() {
                 return;
             };
             let Some(p) = path() else { return };
-            swaypplet_base::spawn::spawn_work(move || write(&p, &store), |()| {});
+            swaypplet_base_core::spawn::spawn_work(move || write(&p, &store), |()| {});
         });
     });
 }
@@ -277,7 +277,7 @@ fn write(p: &std::path::Path, store: &Store) {
     let Ok(json) = serde_json::to_vec(store) else {
         return;
     };
-    let _ = swaypplet_base::fs::write_atomic(p, json);
+    let _ = swaypplet_base_core::fs::write_atomic(p, json);
 }
 
 #[cfg(test)]

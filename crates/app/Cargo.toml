@@ -5,7 +5,8 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
-swaypplet-base.workspace = true
+swaypplet-base-core.workspace = true
+swaypplet-base-gtk.workspace = true
 swaypplet-tokens.workspace = true
 swaypplet-model.workspace = true
 swaypplet-ui.workspace = true

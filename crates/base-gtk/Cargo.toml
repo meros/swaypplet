@@ -1,25 +1,19 @@
 [package]
-name = "swaypplet-base"
+name = "swaypplet-base-gtk"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 
 [dependencies]
+swaypplet-base-core.workspace = true
 gtk4.workspace = true
 gtk4-layer-shell.workspace = true
-glib.workspace = true
-gio.workspace = true
 gdk4.workspace = true
-zbus.workspace = true
-tokio.workspace = true
-serde_json.workspace = true
-async-channel.workspace = true
+gdk4-wayland.workspace = true
+glib.workspace = true
 log.workspace = true
-libc.workspace = true
 wayland-client.workspace = true
 wayland-protocols.workspace = true
-swayipc.workspace = true
-gdk4-wayland.workspace = true
 
 [lints]
 workspace = true

@@ -18,7 +18,7 @@
 
 use std::collections::HashMap;
 
-use swaypplet_base::dbus::{self, as_string};
+use swaypplet_base_core::dbus::{self, as_string};
 use zbus::blocking::{Connection, Proxy};
 use zbus::zvariant::{ObjectPath, OwnedObjectPath, OwnedValue, Value};
 

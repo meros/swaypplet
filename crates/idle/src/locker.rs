@@ -18,11 +18,12 @@
 //! thread.
 
 use std::io::{BufRead, Write};
+use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 use std::sync::mpsc::Sender;
 use std::time::Duration;
 
-use swaypplet_base::lock_proto::{self, EXIT_UNAVAILABLE, EXIT_UNLOCKED, LockCmd};
+use swaypplet_base_core::lock_proto::{self, EXIT_UNAVAILABLE, EXIT_UNLOCKED, LockCmd};
 
 use super::Ev;
 
@@ -36,13 +37,33 @@ use super::Ev;
 /// that appears in a frame.
 static ARMED: std::sync::Mutex<Option<Child>> = std::sync::Mutex::new(None);
 
+/// The program whose `lock` is the locker. The idle manager runs as
+/// `swaypplet-idle`, which has no lock screen in it (it does not link GTK):
+/// the one beside it does. Run as `swaypplet idle` it is this program.
+fn swaypplet_exe() -> std::io::Result<PathBuf> {
+    std::env::current_exe().map(beside_idle)
+}
+
+/// `exe` itself, or `swaypplet` next to it when `exe` is `swaypplet-idle`
+/// (`.swaypplet-idle-wrapped` inside the Nix package's wrapper).
+fn beside_idle(exe: PathBuf) -> PathBuf {
+    let idle = exe
+        .file_name()
+        .is_some_and(|n| n.to_string_lossy().contains("swaypplet-idle"));
+    if idle {
+        exe.with_file_name("swaypplet")
+    } else {
+        exe
+    }
+}
+
 /// Spawn the next locker now and let it warm up. Idempotent: an armed child
 /// that is still alive is left alone.
 pub fn prewarm() {
-    let exe = match std::env::current_exe() {
+    let exe = match swaypplet_exe() {
         Ok(p) => p,
         Err(e) => {
-            log::warn!("lock: prewarm skipped, current_exe failed: {e}");
+            log::warn!("lock: prewarm skipped, no path to swaypplet: {e}");
             return;
         }
     };
@@ -104,10 +125,10 @@ pub fn start(ev: Sender<Ev>, reason: &'static str) {
 fn supervise(ev: Sender<Ev>, reason: &'static str) {
     prewarm_fprintd();
 
-    let exe = match std::env::current_exe() {
+    let exe = match swaypplet_exe() {
         Ok(p) => p,
         Err(e) => {
-            log::error!("lock: current_exe failed: {e}");
+            log::error!("lock: no path to swaypplet: {e}");
             let _ = ev.send(Ev::LockerGone { rc: -1 });
             return;
         }
@@ -232,5 +253,20 @@ fn prewarm_fprintd() {
         log::info!("lock: fprintd pre-warm OK");
     } else {
         log::warn!("lock: fprintd pre-warm failed (non-fatal)");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_locker_is_the_program_with_the_lock_screen() {
+        let of = |exe: &str| beside_idle(PathBuf::from(exe)).display().to_string();
+        assert_eq!(of("/s/bin/swaypplet-idle"), "/s/bin/swaypplet");
+        assert_eq!(of("/s/bin/.swaypplet-idle-wrapped"), "/s/bin/swaypplet");
+        // `swaypplet idle` that could not exec the other binary.
+        assert_eq!(of("/s/bin/.swaypplet-wrapped"), "/s/bin/.swaypplet-wrapped");
+        assert_eq!(of("/t/debug/swaypplet"), "/t/debug/swaypplet");
     }
 }

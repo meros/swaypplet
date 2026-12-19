@@ -1,0 +1,22 @@
+[package]
+name = "swaypplet-base-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+glib.workspace = true
+gio.workspace = true
+zbus.workspace = true
+tokio.workspace = true
+serde_json.workspace = true
+async-channel.workspace = true
+log.workspace = true
+env_logger.workspace = true
+libc.workspace = true
+wayland-client.workspace = true
+wayland-protocols.workspace = true
+swayipc.workspace = true
+
+[lints]
+workspace = true

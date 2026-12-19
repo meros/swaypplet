@@ -12,7 +12,7 @@ use std::rc::Rc;
 
 use gtk4::prelude::*;
 
-use swaypplet_base::spawn::spawn_work;
+use swaypplet_base_core::spawn::spawn_work;
 use swaypplet_system::{backup, backup::BackupStatusService};
 use swaypplet_ui::ui;
 
@@ -130,8 +130,8 @@ fn draw(
             target.set_visible(true);
             target.set_label(&format!(
                 "meros-server   {} used · {} free",
-                swaypplet_base::fmt::bytes(job.repo_bytes),
-                swaypplet_base::fmt::bytes(job.target_avail_bytes)
+                swaypplet_base_core::fmt::bytes(job.repo_bytes),
+                swaypplet_base_core::fmt::bytes(job.target_avail_bytes)
             ));
         }
         _ => target.set_visible(false),

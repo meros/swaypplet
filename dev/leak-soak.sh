@@ -4,7 +4,7 @@
 # Boots a nested headless sway under its own dbus session (as dev/render.sh
 # does), starts the panel in it with a Bluetooth scan that never settles
 # (SWAYPPLET_FAKE_BLUETOOTH), and runs each scenario below N times between
-# two censuses (`swaypplet census`, crates/base/src/census.rs: live widgets
+# two censuses (`swaypplet census`, crates/base-gtk/src/census.rs: live widgets
 # per type), with a third census halfway. A type that grows by N/2 or more
 # over N repetitions, in both halves, while the total grows by N/2 or more
 # as well, grows with the repetitions: that is a leak, it is named, and the
@@ -97,7 +97,7 @@ for _ in $(seq 100); do "$BIN" census >/dev/null 2>&1 && break; sleep 0.2; done
 
 # Once the panel has taken its settled baseline (a minute or more in, on a
 # loaded host well into the run), `swaypplet census` starts with a
-# `grown since start: +N (was -> is): …` line (crates/base/src/census.rs,
+# `grown since start: +N (was -> is): …` line (crates/base-gtk/src/census.rs,
 # `since_start`). That line is the panel's own growth since then, not this
 # scenario's: read the census without it, so the first line is always the
 # total and the rest the types.

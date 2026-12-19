@@ -287,12 +287,12 @@ fn build_entry(
 
     // The time sits after the summary, in the row's metadata tone.
     let time_label = ui::text(
-        &swaypplet_base::fmt::ago(
+        &swaypplet_base_core::fmt::ago(
             SystemTime::now()
                 .duration_since(notif.timestamp)
                 .unwrap_or_default()
                 .as_secs(),
-            swaypplet_base::fmt::Ago::Short,
+            swaypplet_base_core::fmt::Ago::Short,
         ),
         ui::Text::Caption,
         ui::Tone::Faint,

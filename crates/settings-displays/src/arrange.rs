@@ -11,7 +11,7 @@
 //! drag keeps it that way as it goes (`settle`), so Apply meets a gap or an
 //! overlap only when the outputs came from the compositor like that.
 
-use swaypplet_base::naming::display as naming;
+use swaypplet_base_core::naming::display as naming;
 use swaypplet_displays::{HeadPlan, HeadState, Mode, ModeChoice};
 use swaypplet_model::store::OutputTransform;
 

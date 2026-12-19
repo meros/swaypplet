@@ -26,7 +26,7 @@
 //!  1200 s  suspend, only on battery
 //!
 //! The pane is another process, so an edit reaches here as a file: an
-//! inotify watch on `~/.config/swaypplet/settings.json` (`swaypplet_base::watch`)
+//! inotify watch on `~/.config/swaypplet/settings.json` (`swaypplet_base_core::watch`)
 //! sends `Ev::SettingsChanged`, and the loop reloads and hands the wayland
 //! thread new timeouts to re-arm with. Zero on any tier is "never". The loop
 //! sleeps until the next event or its nearest deadline; nothing ticks.
@@ -141,7 +141,7 @@ pub enum Ev {
     /// A presence event is queued; the top of the loop drains it.
     Wake,
     Fatal(String),
-    /// The settings file was written (`swaypplet_base::watch`, inotify).
+    /// The settings file was written (`swaypplet_base_core::watch`, inotify).
     SettingsChanged,
     /// The charger was plugged in or pulled (`/sys/class/power_supply`,
     /// read when the kernel announces a `power_supply` uevent).
@@ -151,7 +151,7 @@ pub enum Ev {
 /// The instant the next minute of the day starts, when the night window may
 /// open or close. The settings file itself arrives as an event.
 fn next_minute() -> Instant {
-    Instant::now() + swaypplet_base::time::until_next_minute(swaypplet_base::time::now())
+    Instant::now() + swaypplet_base_core::time::until_next_minute(swaypplet_base_core::time::now())
 }
 
 /// The machine as the rules (`policy`) read it.
@@ -193,7 +193,7 @@ pub fn run() -> ! {
     let cfg = saved.resolve(store::local_minute_of_day());
     {
         let tx = tx.clone();
-        swaypplet_base::watch::files_on_thread(vec![store::path()], move || {
+        swaypplet_base_core::watch::files_on_thread(vec![store::path()], move || {
             let _ = tx.send(Ev::SettingsChanged);
         });
     }

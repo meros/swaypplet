@@ -49,7 +49,7 @@ use std::cell::Cell;
 
 use swayipc::Node;
 
-use swaypplet_base::service::Observed;
+use swaypplet_base_core::service::Observed;
 
 use crate::systemd::{Transient, Unit, Verb};
 
@@ -183,7 +183,7 @@ impl Inhibitor {
             }
             let (sleep, until) = match minutes {
                 Some(m) => {
-                    let end = gtk4::glib::DateTime::now_local()
+                    let end = glib::DateTime::now_local()
                         .ok()
                         .and_then(|t| t.add_minutes(m as i32).ok())
                         .and_then(|t| t.format("%H:%M").ok())
@@ -243,7 +243,7 @@ thread_local! {
     /// [`prime`] runs once per process, not once per bar window.
     static PRIMED: Cell<bool> = const { Cell::new(false) };
     /// [`watch_external`] arms one watch per process.
-    static EXTERNAL: std::cell::RefCell<Option<swaypplet_base::watch::Monitors>> =
+    static EXTERNAL: std::cell::RefCell<Option<swaypplet_base_core::watch::Monitors>> =
         const { std::cell::RefCell::new(None) };
 }
 
@@ -259,7 +259,7 @@ pub fn signal_path(runtime_dir: Option<std::path::PathBuf>) -> Option<std::path:
 /// tiles follow a change made outside this process.
 fn refresh_all() {
     for which in Inhibitor::ALL {
-        swaypplet_base::spawn::spawn_work(
+        swaypplet_base_core::spawn::spawn_work(
             move || which.read(),
             move |state| {
                 if let Some(armed) = state {
@@ -282,7 +282,7 @@ pub fn watch_external() {
     if EXTERNAL.with(|e| e.borrow().is_some()) {
         return;
     }
-    let Some(path) = signal_path(swaypplet_base::paths::runtime_dir()) else {
+    let Some(path) = signal_path(swaypplet_base_core::paths::runtime_dir()) else {
         log::warn!("inhibit: no XDG_RUNTIME_DIR, not following outside changes");
         return;
     };
@@ -292,7 +292,7 @@ pub fn watch_external() {
         log::warn!("inhibit: cannot create {}: {e}", dir.display());
         return;
     }
-    let monitors = swaypplet_base::watch::files_within(&[path], SIGNAL_SETTLE, refresh_all);
+    let monitors = swaypplet_base_core::watch::files_within(&[path], SIGNAL_SETTLE, refresh_all);
     EXTERNAL.with(|e| *e.borrow_mut() = Some(monitors));
 }
 
@@ -346,7 +346,7 @@ fn user_inhibitor(node: &Node) -> bool {
 
 /// Run `f` over a fresh tree snapshot. `None` if sway could not be reached.
 fn tree<R>(f: impl FnOnce(&Node) -> R) -> Option<R> {
-    match swaypplet_base::sway::ipc::connect().and_then(|mut c| c.get_tree()) {
+    match swaypplet_base_core::sway::ipc::connect().and_then(|mut c| c.get_tree()) {
         Ok(root) => Some(f(&root)),
         Err(e) => {
             log::warn!("inhibit: sway get_tree failed: {e}");

@@ -45,7 +45,7 @@ that does not own the row. When in doubt, hold it weakly: the cost is one
 ### Subscriptions to services
 
 The services (`Observed` and the observer lists built on
-`swaypplet_base::service::Slots`) live for the process, so a callback
+`swaypplet_base_core::service::Slots`) live for the process, so a callback
 registered on one outlives any widget unless it leaves. Every way in says
 how long it stays:
 
@@ -164,7 +164,7 @@ Helm page, and text that is not a prefix is typed into the omnibox.
 
 ## The gauges
 
-`crates/base/src/census.rs` counts live widgets per type in the panel: it
+`crates/base-gtk/src/census.rs` counts live widgets per type in the panel: it
 wraps GtkWidget's `constructed`, so every widget built after startup is
 counted and carries a mark whose destroy notify uncounts it when it is
 finalized (not a weak reference: GObject notifies those at dispose).

@@ -39,7 +39,7 @@ use gtk4::gdk;
 use gtk4::prelude::*;
 use gtk4_layer_shell::{Edge, Layer};
 
-use swaypplet_base::sway::ipc::SwayService;
+use swaypplet_base_core::sway::ipc::SwayService;
 use swaypplet_system::task_state::TaskStateService;
 use swaypplet_ui::anim;
 use swaypplet_ui::shell::{Namespace, PerMonitor, Surface};

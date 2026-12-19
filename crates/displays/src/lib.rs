@@ -43,7 +43,7 @@ use matcher::PlanError;
 pub use matcher::{HeadPlan, HeadState, Mode, ModeChoice, dpi_scale};
 pub use wayland::Outcome;
 
-use swaypplet_base::service::Observed;
+use swaypplet_base_core::service::Observed;
 use swaypplet_model::{
     store,
     store::{DisplayProfile, Displays, ExtraScreenLayout},
@@ -73,7 +73,7 @@ pub fn view() -> View {
 }
 
 /// Run `cb` after every change, until the guard drops.
-pub fn subscribe(cb: impl Fn() + 'static) -> swaypplet_base::service::Subscription {
+pub fn subscribe(cb: impl Fn() + 'static) -> swaypplet_base_core::service::Subscription {
     VIEW.with(|v| v.subscribe(cb))
 }
 

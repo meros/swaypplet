@@ -147,7 +147,7 @@ pub fn job(log: Option<Log>, active: bool) -> Job {
 
 /// `$XDG_RUNTIME_DIR/swaypplet/nx.log`.
 pub fn log_path() -> PathBuf {
-    swaypplet_base::paths::runtime_dir()
+    swaypplet_base_core::paths::runtime_dir()
         .unwrap_or_else(std::env::temp_dir)
         .join("swaypplet/nx.log")
 }
@@ -197,8 +197,8 @@ fn unit(action: Action, log: &std::path::Path) -> Transient {
         .filter(|c| !c.trim().is_empty());
     let path = with_profile(
         std::env::var("PATH").ok().as_deref(),
-        &swaypplet_base::user::current().unwrap_or_default(),
-        &swaypplet_base::paths::home()
+        &swaypplet_base_core::user::current().unwrap_or_default(),
+        &swaypplet_base_core::paths::home()
             .map(|h| h.display().to_string())
             .unwrap_or_default(),
     );

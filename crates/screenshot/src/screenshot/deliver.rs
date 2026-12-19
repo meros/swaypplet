@@ -212,7 +212,7 @@ pub fn finish(store: &StoreRef, image: Image, then: impl FnOnce(u32, Option<Path
     let dir = directory();
     let stamp = stamp();
     let store = store.clone();
-    swaypplet_base::spawn::spawn_work(
+    swaypplet_base_core::spawn::spawn_work(
         move || save(&dir, &stamp, image),
         move |saved| {
             let saved = saved.inspect_err(|e| log::error!("screenshot: {e}")).ok();

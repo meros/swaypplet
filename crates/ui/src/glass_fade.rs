@@ -85,7 +85,7 @@ fn run(system: &System, tuning: &Tuning) {
     if cmd.is_empty() {
         return;
     }
-    if let Err(e) = swaypplet_base::sway::ipc::run_command_blocking(&cmd) {
+    if let Err(e) = swaypplet_base_core::sway::ipc::run_command_blocking(&cmd) {
         log::warn!("{e}");
     }
 }

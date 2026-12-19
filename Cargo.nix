@@ -103,10 +103,20 @@ rec {
       # File a bug if you depend on any for non-debug work!
       debug = internal.debugCrate { inherit packageId; };
     };
-    "swaypplet-base" = rec {
-      packageId = "swaypplet-base";
+    "swaypplet-base-core" = rec {
+      packageId = "swaypplet-base-core";
       build = internal.buildRustCrateWithFeatures {
-        packageId = "swaypplet-base";
+        packageId = "swaypplet-base-core";
+      };
+
+      # Debug support which might change between releases.
+      # File a bug if you depend on any for non-debug work!
+      debug = internal.debugCrate { inherit packageId; };
+    };
+    "swaypplet-base-gtk" = rec {
+      packageId = "swaypplet-base-gtk";
+      build = internal.buildRustCrateWithFeatures {
+        packageId = "swaypplet-base-gtk";
       };
 
       # Debug support which might change between releases.
@@ -7064,9 +7074,18 @@ rec {
             path = "src/main.rs";
             requiredFeatures = [ ];
           }
+          {
+            name = "swaypplet-idle";
+            path = "src/bin/swaypplet-idle.rs";
+            requiredFeatures = [ ];
+          }
         ];
         src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/swaypplet; };
         dependencies = [
+          {
+            name = "log";
+            packageId = "log";
+          }
           {
             name = "swaypplet-app";
             packageId = "swaypplet-app";
@@ -7076,8 +7095,8 @@ rec {
             packageId = "swaypplet-bar";
           }
           {
-            name = "swaypplet-base";
-            packageId = "swaypplet-base";
+            name = "swaypplet-base-core";
+            packageId = "swaypplet-base-core";
           }
           {
             name = "swaypplet-cast";
@@ -7165,8 +7184,8 @@ rec {
             packageId = "serde_json";
           }
           {
-            name = "swaypplet-base";
-            packageId = "swaypplet-base";
+            name = "swaypplet-base-core";
+            packageId = "swaypplet-base-core";
           }
           {
             name = "swaypplet-model";
@@ -7241,8 +7260,12 @@ rec {
             packageId = "swaypplet-bar";
           }
           {
-            name = "swaypplet-base";
-            packageId = "swaypplet-base";
+            name = "swaypplet-base-core";
+            packageId = "swaypplet-base-core";
+          }
+          {
+            name = "swaypplet-base-gtk";
+            packageId = "swaypplet-base-gtk";
           }
           {
             name = "swaypplet-cast";
@@ -7343,8 +7366,8 @@ rec {
             packageId = "log";
           }
           {
-            name = "swaypplet-base";
-            packageId = "swaypplet-base";
+            name = "swaypplet-base-core";
+            packageId = "swaypplet-base-core";
           }
           {
             name = "swaypplet-model";
@@ -7378,8 +7401,8 @@ rec {
             packageId = "log";
           }
           {
-            name = "swaypplet-base";
-            packageId = "swaypplet-base";
+            name = "swaypplet-base-core";
+            packageId = "swaypplet-base-core";
           }
           {
             name = "swaypplet-switch-user";
@@ -7437,8 +7460,8 @@ rec {
             packageId = "swaypplet-audio";
           }
           {
-            name = "swaypplet-base";
-            packageId = "swaypplet-base";
+            name = "swaypplet-base-core";
+            packageId = "swaypplet-base-core";
           }
           {
             name = "swaypplet-cast";
@@ -7493,25 +7516,20 @@ rec {
         ];
 
       };
-      "swaypplet-base" = rec {
-        crateName = "swaypplet-base";
+      "swaypplet-base-core" = rec {
+        crateName = "swaypplet-base-core";
         version = "0.1.0";
         edition = "2024";
-        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/base; };
-        libName = "swaypplet_base";
+        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/base-core; };
+        libName = "swaypplet_base_core";
         dependencies = [
           {
             name = "async-channel";
             packageId = "async-channel";
           }
           {
-            name = "gdk4";
-            packageId = "gdk4";
-          }
-          {
-            name = "gdk4-wayland";
-            packageId = "gdk4-wayland";
-            features = [ "wayland_crate" ];
+            name = "env_logger";
+            packageId = "env_logger";
           }
           {
             name = "gio";
@@ -7520,15 +7538,6 @@ rec {
           {
             name = "glib";
             packageId = "glib";
-          }
-          {
-            name = "gtk4";
-            packageId = "gtk4";
-            features = [ "v4_14" ];
-          }
-          {
-            name = "gtk4-layer-shell";
-            packageId = "gtk4-layer-shell";
           }
           {
             name = "libc";
@@ -7569,6 +7578,55 @@ rec {
         ];
 
       };
+      "swaypplet-base-gtk" = rec {
+        crateName = "swaypplet-base-gtk";
+        version = "0.1.0";
+        edition = "2024";
+        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/base-gtk; };
+        libName = "swaypplet_base_gtk";
+        dependencies = [
+          {
+            name = "gdk4";
+            packageId = "gdk4";
+          }
+          {
+            name = "gdk4-wayland";
+            packageId = "gdk4-wayland";
+            features = [ "wayland_crate" ];
+          }
+          {
+            name = "glib";
+            packageId = "glib";
+          }
+          {
+            name = "gtk4";
+            packageId = "gtk4";
+            features = [ "v4_14" ];
+          }
+          {
+            name = "gtk4-layer-shell";
+            packageId = "gtk4-layer-shell";
+          }
+          {
+            name = "log";
+            packageId = "log";
+          }
+          {
+            name = "swaypplet-base-core";
+            packageId = "swaypplet-base-core";
+          }
+          {
+            name = "wayland-client";
+            packageId = "wayland-client";
+          }
+          {
+            name = "wayland-protocols";
+            packageId = "wayland-protocols";
+            features = [ "client" "staging" ];
+          }
+        ];
+
+      };
       "swaypplet-cast" = rec {
         crateName = "swaypplet-cast";
         version = "0.1.0";
@@ -7603,8 +7661,8 @@ rec {
             packageId = "swayipc";
           }
           {
-            name = "swaypplet-base";
-            packageId = "swaypplet-base";
+            name = "swaypplet-base-core";
+            packageId = "swaypplet-base-core";
           }
           {
             name = "swaypplet-displays";
@@ -7669,8 +7727,8 @@ rec {
             packageId = "swayipc";
           }
           {
-            name = "swaypplet-base";
-            packageId = "swaypplet-base";
+            name = "swaypplet-base-core";
+            packageId = "swaypplet-base-core";
           }
           {
             name = "swaypplet-model";
@@ -7716,8 +7774,8 @@ rec {
             packageId = "log";
           }
           {
-            name = "swaypplet-base";
-            packageId = "swaypplet-base";
+            name = "swaypplet-base-core";
+            packageId = "swaypplet-base-core";
           }
           {
             name = "swaypplet-model";
@@ -7777,8 +7835,8 @@ rec {
             packageId = "serde_json";
           }
           {
-            name = "swaypplet-base";
-            packageId = "swaypplet-base";
+            name = "swaypplet-base-core";
+            packageId = "swaypplet-base-core";
           }
           {
             name = "swaypplet-ui";
@@ -7816,8 +7874,8 @@ rec {
             packageId = "serde_json";
           }
           {
-            name = "swaypplet-base";
-            packageId = "swaypplet-base";
+            name = "swaypplet-base-core";
+            packageId = "swaypplet-base-core";
           }
           {
             name = "tokio";
@@ -7871,8 +7929,8 @@ rec {
             packageId = "swaypplet-auth-card";
           }
           {
-            name = "swaypplet-base";
-            packageId = "swaypplet-base";
+            name = "swaypplet-base-core";
+            packageId = "swaypplet-base-core";
           }
           {
             name = "swaypplet-displays";
@@ -7918,8 +7976,8 @@ rec {
             packageId = "log";
           }
           {
-            name = "swaypplet-base";
-            packageId = "swaypplet-base";
+            name = "swaypplet-base-core";
+            packageId = "swaypplet-base-core";
           }
           {
             name = "swaypplet-model";
@@ -8007,8 +8065,8 @@ rec {
             packageId = "swayipc";
           }
           {
-            name = "swaypplet-base";
-            packageId = "swaypplet-base";
+            name = "swaypplet-base-core";
+            packageId = "swaypplet-base-core";
           }
           {
             name = "swaypplet-model";
@@ -8067,8 +8125,8 @@ rec {
             packageId = "serde_json";
           }
           {
-            name = "swaypplet-base";
-            packageId = "swaypplet-base";
+            name = "swaypplet-base-core";
+            packageId = "swaypplet-base-core";
           }
           {
             name = "swaypplet-ui";
@@ -8119,8 +8177,12 @@ rec {
             packageId = "serde_json";
           }
           {
-            name = "swaypplet-base";
-            packageId = "swaypplet-base";
+            name = "swaypplet-base-core";
+            packageId = "swaypplet-base-core";
+          }
+          {
+            name = "swaypplet-base-gtk";
+            packageId = "swaypplet-base-gtk";
           }
           {
             name = "swaypplet-jump";
@@ -8197,8 +8259,12 @@ rec {
             packageId = "swaypplet-auth-card";
           }
           {
-            name = "swaypplet-base";
-            packageId = "swaypplet-base";
+            name = "swaypplet-base-core";
+            packageId = "swaypplet-base-core";
+          }
+          {
+            name = "swaypplet-base-gtk";
+            packageId = "swaypplet-base-gtk";
           }
           {
             name = "swaypplet-fp";
@@ -8259,8 +8325,8 @@ rec {
             packageId = "serde_json";
           }
           {
-            name = "swaypplet-base";
-            packageId = "swaypplet-base";
+            name = "swaypplet-base-core";
+            packageId = "swaypplet-base-core";
           }
           {
             name = "swaypplet-tokens";
@@ -8302,8 +8368,8 @@ rec {
             packageId = "log";
           }
           {
-            name = "swaypplet-base";
-            packageId = "swaypplet-base";
+            name = "swaypplet-base-core";
+            packageId = "swaypplet-base-core";
           }
           {
             name = "swaypplet-model";
@@ -8348,8 +8414,8 @@ rec {
             packageId = "log";
           }
           {
-            name = "swaypplet-base";
-            packageId = "swaypplet-base";
+            name = "swaypplet-base-core";
+            packageId = "swaypplet-base-core";
           }
           {
             name = "swaypplet-model";
@@ -8398,8 +8464,8 @@ rec {
             packageId = "swaypplet-audio";
           }
           {
-            name = "swaypplet-base";
-            packageId = "swaypplet-base";
+            name = "swaypplet-base-core";
+            packageId = "swaypplet-base-core";
           }
           {
             name = "swaypplet-model";
@@ -8449,8 +8515,8 @@ rec {
             packageId = "swaypplet-audio";
           }
           {
-            name = "swaypplet-base";
-            packageId = "swaypplet-base";
+            name = "swaypplet-base-core";
+            packageId = "swaypplet-base-core";
           }
           {
             name = "swaypplet-devices";
@@ -8548,8 +8614,8 @@ rec {
             packageId = "serde_json";
           }
           {
-            name = "swaypplet-base";
-            packageId = "swaypplet-base";
+            name = "swaypplet-base-core";
+            packageId = "swaypplet-base-core";
           }
           {
             name = "swaypplet-model";
@@ -8593,10 +8659,6 @@ rec {
             packageId = "cairo-rs";
           }
           {
-            name = "env_logger";
-            packageId = "env_logger";
-          }
-          {
             name = "glib";
             packageId = "glib";
           }
@@ -8627,8 +8689,12 @@ rec {
             packageId = "serde_json";
           }
           {
-            name = "swaypplet-base";
-            packageId = "swaypplet-base";
+            name = "swaypplet-base-core";
+            packageId = "swaypplet-base-core";
+          }
+          {
+            name = "swaypplet-base-gtk";
+            packageId = "swaypplet-base-gtk";
           }
           {
             name = "swaypplet-jump";
@@ -8828,8 +8894,8 @@ rec {
             packageId = "log";
           }
           {
-            name = "swaypplet-base";
-            packageId = "swaypplet-base";
+            name = "swaypplet-base-core";
+            packageId = "swaypplet-base-core";
           }
           {
             name = "swaypplet-devices";
@@ -8883,8 +8949,8 @@ rec {
             features = [ "v4_14" ];
           }
           {
-            name = "swaypplet-base";
-            packageId = "swaypplet-base";
+            name = "swaypplet-base-core";
+            packageId = "swaypplet-base-core";
           }
           {
             name = "swaypplet-settings-kit";
@@ -9062,8 +9128,8 @@ rec {
             packageId = "log";
           }
           {
-            name = "swaypplet-base";
-            packageId = "swaypplet-base";
+            name = "swaypplet-base-core";
+            packageId = "swaypplet-base-core";
           }
           {
             name = "swaypplet-model";
@@ -9117,8 +9183,8 @@ rec {
             packageId = "serde_json";
           }
           {
-            name = "swaypplet-base";
-            packageId = "swaypplet-base";
+            name = "swaypplet-base-core";
+            packageId = "swaypplet-base-core";
           }
           {
             name = "swaypplet-screenshot";
@@ -9168,8 +9234,8 @@ rec {
             packageId = "serde_json";
           }
           {
-            name = "swaypplet-base";
-            packageId = "swaypplet-base";
+            name = "swaypplet-base-core";
+            packageId = "swaypplet-base-core";
           }
           {
             name = "swaypplet-settings-kit";
@@ -9207,8 +9273,8 @@ rec {
             packageId = "serde_json";
           }
           {
-            name = "swaypplet-base";
-            packageId = "swaypplet-base";
+            name = "swaypplet-base-core";
+            packageId = "swaypplet-base-core";
           }
           {
             name = "swaypplet-fp";
@@ -9248,11 +9314,6 @@ rec {
             packageId = "glib";
           }
           {
-            name = "gtk4";
-            packageId = "gtk4";
-            features = [ "v4_14" ];
-          }
-          {
             name = "libc";
             packageId = "libc";
           }
@@ -9274,8 +9335,8 @@ rec {
             packageId = "swayipc";
           }
           {
-            name = "swaypplet-base";
-            packageId = "swaypplet-base";
+            name = "swaypplet-base-core";
+            packageId = "swaypplet-base-core";
           }
           {
             name = "swaypplet-model";
@@ -9378,8 +9439,12 @@ rec {
             packageId = "serde_json";
           }
           {
-            name = "swaypplet-base";
-            packageId = "swaypplet-base";
+            name = "swaypplet-base-core";
+            packageId = "swaypplet-base-core";
+          }
+          {
+            name = "swaypplet-base-gtk";
+            packageId = "swaypplet-base-gtk";
           }
           {
             name = "swaypplet-model";
@@ -9433,8 +9498,8 @@ rec {
             packageId = "swaypplet-audio";
           }
           {
-            name = "swaypplet-base";
-            packageId = "swaypplet-base";
+            name = "swaypplet-base-core";
+            packageId = "swaypplet-base-core";
           }
           {
             name = "swaypplet-cast";

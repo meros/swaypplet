@@ -181,7 +181,7 @@ struct Inner {
     /// Fraction the draw func paints; eased toward the latest keypress.
     hair_shown: anim::Tween,
     interjecting: Cell<bool>,
-    decay: swaypplet_base::spawn::Timeout,
+    decay: swaypplet_base_core::spawn::Timeout,
 }
 
 /// Cheap handle, owned by the bar window. The TaskStateService observer
@@ -362,7 +362,7 @@ impl DecisionSlot {
                 hairline,
                 hair_shown,
                 interjecting: Cell::new(false),
-                decay: swaypplet_base::spawn::Timeout::new(),
+                decay: swaypplet_base_core::spawn::Timeout::new(),
             }),
         };
 
@@ -376,7 +376,7 @@ impl DecisionSlot {
                 if let Some(inner) = weak.upgrade()
                     && let Some(ws) = inner.target_ws.borrow().as_deref()
                 {
-                    swaypplet_base::sway::ipc::run_command(&super::popover::focus_command(ws));
+                    swaypplet_base_core::sway::ipc::run_command(&super::popover::focus_command(ws));
                 }
             });
             slot.inner.root.add_controller(click);
@@ -612,7 +612,7 @@ mod tests {
     #[test]
     fn a_dropped_slot_leaves_the_tasks_as_it_found_them() {
         swaypplet_ui::gtk_test::run("decision slot subscriptions", || {
-            let sway = swaypplet_base::sway::ipc::SwayService::fixture(Default::default());
+            let sway = swaypplet_base_core::sway::ipc::SwayService::fixture(Default::default());
             let tasks = TaskStateService::fixture(&sway, TaskSnapshot::default());
             let widget = DecisionSlot::build(&tasks).widget().clone();
             assert_eq!(tasks.changes().len(), 1);

@@ -297,7 +297,7 @@ fn motion_support() -> Motion {
         return known;
     }
     MOTION.with(|m| m.set(Some(Motion::Asked)));
-    swaypplet_base::sway::ipc::run_command_result(
+    swaypplet_base_core::sway::ipc::run_command_result(
         &format!("layer_effects \"{PROBE_NAMESPACE}\" \"motion probe\""),
         |accepted| {
             let motion = if accepted {
@@ -341,7 +341,7 @@ fn request_motion(namespace: &str, bin: &SlideBin, px: f64) {
 
 /// One `motion slide` for `namespace`, sent the way it always was.
 fn send_motion(namespace: &str, edge: &str, px: f64) {
-    swaypplet_base::sway::ipc::run_command_then(
+    swaypplet_base_core::sway::ipc::run_command_then(
         &format!(
             "layer_effects \"{namespace}\" \"motion slide {edge} {}\"",
             px.abs().round()
@@ -411,7 +411,7 @@ fn send_layer_blur(ns: &str, on: bool, then: impl FnOnce() + 'static) {
     } else {
         "blur disable; liquid_glass disable"
     };
-    swaypplet_base::sway::ipc::run_command_then(
+    swaypplet_base_core::sway::ipc::run_command_then(
         &format!("layer_effects \"{ns}\" \"{effects}\""),
         then,
     );
@@ -453,7 +453,7 @@ pub fn glass_channel(from: f64, to: f64, t: f64) -> f64 {
 
 struct FramesInner {
     tick: RefCell<Option<gtk4::TickCallbackId>>,
-    guard: swaypplet_base::spawn::Timeout,
+    guard: swaypplet_base_core::spawn::Timeout,
     done: RefCell<Option<Box<dyn FnOnce()>>>,
 }
 
@@ -482,7 +482,7 @@ impl Frames {
             .find(|w| w.is_mapped())?;
         let this = Frames(Rc::new(FramesInner {
             tick: RefCell::new(None),
-            guard: swaypplet_base::spawn::Timeout::new(),
+            guard: swaypplet_base_core::spawn::Timeout::new(),
             done: RefCell::new(Some(Box::new(done))),
         }));
         let span_us = (ms * 1000.0).max(1.0);
@@ -607,7 +607,7 @@ struct RevealInner {
     tick: RefCell<Option<gtk4::TickCallbackId>>,
     /// The compositor's own alpha for this surface, when it offers one. Bound
     /// on the first show, because the surface does not exist before that.
-    alpha: RefCell<Option<swaypplet_base::alpha::SurfaceAlpha>>,
+    alpha: RefCell<Option<swaypplet_base_gtk::alpha::SurfaceAlpha>>,
     /// Whether this surface is counted among its namespace's glass
     /// ([`set_layer_blur`]). Counted once per showing, however many times
     /// `show` is called while it is up, and given back exactly once: by the
@@ -777,7 +777,8 @@ impl Reveal {
             .as_ref()
             .is_none_or(|alpha| !alpha.is_valid());
         if rebind {
-            *inner.alpha.borrow_mut() = swaypplet_base::alpha::SurfaceAlpha::attach(&inner.window);
+            *inner.alpha.borrow_mut() =
+                swaypplet_base_gtk::alpha::SurfaceAlpha::attach(&inner.window);
         }
         if inner.window.is_layer_window() {
             if !inner.counted.replace(true) {
@@ -968,7 +969,7 @@ impl Reveal {
             f();
         }
         // What the surface held is free now; give it back.
-        swaypplet_base::process_tune::trim_soon();
+        swaypplet_base_core::process_tune::trim_soon();
     }
 
     /// Drive pane, content and settle from their *current* values toward the

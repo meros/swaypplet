@@ -1,6 +1,6 @@
 use std::rc::Rc;
 
-use swaypplet_base::service::{Pending, Slots, Subscription};
+use swaypplet_base_core::service::{Pending, Slots, Subscription};
 
 use super::context::Context;
 use super::{CloseReason, Notification, Urgency};

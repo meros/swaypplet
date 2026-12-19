@@ -30,7 +30,7 @@
 //! thread wakes for each one to find nothing about video in it (five times a
 //! second on a locked laptop, more while audio clients come and go). Nobody
 //! sees the marks while the session is locked, so the child and the thread
-//! end with the lock ([`swaypplet_base::locked`]) and start again with the
+//! end with the lock ([`swaypplet_base_core::locked`]) and start again with the
 //! unlock, whose first dump is the whole graph: the state is right again
 //! with the first batch. While locked the last state stays as it was.
 //!
@@ -47,8 +47,8 @@ use std::sync::{Arc, Mutex};
 
 use serde_json::Value;
 
-use swaypplet_base::service::{Changes, Observed, Subscription, reconnect};
-use swaypplet_base::wayland::lock;
+use swaypplet_base_core::service::{Changes, Observed, Subscription, reconnect};
+use swaypplet_base_core::wayland::lock;
 
 /// The two things the graph says.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -74,9 +74,9 @@ impl CaptureService {
             gate: RefCell::new(None),
             _locked: RefCell::new(None),
         });
-        swaypplet_base::locked::follow();
+        swaypplet_base_core::locked::follow();
         let weak = Rc::downgrade(&service);
-        *service._locked.borrow_mut() = Some(swaypplet_base::locked::subscribe(move || {
+        *service._locked.borrow_mut() = Some(swaypplet_base_core::locked::subscribe(move || {
             if let Some(service) = weak.upgrade() {
                 service.follow_lock();
             }
@@ -87,7 +87,7 @@ impl CaptureService {
 
     /// Run the monitor exactly while the session is unlocked.
     fn follow_lock(&self) {
-        let locked = swaypplet_base::locked::is_locked();
+        let locked = swaypplet_base_core::locked::is_locked();
         let mut gate = self.gate.borrow_mut();
         match (locked, gate.is_some()) {
             (true, true) => {
@@ -107,7 +107,7 @@ impl CaptureService {
         let gate = Gate::default();
         let (tx, rx) = async_channel::unbounded::<CaptureState>();
         let for_thread = gate.clone();
-        swaypplet_base::spawn::spawn_thread("capture", move || run(&tx, &for_thread));
+        swaypplet_base_core::spawn::spawn_thread("capture", move || run(&tx, &for_thread));
         self.state.follow_with(rx, |current, state| {
             if current.set_if_changed(state) {
                 log::info!("capture: {state:?}");

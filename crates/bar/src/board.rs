@@ -27,7 +27,7 @@ use std::time::{Duration, SystemTime};
 use gtk4::prelude::*;
 
 use super::popover::TaskPopover;
-use swaypplet_base::sway::ipc::SwayService;
+use swaypplet_base_core::sway::ipc::SwayService;
 use swaypplet_system::task_state::{
     Activity, SessionState, TaskSnapshot, TaskState, TaskStateService, task_of_name,
 };
@@ -179,7 +179,7 @@ pub(crate) fn session_age(s: &SessionState, now: SystemTime) -> Duration {
 /// `None` below the 2 min threshold. Shared with the decision slot.
 pub(crate) fn chip_label(age: Duration) -> Option<String> {
     (age >= CHIP_AFTER)
-        .then(|| swaypplet_base::fmt::hm(age.as_secs(), swaypplet_base::fmt::Hm::Largest))
+        .then(|| swaypplet_base_core::fmt::hm(age.as_secs(), swaypplet_base_core::fmt::Hm::Largest))
 }
 
 fn tooltip(n: u8, task: &TaskState) -> String {

@@ -38,7 +38,7 @@ use std::cell::{Cell, RefCell};
 use gdk4::Display;
 use glib::prelude::IsA;
 use gtk4::CssProvider;
-use swaypplet_base::service::Changes;
+use swaypplet_base_core::service::Changes;
 
 thread_local! {
     /// The provider this process installed, so an input change can reparse
@@ -475,7 +475,7 @@ pub fn publish_to_apps() {
 fn follow_the_sun(check: fn()) {
     use swaypplet_model::store::ThemeMode;
     let auto = || swaypplet_model::store::with(|s| s.look().mode) == ThemeMode::Auto;
-    let timer: std::rc::Rc<swaypplet_base::spawn::Timeout> = std::rc::Rc::default();
+    let timer: std::rc::Rc<swaypplet_base_core::spawn::Timeout> = std::rc::Rc::default();
     let arm = {
         let timer = timer.clone();
         move || match (auto(), timer.is_armed()) {
@@ -504,7 +504,7 @@ fn follow_the_sun(check: fn()) {
 /// lock screen is started ahead of time) or started before the owner.
 pub fn follow() {
     reload();
-    std::mem::forget(swaypplet_base::watch::files(&[theme_file()], || {
+    std::mem::forget(swaypplet_base_core::watch::files(&[theme_file()], || {
         reload();
     }));
 }

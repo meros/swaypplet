@@ -380,7 +380,7 @@ fn hue_of(source: Rgb) -> u16 {
 // ── The cache ───────────────────────────────────────────────────────────
 
 fn cache_dir() -> Option<PathBuf> {
-    Some(swaypplet_base::paths::cache_dir()?.join("swaypplet"))
+    Some(swaypplet_base_core::paths::cache_dir()?.join("swaypplet"))
 }
 
 fn cache_path() -> Option<PathBuf> {
@@ -502,7 +502,7 @@ fn write_cache(text: &str) -> bool {
     let Some(path) = cache_path() else {
         return false;
     };
-    if let Err(e) = swaypplet_base::fs::write_atomic(&path, text) {
+    if let Err(e) = swaypplet_base_core::fs::write_atomic(&path, text) {
         log::warn!("wallpaper: cannot write {}: {e}", path.display());
         return false;
     }
@@ -531,7 +531,7 @@ fn picked_wallpaper() -> Option<PathBuf> {
 /// the main thread, and read `picked` on the main thread (see above).
 fn wallpaper_path(picked: Option<PathBuf>) -> Option<PathBuf> {
     picked.or_else(|| {
-        let config = swaypplet_base::sway::ipc::config_text()
+        let config = swaypplet_base_core::sway::ipc::config_text()
             .map_err(|e| log::warn!("wallpaper: {e}"))
             .ok()?;
         swaypplet_model::wallpaper::parse_bg(&config).map(|w| w.path)
@@ -547,7 +547,7 @@ fn refresh() {
     // Both reads happen here, on the thread the settings live on. The worker
     // gets plain data and can reach nothing that would answer it wrongly.
     let picked = picked_wallpaper();
-    swaypplet_base::spawn::spawn_work(
+    swaypplet_base_core::spawn::spawn_work(
         move || {
             let Some(image) = wallpaper_path(picked) else {
                 log::warn!("wallpaper: none to take a tint from");

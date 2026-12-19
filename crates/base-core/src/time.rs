@@ -1,4 +1,4 @@
-//! Aiming a timer at a minute boundary.
+//! Aiming a timer at a minute boundary, and the local time of day.
 
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -29,6 +29,41 @@ pub fn since_epoch(at: SystemTime) -> Duration {
     at.duration_since(UNIX_EPOCH).unwrap_or_default()
 }
 
+unsafe extern "C" {
+    /// time.h; the libc crate does not declare it for Linux.
+    fn tzset();
+}
+
+/// The local time of day.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TimeOfDay {
+    pub hour: u8,
+    pub minute: u8,
+    pub second: u8,
+}
+
+/// The local time of day now; `None` on a clock the platform cannot read.
+/// libc, so the settings schema needs no GLib for it.
+pub fn local() -> Option<TimeOfDay> {
+    let secs = libc::time_t::try_from(now().as_secs()).ok()?;
+    // SAFETY: tzset takes nothing and locks inside libc; localtime_r reads
+    // `secs` and writes the `tm` it is given, both alive here. tzset first,
+    // because localtime_r alone keeps the zone of its first call.
+    let tm = unsafe {
+        tzset();
+        let mut tm: libc::tm = std::mem::zeroed();
+        if libc::localtime_r(&secs, &mut tm).is_null() {
+            return None;
+        }
+        tm
+    };
+    Some(TimeOfDay {
+        hour: tm.tm_hour as u8,
+        minute: tm.tm_min as u8,
+        second: tm.tm_sec as u8,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -45,6 +80,17 @@ mod tests {
             until_next_minute(Duration::from_secs(1_793_400_000 + 45)),
             Duration::from_millis(15_050)
         );
+    }
+
+    #[test]
+    fn the_local_time_is_glibs() {
+        let of = |t: glib::DateTime| (t.hour() as u8, t.minute() as u8, t.second() as u8);
+        // A second can turn between two reads, not between all three.
+        let found = (0..3).any(|_| {
+            let ours = local().map(|t| (t.hour, t.minute, t.second));
+            ours == glib::DateTime::now_local().ok().map(of)
+        });
+        assert!(found);
     }
 
     #[test]

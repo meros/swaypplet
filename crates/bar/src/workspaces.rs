@@ -43,8 +43,8 @@ use std::rc::Rc;
 
 use gtk4::prelude::*;
 
-use swaypplet_base::sway::workspace::{generic_label, switch_command, task_label};
-use swaypplet_base::sway::{
+use swaypplet_base_core::sway::workspace::{generic_label, switch_command, task_label};
+use swaypplet_base_core::sway::{
     ipc,
     ipc::{OutputInfo, SwayService, SwayState, WorkspaceInfo},
 };

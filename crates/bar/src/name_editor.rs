@@ -20,7 +20,7 @@ use gtk4::prelude::*;
 use gtk4_layer_shell::{KeyboardMode, LayerShell as _};
 
 use super::popover::{self, close_card};
-use swaypplet_base::sway::workspace::label_for_name;
+use swaypplet_base_core::sway::workspace::label_for_name;
 use swaypplet_label::Mode;
 use swaypplet_ui::ui;
 

@@ -164,8 +164,12 @@ mod tests {
             println!(
                 "{:8} {:30} key {}",
                 f("name"),
-                swaypplet_base::naming::display::auto_name(&f("name"), &f("make"), &f("model")),
-                swaypplet_base::naming::display::key(
+                swaypplet_base_core::naming::display::auto_name(
+                    &f("name"),
+                    &f("make"),
+                    &f("model")
+                ),
+                swaypplet_base_core::naming::display::key(
                     &f("name"),
                     &f("make"),
                     &f("model"),

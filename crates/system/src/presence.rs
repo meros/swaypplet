@@ -433,7 +433,7 @@ pub fn serve() -> Option<(async_channel::Receiver<Event>, Cadence)> {
     let cadence = Cadence::new(POLL);
     let reader_cadence = cadence.clone();
 
-    swaypplet_base::spawn::spawn_tokio("presence", async move {
+    swaypplet_base_core::spawn::spawn_tokio("presence", async move {
         // Own it, or fall in behind whoever already does, or read it here.
         // A second idle manager losing the name race must not leave this one
         // blind to presence for the rest of the session — that would stop
@@ -496,7 +496,7 @@ async fn own(
     // so this runtime sleeps until there is something to publish.
     let (changes_tx, changes) = async_channel::unbounded::<Event>();
     let events = events.clone();
-    swaypplet_base::spawn::spawn_thread("presence-read", move || {
+    swaypplet_base_core::spawn::spawn_thread("presence-read", move || {
         sample(sensor, attention, &cadence, |event| {
             events.send_blocking(event).is_ok() && changes_tx.send_blocking(event).is_ok()
         });
@@ -574,7 +574,7 @@ trait PresenceOwner {
 /// caller's, so a UI thread is never parked either way.
 pub fn subscribe() -> async_channel::Receiver<Event> {
     let (tx, rx) = async_channel::unbounded();
-    swaypplet_base::spawn::spawn_tokio("presence-sub", async move {
+    swaypplet_base_core::spawn::spawn_tokio("presence-sub", async move {
         if let Err(e) = follow(&tx).await {
             log::info!("presence: no owner on the bus ({e}); reading the device here");
             read_here(tx);
@@ -631,7 +631,7 @@ async fn follow(events: &async_channel::Sender<Event>) -> zbus::Result<()> {
 /// [`fallback`] on a thread of its own: it sleeps between reads, and the
 /// runtime the followers run on is shared and must never be blocked.
 fn read_here(events: async_channel::Sender<Event>) {
-    swaypplet_base::spawn::spawn_thread("presence-read", move || fallback(&events));
+    swaypplet_base_core::spawn::spawn_thread("presence-read", move || fallback(&events));
 }
 
 fn fallback(events: &async_channel::Sender<Event>) {

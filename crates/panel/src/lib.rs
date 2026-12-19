@@ -206,7 +206,7 @@ impl SwitchEntry {
         let read = self.spec.read_state.clone();
         let on_state = self.spec.on_state.clone();
         let weak = Rc::downgrade(self);
-        swaypplet_base::spawn::spawn_work(
+        swaypplet_base_core::spawn::spawn_work(
             move || read(),
             move |state| {
                 let Some(entry) = weak.upgrade() else { return };
@@ -224,7 +224,7 @@ impl SwitchEntry {
             Some(tiles::Status::Worker(f)) => {
                 let f = f.clone();
                 let weak = Rc::downgrade(self);
-                swaypplet_base::spawn::spawn_work(
+                swaypplet_base_core::spawn::spawn_work(
                     move || f(),
                     move |text| {
                         if let Some(entry) = weak.upgrade() {
@@ -243,7 +243,7 @@ impl SwitchEntry {
         let action = self.spec.action.clone();
         let on_state = self.spec.on_state.clone();
         let weak = Rc::downgrade(self);
-        swaypplet_base::spawn::spawn_work(
+        swaypplet_base_core::spawn::spawn_work(
             move || action(next),
             move |ok| {
                 if let Some(entry) = weak.upgrade() {
@@ -651,7 +651,7 @@ impl Panel {
                         {
                             sw.active.set(true);
                         }
-                        swaypplet_base::spawn::spawn_work(
+                        swaypplet_base_core::spawn::spawn_work(
                             move || which.arm_for(true, minutes),
                             |_| {},
                         );
@@ -1649,7 +1649,7 @@ fn run_deck_action(
             .into_iter()
             .find(|w| w.label() == label);
         if let (Some(which), Ok(m)) = (which, minutes.parse::<u32>()) {
-            swaypplet_base::spawn::spawn_work(move || which.arm_for(true, Some(m)), |_| {});
+            swaypplet_base_core::spawn::spawn_work(move || which.arm_for(true, Some(m)), |_| {});
         }
         return Ran::Hide;
     }
@@ -2725,7 +2725,7 @@ mod tests {
             swaypplet_ui::gtk_test::settle(120);
             if let Some(pid) = first_pid {
                 assert!(
-                    !swaypplet_base::process::is_alive(pid),
+                    !swaypplet_base_core::process::is_alive(pid),
                     "new query must auto-kill previous CommandStream pid {pid}"
                 );
             }
@@ -2767,12 +2767,13 @@ mod tests {
             }
             if let Some(pid) = dropped_pid {
                 let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
-                while swaypplet_base::process::is_alive(pid) && std::time::Instant::now() < deadline
+                while swaypplet_base_core::process::is_alive(pid)
+                    && std::time::Instant::now() < deadline
                 {
                     std::thread::sleep(std::time::Duration::from_millis(10));
                 }
                 assert!(
-                    !swaypplet_base::process::is_alive(pid),
+                    !swaypplet_base_core::process::is_alive(pid),
                     "dropping Panel must auto-kill active CommandStream pid {pid}"
                 );
             }
