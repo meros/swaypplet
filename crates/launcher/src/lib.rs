@@ -1212,16 +1212,13 @@ fn toggle_windows_of(
         return;
     }
     let generation = bump_generation(state);
-    let (state, results_box, scroller, entry, on_activate) = (
-        state.clone(),
-        results_box.clone(),
-        scroller.clone(),
-        entry.clone(),
-        on_activate.clone(),
-    );
+    let view = WeakView::new(state, results_box, scroller, entry, on_activate);
     swaypplet_base_core::spawn::spawn_work(
         move || windows::windows_of_app(&app),
         move |rows| {
+            let Some((state, results_box, scroller, entry, on_activate)) = view.upgrade() else {
+                return;
+            };
             if generation != state.borrow().query_generation {
                 return;
             }
@@ -1310,6 +1307,53 @@ fn clear_results_box(results_box: &gtk4::Box) {
     swaypplet_ui::ui::clear_children(&results_box);
 }
 
+/// What an answer still on its way updates, held weakly. elephant may take
+/// its whole `QUERY_DEADLINE`, and the host's callbacks in `on_activate`
+/// hold the host: held strongly, one slow answer kept a dropped Helm, whole.
+struct WeakView {
+    state: std::rc::Weak<RefCell<LauncherState>>,
+    results_box: glib::WeakRef<gtk4::Box>,
+    scroller: glib::WeakRef<gtk4::ScrolledWindow>,
+    entry: glib::WeakRef<gtk4::SearchEntry>,
+    on_activate: std::rc::Weak<RefCell<Hooks>>,
+}
+
+type View = (
+    Rc<RefCell<LauncherState>>,
+    gtk4::Box,
+    gtk4::ScrolledWindow,
+    gtk4::SearchEntry,
+    OnActivate,
+);
+
+impl WeakView {
+    fn new(
+        state: &Rc<RefCell<LauncherState>>,
+        results_box: &gtk4::Box,
+        scroller: &gtk4::ScrolledWindow,
+        entry: &gtk4::SearchEntry,
+        on_activate: &OnActivate,
+    ) -> Self {
+        Self {
+            state: Rc::downgrade(state),
+            results_box: results_box.downgrade(),
+            scroller: scroller.downgrade(),
+            entry: entry.downgrade(),
+            on_activate: Rc::downgrade(on_activate),
+        }
+    }
+
+    fn upgrade(&self) -> Option<View> {
+        Some((
+            self.state.upgrade()?,
+            self.results_box.upgrade()?,
+            self.scroller.upgrade()?,
+            self.entry.upgrade()?,
+            self.on_activate.upgrade()?,
+        ))
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 fn run_search(
     query: String,
@@ -1340,6 +1384,7 @@ fn run_search(
         rebuild_results_ui(&results_box, &state, &on_activate, &entry, false);
         return;
     }
+    let view = WeakView::new(&state, &results_box, &scroller, &entry, &on_activate);
     swaypplet_base_core::spawn::spawn_work(
         move || {
             let (results, down) = if providers.is_empty() {
@@ -1366,6 +1411,9 @@ fn run_search(
             (running, results, down)
         },
         move |(mut running, results, down)| {
+            let Some((state, results_box, scroller, entry, on_activate)) = view.upgrade() else {
+                return;
+            };
             // A newer query superseded this one while it ran — drop the results.
             if generation != state.borrow().query_generation {
                 return;

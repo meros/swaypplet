@@ -78,8 +78,15 @@ What the cut cannot reach is a holder outside the tree:
   builds is a leak per open; `watch(&owner, …)` or `.subscribe(…).bind(&w)`
   leaves when the owner goes.
 - work in flight: a `spawn_work` completion or a timer holds what it
-  captures until it runs. Hold widgets weakly in them, as the Look pane's
-  thumbnail decode does.
+  captures until it runs, and a slow NetworkManager or elephant makes that
+  ten seconds. Hold widgets weakly in them, as the Look pane's thumbnail
+  decode does, and whatever owns widgets too: one unanswered launcher
+  search held the host's callbacks, and through them the whole Helm.
+- the window's focus, through a GTK bug (4.22): a widget hidden or removed
+  with the focus in it is held until the next frame, and a second one
+  before that frame makes GTK forget to let go of the first, for good. A
+  page hidden, then its slab, kept the page. Move the focus out before
+  hiding what holds it (`Pager::take_focus`).
 - a thread-local or a service field that stores an `Rc` into the surface
   (the Helm's pager is held weakly for this).
 - a service started per build: the surface's services are started once and
@@ -106,6 +113,10 @@ session has a display.
   alive.
 - `settle(ms)`: runs the main loop, for work a widget started off the
   thread, whose completion holds what it updates until it runs.
+- `wait_until(what, cond)`: runs the main loop until `cond` holds, for
+  everything a test expects to happen. A `settle` before an assertion
+  guesses at the machine's speed and fails on a busy one; keep it for
+  checking that something does *not* happen.
 - `watch(&root)` / `Watched::assert_gone(what)`: for a list that rebuilds,
   watch it before the update and check after that the rows it let go of went
   too. `watch_children(&container)` watches only the rows of a container

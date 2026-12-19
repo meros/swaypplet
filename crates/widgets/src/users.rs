@@ -53,9 +53,11 @@ impl UserSection {
             self.root.set_visible(false);
             return;
         }
-        let list = self.list.clone();
-        let root = self.root.clone();
+        let (list, root) = (self.list.downgrade(), self.root.downgrade());
         spawn_work(switch_user::list, move |users| {
+            let (Some(list), Some(root)) = (list.upgrade(), root.upgrade()) else {
+                return;
+            };
             root.set_visible(true);
             match users {
                 Some(users) if !users.is_empty() => rebuild_rows(&list, &users),

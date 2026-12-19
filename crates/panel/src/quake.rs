@@ -635,6 +635,11 @@ impl QuakeCurtain {
     }
 
     #[cfg(test)]
+    pub fn command_for_test(&self) -> String {
+        self.resolved_command()
+    }
+
+    #[cfg(test)]
     pub fn ghost_for_test(&self) -> Option<String> {
         self.inner.ghost_full.borrow().clone()
     }

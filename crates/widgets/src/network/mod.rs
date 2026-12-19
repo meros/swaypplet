@@ -449,7 +449,7 @@ impl NetworkSection {
                 if !s.0.syncing.get() {
                     s.act(
                         move || swaypplet_devices::network::set_wifi_radio(on),
-                        |_| {},
+                        |_, _| {},
                     );
                 }
                 glib::Propagation::Proceed
@@ -459,7 +459,7 @@ impl NetworkSection {
             let s = self.clone();
             i.airplane.connect_state_set(move |_, on| {
                 if !s.0.syncing.get() {
-                    s.act(move || snapshot::set_airplane(on), |_| {});
+                    s.act(move || snapshot::set_airplane(on), |_, _| {});
                 }
                 glib::Propagation::Proceed
             });
@@ -468,7 +468,7 @@ impl NetworkSection {
             let s = self.clone();
             i.current.disconnect.connect_clicked(move |_| {
                 *s.0.joining.borrow_mut() = None;
-                s.act(snapshot::disconnect_wifi, |_| {});
+                s.act(snapshot::disconnect_wifi, |_, _| {});
             });
         }
         {
@@ -479,7 +479,7 @@ impl NetworkSection {
                     if let Some(d) = d
                         && let Some(id) = d.connection_id
                     {
-                        s.act(move || snapshot::set_metered(&id, &d.device, on), |_| {});
+                        s.act(move || snapshot::set_metered(&id, &d.device, on), |_, _| {});
                     }
                 }
                 glib::Propagation::Proceed
@@ -496,7 +496,7 @@ impl NetworkSection {
                             .as_ref()
                             .and_then(|d| d.connection_id.clone());
                     if let Some(id) = id {
-                        s.act(move || snapshot::set_power_saving(&id, on), |_| {});
+                        s.act(move || snapshot::set_power_saving(&id, on), |_, _| {});
                     }
                 }
                 glib::Propagation::Proceed
@@ -586,16 +586,24 @@ impl NetworkSection {
         }
     }
 
+    /// For work in flight (a read, a scan's patience, an action): it may
+    /// outlast the Helm by seconds, and a strong handle keeps the page.
+    fn downgrade(&self) -> std::rc::Weak<Inner> {
+        Rc::downgrade(&self.0)
+    }
+
     /// A change signal: reread once the burst is over.
     fn changed(&self) {
         let i = &self.0;
         if i.settle.is_armed() {
             return;
         }
-        let s = self.clone();
+        let weak = self.downgrade();
         i.settle
             .arm(std::time::Duration::from_millis(SETTLE_MS), move || {
-                s.refresh()
+                if let Some(s) = weak.upgrade() {
+                    NetworkSection(s).refresh();
+                }
             });
     }
 
@@ -616,8 +624,11 @@ impl NetworkSection {
             i.reread.set(true);
             return;
         }
-        let s = self.clone();
+        let weak = self.downgrade();
         spawn_work(snapshot::read, move |snap| {
+            let Some(s) = weak.upgrade().map(NetworkSection) else {
+                return;
+            };
             s.0.reading.set(false);
             s.apply(snap);
             if s.0.reread.replace(false) {
@@ -630,8 +641,11 @@ impl NetworkSection {
         if self.0.fixture.is_some() {
             return;
         }
-        let s = self.clone();
+        let weak = self.downgrade();
         spawn_work(tailscale::status, move |status| {
+            let Some(s) = weak.upgrade().map(NetworkSection) else {
+                return;
+            };
             *s.0.ts_status.borrow_mut() = status;
             s.0.tailscale.update(s.0.ts_status.borrow().as_ref());
         });
@@ -655,8 +669,12 @@ impl NetworkSection {
             return;
         }
         spawn_work(snapshot::request_scan, |_| {});
-        let s = self.clone();
-        glib::timeout_add_seconds_local_once(SCAN_PATIENCE_S, move || s.scan_done());
+        let weak = self.downgrade();
+        glib::timeout_add_seconds_local_once(SCAN_PATIENCE_S, move || {
+            if let Some(s) = weak.upgrade() {
+                NetworkSection(s).scan_done();
+            }
+        });
     }
 
     fn scan_done(&self) {
@@ -672,22 +690,26 @@ impl NetworkSection {
 
     // ── Acting ─────────────────────────────────────────────────────────
 
-    /// Run `work` on a worker, then reread. Under a fixture, nothing runs.
+    /// Run `work` on a worker, then `on_done`, then reread; neither once the
+    /// section is gone. Under a fixture, nothing runs.
     fn act(
         &self,
         work: impl FnOnce() -> NmResult + Send + 'static,
-        on_done: impl FnOnce(&NmResult) + 'static,
+        on_done: impl FnOnce(&Self, &NmResult) + 'static,
     ) {
         if let Some(name) = &self.0.fixture {
             log::info!("network: fixture {name}: an action was asked for and not run");
             return;
         }
-        let s = self.clone();
+        let weak = self.downgrade();
         spawn_work(work, move |result| {
             if let NmResult::Failure(msg) = &result {
                 log::info!("network: {msg}");
             }
-            on_done(&result);
+            let Some(s) = weak.upgrade().map(NetworkSection) else {
+                return;
+            };
+            on_done(&s, &result);
             s.refresh();
         });
     }
@@ -707,8 +729,7 @@ impl NetworkSection {
         };
         *i.joining.borrow_mut() = Some(ssid.clone());
         self.draw_list();
-        let s = self.clone();
-        let fail = move |r: &NmResult| {
+        let fail = move |s: &Self, r: &NmResult| {
             if let NmResult::Failure(msg) = r {
                 let reason = s.0.snap.borrow().wifi_reason;
                 let (text, needs) = if reason != 0 {
@@ -736,11 +757,10 @@ impl NetworkSection {
     }
 
     fn toggle_vpn(&self, name: String, on: bool) {
-        let s = self.clone();
         let n = name.clone();
         self.act(
             move || snapshot::vpn(&name, on),
-            move |r| {
+            move |s, r| {
                 s.0.vpns.set_error(
                     &n,
                     match r {
@@ -763,10 +783,10 @@ impl NetworkSection {
                         network::device_disconnect(&dev)
                     }
                 },
-                |_| {},
+                |_, _| {},
             ),
             interfaces::AdapterAsk::Ban(dev, ban) => {
-                self.act(move || network::set_banned(&dev, ban), |_| {})
+                self.act(move || network::set_banned(&dev, ban), |_, _| {})
             }
             // Settings, not NetworkManager: stored on this thread, and the
             // list redrawn from the snapshot it already has.
@@ -782,7 +802,7 @@ impl NetworkSection {
         if self.0.fixture.is_some() {
             return;
         }
-        let s = self.clone();
+        let weak = self.downgrade();
         spawn_work(
             move || match ask {
                 TailscaleAsk::Up(up) => tailscale::set_up(up),
@@ -792,7 +812,9 @@ impl NetworkSection {
                 if let Err(e) = r {
                     log::info!("network: tailscale: {e}");
                 }
-                s.read_tailscale();
+                if let Some(s) = weak.upgrade() {
+                    NetworkSection(s).read_tailscale();
+                }
             },
         );
     }
@@ -800,9 +822,9 @@ impl NetworkSection {
     fn saved(&self, ask: SavedAsk) {
         match ask {
             SavedAsk::Autoconnect(id, on) => {
-                self.act(move || snapshot::set_autoconnect(&id, on), |_| {})
+                self.act(move || snapshot::set_autoconnect(&id, on), |_, _| {})
             }
-            SavedAsk::Forget(id) => self.act(move || snapshot::forget(&id), |_| {}),
+            SavedAsk::Forget(id) => self.act(move || snapshot::forget(&id), |_, _| {}),
         }
     }
 
