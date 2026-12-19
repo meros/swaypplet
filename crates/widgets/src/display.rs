@@ -569,9 +569,13 @@ impl DisplaySection {
 /// Re-query the outputs off the main thread, then rebuild the list and the
 /// summary: the profile on screen, and how many displays.
 fn refresh_outputs(output_list: &Box, summary_text: &Label) {
-    let output_list = output_list.clone();
-    let summary_text = summary_text.clone();
+    let (output_list, summary_text) = (output_list.downgrade(), summary_text.downgrade());
     spawn_work(get_outputs, move |outputs| {
+        let (Some(output_list), Some(summary_text)) =
+            (output_list.upgrade(), summary_text.upgrade())
+        else {
+            return;
+        };
         populate_output_list_with_data(&output_list, &outputs);
 
         let active_count = outputs.iter().filter(|o| o.active).count();

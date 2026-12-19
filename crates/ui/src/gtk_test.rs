@@ -68,6 +68,26 @@ pub fn settle(ms: u64) {
     }
 }
 
+/// How long [`wait_until`] waits: far past any delay a loaded machine adds,
+/// and only ever spent by a test that is about to fail.
+const PATIENCE: std::time::Duration = std::time::Duration::from_secs(30);
+
+/// Run the main loop until `cond` holds, and panic with `what` if it does
+/// not within [`PATIENCE`]. For everything a test expects to happen: a
+/// fixed [`settle`] before an assertion is a guess at how fast the machine
+/// is, and fails on a busy one. `settle` stays for what must *not* happen.
+#[track_caller]
+pub fn wait_until(what: &str, mut cond: impl FnMut() -> bool) {
+    let until = std::time::Instant::now() + PATIENCE;
+    while !cond() {
+        assert!(
+            std::time::Instant::now() < until,
+            "{what}: not within {PATIENCE:?}"
+        );
+        settle(5);
+    }
+}
+
 /// Drop `root` and assert that it, and every widget under it, is freed:
 /// the check every widget built again and again (a row a list rebuilds, a
 /// card, a page) owes. Run inside [`run`]. Hand over the only handle: a
