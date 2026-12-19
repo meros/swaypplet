@@ -217,7 +217,9 @@ Each step is shippable alone and makes the next cheaper.
    `notifyd` and `fp` reach none through any of our crates, which the test
    follows. A process loads what its executable links, not what its crate
    uses, so the idle manager is a binary of its own, `swaypplet-idle`, which
-   `swaypplet idle` execs. The logger and the panic hook moved to
+   `swaypplet idle` execs (in a nested headless sway, three runs each: PSS
+   18.3 MB before, 6.5 MB after; anonymous memory 4.7 MB and 1.1 MB). The
+   logger and the panic hook moved to
    `base-core` for it. `ambient` keeps GTK: its curtain is a layer surface
    and it reads the theme from `ui`. *Left:* cargo-deny; `quality` out of
    `screenshot`; splitting `ui`; `fp-agent` and the other GTK-free verbs
