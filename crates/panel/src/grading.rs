@@ -1024,76 +1024,77 @@ fn sync_all_pods(inner: &Rc<GradingInner>) {
 
 #[cfg(test)]
 mod tests {
-    use std::sync::Mutex;
-
     use super::*;
     use swaypplet_model::store::ThemeMode;
 
     // Both `preview_guard_*` tests mutate process-global `store`,
-    // `preview_instant`, `gamma`, and `glib::MainContext::default()`.
-    static PREVIEW_LOCK: Mutex<()> = Mutex::new(());
+    // `preview_instant` and `gamma`, and arm timers on the default main
+    // context, as the Helm's test does: all on the one GTK thread. On their
+    // own threads they failed when that thread had the context.
 
     #[test]
     fn preview_guard_restores_before_on_compare_and_reapplies_on_release() {
-        let _lock = PREVIEW_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        let initial = store::current();
-        let mut guard = PreviewGuard::new();
-        guard.enter();
-        assert!(guard.is_active());
-        assert!(swaypplet_ui::theme::is_preview_instant());
-        assert!(store::is_save_deferred());
+        swaypplet_ui::gtk_test::run("preview guard compare", || {
+            let initial = store::current();
+            let mut guard = PreviewGuard::new();
+            guard.enter();
+            assert!(guard.is_active());
+            assert!(swaypplet_ui::theme::is_preview_instant());
+            assert!(store::is_save_deferred());
 
-        // Edit mode + night warmth live inside the rail.
-        let target_mode = if initial.look().mode == ThemeMode::Light {
-            "dark"
-        } else {
-            "light"
-        };
-        guard.apply_store_value("look.mode", serde_json::json!(target_mode));
-        guard.apply_store_value("night_light.night_k", serde_json::json!(2800));
-        assert_eq!(store::with(|s| s.night_light().night_k), 2800);
-        assert_eq!(
-            swaypplet_ambient::gamma::active_preview_kelvin(),
-            Some(2800)
-        );
+            // Edit mode + night warmth live inside the rail.
+            let target_mode = if initial.look().mode == ThemeMode::Light {
+                "dark"
+            } else {
+                "light"
+            };
+            guard.apply_store_value("look.mode", serde_json::json!(target_mode));
+            guard.apply_store_value("night_light.night_k", serde_json::json!(2800));
+            assert_eq!(store::with(|s| s.night_light().night_k), 2800);
+            assert_eq!(
+                swaypplet_ambient::gamma::active_preview_kelvin(),
+                Some(2800)
+            );
 
-        // Compare (Before) restores the pre-rail snapshot cleanly.
-        assert!(guard.set_comparing(true));
-        assert_eq!(store::current(), initial);
-        assert_eq!(swaypplet_ambient::gamma::active_preview_kelvin(), None);
+            // Compare (Before) restores the pre-rail snapshot cleanly.
+            assert!(guard.set_comparing(true));
+            assert_eq!(store::current(), initial);
+            assert_eq!(swaypplet_ambient::gamma::active_preview_kelvin(), None);
 
-        // Releasing Compare re-applies the graded state.
-        assert!(!guard.set_comparing(false));
-        assert_eq!(store::with(|s| s.night_light().night_k), 2800);
+            // Releasing Compare re-applies the graded state.
+            assert!(!guard.set_comparing(false));
+            assert_eq!(store::with(|s| s.night_light().night_k), 2800);
 
-        // Restore original settings before committing so tests leave store clean.
-        store::update(|s| *s = initial.clone());
-        guard.commit_and_exit();
-        assert!(!guard.is_active());
-        assert!(!swaypplet_ui::theme::is_preview_instant());
-        assert!(!store::is_save_deferred());
-        assert_eq!(swaypplet_ambient::gamma::active_preview_kelvin(), None);
+            // Restore original settings before committing so tests leave store clean.
+            store::update(|s| *s = initial.clone());
+            guard.commit_and_exit();
+            assert!(!guard.is_active());
+            assert!(!swaypplet_ui::theme::is_preview_instant());
+            assert!(!store::is_save_deferred());
+            assert_eq!(swaypplet_ambient::gamma::active_preview_kelvin(), None);
+        });
     }
 
     #[test]
     fn preview_guard_drop_always_clears_instant_mode_and_gamma_preview() {
-        let _lock = PREVIEW_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        let initial = store::current();
-        {
-            let mut guard = PreviewGuard::new();
-            guard.enter();
-            guard.apply_store_value("night_light.night_k", serde_json::json!(2500));
-            assert!(swaypplet_ui::theme::is_preview_instant());
-            assert_eq!(
-                swaypplet_ambient::gamma::active_preview_kelvin(),
-                Some(2500)
-            );
-            // Put back initial before drop so store stays untouched.
-            store::update(|s| *s = initial.clone());
-        }
-        assert!(!swaypplet_ui::theme::is_preview_instant());
-        assert!(!store::is_save_deferred());
-        assert_eq!(swaypplet_ambient::gamma::active_preview_kelvin(), None);
+        swaypplet_ui::gtk_test::run("preview guard drop", || {
+            let initial = store::current();
+            {
+                let mut guard = PreviewGuard::new();
+                guard.enter();
+                guard.apply_store_value("night_light.night_k", serde_json::json!(2500));
+                assert!(swaypplet_ui::theme::is_preview_instant());
+                assert_eq!(
+                    swaypplet_ambient::gamma::active_preview_kelvin(),
+                    Some(2500)
+                );
+                // Put back initial before drop so store stays untouched.
+                store::update(|s| *s = initial.clone());
+            }
+            assert!(!swaypplet_ui::theme::is_preview_instant());
+            assert!(!store::is_save_deferred());
+            assert_eq!(swaypplet_ambient::gamma::active_preview_kelvin(), None);
+        });
     }
 
     #[test]
