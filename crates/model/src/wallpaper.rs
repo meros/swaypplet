@@ -98,7 +98,7 @@ pub fn parse_bg(config: &str) -> Option<Wallpaper> {
         if rest.first().map(String::as_str) != Some("bg") {
             continue;
         }
-        let path = swaypplet_base::paths::expand_home(rest.get(1)?);
+        let path = swaypplet_base_core::paths::expand_home(rest.get(1)?);
         let mode = rest
             .get(2)
             .and_then(|m| WallpaperMode::parse(m))

@@ -21,7 +21,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 
-use swaypplet_base::process;
+use swaypplet_base_core::process;
 
 /// Bounded event channel capacity: prevents a noisy command (`yes`, `cat`) from
 /// flooding memory or starving the GTK main loop.

@@ -334,11 +334,11 @@ fn inhibitor_label_for(id: &str) -> Option<&'static str> {
 /// Query Sway's tree off-main-thread for open non-swaypplet window counts by
 /// application name (sorted by count descending, then name ascending).
 fn query_open_window_counts() -> Vec<(String, usize)> {
-    let Ok(tree) = swaypplet_base::sway::ipc::connect().and_then(|mut c| c.get_tree()) else {
+    let Ok(tree) = swaypplet_base_core::sway::ipc::connect().and_then(|mut c| c.get_tree()) else {
         return Vec::new();
     };
     let mut map: BTreeMap<String, usize> = BTreeMap::new();
-    swaypplet_base::sway::tree::for_each(&tree, |n, _| {
+    swaypplet_base_core::sway::tree::for_each(&tree, |n, _| {
         let raw = n.app_id.as_deref().or_else(|| {
             n.window_properties
                 .as_ref()
@@ -515,7 +515,7 @@ struct SearchSheetInner {
     host: QuickHost,
     /// A local pass held back for elephant's answer ([`LOCAL_HOLD_MS`]).
     pending: RefCell<Option<SearchSnapshot>>,
-    hold: swaypplet_base::spawn::Timeout,
+    hold: swaypplet_base_core::spawn::Timeout,
     holding: Cell<bool>,
     /// The list's height easing between result sets.
     glide: ListGlide,
@@ -543,7 +543,7 @@ impl SearchSheet {
             launcher: Rc::downgrade(launcher),
             host,
             pending: RefCell::default(),
-            hold: swaypplet_base::spawn::Timeout::new(),
+            hold: swaypplet_base_core::spawn::Timeout::new(),
             holding: Cell::new(false),
             glide: ListGlide::default(),
         });
@@ -2173,7 +2173,7 @@ fn rebuild_tray(
         if cached.is_none() {
             let weak = Rc::downgrade(inner);
             let lbl_w = lbl.downgrade();
-            swaypplet_base::spawn::spawn_work(query_open_window_counts, move |counts| {
+            swaypplet_base_core::spawn::spawn_work(query_open_window_counts, move |counts| {
                 let Some(inner) = weak.upgrade() else { return };
                 {
                     let mut s = inner.state.borrow_mut();

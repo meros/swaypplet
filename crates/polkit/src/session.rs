@@ -5,7 +5,7 @@
 
 use std::collections::HashMap;
 
-use swaypplet_base::logind;
+use swaypplet_base_core::logind;
 use zbus::zvariant::{OwnedValue, Value};
 
 /// Try `$XDG_SESSION_ID` first (always set by `pam_systemd` in any logind

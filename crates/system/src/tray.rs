@@ -18,8 +18,8 @@ use system_tray::item::{Status, StatusNotifierItem};
 use system_tray::menu::TrayMenu;
 use tokio::sync::broadcast::error::RecvError;
 
-use swaypplet_base::clients::{SniPresence, SniStatus, client_for_sni};
-use swaypplet_base::service::{Changes, Observed, reconnect_async};
+use swaypplet_base_core::clients::{SniPresence, SniStatus, client_for_sni};
+use swaypplet_base_core::service::{Changes, Observed, reconnect_async};
 
 /// One SNI item as the bar renders it.
 #[derive(Debug, Clone, serde::Serialize)]
@@ -55,7 +55,7 @@ impl TrayService {
         });
 
         let (tx, rx) = async_channel::unbounded::<Snap>();
-        swaypplet_base::spawn::spawn_tokio("tray", run(tx, cmd_rx));
+        swaypplet_base_core::spawn::spawn_tokio("tray", run(tx, cmd_rx));
         // The worker already drops repeats (`send_changed`).
         let presence = service.presence.clone();
         service.items.follow_with(rx, move |items, (shown, seen)| {

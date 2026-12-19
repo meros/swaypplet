@@ -156,9 +156,12 @@ fn update(ui: &Ui) {
 fn fill(ui: &Rc<Ui>) {
     let names = pin::pinned();
     let ui = ui.clone();
-    swaypplet_base::spawn::spawn_work(
+    swaypplet_base_core::spawn::spawn_work(
         move || {
-            let tree = swaypplet_base::sway::ipc::connect().ok()?.get_tree().ok()?;
+            let tree = swaypplet_base_core::sway::ipc::connect()
+                .ok()?
+                .get_tree()
+                .ok()?;
             Some(
                 names
                     .into_iter()
@@ -200,7 +203,7 @@ fn rows(ui: &Rc<Ui>, scenes: &[(String, Option<swaypplet_jump::jump::scene::Scen
         let side = ui::vbox(3);
         side.set_valign(gtk4::Align::Center);
         let label = ui::text(
-            &swaypplet_base::sway::workspace::label_for_name(name),
+            &swaypplet_base_core::sway::workspace::label_for_name(name),
             ui::Text::Body,
             ui::Tone::Fg,
         );

@@ -25,7 +25,7 @@ use std::rc::Rc;
 
 use gtk4::prelude::*;
 
-use swaypplet_base::spawn::spawn_work;
+use swaypplet_base_core::spawn::spawn_work;
 use swaypplet_model::store;
 use swaypplet_notifyd::store::{StoreRef, store_add};
 use swaypplet_notifyd::{Notification, Urgency};

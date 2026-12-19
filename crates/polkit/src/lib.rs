@@ -103,7 +103,7 @@ type SourceHandle = Rc<Cell<Option<glib::SourceId>>>;
 
 fn cancel_fd_source(handle: &SourceHandle) {
     if let Some(id) = handle.take() {
-        swaypplet_base::spawn::remove_source(id);
+        swaypplet_base_core::spawn::remove_source(id);
     }
 }
 
@@ -504,7 +504,7 @@ fn install_fd_watch(state: &Rc<RefCell<PolkitState>>, fd: RawFd) {
     let state_weak = Rc::downgrade(state);
     let handle: SourceHandle = Rc::new(Cell::new(None));
     let handle_cb = handle.clone();
-    let source = swaypplet_base::glib_unix::fd_add_local(
+    let source = swaypplet_base_core::glib_unix::fd_add_local(
         fd,
         glib::IOCondition::IN | glib::IOCondition::HUP | glib::IOCondition::ERR,
         move |_fd, _cond| {

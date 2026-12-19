@@ -24,8 +24,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use gio::prelude::*;
 use serde::Deserialize;
 
-use swaypplet_base::fmt::{self, Ago, bytes};
-use swaypplet_base::service::{Changes, Observed};
+use swaypplet_base_core::fmt::{self, Ago, bytes};
+use swaypplet_base_core::service::{Changes, Observed};
 
 const DIR: &str = "/var/lib/backup-status";
 /// Read order, which is also display order: the big one first.

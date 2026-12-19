@@ -24,7 +24,7 @@ use gtk4::prelude::*;
 use gtk4::subclass::prelude::*;
 use gtk4::{gdk, glib, graphene};
 
-use swaypplet_base::spawn::Timeout;
+use swaypplet_base_core::spawn::Timeout;
 use swaypplet_ui::anim;
 use swaypplet_ui::shell::{KeyboardMode, Layer, Namespace, Surface};
 

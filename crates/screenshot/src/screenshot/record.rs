@@ -20,7 +20,7 @@ use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 use gtk4::prelude::*;
-use swaypplet_base::service::Observed;
+use swaypplet_base_core::service::Observed;
 use swaypplet_notifyd::store::{StoreRef, store_add};
 use swaypplet_notifyd::{Notification, Urgency};
 
@@ -173,7 +173,7 @@ fn spawn(store: &StoreRef, path: PathBuf, target: Vec<String>) {
     );
 
     let store = store.clone();
-    swaypplet_base::spawn::spawn_work(
+    swaypplet_base_core::spawn::spawn_work(
         move || {
             let mut err = String::new();
             if let Some(mut stderr) = child.stderr.take() {

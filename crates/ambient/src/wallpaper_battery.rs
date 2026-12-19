@@ -518,8 +518,8 @@ fn black_marker() -> PathBuf {
 /// The runtime directory, or glib's answer without one (the cache
 /// directory), which is where these files have always gone.
 fn runtime_dir() -> PathBuf {
-    swaypplet_base::paths::runtime_dir()
-        .or_else(swaypplet_base::paths::cache_dir)
+    swaypplet_base_core::paths::runtime_dir()
+        .or_else(swaypplet_base_core::paths::cache_dir)
         .unwrap_or_else(glib::user_runtime_dir)
 }
 
@@ -555,7 +555,7 @@ fn restore(pick: Option<&Wallpaper>, speed: f64) {
 }
 
 fn blackout() -> bool {
-    match swaypplet_base::sway::ipc::run_command_blocking("output * bg #000000 solid_color") {
+    match swaypplet_base_core::sway::ipc::run_command_blocking("output * bg #000000 solid_color") {
         Ok(()) => {
             remember_black(true);
             true
@@ -1017,7 +1017,7 @@ pub fn follow(app: &gtk4::Application) {
             .unwrap_or_else(|| wanted(setting, battery::current().map(|b| b.on_battery())));
         Want { target, restore }
     };
-    let tick: Rc<swaypplet_base::spawn::Timeout> = Rc::default();
+    let tick: Rc<swaypplet_base_core::spawn::Timeout> = Rc::default();
     let apply = Rc::new(move || {
         let want = want_now();
         let still = want.target != Target::Play;

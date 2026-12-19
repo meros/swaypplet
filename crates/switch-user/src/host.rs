@@ -20,8 +20,8 @@ use zbus::Connection;
 use zbus::names::InterfaceName;
 use zbus::zvariant::OwnedValue;
 
-use swaypplet_base::logind::{self, ManagerProxy as LogindProxy};
-use swaypplet_base::systemd::ManagerProxy as SystemdProxy;
+use swaypplet_base_core::logind::{self, ManagerProxy as LogindProxy};
+use swaypplet_base_core::systemd::ManagerProxy as SystemdProxy;
 
 use super::SwitchUser;
 use super::rows::{self, Session};
@@ -160,7 +160,7 @@ fn icon_for(user: &str) -> Option<String> {
 pub async fn list(conn: &Connection, cfg: &Config) -> zbus::Result<Vec<SwitchUser>> {
     let sessions = snapshot(conn).await?;
     let fp = fingerprints(conn, &cfg.users).await;
-    let current = swaypplet_base::user::current().unwrap_or_default();
+    let current = swaypplet_base_core::user::current().unwrap_or_default();
     Ok(cfg
         .users
         .iter()
@@ -267,7 +267,7 @@ pub async fn switch_to(conn: &Connection, cfg: &Config, target: &str) -> Result<
         return Err(format!("unknown user: {target}"));
     }
     // Switching to yourself is a no-op — the picker shows the current user too.
-    if swaypplet_base::user::current().as_deref() == Some(target) {
+    if swaypplet_base_core::user::current().as_deref() == Some(target) {
         return Ok(());
     }
     let sessions = snapshot(conn).await.map_err(|e| e.to_string())?;
@@ -305,7 +305,7 @@ pub enum Resumed {
 /// Stopping a switch greeter's unit here instead would need a polkit rule
 /// for inactive sessions, and that unit also hosts the sessions it started.
 pub async fn resume(conn: &Connection) -> Result<Resumed, String> {
-    let user = swaypplet_base::user::current().ok_or("cannot tell who is running this")?;
+    let user = swaypplet_base_core::user::current().ok_or("cannot tell who is running this")?;
     let own = std::env::var("XDG_SESSION_ID").unwrap_or_default();
     let sessions = snapshot(conn).await.map_err(|e| e.to_string())?;
     let Some(target) = rows::resume_target(&sessions, &user, &own) else {

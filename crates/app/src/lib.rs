@@ -12,7 +12,7 @@ use gtk4::glib;
 
 use command::{JumpAction, KeybindsAction, PanelCommand, PinAction};
 use swaypplet_bar::BarManager;
-use swaypplet_base::sway::ipc::SwayService;
+use swaypplet_base_core::sway::ipc::SwayService;
 use swaypplet_jump::jump::Jump;
 use swaypplet_jump::keybinds::Keybinds;
 use swaypplet_launcher::Launcher;
@@ -116,7 +116,7 @@ fn watch_census() {
     /// Every surface open at once is a few thousand widgets; a leak passes
     /// this within the hour it starts.
     const LIMIT: u64 = 10_000;
-    let watch = Rc::new(RefCell::new(swaypplet_base::census::Watch::new(LIMIT)));
+    let watch = Rc::new(RefCell::new(swaypplet_base_gtk::census::Watch::new(LIMIT)));
     glib::timeout_add_seconds_local_once(600, move || {
         watch.borrow_mut().tick();
         glib::timeout_add_seconds_local(3600, move || {
@@ -129,12 +129,12 @@ fn watch_census() {
     // -g metrics` shows the slope of memory and widgets without a debugger.
     glib::timeout_add_seconds_local(300, || {
         let (rss, anon) = memory_mb().unwrap_or_default();
-        let widgets = if swaypplet_base::census::counting() {
-            swaypplet_base::census::widgets(&swaypplet_base::census::snapshot())
+        let widgets = if swaypplet_base_gtk::census::counting() {
+            swaypplet_base_gtk::census::widgets(&swaypplet_base_gtk::census::snapshot())
         } else {
             0
         };
-        let grown = swaypplet_base::census::since_start().unwrap_or_default();
+        let grown = swaypplet_base_gtk::census::since_start().unwrap_or_default();
         log::info!(target: "swaypplet::metrics", "rss_mb={rss} anon_mb={anon} widgets={widgets} {grown}");
         glib::ControlFlow::Continue
     });
@@ -308,11 +308,13 @@ fn dispatch(
             };
             match action {
                 PinAction::Region(area) => {
-                    swaypplet_base::spawn::spawn_work(
+                    swaypplet_base_core::spawn::spawn_work(
                         move || {
-                            let output = swaypplet_base::sway::ipc::focused_output()?;
-                            let tree =
-                                swaypplet_base::sway::ipc::connect().ok()?.get_tree().ok()?;
+                            let output = swaypplet_base_core::sway::ipc::focused_output()?;
+                            let tree = swaypplet_base_core::sway::ipc::connect()
+                                .ok()?
+                                .get_tree()
+                                .ok()?;
                             Some((
                                 swaypplet_jump::jump::scene::window_at(&tree, &output, area)?,
                                 output,
@@ -335,11 +337,11 @@ fn dispatch(
                             let Some(selection) = selection else { return };
                             let Some(area) = selection.area else { return };
                             let output = selection.output.clone();
-                            swaypplet_base::spawn::spawn_work(
+                            swaypplet_base_core::spawn::spawn_work(
                                 {
                                     let output = output.clone();
                                     move || {
-                                        let tree = swaypplet_base::sway::ipc::connect()
+                                        let tree = swaypplet_base_core::sway::ipc::connect()
                                             .ok()?
                                             .get_tree()
                                             .ok()?;
@@ -371,10 +373,10 @@ fn dispatch(
         }
         PanelCommand::Census { windows } => {
             // Printed to the caller's terminal, not the journal.
-            if windows && swaypplet_base::census::counting() {
+            if windows && swaypplet_base_gtk::census::counting() {
                 print_to(
                     cmdline,
-                    &swaypplet_base::census::render_by_window(|w| {
+                    &swaypplet_base_gtk::census::render_by_window(|w| {
                         use gtk4_layer_shell::LayerShell;
                         let ns = w
                             .namespace()
@@ -388,17 +390,17 @@ fn dispatch(
                         }
                     }),
                 );
-            } else if swaypplet_base::census::counting() {
-                let counts = swaypplet_base::census::snapshot();
-                if let Some(line) = swaypplet_base::census::since_start() {
+            } else if swaypplet_base_gtk::census::counting() {
+                let counts = swaypplet_base_gtk::census::snapshot();
+                if let Some(line) = swaypplet_base_gtk::census::since_start() {
                     print_to(cmdline, &format!("{line}\n"));
                 }
                 print_to(
                     cmdline,
                     &format!(
                         "{} live widgets\n{}",
-                        swaypplet_base::census::widgets(&counts),
-                        swaypplet_base::census::render(&counts)
+                        swaypplet_base_gtk::census::widgets(&counts),
+                        swaypplet_base_gtk::census::render(&counts)
                     ),
                 );
             } else {
@@ -483,9 +485,9 @@ pub fn run() {
         // every other one (`theme::own_mode`).
         theme::own_mode();
         theme::load_css();
-        swaypplet_base::frame_stats::init();
+        swaypplet_base_gtk::frame_stats::init();
         // Count live widgets per type (`swaypplet census`, the leak check).
-        swaypplet_base::census::install();
+        swaypplet_base_gtk::census::install();
         watch_census();
 
         // The settings file into its live copy, before anything that observes
@@ -545,14 +547,14 @@ pub fn run() {
 
         // SIGUSR1 toggles panel visibility
         let s = state_clone.clone();
-        swaypplet_base::glib_unix::signal_add_local(10 /* SIGUSR1 */, move || {
+        swaypplet_base_core::glib_unix::signal_add_local(10 /* SIGUSR1 */, move || {
             toggle_panel(&s);
             glib::ControlFlow::Continue
         });
 
         // SIGUSR2 toggles launcher
         let s = state_clone.clone();
-        swaypplet_base::glib_unix::signal_add_local(12 /* SIGUSR2 */, move || {
+        swaypplet_base_core::glib_unix::signal_add_local(12 /* SIGUSR2 */, move || {
             if let Some(ref launcher) = s.borrow().launcher {
                 launcher.toggle();
             }
@@ -563,7 +565,7 @@ pub fn run() {
         // `kill -USR1/-USR2` that lands as soon as the pid file exists can't
         // hit the default (terminating) disposition.
         let _ = fs::write(
-            swaypplet_base::pid::file_path(),
+            swaypplet_base_core::pid::file_path(),
             std::process::id().to_string(),
         );
     });
@@ -843,11 +845,11 @@ pub fn run() {
     app.connect_startup(move |app| {
         // The main thread draws every frame the key leads to: it gets the
         // same priority as the thread that reads the key.
-        swaypplet_base::priority::raise_thread_soon(
+        swaypplet_base_core::priority::raise_thread_soon(
             "gtk main",
-            swaypplet_base::priority::this_tid(),
+            swaypplet_base_core::priority::this_tid(),
         );
-        let rx = swaypplet_base::sway::ipc::watch_panel_bindings();
+        let rx = swaypplet_base_core::sway::ipc::watch_panel_bindings();
         let app = app.downgrade();
         let state = state_bindings.clone();
         let store = store_bindings.clone();
@@ -861,7 +863,7 @@ pub fn run() {
     });
 
     app.connect_shutdown(|_| {
-        let _ = fs::remove_file(swaypplet_base::pid::file_path());
+        let _ = fs::remove_file(swaypplet_base_core::pid::file_path());
     });
 
     app.run();

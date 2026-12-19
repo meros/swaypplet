@@ -29,7 +29,7 @@ use std::time::{Duration, Instant};
 use gtk4::glib;
 use gtk4::prelude::*;
 
-use swaypplet_base::alpha::SurfaceAlpha;
+use swaypplet_base_gtk::alpha::SurfaceAlpha;
 
 use swaypplet_tokens::motion::{ENTER, EXIT};
 
@@ -107,7 +107,7 @@ impl LockFade {
     pub fn new() -> Rc<Self> {
         let enabled = !crate::fade_suppressed()
             && swaypplet_ui::anim::animations_enabled()
-            && swaypplet_base::alpha::preload()
+            && swaypplet_base_gtk::alpha::preload()
             && arm_compositor();
         if !enabled {
             log::info!("lock: cross-fade off, cutting to the lock screen");
@@ -264,7 +264,7 @@ impl LockFade {
 
     fn cancel(&self) {
         if let Some(id) = self.ramp.borrow_mut().take() {
-            swaypplet_base::spawn::remove_source(id);
+            swaypplet_base_core::spawn::remove_source(id);
         }
     }
 
@@ -523,7 +523,7 @@ impl Cadence {
 /// session restart.
 fn arm_compositor() -> bool {
     let deadline = (swaypplet_ui::anim::ms(ENTER) * 3.0 + 400.0).clamp(800.0, 60_000.0) as i64;
-    let result = swaypplet_base::sway::ipc::connect()
+    let result = swaypplet_base_core::sway::ipc::connect()
         .and_then(|mut c| c.run_command(format!("lock_fade on {deadline}")));
     match result {
         Ok(outcome) => {

@@ -34,9 +34,9 @@ use gtk4::gdk;
 use gtk4::prelude::*;
 use gtk4_layer_shell::Edge;
 
-use swaypplet_base::spawn::Timeout;
-use swaypplet_base::sway::ipc::SwayService;
-use swaypplet_base::sway::workspace::label_for_name;
+use swaypplet_base_core::spawn::Timeout;
+use swaypplet_base_core::sway::ipc::SwayService;
+use swaypplet_base_core::sway::workspace::label_for_name;
 use swaypplet_ui::shell::{Namespace, PerMonitor, Surface};
 use swaypplet_ui::ui;
 

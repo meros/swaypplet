@@ -151,7 +151,7 @@ struct Pane {
     /// The harness's drag demo ran (`demo_drag`).
     demoed: Cell<bool>,
     keep: RefCell<Keep<Before>>,
-    ticker: swaypplet_base::spawn::Timeout,
+    ticker: swaypplet_base_core::spawn::Timeout,
     /// Itself, for the handlers made after it was built.
     me: RefCell<std::rc::Weak<Pane>>,
 }
@@ -379,7 +379,7 @@ impl DisplaysPane {
             stale: Cell::new(true),
             demoed: Cell::new(false),
             keep: RefCell::new(Keep::default()),
-            ticker: swaypplet_base::spawn::Timeout::new(),
+            ticker: swaypplet_base_core::spawn::Timeout::new(),
             me: RefCell::default(),
         });
         *pane.me.borrow_mut() = Rc::downgrade(&pane);

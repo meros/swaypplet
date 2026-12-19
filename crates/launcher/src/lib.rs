@@ -470,7 +470,7 @@ impl LauncherView {
         app: SearchResult,
         cb: impl FnOnce(Vec<SearchResult>) + 'static,
     ) {
-        swaypplet_base::spawn::spawn_work(move || windows::windows_of_app(&app), cb);
+        swaypplet_base_core::spawn::spawn_work(move || windows::windows_of_app(&app), cb);
     }
 
     /// Fetch workspaces + rich [`WindowEntry`] targets for `app` off the main
@@ -480,7 +480,7 @@ impl LauncherView {
         app: SearchResult,
         cb: impl FnOnce((Vec<String>, Vec<WindowEntry>)) + 'static,
     ) {
-        swaypplet_base::spawn::spawn_work(move || windows::windows_of_app_entries(&app), cb);
+        swaypplet_base_core::spawn::spawn_work(move || windows::windows_of_app_entries(&app), cb);
     }
 
     /// Fetch workspaces + matching open Sway [`WindowEntry`] targets off the
@@ -491,7 +491,7 @@ impl LauncherView {
         focus_con_id: Option<i64>,
         cb: impl FnOnce((Vec<String>, Vec<WindowEntry>)) + 'static,
     ) {
-        swaypplet_base::spawn::spawn_work(
+        swaypplet_base_core::spawn::spawn_work(
             move || windows::all_window_entries(&query, focus_con_id),
             cb,
         );
@@ -503,7 +503,7 @@ impl LauncherView {
         {
             let weak = Rc::downgrade(&self.state);
             let hooks = Rc::downgrade(&self.on_activate);
-            swaypplet_base::spawn::spawn_work(windows::open_app_ids, move |ids| {
+            swaypplet_base_core::spawn::spawn_work(windows::open_app_ids, move |ids| {
                 if let Some(state) = weak.upgrade() {
                     let headless = {
                         let mut s = state.borrow_mut();
@@ -628,7 +628,7 @@ impl LauncherView {
         let entry = self.entry.clone();
         let on_activate = self.on_activate.clone();
 
-        let debounce = Rc::new(swaypplet_base::spawn::Timeout::new());
+        let debounce = Rc::new(swaypplet_base_core::spawn::Timeout::new());
 
         entry.connect_search_changed(move |entry| {
             let query = entry.text().to_string();
@@ -1075,7 +1075,7 @@ pub fn user_shell() -> String {
 /// Fire-and-forget shell execution via Sway IPC (`swaymsg exec`), detaching
 /// the child under the compositor so it outlives Helm.
 pub fn exec_in_sway(cmd: &str) {
-    swaypplet_base::sway::ipc::run_command(&sources::exec_line(&user_shell(), cmd));
+    swaypplet_base_core::sway::ipc::run_command(&sources::exec_line(&user_shell(), cmd));
 }
 
 /// The empty query's first rows: what you launch most, from memory, as far
@@ -1219,7 +1219,7 @@ fn toggle_windows_of(
         entry.clone(),
         on_activate.clone(),
     );
-    swaypplet_base::spawn::spawn_work(
+    swaypplet_base_core::spawn::spawn_work(
         move || windows::windows_of_app(&app),
         move |rows| {
             if generation != state.borrow().query_generation {
@@ -1256,7 +1256,7 @@ fn hand_off_launch(provider: &str, row: &gtk4::Widget) {
     if provider == "desktopapplications"
         && let Some(icon) = row.first_child()
     {
-        swaypplet_base::handoff::open_from(&icon);
+        swaypplet_base_gtk::handoff::open_from(&icon);
     }
 }
 
@@ -1277,12 +1277,15 @@ fn activate_async(provider: String, identifier: String, action: String, query: S
         return;
     }
     if provider == sources::RUN {
-        swaypplet_base::sway::ipc::run_command(&sources::exec_line(&user_shell(), &identifier));
+        swaypplet_base_core::sway::ipc::run_command(&sources::exec_line(
+            &user_shell(),
+            &identifier,
+        ));
         return;
     }
     if provider == WINDOW_PROVIDER {
         if let Some(con_id) = identifier.split_whitespace().next() {
-            swaypplet_base::sway::ipc::run_command(&format!("[con_id={con_id}] focus"));
+            swaypplet_base_core::sway::ipc::run_command(&format!("[con_id={con_id}] focus"));
         }
         return;
     }
@@ -1293,7 +1296,7 @@ fn activate_async(provider: String, identifier: String, action: String, query: S
         && let Ok(cmd) = std::env::var("SWAYPPLET_LAUNCH_EXEC")
         && !cmd.is_empty()
     {
-        swaypplet_base::sway::ipc::run_command(&format!("exec {cmd}"));
+        swaypplet_base_core::sway::ipc::run_command(&format!("exec {cmd}"));
         return;
     }
     std::thread::spawn(move || {
@@ -1337,7 +1340,7 @@ fn run_search(
         rebuild_results_ui(&results_box, &state, &on_activate, &entry, false);
         return;
     }
-    swaypplet_base::spawn::spawn_work(
+    swaypplet_base_core::spawn::spawn_work(
         move || {
             let (results, down) = if providers.is_empty() {
                 (Vec::new(), None)

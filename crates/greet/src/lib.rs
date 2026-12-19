@@ -245,7 +245,7 @@ pub fn run() -> ! {
     {
         let greeter = greeter.clone();
         let surfaces = surfaces.clone();
-        swaypplet_base::spawn::spawn_work(switch_user::list, move |list| {
+        swaypplet_base_core::spawn::spawn_work(switch_user::list, move |list| {
             let Some(list) = list.filter(|l| !l.is_empty()) else {
                 return;
             };

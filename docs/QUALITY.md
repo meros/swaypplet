@@ -24,7 +24,7 @@ Settings → Quality: every open issue
 | `gh`, the dry run, the picture upload | `crates/screenshot/src/quality/gh.rs` |
 | Panic hook, crash signature, de-duplication, `crash-report` | `crates/screenshot/src/quality/crash.rs` |
 | A fix's state from the local job and the PR; who must be asked about | `crates/screenshot/src/quality/status.rs` |
-| The log tail a report attaches | `crates/screenshot/src/quality/logring.rs` |
+| The log tail a report attaches | `crates/base-core/src/logring.rs` |
 | The tab, starting and stopping jobs, Merge & apply | `crates/settings-quality/src/lib.rs` |
 | The runner, its prompt, its checks, its pictures | `dev/autofix/` |
 

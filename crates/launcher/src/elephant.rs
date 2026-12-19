@@ -53,7 +53,7 @@ fn socket_path() -> PathBuf {
     if let Some(p) = std::env::var_os("SWAYPPLET_ELEPHANT_SOCKET") {
         return PathBuf::from(p);
     }
-    swaypplet_base::paths::runtime_dir()
+    swaypplet_base_core::paths::runtime_dir()
         .unwrap_or_else(|| PathBuf::from("/tmp"))
         .join("elephant/elephant.sock")
 }

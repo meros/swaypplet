@@ -41,7 +41,7 @@ use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{UnixListener, UnixStream};
 use tokio::sync::{Semaphore, mpsc, watch};
 
-use swaypplet_base::logind::{SessionGate, watch_session_active, watch_sleep};
+use swaypplet_base_core::logind::{SessionGate, watch_session_active, watch_sleep};
 
 use super::{EngineEvent, Flow, verify_engine};
 

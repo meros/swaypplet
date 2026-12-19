@@ -188,8 +188,8 @@ pub struct Idle {
 /// cannot read, which is outside the shipped window and so is the tier set
 /// a user is least surprised by.
 pub fn local_minute_of_day() -> u16 {
-    glib::DateTime::now_local()
-        .map(|t| (t.hour() as u16) * 60 + t.minute() as u16)
+    swaypplet_base_core::time::local()
+        .map(|t| u16::from(t.hour) * 60 + u16::from(t.minute))
         .unwrap_or(12 * 60)
 }
 

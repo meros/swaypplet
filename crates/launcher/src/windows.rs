@@ -57,7 +57,7 @@ pub(super) fn running_windows(query: &str, results: &[SearchResult]) -> Vec<Sear
     if names.is_empty() && words.is_empty() {
         return Vec::new();
     }
-    let Some(tree) = swaypplet_base::sway::ipc::connect()
+    let Some(tree) = swaypplet_base_core::sway::ipc::connect()
         .ok()
         .and_then(|mut c| c.get_tree().ok())
     else {
@@ -131,7 +131,7 @@ fn same_app(name: &str, app_id: &str) -> bool {
 /// The app ids of every window open now, read once per open on a worker
 /// (spec §11): what the foot's Tab hint is decided from, without a count.
 pub(super) fn open_app_ids() -> Vec<String> {
-    let Some(tree) = swaypplet_base::sway::ipc::connect()
+    let Some(tree) = swaypplet_base_core::sway::ipc::connect()
         .ok()
         .and_then(|mut c| c.get_tree().ok())
     else {
@@ -167,7 +167,7 @@ pub(super) fn windows_of_app(app: &SearchResult) -> Vec<SearchResult> {
     if names.is_empty() {
         return Vec::new();
     }
-    let Some(tree) = swaypplet_base::sway::ipc::connect()
+    let Some(tree) = swaypplet_base_core::sway::ipc::connect()
         .ok()
         .and_then(|mut c| c.get_tree().ok())
     else {
@@ -187,7 +187,7 @@ pub(super) fn windows_of_app_entries(app: &SearchResult) -> (Vec<String>, Vec<Wi
     if names.is_empty() {
         return (Vec::new(), Vec::new());
     }
-    let Some(tree) = swaypplet_base::sway::ipc::connect()
+    let Some(tree) = swaypplet_base_core::sway::ipc::connect()
         .ok()
         .and_then(|mut c| c.get_tree().ok())
     else {
@@ -209,7 +209,7 @@ pub(super) fn all_window_entries(
     query: &str,
     focus_con_id: Option<i64>,
 ) -> (Vec<String>, Vec<WindowEntry>) {
-    let Some(tree) = swaypplet_base::sway::ipc::connect()
+    let Some(tree) = swaypplet_base_core::sway::ipc::connect()
         .ok()
         .and_then(|mut c| c.get_tree().ok())
     else {

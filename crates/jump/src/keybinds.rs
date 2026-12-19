@@ -29,8 +29,8 @@ use std::rc::Rc;
 use gtk4::gdk;
 use gtk4::prelude::*;
 
-use swaypplet_base::sway::ipc;
-use swaypplet_base::sway::workspace::generic_label;
+use swaypplet_base_core::sway::ipc;
+use swaypplet_base_core::sway::workspace::generic_label;
 use swaypplet_ui::shell::{Namespace, PerMonitor, Surface};
 
 // ── The sheet's structure ───────────────────────────────────────────────
@@ -545,7 +545,7 @@ pub struct Keybinds {
     /// The hold has lasted long enough to mean "show me", as opposed to
     /// being the leading edge of `⌘ b`.
     held: Rc<Cell<bool>>,
-    hold_timer: Rc<swaypplet_base::spawn::Timeout>,
+    hold_timer: Rc<swaypplet_base_core::spawn::Timeout>,
     fetching: Rc<Cell<bool>>,
     rows: Rc<RefCell<Sheet>>,
 }
@@ -626,7 +626,7 @@ impl Keybinds {
         }
 
         let this = self.clone();
-        swaypplet_base::spawn::spawn_work(ipc::config_text, move |config| {
+        swaypplet_base_core::spawn::spawn_work(ipc::config_text, move |config| {
             this.fetching.set(false);
             match config {
                 Ok(config) => {

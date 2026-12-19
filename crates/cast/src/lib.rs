@@ -30,8 +30,8 @@ use std::time::{Duration, Instant};
 use backend::{Stream, Target};
 use discovery::Device;
 
-use swaypplet_base::service::Observed;
-use swaypplet_base::spawn::spawn_work;
+use swaypplet_base_core::service::Observed;
+use swaypplet_base_core::spawn::spawn_work;
 
 /// How long a browse waits for avahi to list its cache.
 const BROWSE_WAIT: Duration = Duration::from_secs(3);
@@ -82,7 +82,7 @@ pub fn view() -> View {
 }
 
 /// Run `cb` after every change, until the guard drops.
-pub fn subscribe(cb: impl Fn() + 'static) -> swaypplet_base::service::Subscription {
+pub fn subscribe(cb: impl Fn() + 'static) -> swaypplet_base_core::service::Subscription {
     VIEW.with(|v| v.subscribe(cb))
 }
 
@@ -226,7 +226,7 @@ fn end_with(problem: Option<String>) {
     let Some(session) = SESSION.with(|s| s.borrow_mut().take()) else {
         return;
     };
-    swaypplet_base::spawn::remove_source(session.watch);
+    swaypplet_base_core::spawn::remove_source(session.watch);
     let mut stream = session.stream;
     let name = session.view.output.clone();
     edit(|v| {

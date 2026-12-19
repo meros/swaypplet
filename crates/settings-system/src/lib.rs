@@ -19,8 +19,8 @@ use crate::{
     system_info as info,
     system_info::{OriginSource, Snapshot, Verdict},
 };
-use swaypplet_base::fmt;
-use swaypplet_base::spawn::{Timeout, spawn_work};
+use swaypplet_base_core::fmt;
+use swaypplet_base_core::spawn::{Timeout, spawn_work};
 use swaypplet_settings_kit::{form, form::section_box};
 use swaypplet_system::{
     nx as job,

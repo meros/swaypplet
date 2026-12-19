@@ -571,7 +571,7 @@ impl System {
 
 /// `~/.config/swaypplet/glass.json`, absent until something is changed.
 pub fn override_path() -> PathBuf {
-    swaypplet_base::paths::config_dir()
+    swaypplet_base_core::paths::config_dir()
         .unwrap_or_else(|| PathBuf::from("."))
         .join("swaypplet")
         .join("glass.json")

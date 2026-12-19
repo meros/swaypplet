@@ -118,7 +118,7 @@ fn runner_state() -> PathBuf {
     std::env::var_os("AUTOFIX_STATE")
         .map(PathBuf::from)
         .unwrap_or_else(|| {
-            swaypplet_base::paths::state_dir()
+            swaypplet_base_core::paths::state_dir()
                 .unwrap_or_else(|| PathBuf::from(".local/state"))
                 .join("swaypplet-autofix")
         })

@@ -29,6 +29,14 @@ pub fn state_dir() -> Option<PathBuf> {
     xdg_in(&env, "XDG_STATE_HOME", ".local/state")
 }
 
+/// `$XDG_STATE_HOME/swaypplet/<leaf>`; under `/tmp` without a home.
+pub fn app_state_dir(leaf: &str) -> PathBuf {
+    state_dir()
+        .unwrap_or_else(|| PathBuf::from("/tmp/.local/state"))
+        .join("swaypplet")
+        .join(leaf)
+}
+
 /// `$XDG_CACHE_HOME`, else `~/.cache`.
 pub fn cache_dir() -> Option<PathBuf> {
     xdg_in(&env, "XDG_CACHE_HOME", ".cache")

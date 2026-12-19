@@ -31,7 +31,7 @@ use std::rc::Rc;
 use gtk4::prelude::*;
 use gtk4::{Button, Label, ListBox, RevealerTransitionType, Spinner, Switch};
 
-use swaypplet_base::spawn::spawn_work;
+use swaypplet_base_core::spawn::spawn_work;
 use swaypplet_devices::network::{
     ActiveConnection, ConnectivityState, ICON_DISCONNECTED, ICON_ETHERNET, NmResult, display_name,
     fixture, signal_icon, snapshot, watch,
@@ -184,7 +184,7 @@ struct Inner {
     watch: RefCell<Option<watch::Watch>>,
     reading: Cell<bool>,
     reread: Cell<bool>,
-    settle: swaypplet_base::spawn::Timeout,
+    settle: swaypplet_base_core::spawn::Timeout,
 }
 
 #[derive(Clone)]
@@ -396,7 +396,7 @@ impl NetworkSection {
                 watch: RefCell::default(),
                 reading: Cell::new(false),
                 reread: Cell::new(false),
-                settle: swaypplet_base::spawn::Timeout::new(),
+                settle: swaypplet_base_core::spawn::Timeout::new(),
             }
         });
         let this = NetworkSection(inner);

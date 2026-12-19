@@ -22,7 +22,7 @@ use gtk4::glib;
 use gtk4::prelude::*;
 
 use super::popover;
-use swaypplet_base::spawn::Timeout;
+use swaypplet_base_core::spawn::Timeout;
 use swaypplet_jump::jump::pin;
 use swaypplet_jump::jump::{
     view,
@@ -115,9 +115,12 @@ fn open(state: &State, button: &gtk4::Button, workspace: String) {
     let state = state.clone();
     let button = button.clone();
     let name = workspace.clone();
-    swaypplet_base::spawn::spawn_work(
+    swaypplet_base_core::spawn::spawn_work(
         move || {
-            let tree = swaypplet_base::sway::ipc::connect().ok()?.get_tree().ok()?;
+            let tree = swaypplet_base_core::sway::ipc::connect()
+                .ok()?
+                .get_tree()
+                .ok()?;
             swaypplet_jump::jump::scene::scene(&tree, &name)
         },
         move |scene| {
@@ -136,7 +139,7 @@ fn show(
     workspace: String,
     scene: swaypplet_jump::jump::scene::Scene,
 ) {
-    let label = swaypplet_base::sway::workspace::label_for_name(&workspace);
+    let label = swaypplet_base_core::sway::workspace::label_for_name(&workspace);
     let mut view = View::new(&label, "click to go");
     view.set_scale(swaypplet_jump::jump::card::device_scale(button));
     view.show_scene(Some(scene), view::fps());

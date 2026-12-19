@@ -32,7 +32,7 @@ use zbus::export::futures_util::StreamExt;
 use zbus::zvariant::{ObjectPath, OwnedObjectPath};
 use zbus::{Connection, MatchRule, MessageStream, Proxy};
 
-use swaypplet_base::service::{Changes, Observed, reconnect_async};
+use swaypplet_base_core::service::{Changes, Observed, reconnect_async};
 
 pub mod blocking;
 use blocking::{Device, Managed, Snapshot};
@@ -117,7 +117,7 @@ impl BluetoothService {
         }
         let (state_tx, state_rx) = async_channel::unbounded::<BtState>();
         let (cmd_tx, cmd_rx) = async_channel::unbounded::<Command>();
-        swaypplet_base::spawn::spawn_tokio("bluetooth", run(state_tx, cmd_rx));
+        swaypplet_base_core::spawn::spawn_tokio("bluetooth", run(state_tx, cmd_rx));
         let service = Rc::new(BluetoothService {
             state: Rc::new(Observed::new(BtState::default())),
             commands: Some(cmd_tx),

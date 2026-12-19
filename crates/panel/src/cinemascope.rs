@@ -563,7 +563,7 @@ fn zoom_to_window(inner: &Rc<CinemaInner>, entry: WindowEntry, slot_idx: usize) 
     };
 
     // 1. Focus the target window (switching to its workspace first).
-    swaypplet_base::sway::ipc::run_commands(vec![focus_command(
+    swaypplet_base_core::sway::ipc::run_commands(vec![focus_command(
         entry.con_id,
         Some(&entry.workspace),
     )]);
@@ -602,7 +602,7 @@ fn zoom_to_window(inner: &Rc<CinemaInner>, entry: WindowEntry, slot_idx: usize) 
 
 /// Build a safe Sway focus command for `con_id`, switching to `workspace`
 /// first when it contains no quote or escape characters (matching
-/// `swaypplet_base::sway::tree::focus_command`).
+/// `swaypplet_base_core::sway::tree::focus_command`).
 fn focus_command(con_id: i64, workspace: Option<&str>) -> String {
     match workspace {
         Some(ws) if !ws.is_empty() && !ws.contains(['"', '\\']) => {

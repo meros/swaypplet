@@ -6,13 +6,13 @@
 //! Chat clients hide to the tray when their window closes. This cluster
 //! draws them instead of the tray, which leaves them out while the cluster
 //! is on (docs/BAR_VISION.md, "Messages"): it lists only the clients in
-//! `swaypplet_base::clients::CLIENTS`, only while one runs or has something
+//! `swaypplet_base_core::clients::CLIENTS`, only while one runs or has something
 //! waiting, and it draws no red, which stays "act now".
 //!
 //! Three event sources feed one model, with no polling: sway window events
 //! (the clients' windows and titles), the tray (the clients' items and tool
 //! tips), and the notification daemon (what arrived since the window was
-//! last in front). What the model decides is `swaypplet_base::clients::merge`;
+//! last in front). What the model decides is `swaypplet_base_core::clients::merge`;
 //! this file is the part with GTK in it.
 
 use std::cell::RefCell;
@@ -23,12 +23,12 @@ use std::time::Duration;
 use gio::prelude::*;
 use gtk4::{gdk, prelude::*};
 
-use swaypplet_base::clients::{
+use swaypplet_base_core::clients::{
     Chip, Client, Missed, Presence, Unread, badge_text, client_for_notification, merge,
 };
-use swaypplet_base::service::Observed;
-use swaypplet_base::sway::ipc::SwayService;
-use swaypplet_base::sway::tree::{hide_window, show_window};
+use swaypplet_base_core::service::Observed;
+use swaypplet_base_core::sway::ipc::SwayService;
+use swaypplet_base_core::sway::tree::{hide_window, show_window};
 use swaypplet_notifyd::store::StoreRef;
 use swaypplet_system::tray::TrayService;
 use swaypplet_ui::ui;
@@ -386,7 +386,7 @@ fn set_icon(image: &gtk4::Image, client: &Client) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use swaypplet_base::clients::CLIENTS;
+    use swaypplet_base_core::clients::CLIENTS;
 
     fn chip(id: &str, presence: Presence, unread: Unread) -> Chip {
         Chip {

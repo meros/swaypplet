@@ -11,7 +11,7 @@
 
 use std::time::{Duration, Instant};
 
-use swaypplet_base::lock_proto::{EXIT_UNAVAILABLE, EXIT_UNLOCKED};
+use swaypplet_base_core::lock_proto::{EXIT_UNAVAILABLE, EXIT_UNLOCKED};
 use swaypplet_model::store::Idle;
 use swaypplet_system::presence::Event as PresenceEvent;
 

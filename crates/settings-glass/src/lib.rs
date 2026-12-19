@@ -28,7 +28,7 @@ use std::rc::Rc;
 
 use gtk4::prelude::*;
 
-use swaypplet_base::spawn::Timeout;
+use swaypplet_base_core::spawn::Timeout;
 use swaypplet_settings_kit::{
     form,
     form::{kind_row, pretty_path, section_box},

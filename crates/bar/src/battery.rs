@@ -148,7 +148,7 @@ pub fn build(on_state: impl Fn(&BatteryState) + 'static) -> Option<gtk4::Button>
             }
             let profile = ui::text("", ui::Text::Caption, ui::Tone::Muted);
             body.append(&profile);
-            swaypplet_base::spawn::spawn_work(power::read_profile, move |p| {
+            swaypplet_base_core::spawn::spawn_work(power::read_profile, move |p| {
                 profile.set_label(&format!("{} · {}", p.name(), p.detail()));
             });
             pop.popup();

@@ -14,7 +14,7 @@
 //! locked — fprintd restarts (e.g. across suspend/resume) surface as
 //! claim/verify errors, and the engine's reclaim loop picks the reader back up.
 
-use swaypplet_base::logind::{SessionGate, watch_session_active, watch_sleep};
+use swaypplet_base_core::logind::{SessionGate, watch_session_active, watch_sleep};
 use swaypplet_fp::{EngineEvent, Flow, verify_engine};
 
 /// Spawn the fingerprint worker. Returns the event channel; the thread is
@@ -23,7 +23,7 @@ use swaypplet_fp::{EngineEvent, Flow, verify_engine};
 /// drops).
 pub fn start() -> async_channel::Receiver<EngineEvent> {
     let (tx, rx) = async_channel::unbounded();
-    swaypplet_base::spawn::spawn_tokio("fprint", run(tx));
+    swaypplet_base_core::spawn::spawn_tokio("fprint", run(tx));
     rx
 }
 

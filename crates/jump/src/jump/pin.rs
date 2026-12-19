@@ -48,8 +48,8 @@ use super::live;
 use super::scene::{self, Scene};
 use super::spot::{self, Spot};
 use super::view::{self, PIN_GLYPH, UNPIN_GLYPH, View};
-use swaypplet_base::service::Changes;
-use swaypplet_base::sway::ipc::SwayService;
+use swaypplet_base_core::service::Changes;
+use swaypplet_base_core::sway::ipc::SwayService;
 use swaypplet_model::{store, store::Corner};
 use swaypplet_ui::shell::{Namespace, Surface, layer};
 
@@ -198,7 +198,7 @@ fn publish(names: Vec<String>) {
 
 /// Go to `workspace`: what a click on its picture does, pinned or peeked.
 pub fn go(workspace: &str) {
-    swaypplet_base::sway::ipc::run_command(&format!(
+    swaypplet_base_core::sway::ipc::run_command(&format!(
         "workspace \"{}\"",
         workspace.replace('\\', "\\\\").replace('"', "\\\"")
     ));
@@ -401,9 +401,9 @@ impl Pins {
     /// Pin the focused workspace, or unpin it when it already is.
     pub fn toggle_focused(&self) {
         let this = self.clone();
-        swaypplet_base::spawn::spawn_work(
+        swaypplet_base_core::spawn::spawn_work(
             || {
-                let mut conn = swaypplet_base::sway::ipc::connect().ok()?;
+                let mut conn = swaypplet_base_core::sway::ipc::connect().ok()?;
                 let ws = conn
                     .get_workspaces()
                     .ok()?
@@ -423,7 +423,7 @@ impl Pins {
     /// it is pinned afterwards.
     pub fn toggle(&self, workspace: String) -> bool {
         let sway = self.inner.borrow().sway.clone();
-        let output = self.placed(swaypplet_base::sway::ipc::focused_output_from(
+        let output = self.placed(swaypplet_base_core::sway::ipc::focused_output_from(
             sway.as_deref(),
         ));
         self.toggle_on(workspace, output)
@@ -440,7 +440,7 @@ impl Pins {
         );
         if let Some(o) = output
             .as_deref()
-            .filter(|o| !swaypplet_base::naming::display::is_virtual(o))
+            .filter(|o| !swaypplet_base_core::naming::display::is_virtual(o))
         {
             self.inner.borrow_mut().last_screen = Some(o.to_string());
         }
@@ -484,7 +484,7 @@ impl Pins {
             return;
         };
         let monitor = output.as_deref().and_then(layer::monitor_by_connector);
-        let label = swaypplet_base::sway::workspace::label_for_name(&workspace);
+        let label = swaypplet_base_core::sway::workspace::label_for_name(&workspace);
         let at = placement(self.inner.borrow().setting.corner);
         let parts = build_window(&app, monitor.as_ref(), &label, &at);
 
@@ -598,7 +598,7 @@ impl Pins {
             .map(|p| (p.workspace.clone(), p.region.as_ref().map(|r| r.con_id)));
         match target {
             Some((_, Some(con_id))) => {
-                swaypplet_base::sway::ipc::run_command(&format!("[con_id={con_id}] focus"));
+                swaypplet_base_core::sway::ipc::run_command(&format!("[con_id={con_id}] focus"));
             }
             Some((workspace, None)) => self.go(&workspace),
             None => {}
@@ -686,7 +686,7 @@ impl Pins {
             Some(spot) => Some(spot.output.clone()),
             None => {
                 let sway = self.inner.borrow().sway.clone();
-                self.placed(swaypplet_base::sway::ipc::focused_output_from(
+                self.placed(swaypplet_base_core::sway::ipc::focused_output_from(
                     sway.as_deref(),
                 ))
             }
@@ -812,9 +812,12 @@ impl Pins {
             .collect();
         let this = self.clone();
         let read = self.inner.borrow_mut().reads.ask();
-        swaypplet_base::spawn::spawn_work(
+        swaypplet_base_core::spawn::spawn_work(
             move || {
-                let tree = swaypplet_base::sway::ipc::connect().ok()?.get_tree().ok()?;
+                let tree = swaypplet_base_core::sway::ipc::connect()
+                    .ok()?
+                    .get_tree()
+                    .ok()?;
                 Some(
                     wanted
                         .into_iter()
@@ -993,7 +996,7 @@ fn update(pin: &mut Pin, scene: Option<Scene>, show: bool) {
 fn region_label(app: &str, workspace: &str) -> String {
     format!(
         "{app} \u{00b7} {}",
-        swaypplet_base::sway::workspace::label_for_name(workspace)
+        swaypplet_base_core::sway::workspace::label_for_name(workspace)
     )
 }
 

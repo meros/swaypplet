@@ -19,7 +19,7 @@
 use std::collections::HashSet;
 
 use super::Wired;
-use swaypplet_base::service::Observed;
+use swaypplet_base_core::service::Observed;
 
 thread_local! {
     /// The banned adapters, in NM's order.
@@ -34,7 +34,7 @@ pub fn banned<R>(f: impl FnOnce(&[Wired]) -> R) -> R {
 }
 
 /// Run `cb` after every change, until the guard drops.
-pub fn subscribe(cb: impl Fn() + 'static) -> swaypplet_base::service::Subscription {
+pub fn subscribe(cb: impl Fn() + 'static) -> swaypplet_base_core::service::Subscription {
     BANNED.with(|v| v.subscribe(cb))
 }
 

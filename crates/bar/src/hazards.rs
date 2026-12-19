@@ -57,7 +57,7 @@ use std::rc::Rc;
 use gtk4::prelude::*;
 
 use swaypplet_audio::AudioService;
-use swaypplet_base::sway::ipc::SwayService;
+use swaypplet_base_core::sway::ipc::SwayService;
 use swaypplet_cast as cast;
 use swaypplet_cast::backend::Target;
 use swaypplet_devices::network;

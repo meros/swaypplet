@@ -217,7 +217,7 @@ impl WakeCmd {
         }
         self.last.set(Some(Instant::now()));
         let cmd = cmd.clone();
-        swaypplet_base::spawn::spawn_work(
+        swaypplet_base_core::spawn::spawn_work(
             move || std::process::Command::new("sh").args(["-c", &cmd]).status(),
             |result| {
                 if !matches!(&result, Ok(s) if s.success()) {
@@ -337,7 +337,7 @@ impl StatusPill {
         layout_btn.set_tooltip_text(Some("Switch keyboard layout"));
         layout_btn.set_visible(false);
         layout_btn.connect_clicked(|_| {
-            swaypplet_base::sway::ipc::next_keyboard_layout();
+            swaypplet_base_core::sway::ipc::next_keyboard_layout();
         });
 
         // Active inhibitors (No Sleep, No Lock), observed live.
@@ -1047,7 +1047,7 @@ impl SurfaceSet {
             battery::observe_forever(sync);
         }
 
-        let rx = swaypplet_base::sway::ipc::watch_keyboard_layout();
+        let rx = swaypplet_base_core::sway::ipc::watch_keyboard_layout();
         let set = self.clone();
         glib::spawn_future_local(async move {
             while let Ok(code) = rx.recv().await {

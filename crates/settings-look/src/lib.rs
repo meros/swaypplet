@@ -613,7 +613,7 @@ impl State {
         // the main thread, and on every rescan so a video put beside a
         // still since is found.
         let state = self.clone();
-        swaypplet_base::spawn::spawn_work(
+        swaypplet_base_core::spawn::spawn_work(
             move || {
                 wanted
                     .into_iter()
@@ -697,7 +697,7 @@ impl State {
         // Weak: settings may be closed and dropped before the decode is
         // done, and the thumbnail is not worth keeping for it.
         let picture = picture.downgrade();
-        swaypplet_base::spawn::spawn_work(
+        swaypplet_base_core::spawn::spawn_work(
             move || decode_thumb(&path),
             move |thumb| {
                 if let (Some(thumb), Some(picture)) = (thumb, picture.upgrade()) {
@@ -1239,7 +1239,7 @@ impl LookPane {
         // and whether there is a battery for On battery to be about.
         {
             let state = state.clone();
-            swaypplet_base::spawn::spawn_work(
+            swaypplet_base_core::spawn::spawn_work(
                 || {
                     let battery = swaypplet_system::power::find_battery_path().is_some();
                     (system_default(), battery)

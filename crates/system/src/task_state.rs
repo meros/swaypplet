@@ -20,8 +20,8 @@ use std::time::{Duration, Instant, SystemTime};
 
 use gio::prelude::*;
 
-use swaypplet_base::service::{Changes, Observed};
-use swaypplet_base::sway::ipc::{SwayService, SwayState};
+use swaypplet_base_core::service::{Changes, Observed};
+use swaypplet_base_core::sway::ipc::{SwayService, SwayState};
 
 // ── Model ───────────────────────────────────────────────────────────────
 
@@ -132,7 +132,7 @@ pub struct TaskStateService {
     dir: PathBuf,
     /// Armed only while some session is Waiting (vision P7); one-shot,
     /// aimed at the next whole-minute age boundary (clock.rs pattern).
-    age_timer: swaypplet_base::spawn::Timeout,
+    age_timer: swaypplet_base_core::spawn::Timeout,
     /// Acked waiting episodes, pid → status mtime at ack. Sticky for the
     /// episode: focus leaving does not un-acknowledge; a status rewrite
     /// (new mtime) starts a fresh, unacked episode.
@@ -157,7 +157,7 @@ impl TaskStateService {
             state: Observed::new(TaskSnapshot::default()),
             sway: sway.clone(),
             dir: state_dir(),
-            age_timer: swaypplet_base::spawn::Timeout::new(),
+            age_timer: swaypplet_base_core::spawn::Timeout::new(),
             acked: RefCell::new(HashMap::new()),
             _monitor: RefCell::new(None),
             skew: RefCell::new(SkewTracker {
@@ -200,7 +200,7 @@ impl TaskStateService {
             state: Observed::new(state),
             sway: sway.clone(),
             dir: PathBuf::from("/nonexistent/swaypplet-task-state-fixture"),
-            age_timer: swaypplet_base::spawn::Timeout::new(),
+            age_timer: swaypplet_base_core::spawn::Timeout::new(),
             acked: RefCell::new(HashMap::new()),
             _monitor: RefCell::new(None),
             skew: RefCell::new(SkewTracker {
@@ -538,7 +538,7 @@ fn next_age_delay(snapshot: &TaskSnapshot, now: SystemTime) -> Option<Duration> 
                 .status_mtime
                 .and_then(|m| now.duration_since(m).ok())
                 .unwrap_or(Duration::ZERO);
-            swaypplet_base::time::until_next_minute(elapsed)
+            swaypplet_base_core::time::until_next_minute(elapsed)
         })
         .min()
 }

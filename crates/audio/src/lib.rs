@@ -34,7 +34,7 @@
 //!
 //! One thread owns the connection and its mainloop; snapshots cross to the
 //! GTK side through an `async_channel` into an [`Observed`], the same shape
-//! `swaypplet_base::sway::ipc` and `swaypplet_system::tray` use. Commands go the other way
+//! `swaypplet_base_core::sway::ipc` and `swaypplet_system::tray` use. Commands go the other way
 //! through an `mpsc`. Nothing polls: the server sends a subscription event,
 //! the thread re-reads, and the panel redraws only when the snapshot
 //! actually differs.
@@ -73,7 +73,7 @@ use pulse::mainloop::standard::{IterateResult, Mainloop};
 use pulse::proplist::Proplist;
 use pulse::volume::{ChannelVolumes, Volume};
 
-use swaypplet_base::service::{Changes, Observed, reconnect};
+use swaypplet_base_core::service::{Changes, Observed, reconnect};
 
 /// A device's or stream's loudness, as the panel draws it.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -339,7 +339,7 @@ impl AudioService {
             .ok()
             .unzip();
 
-        swaypplet_base::spawn::spawn_thread("audio", move || {
+        swaypplet_base_core::spawn::spawn_thread("audio", move || {
             run(&tx, &level_tx, &cmd_rx, wake_rx.as_ref())
         });
 

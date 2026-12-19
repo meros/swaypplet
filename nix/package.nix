@@ -72,7 +72,7 @@ let
     ];
     buildInputs = (attrs.buildInputs or [ ]) ++ runtimeDeps;
     # The commit the Settings · System tab says is running and a crash report
-    # names (crates/base/src/build.rs).
+    # names (crates/base-core/src/build.rs).
     SWAYPPLET_REV = rev;
     # Installed after the fixup phase, so wrapGAppsHook wraps only the
     # binary. The scripts exec it; wrapping each of them too cost 0.8 s

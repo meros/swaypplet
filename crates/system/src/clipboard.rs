@@ -20,7 +20,7 @@
 //! One thread owns a second Wayland connection (GDK keeps its own, and this
 //! one blocks on pipe reads that must never sit in front of a frame). It
 //! pushes through an `async_channel` into an [`Observed`] on the GTK side,
-//! the same shape `swaypplet_base::sway::ipc` and `crate::tray` use, so consumers connect and
+//! the same shape `swaypplet_base_core::sway::ipc` and `crate::tray` use, so consumers connect and
 //! read exactly as they do there. Requests go the other way as plain
 //! Wayland calls: proxies are `Send`, so setting the selection from the GTK
 //! thread is safe as long as the watcher thread is the one dispatching the
@@ -43,8 +43,8 @@ use std::rc::Rc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
-use swaypplet_base::service::{Changes, Observed};
-use swaypplet_base::wayland::lock;
+use swaypplet_base_core::service::{Changes, Observed};
+use swaypplet_base_core::wayland::lock;
 
 use wayland_client::protocol::{wl_registry, wl_seat};
 use wayland_client::{Connection, Dispatch, Proxy, QueueHandle, delegate_noop};
@@ -151,7 +151,7 @@ impl ClipboardService {
     /// the compositor does not offer `ext-data-control-v1`, which leaves the
     /// section to say so rather than showing an empty list that looks full.
     fn start() -> Option<Rc<Self>> {
-        let conn = swaypplet_base::wayland::connect("clipboard")?;
+        let conn = swaypplet_base_core::wayland::connect("clipboard")?;
 
         let mut queue = conn.new_event_queue::<Bootstrap>();
         let qh_boot = queue.handle();
@@ -194,7 +194,7 @@ impl ClipboardService {
             offers: HashMap::new(),
             tx,
         };
-        swaypplet_base::wayland::dispatch_on_thread(
+        swaypplet_base_core::wayland::dispatch_on_thread(
             "swaypplet-clipboard",
             "clipboard",
             queue,

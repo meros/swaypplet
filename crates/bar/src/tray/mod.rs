@@ -22,7 +22,7 @@ use std::time::Duration;
 use gtk4::{gdk, prelude::*};
 use system_tray::item::{Status, StatusNotifierItem};
 
-use swaypplet_base::clients::client_for_sni;
+use swaypplet_base_core::clients::client_for_sni;
 use swaypplet_system::tray::{TrayItem, TrayService};
 
 /// Layout pushes into an *open* popover are batched — chatty apps fire

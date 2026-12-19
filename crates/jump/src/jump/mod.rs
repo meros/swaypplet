@@ -87,7 +87,7 @@ struct State {
     origin_xy: (f64, f64),
     /// The selected position in `names`.
     selected: usize,
-    watchdog: swaypplet_base::spawn::Timeout,
+    watchdog: swaypplet_base_core::spawn::Timeout,
 }
 
 /// What `p` does with the selected workspace's name: pin or unpin it, and
@@ -191,7 +191,7 @@ impl Jump {
                 row: None,
                 origin_xy: (0.0, 0.0),
                 selected: 0,
-                watchdog: swaypplet_base::spawn::Timeout::new(),
+                watchdog: swaypplet_base_core::spawn::Timeout::new(),
             }),
         });
         this.wire();
@@ -495,7 +495,7 @@ impl Jump {
                 // twice. Put the row away instead. The question is a round
                 // trip, so it is asked on a worker, and the commands follow
                 // its answer from there.
-                swaypplet_base::spawn::spawn_work(focused_workspace, move |now| {
+                swaypplet_base_core::spawn::spawn_work(focused_workspace, move |now| {
                     if now.is_some_and(|now| now != origin) {
                         log::debug!("jump: cancelled, something else moved us from {origin:?}");
                         if let Some(r) = &r {
@@ -503,7 +503,7 @@ impl Jump {
                         }
                         return;
                     }
-                    swaypplet_base::sway::ipc::run_commands(cmds);
+                    swaypplet_base_core::sway::ipc::run_commands(cmds);
                 });
             }
         }
@@ -577,7 +577,7 @@ fn send(looks: Vec<(String, row::Look)>) {
     if looks.is_empty() {
         return;
     }
-    swaypplet_base::sway::ipc::run_commands(looks.iter().map(|(n, l)| l.command(n)).collect());
+    swaypplet_base_core::sway::ipc::run_commands(looks.iter().map(|(n, l)| l.command(n)).collect());
 }
 
 /// Everything the row needs.
@@ -592,7 +592,7 @@ struct Session {
 }
 
 fn read_session() -> Option<Session> {
-    let mut conn = swaypplet_base::sway::ipc::connect().ok()?;
+    let mut conn = swaypplet_base_core::sway::ipc::connect().ok()?;
     let tree = conn.get_tree().ok()?;
     let config = conn.get_config().ok().map(|c| c.config).unwrap_or_default();
     let places = place::mru(&tree);
@@ -630,7 +630,7 @@ fn read_session() -> Option<Session> {
 /// in the switcher's mode. One round trip on a unix socket is well under a
 /// millisecond.
 fn set_mode(mode: &str) {
-    let done = swaypplet_base::sway::ipc::connect()
+    let done = swaypplet_base_core::sway::ipc::connect()
         .map_err(|e| e.to_string())
         .and_then(|mut c| {
             c.run_command(format!("mode {mode}"))
@@ -642,7 +642,7 @@ fn set_mode(mode: &str) {
 }
 
 fn focused_workspace() -> Option<String> {
-    let mut conn = swaypplet_base::sway::ipc::connect().ok()?;
+    let mut conn = swaypplet_base_core::sway::ipc::connect().ok()?;
     conn.get_workspaces()
         .ok()?
         .into_iter()
