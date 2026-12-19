@@ -11,7 +11,7 @@
 use gtk4::prelude::*;
 
 use crate::power::hide_panel_for_widget;
-use swaypplet_base::spawn::spawn_work;
+use swaypplet_base_core::spawn::spawn_work;
 use swaypplet_switch_user as switch_user;
 use swaypplet_switch_user::SwitchUser;
 use swaypplet_ui::ui;

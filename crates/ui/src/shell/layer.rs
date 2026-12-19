@@ -144,7 +144,7 @@ pub fn monitor_by_connector(name: &str) -> Option<gdk::Monitor> {
 /// The monitor of the output sway has focused, or `None` when sway cannot
 /// say or GDK does not have it. One IPC round trip.
 pub fn focused_monitor() -> Option<gdk::Monitor> {
-    swaypplet_base::sway::ipc::focused_output().and_then(|name| monitor_by_connector(&name))
+    swaypplet_base_core::sway::ipc::focused_output().and_then(|name| monitor_by_connector(&name))
 }
 
 /// Every connected monitor's connector name ("eDP-1", "HEADLESS-3").

@@ -95,7 +95,7 @@ impl Agent {
                 let uid_value = ident_details.get("uid")?;
                 let uid = u32::try_from(&**uid_value).ok()?;
                 let username =
-                    swaypplet_base::user::name_of(uid).unwrap_or_else(|| format!("uid {uid}"));
+                    swaypplet_base_core::user::name_of(uid).unwrap_or_else(|| format!("uid {uid}"));
                 Some(ResolvedIdentity { username, uid })
             })
             .collect();
@@ -155,7 +155,7 @@ impl Agent {
 pub fn start() -> async_channel::Receiver<AgentEvent> {
     let (sender, rx) = async_channel::unbounded::<AgentEvent>();
 
-    swaypplet_base::spawn::spawn_tokio("polkit-agent", async move {
+    swaypplet_base_core::spawn::spawn_tokio("polkit-agent", async move {
         if let Err(e) = run(sender).await {
             log::error!("polkit agent thread exited: {e}");
         }

@@ -21,7 +21,7 @@
 //! `card_surface::CardSurface`.
 //!
 //! One column per output, not one column. A card is pinned to the focused
-//! output when it is created (`swaypplet_base::sway::ipc::focused_output_from`: the panel's
+//! output when it is created (`swaypplet_base_core::sway::ipc::focused_output_from`: the panel's
 //! `SwayService` when it runs one, else a round trip), and both the
 //! layout and the depth cap are per pinned output. They used to be global
 //! while the surfaces were placed by the compositor: a notification arriving
@@ -39,8 +39,8 @@ use gtk4_layer_shell::Edge;
 use super::card::{age_label, populate_card, set_critical_class};
 use super::card_surface::CardSurface;
 use super::timers::{Timer, cancel_timer, make_timer, pause_timers, resume_timers};
-use swaypplet_base::naming::display::is_virtual;
-use swaypplet_base::sway::ipc::SwayService;
+use swaypplet_base_core::naming::display::is_virtual;
+use swaypplet_base_core::sway::ipc::SwayService;
 use swaypplet_model::store::{Alerts, Corner};
 use swaypplet_notifyd::group;
 use swaypplet_notifyd::{CloseReason, Notification};
@@ -243,7 +243,7 @@ fn show(st: &Rc<RefCell<State>>, notif: &Notification) {
     // notification arriving on one display pushed the other display's cards
     // down. Ask sway, pin the surface, and keep the name for `reflow`.
     let sway = st.borrow().sway.clone();
-    let focused = swaypplet_base::sway::ipc::focused_output_from(sway.as_deref());
+    let focused = swaypplet_base_core::sway::ipc::focused_output_from(sway.as_deref());
     // Not on an extra screen unless switched on (`shell::extra`).
     let output = swaypplet_ui::shell::extra::place(
         focused.as_deref(),
@@ -421,7 +421,7 @@ fn ensure_age_timer(st: &Rc<RefCell<State>>) {
         return;
     }
     let st_c = st.clone();
-    let delay = swaypplet_base::time::until_next_minute(swaypplet_base::time::now());
+    let delay = swaypplet_base_core::time::until_next_minute(swaypplet_base_core::time::now());
     let source = glib::timeout_add_local_once(delay, move || {
         {
             let mut s = st_c.borrow_mut();

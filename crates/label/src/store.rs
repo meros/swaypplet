@@ -16,7 +16,7 @@ use std::rc::Rc;
 
 use gio::prelude::*;
 use serde_json::{Value, json};
-use swaypplet_base::service::{Changes, Slots, Subscription};
+use swaypplet_base_core::service::{Changes, Slots, Subscription};
 
 /// Whether the toast shows by itself when you switch to a named workspace.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -90,7 +90,7 @@ impl Data {
     }
 
     fn path() -> PathBuf {
-        swaypplet_base::paths::state_dir()
+        swaypplet_base_core::paths::state_dir()
             .unwrap_or_else(|| PathBuf::from("."))
             .join("swaypplet")
             .join("workspace-labels.json")
@@ -106,7 +106,7 @@ impl Data {
     /// file and never half of the new one.
     fn save(&self) {
         let path = Self::path();
-        if let Err(e) = swaypplet_base::fs::write_atomic(&path, self.to_json()) {
+        if let Err(e) = swaypplet_base_core::fs::write_atomic(&path, self.to_json()) {
             log::warn!("label: could not save {}: {e}", path.display());
         }
     }

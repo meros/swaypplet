@@ -107,9 +107,9 @@ pub fn start(app: &gtk4::Application, store: &StoreRef, area: Area) {
             crate::screenshot::select::Mode::Region,
             move |selection| then(selection.map(|s| s.image)),
         ),
-        Area::Screen => swaypplet_base::spawn::spawn_work(
+        Area::Screen => swaypplet_base_core::spawn::spawn_work(
             || {
-                let output = swaypplet_base::sway::ipc::focused_output()?;
+                let output = swaypplet_base_core::sway::ipc::focused_output()?;
                 crate::screenshot::capture::output(&output)
                     .map_err(|e| log::warn!("report: {e}"))
                     .ok()
@@ -320,7 +320,7 @@ pub fn send(store: &StoreRef, draft: Draft) {
     );
     let home = super::home();
     let log: Vec<String> = if draft.attach_log {
-        super::logring::tail(super::LOG_LINES)
+        swaypplet_base_core::logring::tail(super::LOG_LINES)
             .iter()
             .map(|l| super::redact(l, &home))
             .collect()
@@ -337,7 +337,7 @@ pub fn send(store: &StoreRef, draft: Draft) {
     } = draft;
 
     let store = store.clone();
-    swaypplet_base::spawn::spawn_work(
+    swaypplet_base_core::spawn::spawn_work(
         move || file(description, image, log, mode),
         move |result| {
             let (summary, body, actions, url) = match result {
@@ -414,7 +414,7 @@ fn file(
 /// The outputs as sway reports them: fractional scale included, which GDK
 /// 4.12 rounds.
 fn outputs() -> Vec<Output> {
-    let Ok(mut conn) = swaypplet_base::sway::ipc::connect() else {
+    let Ok(mut conn) = swaypplet_base_core::sway::ipc::connect() else {
         return Vec::new();
     };
     conn.get_outputs()

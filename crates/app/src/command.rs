@@ -27,7 +27,7 @@ pub enum PanelCommand {
     /// `report [area]`, for `Area::parse`.
     Report(Option<String>),
     /// Print the live GObject count per type to the caller
-    /// (`swaypplet census`, crates/base/src/census.rs).
+    /// (`swaypplet census`, crates/base-gtk/src/census.rs).
     /// `census windows`: per toplevel window instead of per type.
     Census {
         windows: bool,

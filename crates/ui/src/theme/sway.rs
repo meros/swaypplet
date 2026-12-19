@@ -41,7 +41,7 @@ pub fn client_colors(inputs: Inputs) -> Vec<String> {
 
 /// Put the tokens on sway's borders.
 pub fn apply_borders(inputs: Inputs) {
-    swaypplet_base::sway::ipc::run_commands(client_colors(inputs));
+    swaypplet_base_core::sway::ipc::run_commands(client_colors(inputs));
 }
 
 #[cfg(test)]

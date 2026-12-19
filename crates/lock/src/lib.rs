@@ -6,7 +6,7 @@
 //! at the protocol level (second locker gets `::failed`).
 //!
 //! Exit codes (the idle supervisor branches on these; both ends read them
-//! from `swaypplet_base::lock_proto`):
+//! from `swaypplet_base_core::lock_proto`):
 //!   0 — clean unlock: successful auth, or the compositor ended the lock
 //!   2 — lock unavailable: protocol unsupported, or another client holds it
 //!   1 — anything else (crash-ish). While locked, a dead client keeps the
@@ -44,10 +44,10 @@ use gtk4::glib;
 use gtk4::prelude::*;
 
 use swaypplet_auth_card::SurfaceSet;
-use swaypplet_base::lock_proto::{
+use swaypplet_base_core::lock_proto::{
     self, EXIT_ERROR, EXIT_UNAVAILABLE, EXIT_UNLOCKED, LockCmd, UNKNOWN_REASON,
 };
-use swaypplet_base::spawn::spawn_work;
+use swaypplet_base_core::spawn::spawn_work;
 use swaypplet_fp::EngineEvent;
 use swaypplet_ui::auth_field::Tone;
 
@@ -206,7 +206,7 @@ fn warm_and_wait() {
     {
         let line = line.clone();
         let waiting = waiting.clone();
-        swaypplet_base::glib_unix::fd_add_local(
+        swaypplet_base_core::glib_unix::fd_add_local(
             std::io::stdin().as_raw_fd(),
             glib::IOCondition::IN | glib::IOCondition::HUP | glib::IOCondition::ERR,
             move |_fd, _cond| {
@@ -247,11 +247,11 @@ fn warm_and_wait() {
 fn follow_unlock(on_unlock: impl Fn() + 'static) {
     use zbus::export::futures_util::StreamExt;
     let (tx, rx) = async_channel::unbounded::<()>();
-    swaypplet_base::spawn::spawn_tokio("lock-unlock-signal", async move {
+    swaypplet_base_core::spawn::spawn_tokio("lock-unlock-signal", async move {
         let run = async {
             let conn = zbus::Connection::system().await?;
-            let manager = swaypplet_base::logind::ManagerProxy::new(&conn).await?;
-            let session = swaypplet_base::logind::session(&conn, &manager).await?;
+            let manager = swaypplet_base_core::logind::ManagerProxy::new(&conn).await?;
+            let session = swaypplet_base_core::logind::session(&conn, &manager).await?;
             let mut unlocks = session.receive_unlock().await?;
             while unlocks.next().await.is_some() {
                 if tx.send(()).await.is_err() {
@@ -285,7 +285,7 @@ pub fn run() -> ! {
     stage("gtk init");
     let instance = gtk4_session_lock::Instance::new();
 
-    let Some(user) = swaypplet_base::user::current() else {
+    let Some(user) = swaypplet_base_core::user::current() else {
         eprintln!("swaypplet lock: cannot determine current user");
         std::process::exit(EXIT_ERROR);
     };

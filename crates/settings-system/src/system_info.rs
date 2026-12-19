@@ -256,7 +256,7 @@ pub fn short(rev: &str) -> &str {
 // ── Reading ─────────────────────────────────────────────────────────────
 
 fn home() -> PathBuf {
-    swaypplet_base::paths::home().unwrap_or_else(|| PathBuf::from("/"))
+    swaypplet_base_core::paths::home().unwrap_or_else(|| PathBuf::from("/"))
 }
 
 /// The nixos-config clone nx works in (`NX_FLAKE`).
@@ -434,7 +434,7 @@ pub fn read_snapshot() -> Snapshot {
     };
 
     let shells = Shells {
-        running: swaypplet_base::build::rev().and_then(full_rev),
+        running: swaypplet_base_core::build::rev().and_then(full_rev),
         staged: staged.clone().flatten().and_then(|r| shell_at(&flake, &r)),
         origin: origin.as_deref().and_then(|o| shell_at(&flake, o)),
     };

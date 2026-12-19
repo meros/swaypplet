@@ -23,7 +23,7 @@ use std::cell::RefCell;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use swaypplet_base::sway::ipc;
+use swaypplet_base_core::sway::ipc;
 use swaypplet_model::schema::{AccelProfile, ClickMethod, Input, ScrollMethod};
 use swaypplet_model::store;
 use swaypplet_model::xkb;
@@ -247,7 +247,7 @@ pub fn follow() {
     store::observe_section_forever(in_force_of, |_| follow_edit());
 
     let (tx, rx) = async_channel::bounded::<()>(1);
-    swaypplet_base::spawn::spawn_thread("sway-input", move || watch(tx));
+    swaypplet_base_core::spawn::spawn_thread("sway-input", move || watch(tx));
     glib::MainContext::default().spawn_local(async move {
         while rx.recv().await.is_ok() {
             glib::timeout_future(std::time::Duration::from_millis(SETTLE_MS)).await;
@@ -260,7 +260,7 @@ pub fn follow() {
 
 /// The event thread: a device added, or the config read again.
 fn watch(tx: async_channel::Sender<()>) {
-    swaypplet_base::service::reconnect("input", || session(&tx), |_| true);
+    swaypplet_base_core::service::reconnect("input", || session(&tx), |_| true);
 }
 
 /// One subscription's lifetime. `Ok(())` means the GTK side is gone.
@@ -367,7 +367,7 @@ pub fn parse_devices(reply: &Value) -> Vec<Device> {
 /// The connected devices, read on a worker thread; `then` runs on the GTK
 /// thread, with nothing when sway cannot be asked.
 pub fn devices(then: impl FnOnce(Vec<Device>) + 'static) {
-    swaypplet_base::spawn::spawn_work(
+    swaypplet_base_core::spawn::spawn_work(
         || match ipc::inputs_json() {
             Ok(reply) => parse_devices(&reply),
             Err(e) => {

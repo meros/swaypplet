@@ -28,7 +28,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use swaypplet_base::naming::short_vendor;
+use swaypplet_base_core::naming::short_vendor;
 
 /// `NM_DEVICE_TYPE_ETHERNET` and `NM_DEVICE_TYPE_WIFI`.
 const ETHERNET: u32 = 1;

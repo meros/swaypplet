@@ -102,7 +102,7 @@ impl BrightnessSection {
 
         // No reading means no backlight to drive: the slider gives way to
         // "No backlight", and whoever shows a level is told.
-        swaypplet_base::spawn::spawn_work(brightness::read, move |pct_opt| {
+        swaypplet_base_core::spawn::spawn_work(brightness::read, move |pct_opt| {
             let present = pct_opt.is_some();
             row.set_visible(present);
             none.set_visible(!present);

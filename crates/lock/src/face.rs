@@ -82,7 +82,7 @@ use swaypplet_system::{
 /// mistake presence made.
 fn watch_resume() -> mpsc::Receiver<()> {
     let (tx, rx) = mpsc::channel();
-    swaypplet_base::spawn::spawn_tokio("lock-resume", async move {
+    swaypplet_base_core::spawn::spawn_tokio("lock-resume", async move {
         let conn = match zbus::Connection::system().await {
             Ok(c) => c,
             Err(e) => {
@@ -91,7 +91,7 @@ fn watch_resume() -> mpsc::Receiver<()> {
             }
         };
         let (sleep_tx, mut sleep_rx) = tokio::sync::watch::channel(false);
-        tokio::spawn(swaypplet_base::logind::watch_sleep(conn, sleep_tx));
+        tokio::spawn(swaypplet_base_core::logind::watch_sleep(conn, sleep_tx));
         let mut asleep = *sleep_rx.borrow_and_update();
         while sleep_rx.changed().await.is_ok() {
             let now = *sleep_rx.borrow_and_update();
@@ -337,7 +337,7 @@ fn run(user: &str, tx: &async_channel::Sender<EngineEvent>) {
 
         if !lock_agent
             .as_ref()
-            .is_some_and(swaypplet_base::face::still_registered)
+            .is_some_and(swaypplet_base_core::face::still_registered)
         {
             log::info!("face: lock agent registration lost — registering again");
             lock_agent = register_lock_agent();
@@ -385,7 +385,7 @@ fn run(user: &str, tx: &async_channel::Sender<EngineEvent>) {
 /// enforces the registration when configured to, and face unlock working
 /// without the extra guard is better than not working at all.
 fn register_lock_agent() -> Option<std::os::unix::net::UnixStream> {
-    swaypplet_base::face::register_lock()
+    swaypplet_base_core::face::register_lock()
         .map_err(|e| log::warn!("face: could not register as lock agent: {e}"))
         .ok()
 }
@@ -395,7 +395,7 @@ fn register_lock_agent() -> Option<std::os::unix::net::UnixStream> {
 /// Holds a socket for the length of the burst rather than forking a process,
 /// so progress and hints arrive while the burst runs.
 fn attempt(tx: &async_channel::Sender<EngineEvent>, transient: &mut u32) -> Attempt {
-    let verdict = swaypplet_base::face::verify(|state| {
+    let verdict = swaypplet_base_core::face::verify(|state| {
         let _ = tx.send_blocking(EngineEvent::Progress(state));
     });
 

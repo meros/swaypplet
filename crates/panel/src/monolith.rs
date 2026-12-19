@@ -14,7 +14,7 @@ use std::time::Duration;
 
 use gtk4::prelude::*;
 
-use swaypplet_base::spawn::Timeout;
+use swaypplet_base_core::spawn::Timeout;
 use swaypplet_launcher::{SearchSnapshot, elephant::SearchResult};
 use swaypplet_ui::ui::{self, MonolithCard, MonolithTapeChip, SpatialStage};
 

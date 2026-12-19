@@ -1,9 +1,10 @@
-//! Crashes: the panic hook that leaves a note, and `swaypplet crash-report`,
-//! which systemd runs when swaypplet.service fails (`OnFailure=`).
+//! Crashes: `swaypplet crash-report`, which systemd runs when
+//! swaypplet.service fails (`OnFailure=`).
 //!
 //! A panic inside a GTK callback cannot unwind, so it aborts, and the core
 //! dump's stack starts in `abort`: the message and the Rust location are
-//! gone by then. The hook writes them to a file first
+//! gone by then. The panic hook
+//! (crates/base-core/src/panics.rs) writes them to a file first
 //! (`$XDG_STATE_HOME/swaypplet/panics/`), and the reporter prefers that
 //! file over the dump. A signal with no panic (a segfault in a C library)
 //! has only the dump, which `coredumpctl` symbolizes as long as the binary
@@ -15,91 +16,15 @@
 //! and an open `crash` issue by the owner with that marker gets a "seen
 //! again" comment instead of a sibling.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
+
+use swaypplet_base_core::panics;
 
 use super::body::{self, Crash};
 
 /// How recent a panic file or a core dump must be to belong to this failure.
 const RECENT: Duration = Duration::from_secs(10 * 60);
-
-/// Panic files kept, newest first; older ones are removed.
-const KEEP_PANICS: usize = 10;
-
-fn panic_dir() -> PathBuf {
-    super::state_dir("panics")
-}
-
-/// Install the hook. Every process gets it; only the panel's failures reach
-/// the reporter, and a note from any other process ages out.
-pub fn install_panic_hook() {
-    let previous = std::panic::take_hook();
-    std::panic::set_hook(Box::new(move |info| {
-        let location = info
-            .location()
-            .map(|l| format!("{}:{}:{}", l.file(), l.line(), l.column()))
-            .unwrap_or_default();
-        let message = info
-            .payload()
-            .downcast_ref::<&str>()
-            .map(|s| (*s).to_string())
-            .or_else(|| info.payload().downcast_ref::<String>().cloned())
-            .unwrap_or_else(|| "(no message)".into());
-        let thread = std::thread::current()
-            .name()
-            .unwrap_or("unnamed")
-            .to_string();
-        // The services share one runtime thread; the task says which.
-        let thread = match swaypplet_base::spawn::task_name() {
-            Some(task) => format!("{thread}/{task}"),
-            None => thread,
-        };
-        let args: Vec<String> = std::env::args().collect();
-        let note = panic_note(
-            &message,
-            &location,
-            &thread,
-            &args.join(" "),
-            &std::backtrace::Backtrace::force_capture().to_string(),
-        );
-        let dir = panic_dir();
-        if std::fs::create_dir_all(&dir).is_ok() {
-            let unix = SystemTime::now()
-                .duration_since(SystemTime::UNIX_EPOCH)
-                .map(|d| d.as_secs())
-                .unwrap_or_default();
-            let _ = std::fs::write(dir.join(format!("{unix}-{}.txt", std::process::id())), note);
-            prune(&dir);
-        }
-        previous(info);
-    }));
-}
-
-/// What the hook writes, and what [`from_panic`] reads back.
-fn panic_note(message: &str, location: &str, thread: &str, args: &str, backtrace: &str) -> String {
-    format!(
-        "message: {message}\nlocation: {location}\nthread: {thread}\nargs: {args}\nrev: {}\n\nbacktrace:\n{backtrace}",
-        super::rev()
-    )
-}
-
-fn prune(dir: &Path) {
-    let mut files = panic_files(dir);
-    files.sort_by_key(|f| std::cmp::Reverse(f.1));
-    for (path, _) in files.into_iter().skip(KEEP_PANICS) {
-        let _ = std::fs::remove_file(path);
-    }
-}
-
-fn panic_files(dir: &Path) -> Vec<(PathBuf, SystemTime)> {
-    std::fs::read_dir(dir)
-        .into_iter()
-        .flatten()
-        .flatten()
-        .filter(|e| e.path().extension().is_some_and(|x| x == "txt"))
-        .filter_map(|e| Some((e.path(), e.metadata().ok()?.modified().ok()?)))
-        .collect()
-}
 
 // ── Signatures ──────────────────────────────────────────────────────────
 
@@ -410,7 +335,7 @@ fn report_leak(unit: &str, mb: &str) -> Result<String, String> {
 /// leak that comes back is "seen again".
 pub fn leak_signature(census: &str, mb: &str) -> Signature {
     let grown = census.lines().find(|l| l.starts_with("grown since start:"));
-    let top = grown.and_then(swaypplet_base::census::top_grower);
+    let top = grown.and_then(swaypplet_base_gtk::census::top_grower);
     Signature {
         key: format!("leak {}", top.unwrap_or("unknown")),
         summary: match (top, grown) {
@@ -479,7 +404,7 @@ fn issue_body(number: u64) -> Result<String, String> {
 /// The newest panic note written in the last ten minutes and not reported.
 fn newest_panic() -> Option<(PathBuf, String)> {
     let now = SystemTime::now();
-    panic_files(&panic_dir())
+    panics::files(&panics::dir())
         .into_iter()
         .filter(|(_, t)| now.duration_since(*t).is_ok_and(|age| age < RECENT))
         .max_by_key(|(_, t)| *t)
@@ -667,7 +592,7 @@ mod tests {
 
     #[test]
     fn the_hooks_note_reads_back_as_its_signature() {
-        let note = panic_note(
+        let note = panics::note(
             "called `Option::unwrap()` on a `None` value",
             "crates/jump/src/jump/pin.rs:212:40",
             "main",

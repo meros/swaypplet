@@ -59,9 +59,12 @@ pub fn pick(app: &gtk4::Application, done: impl FnOnce(Option<Image>) + 'static)
         done(image);
     };
     let app = app.clone();
-    swaypplet_base::spawn::spawn_work(
+    swaypplet_base_core::spawn::spawn_work(
         || {
-            let tree = swaypplet_base::sway::ipc::connect().ok()?.get_tree().ok()?;
+            let tree = swaypplet_base_core::sway::ipc::connect()
+                .ok()?
+                .get_tree()
+                .ok()?;
             Some(scene::all_windows(&tree))
         },
         move |windows| {
@@ -259,7 +262,7 @@ fn take(picker: &Rc<Picker>, id: String) {
     // The window at its own resolution, straight from the compositor: a
     // shot is a copy, never scaled.
     let picker = picker.clone();
-    swaypplet_base::spawn::spawn_work(
+    swaypplet_base_core::spawn::spawn_work(
         move || super::capture::window(&id),
         move |shot| {
             match shot {

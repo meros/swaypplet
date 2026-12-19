@@ -192,9 +192,9 @@ pub fn set_face_enter(wrap: &impl IsA<gtk4::Widget>, entering: bool) {
 /// The indicator state a scan's progress renders as. Note `Face` is
 /// `Found`: the engine names what it is doing, the indicator what it looks
 /// like, and they are not the same word.
-impl From<swaypplet_base::face::Progress> for FaceState {
-    fn from(p: swaypplet_base::face::Progress) -> FaceState {
-        use swaypplet_base::face::Progress;
+impl From<swaypplet_base_core::face::Progress> for FaceState {
+    fn from(p: swaypplet_base_core::face::Progress) -> FaceState {
+        use swaypplet_base_core::face::Progress;
         match p {
             Progress::Looking => FaceState::Looking,
             Progress::Dark => FaceState::Dark,

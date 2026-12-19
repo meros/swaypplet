@@ -23,10 +23,10 @@ use std::time::SystemTime;
 use gtk4::prelude::*;
 
 use super::board::session_age;
-use swaypplet_base::fmt::{Hm, hm};
-use swaypplet_base::spawn::spawn_work;
-use swaypplet_base::sway::ipc;
-use swaypplet_base::sway::workspace::switch_command;
+use swaypplet_base_core::fmt::{Hm, hm};
+use swaypplet_base_core::spawn::spawn_work;
+use swaypplet_base_core::sway::ipc;
+use swaypplet_base_core::sway::workspace::switch_command;
 use swaypplet_system::task_state::{Activity, SessionState, TaskState, first_line, state_dir};
 use swaypplet_ui::ui;
 

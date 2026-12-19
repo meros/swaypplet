@@ -37,7 +37,7 @@ use crate::systemd::{Unit, Verb, dry_session};
 /// wallpapers into. Anything else is reachable with Browse.
 pub fn candidates_dir() -> Option<PathBuf> {
     Some(
-        swaypplet_base::paths::home()?
+        swaypplet_base_core::paths::home()?
             .join("Pictures")
             .join("wallpapers"),
     )
@@ -64,11 +64,11 @@ pub fn candidates() -> Vec<PathBuf> {
 
 pub fn apply(w: &Wallpaper) {
     if let Some(cmd) = command(w) {
-        swaypplet_base::sway::ipc::run_command(&cmd);
+        swaypplet_base_core::sway::ipc::run_command(&cmd);
     }
     let still = w.path.clone();
     let speed = video_speed();
-    swaypplet_base::spawn::spawn_work(move || follow_video(&still, speed), |()| ());
+    swaypplet_base_core::spawn::spawn_work(move || follow_video(&still, speed), |()| ());
 }
 
 /// [`apply`] for a process with no main loop (`swaypplet settings`): one
@@ -77,7 +77,7 @@ pub fn apply(w: &Wallpaper) {
 /// from the live settings.
 pub fn apply_blocking(w: &Wallpaper, speed: f64) -> Result<(), String> {
     let cmd = command(w).ok_or("path not sendable")?;
-    let outcomes = swaypplet_base::sway::ipc::connect()
+    let outcomes = swaypplet_base_core::sway::ipc::connect()
         .and_then(|mut c| c.run_command(&cmd))
         .map_err(|e| format!("sway ipc: {e}"))?;
     follow_video(&w.path, speed);
@@ -110,8 +110,8 @@ pub fn video_for(still: &Path) -> Option<PathBuf> {
 /// and `SPEED=<multiple>`, how fast (mpv's `speed`).
 fn video_env() -> PathBuf {
     // glib's answer without a runtime directory, kept: the cache directory.
-    swaypplet_base::paths::runtime_dir()
-        .or_else(swaypplet_base::paths::cache_dir)
+    swaypplet_base_core::paths::runtime_dir()
+        .or_else(swaypplet_base_core::paths::cache_dir)
         .unwrap_or_else(glib::user_runtime_dir)
         .join("swaypplet")
         .join("wallpaper-video.env")
@@ -204,7 +204,7 @@ pub fn apply_saved() {
         // No pick: sway's config line stands, and only the video it may
         // stand for is this process's to start.
         let speed = video_speed();
-        swaypplet_base::spawn::spawn_work(
+        swaypplet_base_core::spawn::spawn_work(
             move || {
                 if let Some(w) = system_default() {
                     follow_video(&w.path, speed);
@@ -221,7 +221,7 @@ pub fn apply_saved() {
 ///
 /// Blocking (one IPC round trip); the pane calls it on a worker.
 pub fn system_default() -> Option<Wallpaper> {
-    match swaypplet_base::sway::ipc::config_text() {
+    match swaypplet_base_core::sway::ipc::config_text() {
         Ok(text) => parse_bg(&text),
         Err(e) => {
             log::warn!("wallpaper: {e}");

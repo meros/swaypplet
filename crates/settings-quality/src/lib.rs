@@ -70,9 +70,9 @@ pub fn tone(f: &Fix) -> ui::Status {
 
 /// "3 min ago", "5 h ago", "2 d ago" from two Unix times.
 pub fn age(now: i64, then: i64) -> String {
-    swaypplet_base::fmt::ago(
+    swaypplet_base_core::fmt::ago(
         (now - then).max(0) as u64,
-        swaypplet_base::fmt::Ago::Floored,
+        swaypplet_base_core::fmt::Ago::Floored,
     )
 }
 
@@ -118,9 +118,9 @@ struct State {
     deploy_bar: gtk4::ProgressBar,
     last_fetch: Cell<Option<Instant>>,
     fetching: Cell<bool>,
-    poll: swaypplet_base::spawn::Timeout,
-    tick: swaypplet_base::spawn::Timeout,
-    follow: swaypplet_base::spawn::Timeout,
+    poll: swaypplet_base_core::spawn::Timeout,
+    tick: swaypplet_base_core::spawn::Timeout,
+    follow: swaypplet_base_core::spawn::Timeout,
     deploying: Cell<bool>,
     /// Whether every program a job needs was found at the last fetch.
     tools_ok: Cell<bool>,
@@ -179,9 +179,9 @@ impl QualityPane {
             deploy_bar,
             last_fetch: Cell::new(None),
             fetching: Cell::new(false),
-            poll: swaypplet_base::spawn::Timeout::new(),
-            tick: swaypplet_base::spawn::Timeout::new(),
-            follow: swaypplet_base::spawn::Timeout::new(),
+            poll: swaypplet_base_core::spawn::Timeout::new(),
+            tick: swaypplet_base_core::spawn::Timeout::new(),
+            follow: swaypplet_base_core::spawn::Timeout::new(),
             deploying: Cell::new(false),
             tools_ok: Cell::new(true),
         });
@@ -270,7 +270,7 @@ fn fetch_now(state: &Rc<State>) {
     }
     state.status.set_text("Asking GitHub\u{2026}");
     let state = state.clone();
-    swaypplet_base::spawn::spawn_work(autofix::fetch, move |result| {
+    swaypplet_base_core::spawn::spawn_work(autofix::fetch, move |result| {
         state.fetching.set(false);
         state.last_fetch.set(Some(Instant::now()));
         let when = glib::DateTime::now_local()
@@ -376,9 +376,9 @@ fn entry_widget(issue: Issue, pr: Option<Pr>, now: i64) -> (gtk4::Box, Rc<Entry>
     if !labels.is_empty() {
         facts.push(labels.join(", "));
     }
-    facts.push(swaypplet_base::fmt::ago(
+    facts.push(swaypplet_base_core::fmt::ago(
         now.saturating_sub(created).max(0) as u64,
-        swaypplet_base::fmt::Ago::Floored,
+        swaypplet_base_core::fmt::Ago::Floored,
     ));
     if let Some(pr) = &pr {
         facts.push(format!("PR #{}", pr.number));
@@ -508,7 +508,7 @@ fn build_detail(state: &Rc<State>, entry: &Rc<Entry>, fix: &Fix, job: Option<&Jo
                     ui::arm(&close, "Close the PR?", move |b| {
                         b.set_sensitive(false);
                         let state = state.clone();
-                        swaypplet_base::spawn::spawn_work(
+                        swaypplet_base_core::spawn::spawn_work(
                             move || swaypplet_screenshot::quality::gh::close_pr(pr),
                             move |r| {
                                 if let Err(e) = r {
@@ -633,7 +633,7 @@ fn thumb_local(label: &str, file: &Path) -> gtk4::Box {
 fn thumb_remote(label: &str, path: &str) -> gtk4::Box {
     let (b, pic) = thumb_frame(label);
     let path = path.to_string();
-    swaypplet_base::spawn::spawn_work(
+    swaypplet_base_core::spawn::spawn_work(
         move || autofix::download(&path),
         move |got| match got {
             Ok(file) => show_thumb(&pic, &file),
@@ -680,7 +680,7 @@ fn apply_fix(state: &Rc<State>, pr: u64) {
         .set_text(&format!("Merging PR #{pr}\u{2026}"));
     ui::set_progress_status(&state.deploy_bar, None);
     let state = state.clone();
-    swaypplet_base::spawn::spawn_work(
+    swaypplet_base_core::spawn::spawn_work(
         move || autofix::merge_and_deploy(pr),
         move |result| match result {
             Ok(()) => follow_deploy(&state),

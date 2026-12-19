@@ -37,7 +37,7 @@ use std::sync::OnceLock;
 use serde_json::Value;
 
 use glib::prelude::*;
-use swaypplet_base::service::{Observed, Subscription};
+use swaypplet_base_core::service::{Observed, Subscription};
 
 pub use super::schema::*;
 
@@ -160,7 +160,7 @@ pub fn system() -> &'static Settings {
 
 /// `~/.config/swaypplet/settings.json`.
 pub fn path() -> PathBuf {
-    swaypplet_base::paths::config_dir()
+    swaypplet_base_core::paths::config_dir()
         .unwrap_or_else(|| PathBuf::from("."))
         .join("swaypplet")
         .join("settings.json")
@@ -173,7 +173,7 @@ pub fn path() -> PathBuf {
 
 thread_local! {
     static LIVE: Observed<Settings> = Observed::new(Settings::default());
-    static SAVE_TIMER: swaypplet_base::spawn::Timeout = swaypplet_base::spawn::Timeout::new();
+    static SAVE_TIMER: swaypplet_base_core::spawn::Timeout = swaypplet_base_core::spawn::Timeout::new();
     /// While `true` (e.g. during Grading Rail live scrubbing or Compare Before
     /// peek), in-memory edits notify observers immediately without scheduling
     /// disk writes until grading exits.
@@ -190,10 +190,10 @@ pub fn init() {
 
 /// Follow the file for the life of the process: a write by `swaypplet
 /// settings` (or by hand) lands in the live copy as soon as it is renamed
-/// into place (`swaypplet_base::watch`, inotify; nothing polls). The panel's own
+/// into place (`swaypplet_base_core::watch`, inotify; nothing polls). The panel's own
 /// saves reload to what is already live, which `set_if_changed` drops.
 pub fn follow_file() {
-    let monitors = swaypplet_base::watch::files(&[path()], || {
+    let monitors = swaypplet_base_core::watch::files(&[path()], || {
         LIVE.with(|live| live.set_if_changed(Settings::load()));
     });
     // For the life of the process.

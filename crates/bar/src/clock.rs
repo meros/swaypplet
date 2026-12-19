@@ -122,7 +122,7 @@ pub fn build() -> gtk4::Button {
 /// Arm a one-shot for the next minute boundary; each fire updates and
 /// re-arms while the widget is alive.
 fn schedule_tick(update: Rc<dyn Fn() -> bool>) {
-    let delay = swaypplet_base::time::until_next_minute(swaypplet_base::time::now());
+    let delay = swaypplet_base_core::time::until_next_minute(swaypplet_base_core::time::now());
     glib::timeout_add_local_once(delay, move || {
         if update() {
             schedule_tick(update);

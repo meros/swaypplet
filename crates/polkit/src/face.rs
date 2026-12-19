@@ -35,7 +35,7 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use swaypplet_base::{
+use swaypplet_base_core::{
     face,
     face::{Progress, Request, Stage},
 };

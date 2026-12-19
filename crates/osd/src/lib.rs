@@ -5,7 +5,7 @@ use gtk4::gdk;
 use gtk4::prelude::*;
 use gtk4_layer_shell::Edge;
 
-use swaypplet_base::spawn::{Timeout, spawn_work};
+use swaypplet_base_core::spawn::{Timeout, spawn_work};
 use swaypplet_system::brightness;
 use swaypplet_ui::shell::{Namespace, PerMonitor, Surface};
 

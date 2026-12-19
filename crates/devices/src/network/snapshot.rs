@@ -14,7 +14,7 @@ use zbus::zvariant::{OwnedObjectPath, OwnedValue, Value};
 use super::model::{Activation, Details, Metered, SavedNetwork, Snapshot, stage_text};
 use super::nm;
 use super::{ActiveConnection, NmResult, WifiNetwork, merge_and_rank};
-use swaypplet_base::dbus;
+use swaypplet_base_core::dbus;
 
 type Settings = HashMap<String, HashMap<String, OwnedValue>>;
 

@@ -24,13 +24,12 @@ pub mod autofix;
 pub mod body;
 pub mod crash;
 pub mod gh;
-pub mod logring;
 pub mod report;
 pub mod status;
 
 use std::path::PathBuf;
 
-use swaypplet_base::paths;
+use swaypplet_base_core::paths;
 
 /// Where reports and crashes go. `SWAYPPLET_QUALITY_REPO` points a test at
 /// a fork.
@@ -53,18 +52,10 @@ pub fn dry_run() -> bool {
 }
 
 /// The git revision this binary was built from, as a short hash: the
-/// flake passes the full one (`swaypplet_base::build::rev`, which the System
+/// flake passes the full one (`swaypplet_base_core::build::rev`, which the System
 /// tab reads too); a `cargo build` has none.
 pub fn rev() -> &'static str {
-    short_rev(swaypplet_base::build::rev())
-}
-
-fn short_rev(rev: Option<&'static str>) -> &'static str {
-    match rev {
-        Some(r) if r.len() >= 12 => &r[..12],
-        Some(r) if !r.is_empty() => r,
-        _ => "unknown (a cargo build)",
-    }
+    swaypplet_base_core::build::short_rev()
 }
 
 /// The labels a report and a crash are filed with.
@@ -79,10 +70,7 @@ pub const LOG_LINES: usize = 80;
 
 /// `$XDG_STATE_HOME/swaypplet/<leaf>`; under `/tmp` without a home.
 pub fn state_dir(leaf: &str) -> PathBuf {
-    paths::state_dir()
-        .unwrap_or_else(|| PathBuf::from("/tmp/.local/state"))
-        .join("swaypplet")
-        .join(leaf)
+    paths::app_state_dir(leaf)
 }
 
 /// `$XDG_CACHE_HOME/swaypplet/<leaf>`; under `/tmp` without a home.
@@ -171,17 +159,6 @@ mod tests {
         assert_eq!(fnv64(""), 0xcbf2_9ce4_8422_2325);
         assert_eq!(fnv64("a"), 0xaf63_dc4c_8601_ec8c);
         assert_ne!(fnv64("panic at a.rs:1"), fnv64("panic at a.rs:2"));
-    }
-
-    #[test]
-    fn the_revision_is_short_or_says_why_it_is_missing() {
-        assert_eq!(
-            short_rev(Some("0123456789abcdef0123456789abcdef01234567")),
-            "0123456789ab"
-        );
-        assert_eq!(short_rev(Some("abc-dirty")), "abc-dirty");
-        assert_eq!(short_rev(Some("")), "unknown (a cargo build)");
-        assert_eq!(short_rev(None), "unknown (a cargo build)");
     }
 
     #[test]

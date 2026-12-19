@@ -49,7 +49,7 @@ struct Response {
 /// the same path would unlink the live panel's socket and answer its
 /// clients. One panel per compositor, one socket per panel.
 fn socket_path() -> PathBuf {
-    swaypplet_base::paths::per_display_file("swaypplet-dmenu", "sock", "default")
+    swaypplet_base_core::paths::per_display_file("swaypplet-dmenu", "sock", "default")
 }
 
 pub fn run(mut args: impl Iterator<Item = String>) {

@@ -6,7 +6,8 @@ license.workspace = true
 build = "build.rs"
 
 [dependencies]
-swaypplet-base.workspace = true
+swaypplet-base-core.workspace = true
+swaypplet-base-gtk.workspace = true
 swaypplet-model.workspace = true
 swaypplet-ui.workspace = true
 swaypplet-system.workspace = true

@@ -19,8 +19,7 @@ use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::Duration;
 
-use gtk4::gio;
-use gtk4::prelude::*;
+use gio::prelude::*;
 
 /// How long after the last event of a burst the callback runs.
 pub const SETTLE: Duration = Duration::from_millis(60);

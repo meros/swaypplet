@@ -15,7 +15,7 @@
 //! Claude session by its pid, anything else by name) and the best match is
 //! focused.
 
-use swaypplet_base::sway::tree::Pick;
+use swaypplet_base_core::sway::tree::Pick;
 use swaypplet_notifyd::{CloseReason, ImageSource, Notification};
 use swaypplet_notifyd::{store, store::StoreRef};
 
@@ -116,7 +116,7 @@ pub fn activate(notif: &Notification, store: &StoreRef, then: impl FnOnce() + 's
         Pick::Best
     };
     let store = store.clone();
-    swaypplet_base::sway::tree::focus_source(
+    swaypplet_base_core::sway::tree::focus_source(
         window_names(notif),
         notif.claude_pid,
         swaypplet_system::task_state::parent_pid,

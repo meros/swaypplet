@@ -264,7 +264,9 @@ impl PowerSection {
 }
 
 fn load_profile(view: Rc<ProfileView>) {
-    swaypplet_base::spawn::spawn_work(power::read_profile, move |p| show_profile(&view, &p, false));
+    swaypplet_base_core::spawn::spawn_work(power::read_profile, move |p| {
+        show_profile(&view, &p, false)
+    });
 }
 
 /// Draw `p`. The choice exists only when the daemon owns the profile; a
@@ -319,7 +321,7 @@ fn show_profile(view: &Rc<ProfileView>, p: &Profile, inert: bool) {
                 let view = view.clone();
                 let choice = choice.clone();
                 let asked = choice.clone();
-                swaypplet_base::spawn::spawn_work(
+                swaypplet_base_core::spawn::spawn_work(
                     move || power::set_profile(&asked),
                     move |ok| {
                         if !ok {
@@ -410,7 +412,7 @@ pub fn build_session_enders() -> gtk4::Box {
                 w.set_visible(armed);
                 if armed {
                     let w = w.clone();
-                    swaypplet_base::spawn::spawn_work(open_apps, move |apps: Vec<String>| {
+                    swaypplet_base_core::spawn::spawn_work(open_apps, move |apps: Vec<String>| {
                         w.set_label(&if apps.is_empty() {
                             "No apps have windows open.".to_string()
                         } else {
@@ -431,11 +433,11 @@ pub fn build_session_enders() -> gtk4::Box {
 /// The apps with windows open, by name, once each: what logging out,
 /// restarting or shutting down would close.
 fn open_apps() -> Vec<String> {
-    let Ok(tree) = swaypplet_base::sway::ipc::connect().and_then(|mut c| c.get_tree()) else {
+    let Ok(tree) = swaypplet_base_core::sway::ipc::connect().and_then(|mut c| c.get_tree()) else {
         return Vec::new();
     };
     let mut apps: Vec<String> = Vec::new();
-    swaypplet_base::sway::tree::for_each(&tree, |n, _| {
+    swaypplet_base_core::sway::tree::for_each(&tree, |n, _| {
         let name = n
             .app_id
             .clone()

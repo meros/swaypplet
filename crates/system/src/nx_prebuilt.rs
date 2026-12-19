@@ -31,7 +31,7 @@ use std::rc::Rc;
 
 use gio::prelude::*;
 
-use swaypplet_base::service::{Changes, Observed};
+use swaypplet_base_core::service::{Changes, Observed};
 
 use crate::systemd::{Unit, Verb};
 
@@ -120,9 +120,9 @@ impl Prebuilt {
                 if let Some(at) = self.built_at {
                     line.push_str(&format!(
                         " (built {})",
-                        swaypplet_base::fmt::ago(
+                        swaypplet_base_core::fmt::ago(
                             now.saturating_sub(at),
-                            swaypplet_base::fmt::Ago::Rounded
+                            swaypplet_base_core::fmt::Ago::Rounded
                         )
                     ));
                 }

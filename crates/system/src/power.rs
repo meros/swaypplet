@@ -421,9 +421,9 @@ fn format_hours(h: f64) -> Option<String> {
         return Some("24h+".to_owned());
     }
     let total_mins = (h * 60.0).round() as u64;
-    Some(swaypplet_base::fmt::hm(
+    Some(swaypplet_base_core::fmt::hm(
         total_mins * 60,
-        swaypplet_base::fmt::Hm::Clock,
+        swaypplet_base_core::fmt::Hm::Clock,
     ))
 }
 

@@ -394,7 +394,7 @@ struct Widgets {
     meter_btn: gtk4::Button,
     meter: gtk4::ProgressBar,
     metering: Cell<bool>,
-    meter_timer: swaypplet_base::spawn::Timeout,
+    meter_timer: swaypplet_base_core::spawn::Timeout,
 }
 
 pub struct AudioSection {
@@ -507,7 +507,7 @@ impl AudioSection {
             meter_btn,
             meter,
             metering: Cell::new(false),
-            meter_timer: swaypplet_base::spawn::Timeout::new(),
+            meter_timer: swaypplet_base_core::spawn::Timeout::new(),
         });
 
         let section = AudioSection {

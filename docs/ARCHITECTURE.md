@@ -121,7 +121,7 @@ custom kit (glass, layer surfaces, the focus and Esc ladders).
 | **Handlers get their widget** | `ui::on_click(&b, \|b\| …)`; `glib::clone!(#[weak] …)` by default | strong captures; the self-cycle class |
 | **`Keyed<K, R>`** | `Keyed::new(&container, make, update)`; `keyed.sync(items)` creates, updates in place, reorders, drops (and the row's scope with it) | the list-shaped `clear_children` sites (Bluetooth, notifications, bar workspaces, network, audio, displays, clipboard…) |
 | **Model-backed lists** | `gio::ListStore` + `ListView` + factory, rows recycled, widget count bounded by the viewport | launcher results, dmenu, clipboard and notification history, settings search |
-| **Census as a gate** | `crates/base/src/census.rs` + `dev/leak-soak.sh` in CI, the hourly check in production | finding leaks by RSS a week later |
+| **Census as a gate** | `crates/base-gtk/src/census.rs` + `dev/leak-soak.sh` in CI, the hourly check in production | finding leaks by RSS a week later |
 
 Removal during dispatch has to be deferred (mark dead, prune after the
 loop), or a row dropped by the callback that fires panics in a `RefCell`.
@@ -207,13 +207,23 @@ Each step is shippable alone and makes the next cheaper.
    violations; then split `base`, move `quality` out of `screenshot`, split
    `ui` (L). *Done:* `crates/swaypplet/tests/layering.rs` reads README's
    code layout table and every manifest, and fails on an upward edge, on
-   gtk4/gdk4/layer shell below `ui` (the Foundation crates before it and
-   the Services row), and on glib/gio in the crates before `ui`. Today's
-   violations are allow-listed (`bar` -> `label`; GTK in `base`, `system`,
-   `ambient`; glib in `base`, `model`), and an entry that stops happening
-   fails too, so the list only shrinks. It checks direct dependencies;
-   `idle` still links GTK through `base`. *Left:* cargo-deny (transitive
-   bans), and the splits.
+   gtk4/gdk4/layer shell below the view layer (the Foundation crates
+   before `base-gtk` and the Services row), and on glib/gio in the crates
+   before it. Today's violations are allow-listed (`bar` -> `label`; GTK in
+   `ambient`; glib in `base-core` and `model`), and an entry that stops
+   happening fails too, so the list only shrinks. `base` is split into
+   `base-core` (no GTK; GLib stays, since spawned work and subscriptions
+   live on its main loop) and `base-gtk`; `system` takes no GTK; `idle`,
+   `notifyd` and `fp` reach none through any of our crates, which the test
+   follows. A process loads what its executable links, not what its crate
+   uses, so the idle manager is a binary of its own, `swaypplet-idle`, which
+   `swaypplet idle` execs (in a nested headless sway, three runs each: PSS
+   18.3 MB before, 6.5 MB after; anonymous memory 4.7 MB and 1.1 MB). The
+   logger and the panic hook moved to
+   `base-core` for it. `ambient` keeps GTK: its curtain is a layer surface
+   and it reads the theme from `ui`. *Left:* cargo-deny; `quality` out of
+   `screenshot`; splitting `ui`; `fp-agent` and the other GTK-free verbs
+   still run in the big binary.
 8. **Schema'd, versioned config** (M), then the guarded tables one by one.
 9. **Adversarial and nightly** (M): property tests and D-Bus contract tests
    on a private bus, golden screenshots from the render harness, fuzzing,

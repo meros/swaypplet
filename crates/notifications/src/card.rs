@@ -192,7 +192,7 @@ fn is_wide_picture(src: &ImageSource) -> bool {
 /// budget (P7) does not pay for.
 pub(super) fn age_label(ts: std::time::SystemTime, now: std::time::SystemTime) -> Option<String> {
     let secs = now.duration_since(ts).ok()?.as_secs();
-    (secs >= 60).then(|| swaypplet_base::fmt::ago(secs, swaypplet_base::fmt::Ago::Bare))
+    (secs >= 60).then(|| swaypplet_base_core::fmt::ago(secs, swaypplet_base_core::fmt::Ago::Bare))
 }
 
 /// A body long enough that the 3-line cap will hide part of it, so the card

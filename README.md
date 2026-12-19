@@ -168,9 +168,10 @@ The code is a Cargo workspace of 42 crates. Nix builds each crate as its own der
 
 | Layer | Crates | What they hold |
 |---|---|---|
-| Foundation | `base` | spawning work, file watches, the observed-state cell, sway IPC, logind, the faced client, user names, naming rules |
+| Foundation | `base-core` | no GTK: spawning work, file watches, the observed-state cell, sway IPC, logind, the faced client, user names, naming rules, the logger and the panic hook |
 | | `tokens` | the design tokens: colour scales, contrast, motion, the emitted CSS variables |
 | | `model` | the settings schema and store, keyboard layouts, the wallpaper's parsing |
+| | `base-gtk` | the base that needs a widget: surface opacity, the widget census, frame statistics, the Helm's handoff |
 | | `ui` | the theme, layer-shell surfaces, motion, the glass material and the UI components |
 | Services | `system` | the small services: power, battery, clipboard, inhibitors, tray, MPRIS, task state, the wallpaper, the session actions; every `systemctl` and `systemd-run`, and the nx runner both settings panes deploy with |
 | | `audio`, `devices`, `notifyd`, `displays`, `cast`, `ambient` | sound; network, input and Bluetooth; the notification daemon; output management; casting; night light and the wallpaper on battery |

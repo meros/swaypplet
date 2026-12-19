@@ -1,7 +1,7 @@
 //! The layering README.md writes down, checked against every crate's
 //! Cargo.toml (docs/ARCHITECTURE.md finding 8, "The order" step 7).
 //!
-//! Two rules:
+//! Three rules:
 //!
 //! 1. A crate depends only on crates in earlier rows of the README's code
 //!    layout table, or earlier in its own row. The table is read from
@@ -9,10 +9,12 @@
 //!    rule lives in. `settings-<pane>` stands for every `settings-*` crate
 //!    not named elsewhere; the panes share one place, so one pane using
 //!    another is an upward edge too.
-//! 2. No GTK below the view layer (`ui`): the crates before it in the
-//!    Foundation row and the whole Services row take no gtk4, gdk4 or layer
-//!    shell; the crates before `ui` take no glib or gio either (the pure
-//!    core, docs/ARCHITECTURE.md "Structure").
+//! 2. No GTK below the view layer, which starts at `base-gtk`: the crates
+//!    before it in the Foundation row and the whole Services row take no
+//!    gtk4, gdk4 or layer shell; the crates before it take no glib or gio
+//!    either (the pure core, docs/ARCHITECTURE.md "Structure").
+//! 3. The crates in `GTK_FREE` do not reach GTK through our own crates
+//!    either: the processes they run as draw nothing.
 //!
 //! The manifests are parsed directly instead of through `cargo metadata`,
 //! which would want the registry inside the Nix build sandbox.
@@ -34,28 +36,25 @@ const ALLOWED_UPWARD: &[(&str, &str)] = &[
 
 /// GTK (gtk4, gdk4, layer shell) below the view layer, today.
 const ALLOWED_GTK: &[(&str, &str)] = &[
-    // handoff, the faced client, the layer-shell helpers and the census
-    // (docs/ARCHITECTURE.md finding 8): until `base` splits into
-    // `base-core` and `base-gtk`.
-    ("base", "gtk4"),
-    ("base", "gtk4-layer-shell"),
-    ("base", "gdk4"),
-    ("base", "gdk4-wayland"),
-    // the tray and the session actions reach for gtk4 directly.
-    ("system", "gtk4"),
-    // night light and the wallpaper on battery draw a surface: README
-    // already says "the services other than ambient".
+    // The wallpaper on battery fades behind a layer surface, and both it
+    // and night light read the theme from `ui`: README already says "the
+    // services other than ambient".
     ("ambient", "gtk4"),
     ("ambient", "gtk4-layer-shell"),
 ];
 
 /// glib or gio in the pure core (the crates before `ui`), today.
 const ALLOWED_GLIB_IN_CORE: &[(&str, &str)] = &[
-    ("base", "glib"),
-    ("base", "gio"),
-    // `glib::DateTime` in the settings store.
+    // The main loop: spawned work, timers and file watches land on it, and
+    // `service` ties a subscription to a GObject's lifetime.
+    ("base-core", "glib"),
+    ("base-core", "gio"),
+    // `store::watch` takes a GObject owner, for the same reason.
     ("model", "glib"),
 ];
+
+/// Crates that must not reach GTK at all, through any of our crates.
+const GTK_FREE: &[&str] = &["idle", "notifyd", "fp"];
 
 const GTK: &[&str] = &[
     "gtk4",
@@ -183,6 +182,34 @@ fn check_allow_list(
     }
 }
 
+/// The path from `from` to a GTK dependency through our own crates' normal
+/// dependencies, or `None` when there is none.
+fn path_to_gtk(
+    manifests: &BTreeMap<String, (BTreeSet<String>, BTreeSet<String>)>,
+    from: &str,
+) -> Option<String> {
+    let mut seen = BTreeSet::new();
+    let mut todo = vec![(from.to_string(), from.to_string())];
+    while let Some((c, path)) = todo.pop() {
+        if !seen.insert(c.clone()) {
+            continue;
+        }
+        let (normal, _) = manifests
+            .get(&c)
+            .unwrap_or_else(|| panic!("`{c}` is not a crate in crates/"));
+        for dep in normal {
+            let path = format!("{path} -> {dep}");
+            if GTK.contains(&dep.as_str()) {
+                return Some(path);
+            }
+            if let Some(own) = dep.strip_prefix(PREFIX) {
+                todo.push((own.to_string(), path));
+            }
+        }
+    }
+    None
+}
+
 #[test]
 fn crates_depend_only_on_earlier_layers_and_gtk_stays_above_the_core() {
     let manifests = manifests();
@@ -206,11 +233,17 @@ fn crates_depend_only_on_earlier_layers_and_gtk_stays_above_the_core() {
         }
     }
 
-    let (ui_row, ui_rank) = layers
+    for c in GTK_FREE {
+        if let Some(path) = path_to_gtk(&manifests, c) {
+            errors.push(format!("`{c}` must not reach GTK: {path}"));
+        }
+    }
+
+    let (view_row, view_rank) = layers
         .place
-        .get("ui")
+        .get("base-gtk")
         .cloned()
-        .expect("`ui` in the README table");
+        .expect("`base-gtk` in the README table");
     let services_row = "Services";
     let mut upward = BTreeSet::new();
     let mut gtk = BTreeSet::new();
@@ -227,7 +260,7 @@ fn crates_depend_only_on_earlier_layers_and_gtk_stays_above_the_core() {
                 upward.insert((c.clone(), own.to_string()));
             }
         }
-        let core = row == ui_row && rank < ui_rank;
+        let core = row == view_row && rank < view_rank;
         let below_view = core || row == services_row;
         for dep in normal {
             if below_view && GTK.contains(&dep.as_str()) {
@@ -247,13 +280,13 @@ fn crates_depend_only_on_earlier_layers_and_gtk_stays_above_the_core() {
         &mut errors,
     );
     check_allow_list(
-        "GTK dependency below the view layer (`ui`)",
+        "GTK dependency below the view layer (`base-gtk`)",
         &gtk,
         ALLOWED_GTK,
         &mut errors,
     );
     check_allow_list(
-        "glib/gio dependency in the pure core (the crates before `ui`)",
+        "glib/gio dependency in the pure core (the crates before `base-gtk`)",
         &glib,
         ALLOWED_GLIB_IN_CORE,
         &mut errors,

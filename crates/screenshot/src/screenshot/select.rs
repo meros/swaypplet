@@ -186,7 +186,7 @@ fn open(
         let app = app.clone();
         let for_thread = name.clone();
 
-        swaypplet_base::spawn::spawn_work(
+        swaypplet_base_core::spawn::spawn_work(
             move || {
                 let started = std::time::Instant::now();
                 let image = super::capture::output(&for_thread);

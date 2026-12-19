@@ -40,7 +40,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use tokio::sync::watch;
 
-use swaypplet_base::logind::watch_sleep;
+use swaypplet_base_core::logind::watch_sleep;
 
 use super::{EngineEvent, Flow, verify_engine};
 

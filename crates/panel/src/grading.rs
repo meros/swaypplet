@@ -21,7 +21,7 @@ use std::time::{Duration, Instant};
 
 use gtk4::prelude::*;
 
-use swaypplet_base::spawn::Timeout;
+use swaypplet_base_core::spawn::Timeout;
 use swaypplet_launcher::{SearchSnapshot, sources};
 use swaypplet_model::store::{self, Settings};
 use swaypplet_settings::Open;

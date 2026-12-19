@@ -27,7 +27,8 @@ rc_mutex = "warn"
 new_without_default = "allow"
 
 [workspace.dependencies]
-swaypplet-base = { path = "crates/base" }
+swaypplet-base-core = { path = "crates/base-core" }
+swaypplet-base-gtk = { path = "crates/base-gtk" }
 swaypplet-tokens = { path = "crates/tokens" }
 swaypplet-model = { path = "crates/model" }
 swaypplet-ui = { path = "crates/ui" }
@@ -125,7 +126,9 @@ incremental = true
 # runs each: late frames 3.3-4.3 % (level 1) against 3.3-5.2 % (level 2),
 # p95 work 0.72-0.78 ms against 0.66-0.98 ms. Level 0 (23 s) had a run at
 # 9.1 % late with a 19.6 ms frame, so it stays off.
-[profile.release.package.swaypplet-base]
+[profile.release.package.swaypplet-base-core]
+opt-level = 1
+[profile.release.package.swaypplet-base-gtk]
 opt-level = 1
 [profile.release.package.swaypplet-tokens]
 opt-level = 1

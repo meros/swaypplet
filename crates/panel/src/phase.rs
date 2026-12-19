@@ -361,11 +361,11 @@ impl PhaseMachine {
 type OnPhase = Rc<dyn Fn(Phase)>;
 
 /// GLib-wired `PhaseController` wrapping [`PhaseMachine`] with a `160 ms`
-/// cancellable dwell timer (`swaypplet_base::spawn::Timeout`).
+/// cancellable dwell timer (`swaypplet_base_core::spawn::Timeout`).
 #[derive(Clone)]
 pub struct PhaseController {
     machine: Rc<RefCell<PhaseMachine>>,
-    dwell: Rc<swaypplet_base::spawn::Timeout>,
+    dwell: Rc<swaypplet_base_core::spawn::Timeout>,
     on_phase: Rc<RefCell<Option<OnPhase>>>,
 }
 
@@ -373,7 +373,7 @@ impl PhaseController {
     pub fn new() -> Self {
         Self {
             machine: Rc::new(RefCell::new(PhaseMachine::new())),
-            dwell: Rc::new(swaypplet_base::spawn::Timeout::new()),
+            dwell: Rc::new(swaypplet_base_core::spawn::Timeout::new()),
             on_phase: Rc::new(RefCell::new(None)),
         }
     }
@@ -1008,7 +1008,12 @@ mod tests {
             assert!(0.0 < compact && compact < search && search < cinema && cinema < 0.5);
         }
         // Light mode uses a lighter touch than dark mode across every veiled tier.
-        for phase in [Phase::Rest, Phase::Monolith, Phase::Search, Phase::CinemaScope] {
+        for phase in [
+            Phase::Rest,
+            Phase::Monolith,
+            Phase::Search,
+            Phase::CinemaScope,
+        ] {
             assert!(phase.veil_alpha(Mode::Light) < phase.veil_alpha(Mode::Dark));
         }
     }

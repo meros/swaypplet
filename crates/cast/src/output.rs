@@ -28,7 +28,7 @@ use std::path::PathBuf;
 
 use swayipc::Connection;
 
-use swaypplet_base::naming::display::is_virtual;
+use swaypplet_base_core::naming::display::is_virtual;
 use swaypplet_model::store::{ExtraScreenLayout, OutputTransform};
 
 /// Width, height and refresh in Hz: 1080p, the size every Cast screen and
@@ -131,7 +131,8 @@ fn run(conn: &mut Connection, cmd: &str) -> Result<(), String> {
 
 /// Make the extra screen and place it, as `layout` says. Its name.
 pub fn create(layout: &ExtraScreenLayout) -> Result<String, String> {
-    let mut conn = swaypplet_base::sway::ipc::connect().map_err(|e| format!("sway ipc: {e}"))?;
+    let mut conn =
+        swaypplet_base_core::sway::ipc::connect().map_err(|e| format!("sway ipc: {e}"))?;
     let before = placed(&mut conn)?;
     let names: Vec<String> = before.iter().map(|o| o.name.clone()).collect();
     let focused_before = focused(&mut conn);
@@ -166,7 +167,8 @@ pub fn remove(name: &str) -> Result<(), String> {
         return Err(format!("{name} is not a virtual output"));
     }
     forget();
-    let mut conn = swaypplet_base::sway::ipc::connect().map_err(|e| format!("sway ipc: {e}"))?;
+    let mut conn =
+        swaypplet_base_core::sway::ipc::connect().map_err(|e| format!("sway ipc: {e}"))?;
     run(&mut conn, &format!("output {name} unplug"))?;
     log::info!("cast: removed {name}");
     Ok(())
@@ -181,7 +183,7 @@ pub fn sweep() {
     if Some(socket) != current_socket() {
         return;
     }
-    let Ok(mut conn) = swaypplet_base::sway::ipc::connect() else {
+    let Ok(mut conn) = swaypplet_base_core::sway::ipc::connect() else {
         return;
     };
     let alive = placed(&mut conn).is_ok_and(|o| o.iter().any(|o| o.name == name));
@@ -204,7 +206,7 @@ fn current_socket() -> Option<String> {
 }
 
 fn record_path() -> Option<PathBuf> {
-    swaypplet_base::paths::runtime_dir().map(|d| d.join("swaypplet/cast-output"))
+    swaypplet_base_core::paths::runtime_dir().map(|d| d.join("swaypplet/cast-output"))
 }
 
 fn record(name: &str) {
@@ -304,7 +306,7 @@ mod tests {
     #[test]
     #[ignore = "needs a nested sway with the Helm open"]
     fn create_leaves_the_focus() {
-        let mut conn = swaypplet_base::sway::ipc::connect().unwrap();
+        let mut conn = swaypplet_base_core::sway::ipc::connect().unwrap();
         let before = focused(&mut conn);
         let name = create(&ExtraScreenLayout::default()).expect("create");
         let after = focused(&mut conn);

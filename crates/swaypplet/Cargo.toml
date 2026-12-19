@@ -3,9 +3,10 @@ name = "swaypplet"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+default-run = "swaypplet"
 
 [dependencies]
-swaypplet-base.workspace = true
+swaypplet-base-core.workspace = true
 swaypplet-model.workspace = true
 swaypplet-cast.workspace = true
 swaypplet-screenshot.workspace = true
@@ -18,6 +19,7 @@ swaypplet-polkit.workspace = true
 swaypplet-bar.workspace = true
 swaypplet-dmenu.workspace = true
 swaypplet-app.workspace = true
+log.workspace = true
 
 [dev-dependencies]
 # tests/layering.rs reads every crate's manifest.

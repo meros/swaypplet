@@ -94,7 +94,7 @@ pub(crate) struct Canvas {
     progress: Cell<f64>,
     /// On screen for [`SETTLE`]: the pictures may be captured.
     awake: Cell<bool>,
-    wake: swaypplet_base::spawn::Timeout,
+    wake: swaypplet_base_core::spawn::Timeout,
 }
 
 impl Canvas {
@@ -125,7 +125,7 @@ impl Canvas {
             glide: RefCell::default(),
             progress: Cell::new(1.0),
             awake: Cell::new(false),
-            wake: swaypplet_base::spawn::Timeout::new(),
+            wake: swaypplet_base_core::spawn::Timeout::new(),
         }
     }
 
