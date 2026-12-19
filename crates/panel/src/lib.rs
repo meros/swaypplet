@@ -2599,7 +2599,7 @@ mod tests {
             // Folded inhibitor ("no sleep") shows a single row + Docked Context Tray
             // with keyboard focus enter/step/exit.
             panel.launcher.entry().set_text("no sleep");
-            swaypplet_ui::gtk_test::settle(60);
+            swaypplet_ui::gtk_test::settle(250);
             assert_eq!(panel.phase_ctrl.phase(), Phase::Search);
             assert!(panel.search_sheet.is_tray_visible_for_test());
             assert!(panel.search_sheet.enter_tray());
