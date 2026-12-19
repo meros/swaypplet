@@ -231,7 +231,7 @@ impl PowerSection {
             show_profile(&self.profile, &f.profile(), true);
             return;
         }
-        load_profile(self.profile.clone());
+        load_profile(&self.profile);
     }
 
     /// Switch into page mode: reveal detail immediately, hide the summary
@@ -263,9 +263,12 @@ impl PowerSection {
     }
 }
 
-fn load_profile(view: Rc<ProfileView>) {
+fn load_profile(view: &Rc<ProfileView>) {
+    let weak = Rc::downgrade(view);
     swaypplet_base_core::spawn::spawn_work(power::read_profile, move |p| {
-        show_profile(&view, &p, false)
+        if let Some(view) = weak.upgrade() {
+            show_profile(&view, &p, false);
+        }
     });
 }
 
@@ -318,7 +321,7 @@ fn show_profile(view: &Rc<ProfileView>, p: &Profile, inert: bool) {
                 if !b.is_active() || view.busy.replace(true) {
                     return;
                 }
-                let view = view.clone();
+                let weak = weak.clone();
                 let choice = choice.clone();
                 let asked = choice.clone();
                 swaypplet_base_core::spawn::spawn_work(
@@ -327,8 +330,10 @@ fn show_profile(view: &Rc<ProfileView>, p: &Profile, inert: bool) {
                         if !ok {
                             log::warn!("power: the daemon refused {choice}");
                         }
-                        view.busy.set(false);
-                        load_profile(view);
+                        if let Some(view) = weak.upgrade() {
+                            view.busy.set(false);
+                            load_profile(&view);
+                        }
                     },
                 );
             });
@@ -411,8 +416,9 @@ pub fn build_session_enders() -> gtk4::Box {
             move |armed| {
                 w.set_visible(armed);
                 if armed {
-                    let w = w.clone();
+                    let w = w.downgrade();
                     swaypplet_base_core::spawn::spawn_work(open_apps, move |apps: Vec<String>| {
+                        let Some(w) = w.upgrade() else { return };
                         w.set_label(&if apps.is_empty() {
                             "No apps have windows open.".to_string()
                         } else {

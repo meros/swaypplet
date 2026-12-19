@@ -936,6 +936,12 @@ impl Panel {
                     return;
                 }
                 let text = snap.query.as_str();
+                // elephant's answer for the empty field the Helm opened on:
+                // it must not close a page opened over it since, however
+                // late it comes. Emptying a typed prefix still does.
+                if text.is_empty() && pager.page().is_some() && pager.door.get() != Door::Typed {
+                    return;
+                }
                 let route = resolve(text);
                 let is_colon = text.trim_start().starts_with(':');
                 let routes_page = match route {
@@ -1859,9 +1865,22 @@ impl Pager {
 
     fn clear_page(&self) {
         self.unmark();
+        self.take_focus();
         self.door.set(Door::Typed);
         ui::entry::set_ghost(&self.entry, None, FIELD_PLACEHOLDER);
         self.stack.set_visible_child_name("launcher");
+    }
+
+    /// Focus out of the page and into the field, before the page hides.
+    /// GTK (4.22) holds a widget hidden with the focus in it until the next
+    /// frame (`move_focus_widget`), and when a second one is hidden before
+    /// that frame (the slab, right after) it forgets to let go of the first:
+    /// the page then outlived the Helm, for good.
+    fn take_focus(&self) {
+        let focus = self.stack.root().and_then(|r| r.focus());
+        if focus.is_some_and(|f| f.is_ancestor(&self.stack)) {
+            self.entry.grab_focus();
+        }
     }
 
     /// Clear page & query, glide back to Rest, and return focus to `#viewfinder`.
@@ -2543,6 +2562,7 @@ mod tests {
     /// and every shared service subscription returns to its baseline.
     #[test]
     fn a_dropped_helm_is_freed() {
+        use swaypplet_ui::gtk_test::{settle, wait_until};
         swaypplet_ui::gtk_test::run("helm freed", || {
             swaypplet_settings::install_search();
             let app = gtk4::Application::builder()
@@ -2583,15 +2603,36 @@ mod tests {
             for page in PAGES {
                 panel.pager.show(page.name, Door::Outside);
                 assert_eq!(panel.phase_ctrl.phase(), Phase::SpatialPage);
-                swaypplet_ui::gtk_test::settle(30);
+                settle(30);
             }
+            panel.pager.back();
+            assert_eq!(panel.phase_ctrl.phase(), Phase::Rest);
+
+            // elephant answers the empty query the Helm opened on when it
+            // can, seconds late on a loaded machine: that must not close a
+            // page opened since. A reset asks again and reports at once.
+            panel.pager.show("displays", Door::Outside);
+            panel.launcher.reset();
+            assert_eq!(panel.pager.page().as_deref(), Some("displays"));
+            assert_eq!(panel.phase_ctrl.phase(), Phase::SpatialPage);
+            // Back with the focus in the page, and no frame between the page
+            // hiding and its slab: GTK kept the page (`Pager::take_focus`).
+            let focused = panel.window().root().and_then(|r| r.focus());
+            assert!(
+                focused.is_some_and(|f| f.is_ancestor(&panel.pager.stack)),
+                "the page's default holds the focus"
+            );
             panel.pager.back();
             assert_eq!(panel.phase_ctrl.phase(), Phase::Rest);
 
             // Non-visual setting ("24h") stays in Phase::Search (never jumps to
             // GradingRail), renders inline, and toggles in place without closing.
             panel.launcher.entry().set_text("24h");
-            swaypplet_ui::gtk_test::settle(250);
+            wait_until("\"24h\" searches", || {
+                panel.phase_ctrl.phase() == Phase::Search
+            });
+            // Past the dwell that would latch GradingRail: it must not.
+            settle(250);
             assert_eq!(panel.phase_ctrl.phase(), Phase::Search);
             assert!(!swaypplet_ui::theme::is_preview_instant());
             assert!(!panel.search_sheet.is_tray_visible_for_test());
@@ -2599,9 +2640,10 @@ mod tests {
             // Folded inhibitor ("no sleep") shows a single row + Docked Context Tray
             // with keyboard focus enter/step/exit.
             panel.launcher.entry().set_text("no sleep");
-            swaypplet_ui::gtk_test::settle(250);
-            assert_eq!(panel.phase_ctrl.phase(), Phase::Search);
-            assert!(panel.search_sheet.is_tray_visible_for_test());
+            wait_until("\"no sleep\" shows its tray", || {
+                panel.phase_ctrl.phase() == Phase::Search
+                    && panel.search_sheet.is_tray_visible_for_test()
+            });
             assert!(panel.search_sheet.enter_tray());
             assert!(panel.search_sheet.is_tray_focused());
             assert!(panel.search_sheet.step_tray(1, false));
@@ -2613,16 +2655,17 @@ mod tests {
             // Type a clear visual setting query to exercise Search -> 160 ms dwell
             // -> DaVinci GradingRail, PreviewGuard, pods, and Compare (Before).
             panel.launcher.entry().set_text("dark");
-            swaypplet_ui::gtk_test::settle(250);
-            assert_eq!(panel.phase_ctrl.phase(), Phase::GradingRail);
-            assert!(swaypplet_ui::theme::is_preview_instant());
-            assert!(panel.grading.pod_count_for_test() >= 3);
+            wait_until("\"dark\" opens GradingRail", || {
+                panel.phase_ctrl.phase() == Phase::GradingRail
+                    && swaypplet_ui::theme::is_preview_instant()
+                    && panel.grading.pod_count_for_test() >= 3
+            });
             panel.grading.step_pod(1);
             panel.grading.toggle_compare();
             assert!(panel.grading.is_comparing());
             panel.grading.toggle_compare();
             assert!(!panel.grading.is_comparing());
-            swaypplet_ui::gtk_test::settle(40);
+            settle(40);
 
             // Switch to another grading domain ("blur" -> glass pods) to
             // exercise pod rebuild and verify zero leaked widgets. Note that
@@ -2630,9 +2673,11 @@ mod tests {
             // the query passes through `""` -> `Triptych` and re-arms the
             // 160 ms Tier-2 dwell before latching back into `GradingRail`.
             panel.launcher.entry().set_text("blur");
-            swaypplet_ui::gtk_test::settle(250);
-            assert_eq!(panel.phase_ctrl.phase(), Phase::GradingRail);
-            assert!(panel.grading.pod_count_for_test() >= 3);
+            assert_ne!(panel.phase_ctrl.phase(), Phase::GradingRail);
+            wait_until("\"blur\" opens GradingRail", || {
+                panel.phase_ctrl.phase() == Phase::GradingRail
+                    && panel.grading.pod_count_for_test() >= 3
+            });
 
             // Exercise CinemaScope Workspace Rail, panoramic cards, gliding, and
             // clean teardown (toplevel_id: None so no compositor capture spawns
@@ -2667,73 +2712,86 @@ mod tests {
             assert_eq!(panel.phase_ctrl.phase(), Phase::CinemaScope);
             panel.cinemascope.step(1, true);
             panel.cinemascope.cycle_workspace(1);
-            swaypplet_ui::gtk_test::settle(50);
+            settle(50);
 
             // Exercise Braun Calculator Monolith: explicit `=` prefix (0 ms),
             // copy toast, recent calculation tape, and natural arithmetic dwell.
             panel.launcher.entry().set_text("=2*21");
-            swaypplet_ui::gtk_test::settle(40);
-            assert_eq!(panel.phase_ctrl.phase(), Phase::Monolith);
-            assert_eq!(panel.monolith.answer_text_for_test(), "42");
+            wait_until("\"=2*21\" answers 42", || {
+                panel.phase_ctrl.phase() == Phase::Monolith
+                    && panel.monolith.answer_text_for_test() == "42"
+            });
             assert_eq!(panel.monolith.source_text_for_test(), "Local · 0 ms");
             assert!(panel.monolith.copy_active());
             assert!(panel.monolith.is_copied_toast_visible_for_test());
             assert!(panel.monolith.tape_len_for_test() >= 1);
             panel.monolith.step(1);
-            swaypplet_ui::gtk_test::settle(30);
+            settle(30);
 
             panel.launcher.entry().set_text("sqrt 16");
-            swaypplet_ui::gtk_test::settle(250);
-            assert_eq!(panel.phase_ctrl.phase(), Phase::Monolith);
-            assert_eq!(panel.monolith.answer_text_for_test(), "4");
+            wait_until("\"sqrt 16\" answers 4", || {
+                panel.phase_ctrl.phase() == Phase::Monolith
+                    && panel.monolith.answer_text_for_test() == "4"
+            });
+
+            // Run `cmd` once the curtain has taken it from the entry, and the
+            // pid of the child once it is up.
+            let run_once_typed = |cmd: &str| {
+                wait_until("QuakeCurtain takes the command", || {
+                    panel.phase_ctrl.phase() == Phase::QuakeCurtain
+                        && panel.quake.command_for_test() == cmd
+                });
+                assert!(panel.quake.run_stream());
+            };
+            let started_pid = || {
+                wait_until("the stream's child starts", || {
+                    panel.quake.stream_pid_for_test().is_some()
+                });
+                panel.quake.stream_pid_for_test().unwrap()
+            };
 
             // Exercise flush-top QuakeCurtain: `[0, 0, R, R]` radii, ghost
             // completion, live CommandStream stdout/stderr, auto-kill on new
             // query, and auto-kill on Panel drop.
             panel.launcher.entry().set_text(">git st");
-            swaypplet_ui::gtk_test::settle(40);
-            assert_eq!(panel.phase_ctrl.phase(), Phase::QuakeCurtain);
+            wait_until("\">git st\" opens QuakeCurtain with a ghost", || {
+                panel.phase_ctrl.phase() == Phase::QuakeCurtain
+                    && panel.quake.ghost_for_test().is_some()
+            });
             let card_r = f64::from(swaypplet_tokens::radius("card"));
             assert_eq!(
                 panel.quake.glass_radius_for_test(),
                 Some([0.0, 0.0, card_r, card_r])
             );
-            assert!(panel.quake.ghost_for_test().is_some());
             assert!(panel.quake.accept_ghost());
-            swaypplet_ui::gtk_test::settle(30);
+            settle(30);
 
             panel
                 .launcher
                 .entry()
                 .set_text(">echo phase4-out; echo phase4-err >&2");
-            swaypplet_ui::gtk_test::settle(30);
-            assert!(panel.quake.run_stream());
-            swaypplet_ui::gtk_test::settle(250);
-            let streamed = panel.quake.buffer_text_for_test();
-            assert!(
-                streamed.contains("phase4-out") && streamed.contains("phase4-err"),
-                "expected streamed stdout & stderr, got: {streamed:?}"
-            );
+            run_once_typed("echo phase4-out; echo phase4-err >&2");
+            wait_until("stdout and stderr stream in", || {
+                let streamed = panel.quake.buffer_text_for_test();
+                streamed.contains("phase4-out") && streamed.contains("phase4-err")
+            });
 
             // Start a long-running stream and verify a new query auto-kills it.
             panel.launcher.entry().set_text(">sleep 60");
-            swaypplet_ui::gtk_test::settle(30);
-            assert!(panel.quake.run_stream());
-            swaypplet_ui::gtk_test::settle(120);
-            let first_pid = panel.quake.stream_pid_for_test();
+            run_once_typed("sleep 60");
+            let first_pid = started_pid();
             panel.launcher.entry().set_text(">sleep 60 # replaced");
-            swaypplet_ui::gtk_test::settle(120);
-            if let Some(pid) = first_pid {
-                assert!(
-                    !swaypplet_base_core::process::is_alive(pid),
-                    "new query must auto-kill previous CommandStream pid {pid}"
-                );
-            }
+            wait_until("a new query kills the stream before it", || {
+                !swaypplet_base_core::process::is_alive(first_pid)
+            });
 
             // Clear query back to Rest, verify PreviewGuard released cleanly,
             // then settle deferred section refreshes.
             panel.launcher.entry().set_text("");
-            swaypplet_ui::gtk_test::settle(600);
+            wait_until("an empty query rests", || {
+                panel.phase_ctrl.phase() == Phase::Rest
+            });
+            settle(600);
             assert_eq!(panel.phase_ctrl.phase(), Phase::Rest);
             assert!(!swaypplet_ui::theme::is_preview_instant());
             assert_eq!(swaypplet_ambient::gamma::active_preview_kelvin(), None);
@@ -2741,19 +2799,17 @@ mod tests {
             // Also verify dropping Panel while inside GradingRail cleans up
             // PreviewGuard without leaking instant-preview state.
             panel.launcher.entry().set_text("night light");
-            swaypplet_ui::gtk_test::settle(250);
-            assert_eq!(panel.phase_ctrl.phase(), Phase::GradingRail);
-            assert!(swaypplet_ui::theme::is_preview_instant());
+            wait_until("\"night light\" opens GradingRail", || {
+                panel.phase_ctrl.phase() == Phase::GradingRail
+                    && swaypplet_ui::theme::is_preview_instant()
+            });
 
             // And verify dropping Panel with an active QuakeCurtain stream
             // auto-kills the child process and frees every widget.
             panel.launcher.entry().set_text(">sleep 60");
-            swaypplet_ui::gtk_test::settle(40);
-            assert_eq!(panel.phase_ctrl.phase(), Phase::QuakeCurtain);
+            run_once_typed("sleep 60");
             assert!(!swaypplet_ui::theme::is_preview_instant());
-            assert!(panel.quake.run_stream());
-            swaypplet_ui::gtk_test::settle(120);
-            let dropped_pid = panel.quake.stream_pid_for_test();
+            let dropped_pid = started_pid();
 
             let watched = swaypplet_ui::gtk_test::watch(panel.window());
             let watched_veil = panel
@@ -2765,18 +2821,9 @@ mod tests {
             if let Some(wv) = watched_veil {
                 wv.assert_gone_within("the Helm veil", 10_000);
             }
-            if let Some(pid) = dropped_pid {
-                let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
-                while swaypplet_base_core::process::is_alive(pid)
-                    && std::time::Instant::now() < deadline
-                {
-                    std::thread::sleep(std::time::Duration::from_millis(10));
-                }
-                assert!(
-                    !swaypplet_base_core::process::is_alive(pid),
-                    "dropping Panel must auto-kill active CommandStream pid {pid}"
-                );
-            }
+            wait_until("dropping the Helm kills its stream", || {
+                !swaypplet_base_core::process::is_alive(dropped_pid)
+            });
             assert!(!swaypplet_ui::theme::is_preview_instant());
             assert_eq!(swaypplet_ambient::gamma::active_preview_kelvin(), None);
             assert_eq!(slots(&services), before, "the services' subscriptions");
