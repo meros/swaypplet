@@ -297,7 +297,11 @@ fn cancel(state: &Rc<RefCell<PolkitState>>, req: Request) {
     }
 
     if face_only {
-        end_session(state, super::AuthOutcome::Cancelled);
+        end_session(
+            state,
+            super::AuthOutcome::Cancelled,
+            "the face check it was drawn for ended",
+        );
         pop_queue(state);
     }
 }

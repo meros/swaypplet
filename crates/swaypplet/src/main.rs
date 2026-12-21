@@ -26,7 +26,13 @@ fn main() {
     // here, in the one small crate, so a new commit rebuilds only this crate.
     swaypplet_base_core::build::set_rev(option_env!("SWAYPPLET_REV"));
     // env_logger, plus the tail a report attaches (crates/base-core/src/logring.rs).
-    swaypplet_base_core::logring::init();
+    // The elevation agent logs each request it answers and why it ended;
+    // the journal keeps those by default (the rest keep env_logger's).
+    if std::env::args().nth(1).as_deref() == Some("polkit-agent") {
+        swaypplet_base_core::logring::init_with_default("info,zbus=warn,tracing=warn");
+    } else {
+        swaypplet_base_core::logring::init();
+    }
     // A panic note for the crash reporter (crates/base-core/src/panics.rs).
     swaypplet_base_core::panics::install_hook();
 

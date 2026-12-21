@@ -289,7 +289,7 @@ pub fn run(component: &str) {
                             d.reject("Authentication failed");
                         }
                     }),
-                    on_cancel: std::rc::Rc::new(|| std::process::exit(0)),
+                    on_cancel: std::rc::Rc::new(|_| std::process::exit(0)),
                     ..Callbacks::default()
                 },
             );

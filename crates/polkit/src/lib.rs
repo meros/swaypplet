@@ -348,7 +348,7 @@ fn callbacks(state: &Rc<RefCell<PolkitState>>, identity: bool) -> Callbacks {
     let s_typing = state.clone();
     Callbacks {
         on_submit: Rc::new(move |text| handle_submit(&s_submit, text)),
-        on_cancel: Rc::new(move || cancel_active(&s_cancel)),
+        on_cancel: Rc::new(move |by: dialog::CancelBy| cancel_active(&s_cancel, by)),
         on_identity: if identity {
             Rc::new(move |uid| handle_identity_change(&s_ident, uid))
         } else {
@@ -390,7 +390,7 @@ fn handle_agent_cancel(state: &Rc<RefCell<PolkitState>>, cookie: &str) {
         .and_then(Session::cookie)
         .is_some_and(|c| c == cookie);
     if is_active {
-        end_session(state, AuthOutcome::Cancelled);
+        end_session(state, AuthOutcome::Cancelled, "polkitd cancelled the request");
         return;
     }
     state.borrow_mut().queue.retain(|p| match p {
@@ -493,7 +493,11 @@ fn spawn_helper(state: &Rc<RefCell<PolkitState>>, username: &str) {
                     .map(str::to_string)
                     == Some(cookie.clone());
                 if same {
-                    end_session(&s, AuthOutcome::Error("polkit helper unavailable".into()));
+                    end_session(
+                        &s,
+                        AuthOutcome::Error("polkit helper unavailable".into()),
+                        "the helper could not be spawned",
+                    );
                 }
             });
         }
@@ -574,6 +578,7 @@ fn drain_helper(state: &Rc<RefCell<PolkitState>>) -> bool {
                 end_session(
                     state,
                     AuthOutcome::Error("authentication helper exited".into()),
+                    "the helper exited with no identity to respawn it for",
                 );
             }
         }
@@ -641,6 +646,7 @@ fn apply_helper_event(state: &Rc<RefCell<PolkitState>>, event: HelperEvent) -> b
             false
         }
         HelperEvent::Failure => {
+            log::warn!("polkit: the helper reported FAILURE; the card stays up for another try");
             dialog.reject("Authentication failed");
             true
         }
@@ -672,7 +678,11 @@ fn handle_race(state: &Rc<RefCell<PolkitState>>, msg: race::Message) {
         race::Event::Hangup => {
             if link_is_active(state, &msg.link) {
                 if !state.borrow().active.as_ref().is_some_and(|a| a.settled) {
-                    end_session(state, AuthOutcome::Cancelled);
+                    end_session(
+                        state,
+                        AuthOutcome::Cancelled,
+                        "pam_race hung up before a grant",
+                    );
                 }
             } else {
                 drop_queued_link(state, &msg.link);
@@ -947,8 +957,8 @@ fn handle_identity_change(state: &Rc<RefCell<PolkitState>>, uid: u32) {
     spawn_helper(state, &username);
 }
 
-fn cancel_active(state: &Rc<RefCell<PolkitState>>) {
-    end_session(state, AuthOutcome::Cancelled);
+fn cancel_active(state: &Rc<RefCell<PolkitState>>, by: dialog::CancelBy) {
+    end_session(state, AuthOutcome::Cancelled, by.as_str());
 }
 
 /// Approved. Flash the card, hold it a beat, then resolve. Guarded so a
@@ -971,13 +981,19 @@ fn settle_success(state: &Rc<RefCell<PolkitState>>) {
     glib::timeout_add_local_once(Duration::from_millis(450), move || {
         let same = s.borrow().active.as_ref().is_some_and(|a| a.settled);
         if same {
-            end_session(&s, AuthOutcome::Success);
+            end_session(&s, AuthOutcome::Success, "authorised");
         }
     });
 }
 
-/// Take the card down, resolve whatever it owed, and pop the queue.
-fn end_session(state: &Rc<RefCell<PolkitState>>, outcome: AuthOutcome) {
+/// Take the card down, resolve whatever it owed, and pop the queue. `why`
+/// names what ended it: a request that fails with nothing on screen leaves
+/// no other trace of which way it went.
+fn end_session(state: &Rc<RefCell<PolkitState>>, outcome: AuthOutcome, why: &str) {
+    match &outcome {
+        AuthOutcome::Success => log::info!("polkit: card ended: {why}"),
+        other => log::warn!("polkit: card ended ({other:?}): {why}"),
+    }
     // A face check attached to this card dies with it. Deny costs nothing —
     // the PAM conversation it belonged to is over — and leaving it pending
     // holds the camera open until faced times its own window out.

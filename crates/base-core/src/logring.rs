@@ -69,7 +69,21 @@ fn push(line: String) {
 
 /// Install the logger: `env_logger` as before, plus the ring.
 pub fn init() {
-    let inner = env_logger::Builder::from_default_env().build();
+    install(env_logger::Builder::from_default_env().build());
+}
+
+/// [`init`], with `filter` in force when `RUST_LOG` is unset: for a process
+/// whose every line is an event worth keeping in the journal (the polkit
+/// agent), where the env_logger default of errors only hid why a request
+/// failed.
+pub fn init_with_default(filter: &str) {
+    install(
+        env_logger::Builder::from_env(env_logger::Env::default().default_filter_or(filter))
+            .build(),
+    );
+}
+
+fn install(inner: env_logger::Logger) {
     let max = inner.filter().max(LevelFilter::Info);
     if log::set_boxed_logger(Box::new(Ring { inner })).is_ok() {
         log::set_max_level(max);
