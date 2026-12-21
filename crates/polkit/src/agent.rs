@@ -301,7 +301,9 @@ async fn register_current(conn: &zbus::Connection, previous: Option<&str>) -> zb
     }
 }
 
-fn authority(conn: &zbus::Connection) -> impl std::future::Future<Output = zbus::Result<zbus::Proxy<'static>>> + '_ {
+fn authority(
+    conn: &zbus::Connection,
+) -> impl std::future::Future<Output = zbus::Result<zbus::Proxy<'static>>> + '_ {
     zbus::Proxy::new(
         conn,
         POLKIT_BUS_NAME,

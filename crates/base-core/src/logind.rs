@@ -53,11 +53,8 @@ pub trait Manager {
     #[zbus(signal)]
     fn session_new(&self, session_id: String, object_path: OwnedObjectPath) -> zbus::Result<()>;
     #[zbus(signal)]
-    fn session_removed(
-        &self,
-        session_id: String,
-        object_path: OwnedObjectPath,
-    ) -> zbus::Result<()>;
+    fn session_removed(&self, session_id: String, object_path: OwnedObjectPath)
+    -> zbus::Result<()>;
     /// Current sleep-transition state — `true` between PrepareForSleep(true)
     /// and the matching resume. Read once after subscribing, because the
     /// signal alone only covers *future* transitions.

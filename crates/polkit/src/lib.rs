@@ -390,7 +390,11 @@ fn handle_agent_cancel(state: &Rc<RefCell<PolkitState>>, cookie: &str) {
         .and_then(Session::cookie)
         .is_some_and(|c| c == cookie);
     if is_active {
-        end_session(state, AuthOutcome::Cancelled, "polkitd cancelled the request");
+        end_session(
+            state,
+            AuthOutcome::Cancelled,
+            "polkitd cancelled the request",
+        );
         return;
     }
     state.borrow_mut().queue.retain(|p| match p {

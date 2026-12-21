@@ -78,8 +78,7 @@ pub fn init() {
 /// failed.
 pub fn init_with_default(filter: &str) {
     install(
-        env_logger::Builder::from_env(env_logger::Env::default().default_filter_or(filter))
-            .build(),
+        env_logger::Builder::from_env(env_logger::Env::default().default_filter_or(filter)).build(),
     );
 }
 
