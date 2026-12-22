@@ -121,6 +121,12 @@
             # starts, so a separate directory needs a separate port.
             SCCACHE_SERVER_PORT = "4227";
             shellHook = ''
+              # Another project's dev shell (Poise's) points EGL at its own Mesa.
+              # On NixOS libgbm loads its backend from the system's Mesa, and the
+              # two in one process jump to a null pointer (crates/jump/src/jump/gpu.rs).
+              if [ -d /run/opengl-driver ]; then
+                unset __EGL_VENDOR_LIBRARY_FILENAMES
+              fi
               export SCCACHE_DIR="''${XDG_CACHE_HOME:-$HOME/.cache}/sccache-swaypplet"
             '';
           };
