@@ -228,6 +228,42 @@ impl WakeCmd {
     }
 }
 
+/// Whether a pointer motion is someone moving the mouse.
+///
+/// GTK sends a motion at the pointer's last place whenever the layout under
+/// it changes, to refresh hover state: the clock does that every minute and
+/// the sessions line whenever it changes. The compositor also sends one after
+/// `enter`. Neither is a person, and counting them as input powered the
+/// blanked screens back on a minute after they went off, and kept the
+/// fingerprint pulse breathing (and the compositor drawing) all night.
+#[derive(Default)]
+struct PointerMoved {
+    last: Cell<Option<(f64, f64)>>,
+}
+
+impl PointerMoved {
+    /// Less than this in both directions is the same place.
+    const SAME: f64 = 0.5;
+
+    fn entered(&self, x: f64, y: f64) {
+        self.last.set(Some((x, y)));
+    }
+
+    fn left(&self) {
+        self.last.set(None);
+    }
+
+    /// Records the place and says whether the pointer got there by moving.
+    fn check(&self, x: f64, y: f64) -> bool {
+        let moved = self
+            .last
+            .get()
+            .is_none_or(|(lx, ly)| (x - lx).abs() >= Self::SAME || (y - ly).abs() >= Self::SAME);
+        self.last.set(Some((x, y)));
+        moved
+    }
+}
+
 struct Surface {
     /// This surface is on the built-in panel, the one with the camera above
     /// it. The face indicator appears here and nowhere else.
@@ -928,12 +964,20 @@ impl SurfaceSet {
             glib::Propagation::Proceed
         });
         window.add_controller(key);
+        // Only a pointer that really moved: see `PointerMoved`.
         let motion = gtk4::EventControllerMotion::new();
+        let moved = Rc::new(PointerMoved::default());
+        let m = moved.clone();
+        motion.connect_enter(move |_, x, y| m.entered(x, y));
+        let m = moved.clone();
+        motion.connect_leave(move |_| m.left());
         let wake = self.wake.clone();
         let (inner, breath) = (Rc::downgrade(&self.inner), self.breath.clone());
-        motion.connect_motion(move |_, _, _| {
-            wake.poke();
-            breath_input(&inner, &breath);
+        motion.connect_motion(move |_, x, y| {
+            if moved.check(x, y) {
+                wake.poke();
+                breath_input(&inner, &breath);
+            }
         });
         window.add_controller(motion);
 
@@ -1532,6 +1576,43 @@ fn build_switch_capsule(set: &SurfaceSet) -> gtk4::Box {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // GTK re-sends a motion at the pointer's last place whenever the card's
+    // layout changes (the clock at every minute, the sessions line): that is
+    // not someone at the machine, and it used to power the blanked screens
+    // back on and keep the fingerprint pulse breathing all night.
+    #[test]
+    fn a_motion_where_the_pointer_already_is_is_not_input() {
+        let moved = PointerMoved::default();
+        moved.entered(300.0, 300.0);
+        assert!(
+            !moved.check(300.0, 300.0),
+            "the compositor's motion after enter"
+        );
+        assert!(!moved.check(300.0, 300.0), "GTK's motion after a relayout");
+        assert!(!moved.check(300.3, 299.8), "less than half a pixel");
+        assert!(moved.check(305.0, 300.0), "the mouse moved");
+        assert!(!moved.check(305.0, 300.0), "and stopped");
+        assert!(moved.check(305.0, 290.0));
+    }
+
+    #[test]
+    fn the_first_motion_without_an_enter_counts() {
+        let moved = PointerMoved::default();
+        assert!(moved.check(10.0, 10.0));
+        assert!(!moved.check(10.0, 10.0));
+    }
+
+    #[test]
+    fn leaving_forgets_the_place() {
+        let moved = PointerMoved::default();
+        moved.entered(10.0, 10.0);
+        moved.left();
+        assert!(
+            moved.check(10.0, 10.0),
+            "back over the card at the same place"
+        );
+    }
 
     fn item(id: &str, severity: Severity) -> StatusItem {
         StatusItem {
