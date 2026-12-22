@@ -1,24 +1,24 @@
-//! Resolve the current logind session id used as the polkit Subject.
+//! The logind session the polkit agent registers for.
 //!
-//! polkit needs an `(sa{sv})` Subject of kind `unix-session` with a
-//! `session-id` detail so it can route auth requests to the right agent.
+//! polkitd accepts a `unix-session` Subject from an agent only when it is the
+//! session polkitd itself attributes to the caller ("Passed session and the
+//! session the caller is in differs"). For a process inside a session that is
+//! its own session; for one outside any (this agent runs as a user unit under
+//! user@.service) polkitd falls back to the user's *display* session. logind's
+//! `GetSession("auto")` answers by the same rule, so ask it, and ask again
+//! every time: the display session changes whenever the user logs in again
+//! (a greeter hand-off after the lock, a compositor restart), and
+//! `$XDG_SESSION_ID`, imported into the user manager once, does not follow.
 
 use std::collections::HashMap;
 
 use swaypplet_base_core::logind;
 use zbus::zvariant::{OwnedValue, Value};
 
-/// Try `$XDG_SESSION_ID` first (always set by `pam_systemd` in any logind
-/// session), then fall back to `logind.GetSessionByPID(self_pid)`.
+/// The session polkitd will see this process in, right now.
 pub async fn current_session_id(system_bus: &zbus::Connection) -> zbus::Result<String> {
-    if let Ok(id) = std::env::var("XDG_SESSION_ID")
-        && !id.is_empty()
-    {
-        return Ok(id);
-    }
-
     let manager = logind::ManagerProxy::new(system_bus).await?;
-    let path = manager.get_session_by_pid(std::process::id()).await?;
+    let path = manager.get_session("auto").await?;
     logind::session_at(system_bus, path).await?.id().await
 }
 
