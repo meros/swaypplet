@@ -87,11 +87,37 @@ impl Methods {
 /// `borrow`. GTK signal trampolines cannot unwind, so that panic aborted the
 /// process rather than raising: the agent died, its faced registration went
 /// with it, and elevation quietly stopped working until systemd restarted it.
+/// What took the card down without an answer. Logged by the orchestrator, so
+/// a request that failed with nothing on screen says which way it went.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CancelBy {
+    Button,
+    Escape,
+    Backdrop,
+}
+
+impl CancelBy {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            CancelBy::Button => "the Cancel button",
+            CancelBy::Escape => "Escape",
+            CancelBy::Backdrop => "a click on the backdrop",
+        }
+    }
+}
+
+/// How long after the card's surface maps a click on the backdrop is still
+/// taken for a stray one. A card that takes a second to paint under load is
+/// invisible for that second, and a click meant for the window that asked
+/// (the button that started `pkexec`, a second press because nothing seemed
+/// to happen) would otherwise deny a root request the user never saw.
+const BACKDROP_GRACE: std::time::Duration = std::time::Duration::from_millis(1000);
+
 pub struct Callbacks {
     /// Enter or the button. The text is the password; empty is the Allow
     /// press, which only means something once a face has matched.
     pub on_submit: Rc<dyn Fn(String)>,
-    pub on_cancel: Rc<dyn Fn()>,
+    pub on_cancel: Rc<dyn Fn(CancelBy)>,
     pub on_identity: Rc<dyn Fn(u32)>,
     /// Fired on the first keystroke in the password entry. The controller
     /// uses it to abandon a face check that is still running, so the user
@@ -103,7 +129,7 @@ impl Default for Callbacks {
     fn default() -> Self {
         Self {
             on_submit: Rc::new(|_| {}),
-            on_cancel: Rc::new(|| {}),
+            on_cancel: Rc::new(|_| {}),
             on_identity: Rc::new(|_| {}),
             on_typing: Rc::new(|| {}),
         }
@@ -402,7 +428,7 @@ impl PolkitDialog {
             let cbs = callbacks.clone();
             cancel_btn.connect_clicked(move |_| {
                 let cb = cbs.borrow().on_cancel.clone();
-                cb();
+                cb(CancelBy::Button);
             });
         }
 
@@ -422,11 +448,28 @@ impl PolkitDialog {
         // Backdrop click → cancel, but only when the click really landed on
         // the apron: a hit test (Surface::connect_backdrop_click), never a
         // claiming gesture on the card, which starves the buttons in it.
+        // Not while the card may not have been seen yet: see BACKDROP_GRACE.
         {
+            let mapped_at: Rc<Cell<Option<std::time::Instant>>> = Rc::new(Cell::new(None));
+            {
+                let mapped_at = mapped_at.clone();
+                window.connect_map(move |_| mapped_at.set(Some(std::time::Instant::now())));
+            }
+            {
+                let mapped_at = mapped_at.clone();
+                window.connect_unmap(move |_| mapped_at.set(None));
+            }
             let cbs = callbacks.clone();
             surface.connect_backdrop_click(move || {
+                let seen = mapped_at
+                    .get()
+                    .is_some_and(|at| at.elapsed() >= BACKDROP_GRACE);
+                if !seen {
+                    log::info!("polkit: ignoring a backdrop click on a card just shown");
+                    return;
+                }
                 let cb = cbs.borrow().on_cancel.clone();
-                cb();
+                cb(CancelBy::Backdrop);
             });
         }
 
@@ -438,7 +481,7 @@ impl PolkitDialog {
             key.connect_key_pressed(move |_, key, _, _| {
                 if key == gtk4::gdk::Key::Escape {
                     let cb = cbs.borrow().on_cancel.clone();
-                    cb();
+                    cb(CancelBy::Escape);
                     return glib::Propagation::Stop;
                 }
                 glib::Propagation::Proceed
