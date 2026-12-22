@@ -24,6 +24,21 @@ set -uo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$(git rev-parse --show-toplevel)" || exit 1
 
+# A push from another project's dev shell brings that shell's libraries. The
+# frame gate runs outside `nix develop`, and an older branch's dev shell does
+# not clear the EGL one (flake.nix says what it breaks), so both go here.
+if [ -d /run/opengl-driver ]; then
+  unset __EGL_VENDOR_LIBRARY_FILENAMES LD_LIBRARY_PATH
+fi
+
+# The soak and the gate start a nested sway, which needs a runtime directory.
+# Said now, not after the tests.
+if [ -z "${SWPP_SKIP_GATE:-}" ] && [ ! -d "${XDG_RUNTIME_DIR:-}" ]; then
+  echo "pre-push: XDG_RUNTIME_DIR is ${XDG_RUNTIME_DIR:-not set}${XDG_RUNTIME_DIR:+, which is not a directory}; the leak soak and the frame gate need it"
+  echo "pre-push: try XDG_RUNTIME_DIR=/run/user/$(id -u) git push"
+  exit 1
+fi
+
 # The compiler cache's server, started here with nothing of ours: cargo
 # would start it on first use, and a daemon holds every descriptor it was
 # born with. Born under `nx`, it held the pipe nx reads the push through
