@@ -20,14 +20,14 @@ use swaypplet_fp::{EngineEvent, Flow, verify_engine};
 /// Spawn the fingerprint worker. Returns the event channel; the thread is
 /// detached and exits after a match (the engine's sink returns `Stop`) or when
 /// the process dies (fprintd auto-releases the claim when our bus connection
-/// drops).
-pub fn start() -> async_channel::Receiver<EngineEvent> {
+/// drops). `asleep` says the machine is on its way to sleep already.
+pub fn start(asleep: bool) -> async_channel::Receiver<EngineEvent> {
     let (tx, rx) = async_channel::unbounded();
-    swaypplet_base_core::spawn::spawn_tokio("fprint", run(tx));
+    swaypplet_base_core::spawn::spawn_tokio("fprint", run(tx, asleep));
     rx
 }
 
-async fn run(tx: async_channel::Sender<EngineEvent>) {
+async fn run(tx: async_channel::Sender<EngineEvent>, asleep: bool) {
     let conn = match zbus::Connection::system().await {
         Ok(c) => c,
         Err(e) => {
@@ -59,7 +59,7 @@ async fn run(tx: async_channel::Sender<EngineEvent>) {
     // Not the environment directly: a pre-warmed locker is spawned before
     // anyone knows why the next lock will happen, so the reason arrives on
     // stdin instead (crate::reason).
-    let born_sleeping = crate::reason() == "sleep";
+    let born_sleeping = asleep || crate::reason() == "sleep";
     let (sleep_tx, sleep_rx) = tokio::sync::watch::channel(born_sleeping);
     tokio::spawn(watch_sleep(conn.clone(), sleep_tx));
 
