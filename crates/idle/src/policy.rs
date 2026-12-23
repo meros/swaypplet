@@ -931,6 +931,41 @@ mod tests {
     }
 
     #[test]
+    fn an_unlock_that_lands_as_the_machine_goes_to_sleep_locks_again_first() {
+        let w = Fake::new();
+        let mut s = state(&w);
+        step(&mut s, Input::Event(Ev::LockSignal), &w);
+        step(&mut s, Input::Event(Ev::LockerUp), &w);
+        // The password was accepted and the locker is fading out when the
+        // lid closes; then it exits.
+        let out = step(&mut s, Input::Event(Ev::Sleep(true)), &w);
+        assert!(!out.contains(&Effect::ReleaseSleepInhibitor), "{out:?}");
+        let out = step(
+            &mut s,
+            Input::Event(Ev::LockerGone { rc: EXIT_UNLOCKED }),
+            &w,
+        );
+        assert!(!out.contains(&Effect::ReleaseSleepInhibitor), "{out:?}");
+        assert!(out.contains(&Effect::StartLocker("sleep")), "{out:?}");
+    }
+
+    #[test]
+    fn a_locker_that_unlocks_while_the_sleep_waits_for_it_is_replaced() {
+        let w = Fake::new();
+        let mut s = state(&w);
+        step(&mut s, Input::Event(Ev::LockSignal), &w);
+        // Still starting: the sleep waits for this lock.
+        step(&mut s, Input::Event(Ev::Sleep(true)), &w);
+        let out = step(
+            &mut s,
+            Input::Event(Ev::LockerGone { rc: EXIT_UNLOCKED }),
+            &w,
+        );
+        assert!(!out.contains(&Effect::ReleaseSleepInhibitor), "{out:?}");
+        assert!(out.contains(&Effect::StartLocker("sleep")), "{out:?}");
+    }
+
+    #[test]
     fn a_second_trigger_while_locking_starts_no_second_locker() {
         let w = Fake::new();
         let mut s = state(&w);
