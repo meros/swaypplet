@@ -21,9 +21,31 @@
 # with. 2: harness, or no GPU buffers to count.
 set -uo pipefail
 
-if [ -z "${SWPP_DBUS:-}" ]; then
-  exec env SWPP_DBUS=1 dbus-run-session -- "$0" "$@"
+# A runtime directory and a bus of its own, both before anything starts: the
+# session's directory has the live panel's pid file and sockets, and a portal
+# started on a private bus mounts its documents over the live ones. So this
+# bus starts no services: what the panel asks for that is not here, it does
+# without.
+if [ -z "${SWPP_BUFFERS_WORK:-}" ]; then
+  SWPP_BUFFERS_WORK="$(mktemp -d "${TMPDIR:-/tmp}/swpp-buffers-XXXX")"
+  mkdir -m 700 "$SWPP_BUFFERS_WORK/run"
+  cat > "$SWPP_BUFFERS_WORK/bus.conf" <<EOF
+<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd">
+<busconfig>
+  <type>session</type>
+  <listen>unix:dir=$SWPP_BUFFERS_WORK/run</listen>
+  <policy context="default">
+    <allow send_destination="*" eavesdrop="true"/>
+    <allow eavesdrop="true"/>
+    <allow own="*"/>
+  </policy>
+</busconfig>
+EOF
+  export SWPP_BUFFERS_WORK XDG_RUNTIME_DIR="$SWPP_BUFFERS_WORK/run"
+  exec dbus-run-session --config-file="$SWPP_BUFFERS_WORK/bus.conf" -- "$0" "$@"
 fi
+WORK="$SWPP_BUFFERS_WORK"
 
 BIN="${SWAYPPLET_BIN:-target/release/swaypplet}"; SWAY_BIN="${SWAYPPLET_SWAY:-sway}"
 RES=3840x2160; REST=500
@@ -35,12 +57,6 @@ while [ $# -gt 0 ]; do
   esac
 done
 FULL=$(( ${RES%x*} * ${RES#*x} * 4 ))
-
-WORK="$(mktemp -d "${TMPDIR:-/tmp}/swpp-buffers-XXXX")"
-# A runtime directory of its own: the live panel's pid file and sockets are
-# in the session's.
-mkdir -m 700 "$WORK/run"
-export XDG_RUNTIME_DIR="$WORK/run"
 SOCK="$WORK/run/sway.sock"
 printf 'output HEADLESS-1 resolution %s position 0 0 scale 1.5\nxwayland disable\n' "$RES" > "$WORK/sway.conf"
 
@@ -48,7 +64,7 @@ cleanup() {
   [ -n "${APP_PID:-}" ] && kill "$APP_PID" 2>/dev/null
   [ -n "${SWAY_PID:-}" ] && kill "$SWAY_PID" 2>/dev/null
   wait 2>/dev/null
-  rm -rf "$WORK"
+  rm -rf --one-file-system "$WORK"
 }
 trap cleanup EXIT
 
@@ -119,7 +135,9 @@ step() {
 step helm toggle -- toggle
 step launcher launcher -- launcher
 step settings page :look -- toggle
-HOLD=3 step displays page :monitor -- toggle
+# The Displays page shows the screens live, from a capture the size of each.
+# Three times: what it leaves behind depends on when it is cut off.
+for i in 1 2 3; do HOLD="0.$((i * 3))" step displays page :monitor -- toggle; done
 step jump jump step -- jump cancel
 step helm toggle -- toggle
 
