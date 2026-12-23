@@ -2118,6 +2118,7 @@ dependencies = [
 name = "swaypplet"
 version = "0.1.0"
 dependencies = [
+ "libc",
  "log",
  "swaypplet-app",
  "swaypplet-bar",

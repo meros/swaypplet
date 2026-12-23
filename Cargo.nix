@@ -7141,6 +7141,10 @@ rec {
         ];
         devDependencies = [
           {
+            name = "libc";
+            packageId = "libc";
+          }
+          {
             name = "toml";
             packageId = "toml";
           }
