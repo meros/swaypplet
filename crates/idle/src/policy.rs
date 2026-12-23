@@ -313,6 +313,14 @@ fn presence(s: &mut State, events: Vec<PresenceEvent>, w: &impl World, out: &mut
             }
             // Display only; the bar is what reads it.
             PresenceEvent::Attention(_) => {}
+            // Not a departure, so nothing locks. But the last reading may
+            // have been "present", which would hold off the idle lock for as
+            // long as the sensor stays away: forget it.
+            PresenceEvent::Gone => {
+                log::info!("presence: sensor gone — idle timers decide");
+                s.present = None;
+                now_present = None;
+            }
         }
     }
     let Some(now_present) = now_present else {
@@ -1292,6 +1300,19 @@ mod tests {
             &w,
         );
         assert!(step(&mut s, Input::Event(Ev::Idled(Timeout::Lock)), &w).is_empty());
+    }
+
+    #[test]
+    fn a_lost_sensor_locks_nothing_but_gives_the_idle_lock_back() {
+        let w = Fake::new();
+        let mut s = state(&w);
+        step(
+            &mut s,
+            Input::Presence(vec![PresenceEvent::Changed(true)]),
+            &w,
+        );
+        assert!(step(&mut s, Input::Presence(vec![PresenceEvent::Gone]), &w).is_empty());
+        assert!(!step(&mut s, Input::Event(Ev::Idled(Timeout::Lock)), &w).is_empty());
     }
 
     #[test]
