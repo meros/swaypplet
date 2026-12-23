@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Before a push: the tests, the leak soak (dev/leak-soak.sh), then the
-# frame-time gate (dev/frame-bench.sh).
+# hidden-buffer gate (dev/hidden-buffers.sh) and the frame-time gate
+# (dev/frame-bench.sh).
 #
 # With a display (any graphical session), the tests run with
 # SWAYPPLET_REQUIRE_DISPLAY=1: a widget test that cannot build its widgets
@@ -83,6 +84,14 @@ fi
 gate_bin="$target/gate/swaypplet"
 nix develop -c "$here/dev/gate-build.sh" "$gate_bin" || { echo "pre-push: release build failed"; exit 1; }
 sway_bin="${SWAYPPLET_SWAY:-$(command -v sway)}"
+# No surface may keep buffers the size of the screen once it is hidden.
+# Exit 2 is a machine without a GPU, where there is nothing to count.
+timeout 200 dev/hidden-buffers.sh --bin "$gate_bin" --sway "$sway_bin" 2>/dev/null | tail -8
+case "${PIPESTATUS[0]}" in
+  0) ;;
+  2) echo "pre-push: hidden buffers not measured (no GPU buffers here)" ;;
+  *) echo "pre-push: hidden buffers failed (dev/hidden-buffers.sh)"; exit 1 ;;
+esac
 for try in 1 2; do
   if timeout 300 dev/frame-bench.sh --bin "$gate_bin" --sway "$sway_bin" --gate 2>/dev/null | tail -4; then
     exit 0

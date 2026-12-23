@@ -35,10 +35,13 @@
 
 use std::cell::RefCell;
 use std::rc::Rc;
+use std::time::Duration;
 
 use gtk4::prelude::*;
 use gtk4::{gdk, glib};
 use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
+
+use swaypplet_base_core::spawn::Timeout;
 
 use super::layer::{self, LayerShellConfig};
 use super::namespace::Namespace;
@@ -74,9 +77,70 @@ struct Inner {
     last_input: Rc<RefCell<Option<InputKey>>>,
     /// Set once [`Surface::teardown`] has run: the window is gone already.
     torn: std::cell::Cell<bool>,
+    /// Counts down to [`Inner::release_buffers`] while hidden.
+    rest: Timeout,
+}
+
+/// How long a surface that spans its output stays hidden before its buffers
+/// go. Long enough that closing and opening again at once finds them, so
+/// only an open after a pause pays for new ones.
+///
+/// `SWAYPPLET_REST_AFTER_MS` sets it, for the gate and the bench.
+fn rest_after() -> Duration {
+    static AFTER: std::sync::OnceLock<Duration> = std::sync::OnceLock::new();
+    *AFTER.get_or_init(|| {
+        std::env::var("SWAYPPLET_REST_AFTER_MS")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .map_or(Duration::from_secs(5), Duration::from_millis)
+    })
 }
 
 impl Inner {
+    /// Let go of the surface's buffers once it has stayed hidden for
+    /// [`rest_after`].
+    ///
+    /// Hiding a window only detaches its buffer. The renderer keeps its
+    /// swapchain, four images the size of the output (GTK 4.24,
+    /// `gdk_vulkan_context_check_swapchain`): 127 MiB on a 4K screen for a
+    /// surface that shows nothing, and every one of them imported by the
+    /// compositor, which locks them all at each frame it submits.
+    fn rest_when_hidden(this: &Rc<Self>) {
+        let weak = Rc::downgrade(this);
+        this.window.connect_unmap(move |_| {
+            let Some(inner) = weak.upgrade() else { return };
+            let weak = weak.clone();
+            inner.rest.arm(rest_after(), move || {
+                if let Some(inner) = weak.upgrade() {
+                    inner.release_buffers();
+                }
+            });
+        });
+        let weak = Rc::downgrade(this);
+        this.window.connect_map(move |_| {
+            if let Some(inner) = weak.upgrade() {
+                inner.rest.cancel();
+            }
+        });
+    }
+
+    /// Unrealize the hidden window, which frees its renderer and with it the
+    /// swapchain, and realize it again: the next show then finds the
+    /// `wl_surface` and the renderer made, and only the buffers missing.
+    /// They come back with the first configure, at the size it names.
+    fn release_buffers(&self) {
+        if self.torn.get() || self.window.is_visible() || !self.window.is_realized() {
+            return;
+        }
+        // The alpha handle goes before its `wl_surface` (module docs).
+        if let Some(reveal) = &self.reveal {
+            reveal.release();
+        }
+        gtk4::prelude::WidgetExt::unrealize(&self.window);
+        gtk4::prelude::WidgetExt::realize(&self.window);
+        log::debug!(target: "swaypplet::metrics", "released the buffers of a hidden surface");
+    }
+
     fn destroy(&self) {
         // Order is load-bearing (module docs): the alpha handle and the
         // namespace's glass count go while the `wl_surface` still exists,
@@ -779,18 +843,26 @@ impl<'a> Builder<'a> {
             }
         });
 
-        Surface {
-            inner: Rc::new(Inner {
-                window,
-                root,
-                card,
-                cards: RefCell::new(Vec::new()),
-                slide: slide.map(|(bin, _)| bin),
-                reveal,
-                last_input,
-                torn: std::cell::Cell::new(false),
-            }),
+        let inner = Rc::new(Inner {
+            window,
+            root,
+            card,
+            cards: RefCell::new(Vec::new()),
+            slide: slide.map(|(bin, _)| bin),
+            reveal,
+            last_input,
+            torn: std::cell::Cell::new(false),
+            rest: Timeout::new(),
+        });
+        // Only what spans its output: a card's buffers are its own size,
+        // and a surface that is up all day never gets here.
+        let fills = [Edge::Top, Edge::Bottom, Edge::Left, Edge::Right]
+            .into_iter()
+            .all(anchored);
+        if fills {
+            Inner::rest_when_hidden(&inner);
         }
+        Surface { inner }
     }
 }
 
@@ -822,6 +894,41 @@ mod tests {
         assert!(rect_int(0.0, 0.0, 10.0, -1.0).is_none());
         assert!(rect_int(f64::NAN, 0.0, 10.0, 10.0).is_none());
         assert!(rect_int(0.0, 0.0, f64::INFINITY, 10.0).is_none());
+    }
+
+    /// Hidden for a while, a surface has a new renderer without buffers, and
+    /// shows as before; shown, it keeps what it has.
+    #[test]
+    fn a_hidden_surface_gives_its_buffers_back_and_shows_again() {
+        use crate::gtk_test::{run, wait_until};
+        run("hidden surface buffers", || {
+            let app = gtk4::Application::builder()
+                .application_id("dev.swaypplet.test.rest")
+                .flags(gtk4::gio::ApplicationFlags::NON_UNIQUE)
+                .build();
+            let _ = app.register(gtk4::gio::Cancellable::NONE);
+            let surface = Surface::builder(&app, Namespace::Label)
+                .fill()
+                .card(crate::ui::Card::Thin)
+                .build();
+            let window = surface.window().clone();
+            surface.show();
+            wait_until("it maps", || window.is_mapped());
+            let first = window.renderer().expect("a renderer");
+
+            surface.inner.release_buffers();
+            assert_eq!(window.renderer().as_ref(), Some(&first), "shown: kept");
+
+            surface.hide();
+            wait_until("it unmaps", || !window.is_mapped());
+            surface.inner.release_buffers();
+            assert!(!first.is_realized(), "the old renderer let go");
+            assert!(window.is_realized(), "ready for the next show");
+
+            surface.show();
+            wait_until("it maps again", || window.is_mapped());
+            assert!(surface.is_shown());
+        });
     }
 
     #[test]
