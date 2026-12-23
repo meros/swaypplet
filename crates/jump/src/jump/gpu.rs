@@ -487,8 +487,20 @@ impl Gpu {
     }
 
     /// Free a capture buffer's GL side; its dmabuf goes with the value.
+    ///
+    /// Once nothing works on it any more. Mesa puts a buffer freed while it
+    /// is busy on a list it reads again only when it frees another one much
+    /// later, and with the capture over nothing is: a picture closed while
+    /// the compositor was still copying left the whole screen's buffer in
+    /// memory, 32 MiB a time at 4K (dev/hidden-buffers.sh, `displays`).
     pub fn release_capture(&self, buffer: CaptureBuffer) {
-        unsafe { self.gl.delete_texture(buffer.texture) };
+        for plane in &buffer.planes {
+            wait_idle(plane.fd.as_raw_fd());
+        }
+        unsafe {
+            self.gl.delete_texture(buffer.texture);
+            self.gl.finish();
+        }
         let _ = self.egl.destroy_image(self.display, buffer.image);
     }
 
@@ -503,6 +515,20 @@ impl Gpu {
             let _ = self.egl.destroy_image(self.display, slot.image);
         }
     }
+}
+
+/// Wait until every reader and writer of the dmabuf `fd` is done, for a
+/// tenth of a second at most: a compositor that hangs must not hold the
+/// worker.
+fn wait_idle(fd: std::os::fd::RawFd) {
+    let mut poll = libc::pollfd {
+        fd,
+        // A dmabuf is writable once every fence on it has signalled.
+        events: libc::POLLOUT,
+        revents: 0,
+    };
+    // SAFETY: one initialised pollfd, for the length of the call.
+    unsafe { libc::poll(&mut poll, 1, 100) };
 }
 
 impl Drop for Gpu {

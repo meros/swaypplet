@@ -11,9 +11,10 @@
 //!   desktop naturally without corrupting `SURFACE_KEY` or tripping fallback
 //!   glass masks.
 //! - The veil is click-through (empty input region), pinned to Helm's monitor,
-//!   rendered as a single GPU `GskColorNode` (zero texture upload), animated
-//!   on the shared motion scale (`--motion-enter` decelerate / `--motion-exit`
-//!   accelerate), and unmapped whenever at `0.0` so `GradingRail`,
+//!   one pixel stretched by the compositor (`shell::FlatSheet`; as a GTK
+//!   window it held four buffers the size of the screen), animated on the
+//!   shared motion scale (`--motion-enter` decelerate / `--motion-exit`
+//!   accelerate), and gone whenever at `0.0` so `GradingRail`,
 //!   `QuakeCurtain`, and closed states pay zero frame or compositor cost.
 
 use std::cell::{Cell, RefCell};
@@ -21,12 +22,11 @@ use std::rc::{Rc, Weak};
 use std::time::Duration;
 
 use gtk4::prelude::*;
-use gtk4::subclass::prelude::*;
-use gtk4::{gdk, glib, graphene};
+use gtk4::{gdk, glib};
 
 use swaypplet_base_core::spawn::Timeout;
 use swaypplet_ui::anim;
-use swaypplet_ui::shell::{KeyboardMode, Layer, Namespace, Surface};
+use swaypplet_ui::shell::{FlatSheet, Namespace};
 
 use crate::phase::Phase;
 
@@ -105,12 +105,15 @@ impl VeilRun {
 /// Controller for Helm's `Layer::Top` atmospheric backdrop veil.
 #[derive(Clone)]
 pub struct StageVeil {
-    inner: Option<Rc<Inner>>,
+    inner: Rc<Inner>,
 }
 
 struct Inner {
-    surface: Surface,
-    sheet: VeilSheet,
+    /// Helm's own window, whose frame clock the veil fades on.
+    clock: glib::WeakRef<gtk4::Window>,
+    monitor: glib::WeakRef<gdk::Monitor>,
+    /// Up while the veil shows or is on its way; `None` at rest.
+    sheet: RefCell<Option<FlatSheet>>,
     run: Cell<VeilRun>,
     phase: Cell<Phase>,
     active: Cell<bool>,
@@ -119,60 +122,64 @@ struct Inner {
 }
 
 impl StageVeil {
-    /// Build a hidden, click-through `Layer::Top` veil surface owned by `app`.
-    /// Returns a no-op handle if the panel window has no `GtkApplication`.
-    pub fn new(app: Option<&gtk4::Application>) -> Self {
-        let Some(app) = app else {
-            return Self { inner: None };
-        };
-        let surface = Surface::builder(app, Namespace::HelmVeil)
-            .layer(Layer::Top)
-            .fill()
-            .over_exclusive_zones()
-            .keyboard(KeyboardMode::None)
-            .no_card()
-            .build();
-
-        let sheet = VeilSheet::new();
-        sheet.set_hexpand(true);
-        sheet.set_vexpand(true);
-        sheet.set_can_target(false);
-        sheet.set_opacity(0.0);
-        surface.root().append(&sheet);
-
-        // Keep the veil strictly click-through on every map so pointer events
-        // reach Helm's Layer::Overlay backdrop handler and never block input.
-        {
-            let surf = surface.clone();
-            surface.window().connect_map(move |_| {
-                surf.set_click_through(true);
-            });
-        }
-
+    /// A veil for Helm's `window`, with nothing on screen yet.
+    pub fn new(window: &gtk4::Window) -> Self {
         let inner = Rc::new(Inner {
-            surface,
-            sheet,
+            clock: window.downgrade(),
+            monitor: glib::WeakRef::new(),
+            sheet: RefCell::new(None),
             run: Cell::new(VeilRun::CLEAR),
             phase: Cell::new(Phase::Rest),
             active: Cell::new(false),
             tick: RefCell::new(None),
             guard: Timeout::new(),
         });
-
-        Self { inner: Some(inner) }
+        // The output changed its mode or scale under an open Helm: both
+        // surfaces hear of it at once, and the veil has nothing else that
+        // would make it look.
+        window.connect_realize({
+            let weak = Rc::downgrade(&inner);
+            move |w| {
+                let Some(surface) = w.surface() else { return };
+                let weak = weak.clone();
+                surface.connect_layout(move |_, _, _| {
+                    let Some(inner) = weak.upgrade() else { return };
+                    // A fade under way asks on every frame. At rest, once,
+                    // when the veil's own configure has had time to come.
+                    if inner.sheet.borrow().is_none() || inner.tick.borrow().is_some() {
+                        return;
+                    }
+                    let weak = weak.clone();
+                    inner.guard.arm(Duration::from_millis(100), move || {
+                        if let Some(inner) = weak.upgrade() {
+                            inner.step(i64::MAX);
+                        }
+                    });
+                });
+            }
+        });
+        Self { inner }
     }
 
     /// Pin the veil to the same monitor Helm opened on.
     pub fn set_monitor(&self, monitor: Option<&gdk::Monitor>) {
-        if let Some(inner) = &self.inner {
-            inner.surface.set_monitor(monitor);
+        let inner = &self.inner;
+        if inner.monitor.upgrade().as_ref() == monitor {
+            return;
+        }
+        inner.monitor.set(monitor);
+        // One that is up sits on the old output; the next step puts a new
+        // one on this.
+        let was_up = inner.sheet.take().is_some();
+        if was_up {
+            inner.follow();
         }
     }
 
     /// Drive the veil toward `phase`'s atmospheric density (when `shown` is
     /// true) or clear to `0.0` (when `shown` is false).
     pub fn set_phase(&self, phase: Phase, shown: bool, animate: bool) {
-        let Some(inner) = &self.inner else { return };
+        let inner = &self.inner;
         inner.phase.set(phase);
         inner.active.set(shown);
         let target = if shown {
@@ -186,7 +193,7 @@ impl StageVeil {
     /// Refresh the veil density after a live Dark/Light theme change while
     /// Helm is open.
     pub fn refresh_theme(&self) {
-        let Some(inner) = &self.inner else { return };
+        let inner = &self.inner;
         if !inner.active.get() {
             return;
         }
@@ -200,177 +207,131 @@ impl StageVeil {
     /// Fade the veil smoothly out to `0.0` over `--motion-exit` (called in
     /// lockstep with `Reveal::hide()`).
     pub fn fade_out(&self) {
-        let Some(inner) = &self.inner else { return };
-        inner.active.set(false);
-        inner.drive_to(0.0, true);
+        self.inner.active.set(false);
+        self.inner.drive_to(0.0, true);
     }
 
-    /// Immediately unmap the veil with zero lingering frames (called on panel
-    /// unmap or instant hides such as screenshot/lock).
+    /// Immediately take the veil down with zero lingering frames (called on
+    /// panel unmap or instant hides such as screenshot/lock, and when Helm
+    /// is dropped).
     pub fn hide_now(&self) {
-        let Some(inner) = &self.inner else { return };
-        inner.active.set(false);
-        inner.clear_now();
-    }
-
-    /// Destroy the veil's layer surface and stop all callbacks (`Panel::drop`).
-    pub fn teardown(&self) {
-        let Some(inner) = &self.inner else { return };
-        inner.active.set(false);
-        inner.stop_tick();
-        inner.guard.cancel();
-        inner.surface.teardown();
+        self.inner.active.set(false);
+        self.inner.clear_now();
     }
 
     #[cfg(test)]
-    pub(crate) fn window_for_test(&self) -> Option<gtk4::Window> {
-        self.inner.as_ref().map(|i| i.surface.window().clone())
+    pub(crate) fn is_up_for_test(&self) -> bool {
+        self.inner.sheet.borrow().is_some()
     }
 }
 
 impl Inner {
     fn drive_to(self: &Rc<Self>, target: f64, animate: bool) {
         let target = target.clamp(0.0, 1.0);
-        let win = self.surface.window();
-
-        // Already hidden and aiming for 0: keep unmapped and touch nothing.
-        if target <= 0.0 && !win.is_visible() {
-            self.stop_tick();
-            self.guard.cancel();
-            self.run.set(VeilRun::CLEAR);
-            self.sheet.set_opacity(0.0);
+        // Already down and aiming for 0: nothing to do.
+        if target <= 0.0 && self.sheet.borrow().is_none() {
+            self.clear_now();
             return;
         }
-
         let animate = animate && anim::scale() > 0.0;
-        let now = glib::monotonic_time();
         let enter_ms = anim::ms(swaypplet_tokens::motion::ENTER);
         let exit_ms = anim::ms(swaypplet_tokens::motion::EXIT);
-        let run = self
-            .run
-            .get()
-            .toward(now, target, enter_ms, exit_ms, animate);
-        self.run.set(run);
-
-        if run.ended(now) {
-            self.land(run.to);
-            return;
-        }
-
-        self.sheet.set_opacity(run.at(now));
-        if !win.is_visible() {
-            self.surface.show();
-        }
-        self.ensure_tick();
-
-        // Safety fallback in case a headless/off output ticks no frame clock.
-        let weak = Rc::downgrade(self);
-        let guard_after =
-            Duration::from_micros(run.span_us.max(0) as u64) + Duration::from_millis(250);
-        self.guard.arm(guard_after, move || {
-            if let Some(inner) = weak.upgrade() {
-                inner.land(inner.run.get().to);
-            }
-        });
+        self.run.set(self.run.get().toward(
+            glib::monotonic_time(),
+            target,
+            enter_ms,
+            exit_ms,
+            animate,
+        ));
+        self.follow();
     }
 
-    fn ensure_tick(self: &Rc<Self>) {
+    /// Put the veil where the run is now, and keep it on the run until that
+    /// has ended.
+    fn follow(self: &Rc<Self>) {
+        if self.step(glib::monotonic_time()) {
+            self.stop();
+            return;
+        }
+        // Safety fallback in case a headless/off output ticks no frame clock.
+        let left = self.run.get().span_us.max(0) as u64;
+        let weak = Rc::downgrade(self);
+        self.guard.arm(
+            Duration::from_micros(left) + Duration::from_millis(250),
+            move || {
+                if let Some(inner) = weak.upgrade() {
+                    inner.stop();
+                    if !inner.step(i64::MAX) {
+                        inner.follow();
+                    }
+                }
+            },
+        );
         if self.tick.borrow().is_some() {
             return;
         }
+        let Some(window) = self.clock.upgrade() else {
+            return;
+        };
         let weak: Weak<Inner> = Rc::downgrade(self);
-        let id = self.surface.window().add_tick_callback(move |_, clock| {
+        let id = window.add_tick_callback(move |_, clock| {
             let Some(inner) = weak.upgrade() else {
                 return glib::ControlFlow::Break;
             };
-            let now = clock.frame_time();
-            let run = inner.run.get();
-            inner.sheet.set_opacity(run.at(now));
-            if !run.ended(now) {
+            if !inner.step(clock.frame_time()) {
                 return glib::ControlFlow::Continue;
             }
             inner.tick.borrow_mut().take();
-            inner.land(run.to);
+            inner.guard.cancel();
             glib::ControlFlow::Break
         });
         *self.tick.borrow_mut() = Some(id);
     }
 
-    fn stop_tick(&self) {
+    /// Show the run at `now`. True once it has ended and its end is on
+    /// screen.
+    fn step(&self, now: i64) -> bool {
+        let mut run = self.run.get();
+        let ended = run.ended(now);
+        if ended && run.to <= 0.0 {
+            self.sheet.take();
+            self.run.set(VeilRun::CLEAR);
+            return true;
+        }
+        let mut slot = self.sheet.borrow_mut();
+        if slot.as_ref().is_some_and(FlatSheet::is_closed) {
+            *slot = None;
+        }
+        if slot.is_none() {
+            *slot = FlatSheet::new(Namespace::HelmVeil, self.monitor.upgrade().as_ref());
+        }
+        // A compositor without the protocols: Helm goes without a veil.
+        let Some(sheet) = slot.as_mut() else {
+            return true;
+        };
+        if sheet.set(run.at(now)) {
+            return ended;
+        }
+        // Not placed yet. The fade starts when it can be seen, so that a
+        // slow open does not begin it halfway.
+        if run.span_us > 0 && run.from <= 0.0 && now != i64::MAX {
+            run.t0_us = now;
+            self.run.set(run);
+        }
+        false
+    }
+
+    fn stop(&self) {
         if let Some(id) = self.tick.borrow_mut().take() {
             id.remove();
         }
-    }
-
-    fn land(&self, alpha: f64) {
-        self.stop_tick();
         self.guard.cancel();
-        let alpha = alpha.clamp(0.0, 1.0);
-        let now = glib::monotonic_time();
-        self.run.set(VeilRun {
-            from: alpha,
-            to: alpha,
-            t0_us: now,
-            span_us: 0,
-            entering: false,
-        });
-        self.sheet.set_opacity(alpha);
-        if alpha <= 0.0 {
-            if self.surface.window().is_visible() {
-                self.surface.hide();
-            }
-        } else if !self.surface.window().is_visible() {
-            self.surface.show();
-        }
     }
 
     fn clear_now(&self) {
-        self.stop_tick();
-        self.guard.cancel();
+        self.stop();
         self.run.set(VeilRun::CLEAR);
-        self.sheet.set_opacity(0.0);
-        if self.surface.window().is_visible() {
-            self.surface.hide();
-        }
-    }
-}
-
-mod imp {
-    use super::*;
-
-    #[derive(Default)]
-    pub struct VeilSheet;
-
-    #[glib::object_subclass]
-    impl ObjectSubclass for VeilSheet {
-        const NAME: &'static str = "SwayppletHelmVeil";
-        type Type = super::VeilSheet;
-        type ParentType = gtk4::Widget;
-    }
-
-    impl ObjectImpl for VeilSheet {}
-
-    impl WidgetImpl for VeilSheet {
-        fn snapshot(&self, snapshot: &gtk4::Snapshot) {
-            let w = self.obj();
-            snapshot.append_color(
-                &gdk::RGBA::BLACK,
-                &graphene::Rect::new(0.0, 0.0, w.width() as f32, w.height() as f32),
-            );
-        }
-    }
-}
-
-glib::wrapper! {
-    /// Single-node solid black sheet modulated by widget opacity.
-    pub struct VeilSheet(ObjectSubclass<imp::VeilSheet>)
-        @extends gtk4::Widget,
-        @implements gtk4::Accessible, gtk4::Buildable, gtk4::ConstraintTarget;
-}
-
-impl VeilSheet {
-    fn new() -> Self {
-        glib::Object::new()
+        self.sheet.take();
     }
 }
 

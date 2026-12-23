@@ -9463,6 +9463,16 @@ rec {
             packageId = "wayland-client";
           }
           {
+            name = "wayland-protocols";
+            packageId = "wayland-protocols";
+            features = [ "client" "staging" ];
+          }
+          {
+            name = "wayland-protocols-wlr";
+            packageId = "wayland-protocols-wlr";
+            features = [ "client" ];
+          }
+          {
             name = "wayland-scanner";
             packageId = "wayland-scanner";
           }

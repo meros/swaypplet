@@ -19,6 +19,8 @@ serde_json.workspace = true
 log.workspace = true
 wayland-client.workspace = true
 wayland-scanner.workspace = true
+wayland-protocols.workspace = true
+wayland-protocols-wlr.workspace = true
 gdk4-wayland.workspace = true
 material-colors.workspace = true
 
