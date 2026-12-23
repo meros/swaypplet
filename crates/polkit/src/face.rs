@@ -178,6 +178,8 @@ fn announce(state: &Rc<RefCell<PolkitState>>, req: Request) {
             },
             buffered_password: None,
             waiting_password: false,
+            answered: false,
+            refused: false,
             face: Some(FaceSession {
                 id: req.id.clone(),
                 armed: false,
