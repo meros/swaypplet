@@ -67,6 +67,9 @@ mod helper;
 pub(crate) mod race;
 mod session;
 
+#[cfg(test)]
+mod card_test;
+
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::os::fd::RawFd;
@@ -113,7 +116,8 @@ enum Backing {
     /// password goes down its stdin, and a polkit `reply` is owed when the
     /// request resolves. A pam_race `link` may attach too (pam_race runs
     /// inside the helper's stack), used only for the camera gate and the
-    /// channel states — never for the password, which the helper owns.
+    /// channel states — never for the password or its verdict, which the
+    /// helper owns.
     Polkit {
         helper: Option<Helper>,
         fd_source: Option<SourceHandle>,
@@ -152,6 +156,11 @@ struct Session {
     buffered_password: Option<String>,
     /// True between a prompt and the answer to it, on the helper path.
     waiting_password: bool,
+    /// The helper now running was sent a password. One that exits without
+    /// having been sent any would do the same again, so it is not respawned.
+    answered: bool,
+    /// The helper now running said `FAILURE`, so its exit is expected.
+    refused: bool,
     /// A face confirm riding on this card, from faced. Independent of the
     /// backing: for `Sudo` and `Polkit` it rides a live request; for
     /// `FaceOnly` it is the whole reason the card exists.
@@ -431,6 +440,8 @@ fn start_polkit(
             },
             buffered_password: None,
             waiting_password: false,
+            answered: false,
+            refused: false,
             face: None,
             settled: false,
         });
@@ -470,6 +481,8 @@ fn spawn_helper(state: &Rc<RefCell<PolkitState>>, username: &str) {
     log::info!("polkit: spawning helper for user {username}");
     match Helper::spawn(username, &cookie) {
         Ok(helper) => {
+            // Whatever the last helper's pam_race offered went with it.
+            detach_race(state);
             let fd = helper.stdout_raw_fd();
             let pid = helper.pid();
             install_fd_watch(state, fd);
@@ -480,6 +493,8 @@ fn spawn_helper(state: &Rc<RefCell<PolkitState>>, username: &str) {
                     *h = Some(helper);
                 }
                 active.waiting_password = false;
+                active.answered = false;
+                active.refused = false;
             }
         }
         Err(e) => {
@@ -557,14 +572,20 @@ fn drain_helper(state: &Rc<RefCell<PolkitState>>) -> bool {
     }
 
     if eof {
-        let still = state.borrow().active.is_some();
-        if still {
-            log::warn!("polkit helper exited unexpectedly");
-            let dialog = dialog(state);
-            dialog.set_status("Authentication helper exited", Tone::Error);
-            dialog.shake();
+        let exit = state
+            .borrow()
+            .active
+            .as_ref()
+            .map(|a| (after_exit(a.settled, a.answered), a.refused));
+        if let Some((next, refused)) = exit
+            && next != AfterExit::Leave
+        {
+            if !refused {
+                log::warn!("polkit helper exited unexpectedly");
+                dialog(state).reject("Authentication helper exited");
+            }
             let username = helper_username(state);
-            if !username.is_empty() {
+            if next == AfterExit::Respawn && !username.is_empty() {
                 // We are inside the watcher and will return Break, which
                 // auto-removes the source; just claim the SourceId so nothing
                 // else removes it, then respawn.
@@ -582,13 +603,33 @@ fn drain_helper(state: &Rc<RefCell<PolkitState>>) -> bool {
                 end_session(
                     state,
                     AuthOutcome::Error("authentication helper exited".into()),
-                    "the helper exited with no identity to respawn it for",
+                    "the helper gave up before it was sent a password",
                 );
             }
         }
         return false;
     }
     true
+}
+
+/// What a helper's exit means for the card.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum AfterExit {
+    /// Already authorised; the card is on its way out.
+    Leave,
+    /// The password was refused. A new helper asks again.
+    Respawn,
+    /// It gave up on its own, and the next one would too, as fast as it can
+    /// be started.
+    End,
+}
+
+fn after_exit(settled: bool, answered: bool) -> AfterExit {
+    match (settled, answered) {
+        (true, _) => AfterExit::Leave,
+        (false, true) => AfterExit::Respawn,
+        (false, false) => AfterExit::End,
+    }
 }
 
 fn helper_username(state: &Rc<RefCell<PolkitState>>) -> String {
@@ -650,8 +691,17 @@ fn apply_helper_event(state: &Rc<RefCell<PolkitState>>, event: HelperEvent) -> b
             false
         }
         HelperEvent::Failure => {
-            log::warn!("polkit: the helper reported FAILURE; the card stays up for another try");
-            dialog.reject("Authentication failed");
+            log::warn!("polkit: the helper reported FAILURE");
+            let settled = {
+                let mut s = state.borrow_mut();
+                s.active.as_mut().is_none_or(|active| {
+                    active.refused = true;
+                    active.settled
+                })
+            };
+            if !settled {
+                dialog.reject("Authentication failed");
+            }
             true
         }
     }
@@ -681,18 +731,68 @@ fn handle_race(state: &Rc<RefCell<PolkitState>>, msg: race::Message) {
         }
         race::Event::Hangup => {
             if link_is_active(state, &msg.link) {
-                if !state.borrow().active.as_ref().is_some_and(|a| a.settled) {
-                    end_session(
+                let next = state
+                    .borrow()
+                    .active
+                    .as_ref()
+                    .map(|a| after_hangup(&a.backing, a.settled));
+                match next {
+                    Some(AfterHangup::Detach) => detach_race(state),
+                    Some(AfterHangup::End) => end_session(
                         state,
                         AuthOutcome::Cancelled,
                         "pam_race hung up before a grant",
-                    );
+                    ),
+                    Some(AfterHangup::Leave) | None => {}
                 }
             } else {
                 drop_queued_link(state, &msg.link);
             }
         }
     }
+}
+
+/// What pam_race hanging up means for the card it was attached to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum AfterHangup {
+    /// Already authorised; the card is on its way out.
+    Leave,
+    /// The reader and the camera are gone, the verdict is still to come.
+    Detach,
+    /// Nothing else can finish this login.
+    End,
+}
+
+/// polkit's helper calls `pam_end`, which hangs up, before it tells polkitd
+/// the answer and before it prints it. Ending the card there kills the helper
+/// in between, and a correct password is then refused.
+fn after_hangup(backing: &Backing, settled: bool) -> AfterHangup {
+    match backing {
+        _ if settled => AfterHangup::Leave,
+        Backing::Polkit { .. } => AfterHangup::Detach,
+        Backing::Sudo | Backing::FaceOnly => AfterHangup::End,
+    }
+}
+
+/// Forget the pam_race that was attached, and stop offering its reader and
+/// its camera.
+fn detach_race(state: &Rc<RefCell<PolkitState>>) {
+    face::answer(state, false);
+    let (had_face, methods) = {
+        let mut s = state.borrow_mut();
+        let Some(active) = s.active.as_mut() else {
+            return;
+        };
+        active.link = None;
+        active.methods.fp = false;
+        active.methods.face = false;
+        (active.face.take().is_some(), active.methods)
+    };
+    let ui = ui(state);
+    if had_face {
+        ui.cue.set(None, "");
+    }
+    ui.dialog.set_methods(methods);
 }
 
 fn handle_race_begin(state: &Rc<RefCell<PolkitState>>, link: race::Link, begin: race::Begin) {
@@ -780,6 +880,8 @@ fn start_sudo(
             },
             buffered_password: None,
             waiting_password: true,
+            answered: false,
+            refused: false,
             face: None,
             settled: false,
         });
@@ -885,6 +987,7 @@ fn handle_submit(state: &Rc<RefCell<PolkitState>>, text: String) {
             } => {
                 if active.waiting_password {
                     active.waiting_password = false;
+                    active.answered = true;
                     Route::Helper
                 } else {
                     active.buffered_password = Some(text.clone());
@@ -1066,7 +1169,35 @@ fn humanise_fingerprint(msg: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::humanise_fingerprint;
+    use super::*;
+
+    fn pkexec() -> Backing {
+        Backing::Polkit {
+            helper: None,
+            fd_source: None,
+            reply: None,
+            cookie: String::new(),
+            identities: Vec::new(),
+            selected_uid: 0,
+        }
+    }
+
+    #[test]
+    fn a_hangup_leaves_a_pkexec_verdict_to_the_helper() {
+        assert_eq!(after_hangup(&pkexec(), false), AfterHangup::Detach);
+        assert_eq!(after_hangup(&Backing::Sudo, false), AfterHangup::End);
+        assert_eq!(after_hangup(&Backing::FaceOnly, false), AfterHangup::End);
+        assert_eq!(after_hangup(&pkexec(), true), AfterHangup::Leave);
+        assert_eq!(after_hangup(&Backing::Sudo, true), AfterHangup::Leave);
+    }
+
+    #[test]
+    fn only_a_helper_that_was_answered_is_started_again() {
+        assert_eq!(after_exit(false, true), AfterExit::Respawn);
+        assert_eq!(after_exit(false, false), AfterExit::End);
+        assert_eq!(after_exit(true, true), AfterExit::Leave);
+        assert_eq!(after_exit(true, false), AfterExit::Leave);
+    }
 
     #[test]
     fn pam_fprintd_lines_become_the_card_words() {

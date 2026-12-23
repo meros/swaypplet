@@ -164,6 +164,8 @@ pub struct PolkitDialog {
     caps: Cell<bool>,
     /// What is accepting input right now. See [`Methods`].
     methods: Cell<Methods>,
+    /// A password is being checked, and the caption says so.
+    verifying: Cell<bool>,
 }
 
 impl PolkitDialog {
@@ -387,6 +389,7 @@ impl PolkitDialog {
             callbacks: callbacks.clone(),
             caps: Cell::new(false),
             methods: Cell::new(Methods::default()),
+            verifying: Cell::new(false),
         });
 
         // Wire interactions — handlers fire the closures from `callbacks`
@@ -522,6 +525,7 @@ impl PolkitDialog {
         ui::clear_shake(&self.card);
         ui::set_success(&self.card, false);
         self.field.set_busy(false);
+        self.verifying.set(false);
         self.field.set_fp_armed(false);
         let caps = caps_lock_on();
         self.caps.set(caps);
@@ -708,6 +712,12 @@ impl PolkitDialog {
         self.field.set_fp_armed(false);
     }
 
+    /// The caption as it reads on screen.
+    #[cfg(test)]
+    pub(crate) fn caption_text(&self) -> String {
+        self.caption.widget().text().to_string()
+    }
+
     pub fn lock_inputs(&self) {
         self.password_entry.set_sensitive(false);
         self.auth_btn.set_sensitive(false);
@@ -721,10 +731,15 @@ impl PolkitDialog {
         self.password_entry.set_sensitive(password && !verifying);
         self.auth_btn.set_sensitive(password && !verifying);
         self.field.set_busy(verifying);
+        let was_verifying = self.verifying.replace(verifying);
         if verifying {
             self.set_status("Checking\u{2026}", Tone::Info);
         } else {
-            self.caption.clear_status();
+            // Only "Checking" is taken back. A rejection outlives the prompt
+            // for the next try, which follows it within a moment.
+            if was_verifying {
+                self.caption.clear_status();
+            }
             if password && self.password_entry.is_visible() {
                 self.password_entry.grab_focus();
             }

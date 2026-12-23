@@ -37,6 +37,13 @@
 //! credentials (the only place a password's verdict is known), and the hangup
 //! at `pam_end` is the transaction ending by any other route. The card needs
 //! no clock of its own.
+//!
+//! Under polkit's helper the hangup says less. The helper never calls
+//! `pam_setcred`, so `granted` never comes, and it calls `pam_end` before it
+//! tells polkitd the answer: the hangup arrives for a right password and a
+//! wrong one alike, while the helper still has work to do. There the helper's
+//! own `SUCCESS` or `FAILURE` is the verdict (`helper.rs`), and the hangup
+//! only means that the reader and the camera are no longer being asked.
 
 use std::io::{Read, Write};
 use std::os::fd::AsRawFd;
@@ -103,7 +110,8 @@ pub enum Event {
     },
     /// The stack accepted the credentials.
     Granted,
-    /// pam_end, or the caller died. The transaction is over either way.
+    /// pam_end, or the caller died. The PAM transaction is over either way;
+    /// for `pkexec` the helper has yet to say how it went.
     Hangup,
 }
 
@@ -122,6 +130,14 @@ pub struct Link {
 }
 
 impl Link {
+    /// A link whose far end the test holds, for scripting the events.
+    #[cfg(test)]
+    pub(crate) fn scripted(id: u64) -> (Self, UnixStream) {
+        let (ours, theirs) = UnixStream::pair().expect("socketpair");
+        let stream = Arc::new(ours);
+        (Link { id, stream }, theirs)
+    }
+
     /// Identity across clones, for telling two connections apart.
     pub fn id(&self) -> u64 {
         self.id

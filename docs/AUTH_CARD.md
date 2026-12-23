@@ -425,7 +425,11 @@ back down the socket to pam_race exactly as one typed at the terminal.
 The three sources — polkit, pam_race and faced — are joined on the pid of
 the process running pam_race (`sudo` itself, or the polkit helper we spawn),
 so a `begin` or an `announce` naming a card already on screen attaches to
-it rather than drawing a second one. `crates/polkit/src/lib.rs` holds the session;
+it rather than drawing a second one. For `sudo`, pam_race hanging up ends
+the card. For `pkexec` it only takes the reader and the camera off it: the
+helper closes PAM before it tells polkitd the answer, so its `SUCCESS` or
+`FAILURE` is the verdict, and after a `FAILURE` a new helper asks again.
+`crates/polkit/src/lib.rs` holds the session;
 `face.rs` attaches the camera to it and, when the camera gives up, drops it
 from the caption's resting sentence and says why (`Didn't see you`,
 `Didn't recognise you`, `No infrared light`) without taking the card down.
