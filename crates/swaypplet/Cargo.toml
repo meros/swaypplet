@@ -24,6 +24,8 @@ log.workspace = true
 [dev-dependencies]
 # tests/layering.rs reads every crate's manifest.
 toml = "1"
+# tests/fp_verify_orphan.rs builds the pipe pam_race would.
+libc.workspace = true
 
 [lints]
 workspace = true
