@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Leak soak: does anything the panel builds again and again stay alive?
 #
-# Boots a nested headless sway under its own dbus session (as dev/render.sh
-# does), starts the panel in it with a Bluetooth scan that never settles
+# Boots a nested headless sway in a session of its own
+# (dev/private-session.sh), starts the panel in it with a Bluetooth scan that never settles
 # (SWAYPPLET_FAKE_BLUETOOTH), and runs each scenario below N times between
 # two censuses (`swaypplet census`, crates/base-gtk/src/census.rs: live widgets
 # per type), with a third census halfway. A type that grows by N/2 or more
@@ -28,13 +28,8 @@ SCENARIOS=(helm pages search launcher notify notify-low notify-replace osd keybi
 
 if [ "${1:-}" = --list ]; then printf '%s\n' "${SCENARIOS[@]}"; exit 0; fi
 
-if [ -z "${SWPP_DBUS:-}" ]; then
-  # The Nix sandbox has no /etc/dbus-1: take the config dbus ships.
-  conf=()
-  [ -e /etc/dbus-1/session.conf ] ||
-    conf=(--config-file="$(dirname "$(command -v dbus-daemon)")/../share/dbus-1/session.conf")
-  exec env SWPP_DBUS=1 dbus-run-session "${conf[@]}" -- "$0" "$@"
-fi
+# A session of its own: runtime directory, bus, cache and state.
+. "$(dirname "$0")/private-session.sh"
 
 BIN="${SWAYPPLET_BIN:-swaypplet}"; REPS=20; ONLY=""
 while [ $# -gt 0 ]; do
@@ -45,7 +40,7 @@ while [ $# -gt 0 ]; do
   esac
 done
 
-RUNTIME="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+RUNTIME="$XDG_RUNTIME_DIR"
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/swpp-soak-XXXX")"
 SOCK="$RUNTIME/sway-soak-$$.sock"
 printf 'output HEADLESS-1 resolution 1600x1000 position 0 0 scale 1\nxwayland disable\n' > "$WORK/sway.conf"
@@ -54,7 +49,7 @@ cleanup() {
   [ -n "${APP_PID:-}" ] && kill "$APP_PID" 2>/dev/null
   [ -n "${SWAY_PID:-}" ] && kill "$SWAY_PID" 2>/dev/null
   wait 2>/dev/null
-  rm -rf "$WORK"
+  rm -rf --one-file-system "$WORK"
 }
 trap cleanup EXIT
 
@@ -74,6 +69,10 @@ export WAYLAND_DISPLAY="$WD"
 # Never the real thing (see dev/render.sh), and the one output is a screen.
 export SWAYPPLET_DRY_SESSION=1 SWAYPPLET_SCREENS=HEADLESS-1
 export SWAYPPLET_FAKE_BLUETOOTH=1
+# Settings of its own: the user's would decide what the pages show, and the
+# pages can write them.
+mkdir -p "$WORK/conf"
+export XDG_CONFIG_HOME="$WORK/conf"
 # The Helm and settings are dropped once they stay closed (crates/app/src/
 # surfaces.rs). Here after 300 ms rather than 45 s, so every open in a
 # scenario builds them again, and a tree that a close does not free shows

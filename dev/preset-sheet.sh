@@ -22,9 +22,8 @@
 # &&-list gotcha.
 set -uo pipefail
 
-if [ -z "${SWPP_DBUS:-}" ]; then
-  exec env SWPP_DBUS=1 dbus-run-session -- "$0" "$@"
-fi
+# A session of its own: runtime directory, bus, cache and state.
+. "$(dirname "$0")/private-session.sh"
 
 BIN="${SWAYPPLET_BIN:-swaypplet}"
 # The compositor to boot headless. Defaults to PATH, which on a NixOS host

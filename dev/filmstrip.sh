@@ -25,9 +25,8 @@
 # &&-list gotcha. Errors are checked explicitly instead.
 set -uo pipefail
 
-if [ -z "${SWPP_DBUS:-}" ]; then
-  exec env SWPP_DBUS=1 dbus-run-session -- "$0" "$@"
-fi
+# A session of its own: runtime directory, bus, cache and state.
+. "$(dirname "$0")/private-session.sh"
 
 BIN="${SWAYPPLET_BIN:-swaypplet}"
 SWAY_BIN="${SWAYPPLET_SWAY:-sway}"
@@ -46,7 +45,7 @@ while [ $# -gt 0 ]; do
   esac
 done
 W="${RES%x*}"; H="${RES#*x}"
-RUNTIME="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+RUNTIME="$XDG_RUNTIME_DIR"
 CFG="$(mktemp /tmp/swpp-film-XXXX.conf)"
 LOG="$(mktemp /tmp/swpp-film-XXXX.log)"
 SOCK="$RUNTIME/sway-film-$$.sock"
@@ -110,7 +109,6 @@ cleanup() {
   [ -n "${SWAY_PID:-}" ] && kill "$SWAY_PID" 2>/dev/null
   # Keep the compositor log next to the frames: "why is there no frost" is
   # answered there and nowhere else.
-  restore_pid
   cp "$LOG" "$OUT/sway.log" 2>/dev/null
   cp "$CFG" "$OUT/sway.conf" 2>/dev/null
   rm -f "$CFG" "$LOG" "$BG"
@@ -142,12 +140,7 @@ done
 [ -n "$WD" ] || { echo "could not determine WAYLAND_DISPLAY"; cat "$LOG"; exit 1; }
 export WAYLAND_DISPLAY="$WD"
 
-# The pid file is a fixed path shared with the live session, and the nested
-# instance would leave a dead pid in it for the session's mod+space to signal.
 PIDFILE="$RUNTIME/swaypplet.pid"
-SAVED_PID="$(cat "$PIDFILE" 2>/dev/null)"
-restore_pid() { [ -n "${SAVED_PID:-}" ] && printf '%s' "$SAVED_PID" > "$PIDFILE"; return 0; }
-rm -f "$PIDFILE"
 # A private bus has no a11y registry, and GTK treats failing to reach it as
 # fatal to GApplication registration, which leaves the app without its
 # notification service. Nothing here needs the bridge.
@@ -214,7 +207,9 @@ case "$SURFACE" in
     sleep $(awk "BEGIN{print 2 + 400*$SCALE/1000}")
     ;;
   osd)
-    "$BIN" osd --output-volume raise >/dev/null 2>&1
+    # The caps-lock card: it reads the LED and changes nothing, where the
+    # volume card needs a sound server (and would turn the real one up).
+    "$BIN" osd --caps-lock >/dev/null 2>&1
     sleep $(awk "BEGIN{print 4 + 400*$SCALE/1000}")
     ;;
   dmenu)

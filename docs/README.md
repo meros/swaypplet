@@ -55,6 +55,10 @@ browser.
 
 ## Tools
 
+Every one that boots a nested sway does it in a session of its own
+(`dev/private-session.sh`): runtime directory, bus without services, and
+copies of the panel's cache and state, so a run changes nothing in yours.
+
 - `dev/frame-bench.sh`: frame timing for the transitions, per frame, from
   `SWAYPPLET_FRAME_STATS` (`crates/base-gtk/src/frame_stats.rs`). `--gate` fails over the
   limits; `.githooks/pre-push` runs it (`git config core.hooksPath .githooks`).

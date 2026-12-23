@@ -7,12 +7,10 @@
 # 60 % CPU afterwards; a hung main loop never logs it.
 #   dev/displays-stall.sh [path/to/swaypplet]
 set -uo pipefail
-if [ -z "${SWPP_DBUS:-}" ]; then
-  exec env SWPP_DBUS=1 dbus-run-session -- "$0" "$@"
-fi
+. "$(dirname "$0")/private-session.sh"
 BIN="${1:-${SWAYPPLET_BIN:-swaypplet}}"
 LIMIT="${SWPP_LIMIT:-60}"
-RUNTIME="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+RUNTIME="$XDG_RUNTIME_DIR"
 CFG="$(mktemp /tmp/swpp-stall-XXXX.conf)"; LOG="$(mktemp /tmp/swpp-stall-XXXX.log)"
 APP="$(mktemp /tmp/swpp-stall-XXXX.app.log)"
 printf 'output HEADLESS-1 resolution 2880x1800 position 0 0 scale 2\nxwayland disable\nfor_window [app_id="dev.swaypplet..*"] floating enable\n' > "$CFG"
@@ -27,7 +25,6 @@ for _ in $(seq 1 40); do WD="$(grep -oE "wayland display '[^']+'" "$LOG" | head 
 export WAYLAND_DISPLAY="$WD" SWAYPPLET_DRY_SESSION=1 RUST_LOG=warn SWAYPPLET_PREVIEW_DISPLAYS_CYCLE=1
 # The headless output is a screen of one's own, not an extra screen.
 export SWAYPPLET_SCREENS="${SWAYPPLET_SCREENS:-HEADLESS-1}"
-rm -f "$RUNTIME/swaypplet.pid"
 "$BIN" --preview settings.displays >"$APP" 2>&1 &
 APPPID=$!
 for i in $(seq 1 "$LIMIT"); do
