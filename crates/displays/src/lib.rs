@@ -29,8 +29,9 @@
 //!
 //! `failed` leaves the outputs as they were (the compositor stores nothing)
 //! and says so in a notification. `cancelled` means the outputs changed
-//! while the configuration was on its way; the next `done` matches again,
-//! once.
+//! while the configuration was on its way; it is matched again, once: at
+//! this moment when the `done` for that change is already here (Poise sends
+//! two for a replug, and both arrive before the answer), else on the next.
 
 mod matcher;
 
@@ -102,6 +103,8 @@ type Reply = Box<dyn FnOnce(Outcome)>;
 
 struct Pending {
     id: u64,
+    /// The serial it was built on.
+    serial: u32,
     profile: String,
     /// Already retried once after a `cancelled`.
     retried: bool,
@@ -143,7 +146,8 @@ struct Engine {
     before: RefCell<Vec<String>>,
     current: RefCell<Option<String>>,
     pending: RefCell<Option<Pending>>,
-    /// A `cancelled` asked for a match on the next `done`.
+    /// A `cancelled` asked for a match on the next `done`. Any newer
+    /// configuration takes its place.
     retry: Cell<bool>,
     /// That match is running now: what it sends is the one retry.
     retrying: Cell<bool>,
@@ -346,10 +350,10 @@ impl Engine {
                     *self.before.borrow_mut() = old;
                 }
                 let retry = self.retry.replace(false);
-                if changed || retry {
-                    self.retrying.set(retry);
+                if retry {
+                    self.rematch_as_retry();
+                } else if changed {
                     self.rematch();
-                    self.retrying.set(false);
                 } else {
                     self.publish();
                 }
@@ -390,13 +394,26 @@ impl Engine {
                     "displays: {} cancelled, outputs changed; again",
                     pending.profile
                 );
-                self.retry.set(true);
+                if self.serial.get() == pending.serial {
+                    self.retry.set(true);
+                } else {
+                    // The outputs it lost to are already here, and there may
+                    // be no other `done` to wait for.
+                    self.rematch_as_retry();
+                }
             }
             wayland::Outcome::Cancelled => {
                 log::warn!("displays: {} cancelled twice; left", pending.profile);
             }
         }
         self.publish();
+    }
+
+    /// [`Self::rematch`] after a `cancelled`: what it sends is the one retry.
+    fn rematch_as_retry(&self) {
+        self.retrying.set(true);
+        self.rematch();
+        self.retrying.set(false);
     }
 
     /// Match the profiles against the outputs and show the winner.
@@ -468,8 +485,12 @@ impl Engine {
     fn send_with(&self, name: &str, plans: &[HeadPlan], heads: &[HeadState], reply: Option<Reply>) {
         let id = self.next_id.get();
         self.next_id.set(id + 1);
+        // This one replaces a retry that still waits. Left waiting, it would
+        // go off on a `done` this configuration makes half way through.
+        self.retry.set(false);
         let before = self.pending.replace(Some(Pending {
             id,
+            serial: self.serial.get(),
             profile: name.to_string(),
             retried: self.retrying.get(),
             reply,
@@ -622,6 +643,46 @@ mod tests {
         cancel(&e, &rec);
         e.event(heads(3, 1.0));
         assert_eq!(rec.sent.borrow().len(), 2, "only one retry");
+    }
+
+    fn answer(e: &Engine, rec: &Recorder, outcome: Outcome) {
+        let id = rec.sent.borrow().last().unwrap().0;
+        e.event(wayland::Event::Outcome { id, outcome });
+    }
+
+    #[test]
+    fn a_cancelled_apply_goes_again_at_once_when_the_heads_are_already_newer() {
+        // Poise on a replug: one `done` for the new head and one for its
+        // enabling, both here before the answer. No third one comes.
+        let (e, rec, _) = engine(vec![profile("big", 2.0)]);
+        e.event(heads(1, 1.0));
+        e.event(heads(2, 1.25));
+        answer(&e, &rec, Outcome::Cancelled);
+        assert_eq!(rec.sent.borrow().len(), 2, "sent again without a `done`");
+        assert_eq!(rec.sent.borrow()[1].1, 2, "against the newest serial");
+        // Still bounded: a second cancel is left, now and on the next `done`.
+        e.event(heads(3, 1.25));
+        answer(&e, &rec, Outcome::Cancelled);
+        e.event(heads(4, 1.25));
+        assert_eq!(rec.sent.borrow().len(), 2, "only one retry");
+    }
+
+    #[test]
+    fn a_newer_configuration_takes_over_a_retry_that_waits() {
+        // The retry waits for a `done`, then the owner presses Apply. The
+        // `done` events that apply itself makes, half way through its
+        // outputs, must not start the old retry: it would go out stale and
+        // drop the answer of the apply that worked.
+        let (e, rec, _) = engine(vec![profile("big", 2.0)]);
+        e.event(heads(1, 1.0));
+        answer(&e, &rec, Outcome::Cancelled);
+        e.rematch();
+        assert_eq!(rec.sent.borrow().len(), 2);
+        e.event(heads(2, 1.0));
+        assert_eq!(rec.sent.borrow().len(), 2, "no retry over the apply");
+        e.event(heads(3, 2.0));
+        answer(&e, &rec, Outcome::Succeeded);
+        assert_eq!(e.current.borrow().as_deref(), Some("big"));
     }
 
     #[test]
