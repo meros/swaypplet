@@ -432,7 +432,7 @@ impl Panel {
         deck_stack.add_named(&empty_page, Some("launcher"));
 
         let phase_ctrl = PhaseController::new();
-        let veil = StageVeil::new(window.application().as_ref());
+        let veil = StageVeil::new(&window);
         {
             let veil = veil.clone();
             swaypplet_ui::theme::watch_reloads(&stage, move |_| {
@@ -1356,7 +1356,7 @@ impl Drop for Panel {
         self.grading.commit_and_exit();
         self.monolith.reset();
         self.quake.cancel_stream();
-        self.veil.teardown();
+        self.veil.hide_now();
         self.surface.teardown();
     }
 }
@@ -2812,15 +2812,10 @@ mod tests {
             let dropped_pid = started_pid();
 
             let watched = swaypplet_ui::gtk_test::watch(panel.window());
-            let watched_veil = panel
-                .veil
-                .window_for_test()
-                .map(|w| swaypplet_ui::gtk_test::watch(&w));
+            let veil = panel.veil.clone();
             drop(panel);
+            assert!(!veil.is_up_for_test(), "the veil goes with the Helm");
             watched.assert_gone_within("the Helm", 10_000);
-            if let Some(wv) = watched_veil {
-                wv.assert_gone_within("the Helm veil", 10_000);
-            }
             wait_until("dropping the Helm kills its stream", || {
                 !swaypplet_base_core::process::is_alive(dropped_pid)
             });

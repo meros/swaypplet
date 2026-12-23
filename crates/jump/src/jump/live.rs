@@ -445,6 +445,13 @@ fn run(
         dispatch_for(&conn, &mut queue, &mut state, timeout)?;
     }
 
+    // The captures first, and the compositor's word that it has let go of
+    // them: a copy it still had to start would find the buffer freed under
+    // it, or keep it busy (`Gpu::release_capture`).
+    for s in &mut state.sessions {
+        s.stop();
+    }
+    let _ = queue.roundtrip(&mut state);
     for s in &mut state.sessions {
         s.release();
     }
@@ -757,8 +764,8 @@ impl Session {
         )
     }
 
-    /// Let go of the capture and everything made for it.
-    fn release(&mut self) {
+    /// End the capture, keeping the buffer it copies into.
+    fn stop(&mut self) {
         if let Some(frame) = self.frame.take() {
             frame.destroy();
         }
@@ -766,6 +773,11 @@ impl Session {
             session.destroy();
             source.destroy();
         }
+    }
+
+    /// Let go of the capture and everything made for it.
+    fn release(&mut self) {
+        self.stop();
         self.buffer = None;
         self.constraints = None;
         self.pending_size = None;

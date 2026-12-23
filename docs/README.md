@@ -58,6 +58,8 @@ browser.
 - `dev/frame-bench.sh`: frame timing for the transitions, per frame, from
   `SWAYPPLET_FRAME_STATS` (`crates/base-gtk/src/frame_stats.rs`). `--gate` fails over the
   limits; `.githooks/pre-push` runs it (`git config core.hooksPath .githooks`).
+- `dev/hidden-buffers.sh`: GPU buffers the size of the screen that hidden
+  surfaces still hold (docs/LEAKS.md, GPU memory). Fails on any.
 - `dev/render.sh`, `dev/render-all.sh`: screenshots in a nested sway.
 - `dev/filmstrip.sh`: every frame of one transition, as a contact sheet.
 - `dev/autofix/run.sh`: one auto-fix job (docs/QUALITY.md); `--dry-run`

@@ -211,3 +211,22 @@ finalized (not a weak reference: GObject notifies those at dispose).
 heaptrack (`nix run nixpkgs#heaptrack`) remains useful for memory that is
 not widgets; run it on `.swaypplet-wrapped`, not the wrapper, or the preload
 does not reach the panel.
+
+## GPU memory
+
+A hidden window is not a leak and costs like one: GTK keeps its renderer,
+and the renderer keeps four images the size of the window. On a 4K screen
+that was 127 MiB for each surface that spans its output, from its first open
+to the end of the session, and the compositor had all of them imported
+(2026-12: Helm and its veil, 256 MiB behind a desktop showing neither).
+
+- `shell::Surface` gives them back once a surface that spans its output has
+  been hidden for 5 s (`release_buffers`): the window is unrealized, which
+  frees the renderer, and realized again, so that the next show misses only
+  the buffers. Closing and opening again at once finds them as they were.
+- One colour over the whole output is `shell::FlatSheet`, not a window: one
+  pixel the compositor stretches, and no buffer on either side.
+
+`dev/hidden-buffers.sh` opens and closes every such surface on a headless 4K
+output and fails if a full-size buffer is left at rest. The pre-push hook
+runs it; it needs a GPU, so CI does not.

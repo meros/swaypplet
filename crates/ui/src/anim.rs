@@ -595,6 +595,12 @@ fn tween_at(from: f64, to: f64, t: f64) -> f64 {
 
 // ── Reveal: the shared show/hide transition ────────────────────────────
 
+/// The alpha of an entrance's first frame: nothing to the eye, and not zero.
+/// A compositor may leave a surface at zero out of its scene and send it no
+/// frame callback, and GTK waits for that one before the next tick: the fade
+/// would never move, with the surface up and holding the keyboard.
+const FIRST_FRAME_ALPHA: f64 = 0.01;
+
 struct RevealInner {
     window: gtk4::Window,
     pane: gtk4::Widget,
@@ -613,6 +619,9 @@ struct RevealInner {
     /// `show` is called while it is up, and given back exactly once: by the
     /// hide, or by [`Reveal::release`] for a surface torn down while shown.
     counted: Cell<bool>,
+    /// When the surface's first frame since it mapped was committed, on the
+    /// monotonic clock (µs); `None` until it is. An entrance runs from there.
+    painted: Rc<Cell<Option<i64>>>,
     /// Run once the hide has finished and the surface is unmapped. A caller
     /// that owns the surface (one card of a stack, say) drops it here.
     on_hidden: RefCell<Option<Box<dyn Fn()>>>,
@@ -658,6 +667,7 @@ impl Reveal {
                 tick: RefCell::new(None),
                 alpha: RefCell::new(None),
                 counted: Cell::new(false),
+                painted: Rc::default(),
                 on_hidden: RefCell::new(None),
             }),
         }
@@ -766,6 +776,9 @@ impl Reveal {
         // fade drives (see set_material_alpha), so a surface at 0.1 gets a
         // material at 0.1 whether the enable has arrived yet or not.
         inner.window.set_visible(true);
+        if !was_visible {
+            self.watch_first_paint();
+        }
         // Rebind when the handle has nothing left to speak to. GDK builds a
         // new `wl_surface` for a window it re-realizes, and an alpha handle
         // is bound to the surface it was made for, not to the window — so a
@@ -837,6 +850,48 @@ impl Reveal {
             }
         }
         self.animate(true);
+    }
+
+    /// When the transition asked for at `asked` begins to run; `None` while
+    /// it has to wait, which every tick of it asks again.
+    ///
+    /// An exit begins at once. An entrance begins when there is something to
+    /// see: the first frame of a surface waits for its buffers, tens of ms
+    /// for one that spans a 4K output, and a fade timed from the show spent
+    /// that wait unseen and came in half way.
+    fn started(&self, entering: bool, asked: i64) -> Option<i64> {
+        if !entering {
+            return Some(asked);
+        }
+        if let Some(painted) = self.inner.painted.get() {
+            return Some(asked.max(painted));
+        }
+        // Pending, for the commit that carries the first buffer: `set`
+        // commits by itself, and there is no buffer yet.
+        if let Some(alpha) = &*self.inner.alpha.borrow()
+            && alpha.get() < FIRST_FRAME_ALPHA
+        {
+            alpha.set_pending(FIRST_FRAME_ALPHA);
+        }
+        None
+    }
+
+    /// Note when the frame that puts this surface on screen is committed.
+    fn watch_first_paint(&self) {
+        let painted = self.inner.painted.clone();
+        let Some(clock) = self.inner.window.frame_clock() else {
+            painted.set(Some(glib::monotonic_time()));
+            return;
+        };
+        painted.set(None);
+        let id: Rc<Cell<Option<glib::SignalHandlerId>>> = Rc::default();
+        let handler = id.clone();
+        id.set(Some(clock.connect_after_paint(move |clock| {
+            painted.set(Some(glib::monotonic_time()));
+            if let Some(id) = handler.take() {
+                clock.disconnect(id);
+            }
+        })));
     }
 
     pub fn hide(&self) {
@@ -1011,9 +1066,12 @@ impl Reveal {
         // One curve for both directions made every surface hesitate on its
         // way out. See docs/MOTION.md.
         let ease: fn(f64) -> f64 = if entering { decelerate } else { accelerate };
-        let start = glib::monotonic_time();
+        let asked = glib::monotonic_time();
         let this = self.clone();
         let id = inner.pane.add_tick_callback(move |_, _| {
+            let Some(start) = this.started(entering, asked) else {
+                return glib::ControlFlow::Continue;
+            };
             let t = (((glib::monotonic_time() - start) as f64 / 1000.0) / total).clamp(0.0, 1.0);
             let e = ease(t);
             // One `e` for both channels, so the card is exactly as far along
@@ -1072,10 +1130,13 @@ impl Reveal {
         } else {
             swaypplet_tokens::motion::EXIT
         }) * (from - to).abs();
-        let start = glib::monotonic_time();
+        let asked = glib::monotonic_time();
         let this = self.clone();
         let bin = bin.clone();
         let id = inner.pane.add_tick_callback(move |_, _| {
+            let Some(start) = this.started(entering, asked) else {
+                return glib::ControlFlow::Continue;
+            };
             let t = if total <= 0.0 {
                 1.0
             } else {
@@ -1526,6 +1587,57 @@ pub fn nudge(slide: &SlideBin) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// However long the first buffer takes, the first frame on screen is the
+    /// start of the fade, and the fade then runs to its end. On the second
+    /// show too, when the window has been up before.
+    #[test]
+    fn an_entrance_starts_at_the_first_frame() {
+        use crate::gtk_test::{run, wait_until};
+        use crate::shell::{Namespace, Surface};
+        run("entrance at the first frame", || {
+            if !animations_enabled() || scale() <= 0.0 {
+                return;
+            }
+            let app = gtk4::Application::builder()
+                .application_id("dev.swaypplet.test.entrance")
+                .flags(gtk4::gio::ApplicationFlags::NON_UNIQUE)
+                .build();
+            let _ = app.register(gtk4::gio::Cancellable::NONE);
+            let surface = Surface::builder(&app, Namespace::Label)
+                .card(crate::ui::Card::Thin)
+                .build();
+            surface.card().append(&gtk4::Label::new(Some("fade")));
+            let window = surface.window().clone();
+            let reveal = surface.reveal().expect("a card has one").clone();
+            for show in ["first", "second"] {
+                surface.show();
+                let seen: Rc<Cell<Option<f64>>> = Rc::default();
+                let clock = window.frame_clock().expect("shown, so realized");
+                let id = clock.connect_after_paint({
+                    let (seen, reveal) = (seen.clone(), reveal.clone());
+                    move |_| {
+                        if seen.get().is_none() {
+                            seen.set(Some(reveal.material_alpha()));
+                        }
+                    }
+                });
+                // A slow first buffer.
+                std::thread::sleep(std::time::Duration::from_millis(200));
+                wait_until("a frame is painted", || seen.get().is_some());
+                clock.disconnect(id);
+                let first = seen.get().unwrap_or(1.0);
+                assert!(first < 0.05, "{show} show: first frame at {first:.2}");
+                assert!(
+                    first > 0.0 || reveal.inner.alpha.borrow().is_none(),
+                    "{show} show: at zero the compositor may never ask for the next frame"
+                );
+                wait_until("the fade arrives", || reveal.material_alpha() >= 1.0);
+                surface.hide();
+                wait_until("it is gone", || !window.is_visible());
+            }
+        });
+    }
 
     fn close(a: f64, b: f64) -> bool {
         (a - b).abs() < 1e-4
