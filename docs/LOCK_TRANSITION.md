@@ -205,6 +205,11 @@ and crash-relaunch rule is untouched.
   process now exists before anyone knows why the next lock will happen.
   `crate::lock::reason()` reads either, so a directly-spawned `swaypplet lock`
   still behaves exactly as before.
+- stdin stays open for the life of the lock. Before a sleep the supervisor
+  writes `HOLD`, and the locker answers `HELD` (it accepts no unlock until
+  `FREE`) unless it had already printed `UNLOCKING`. The sleep inhibitor is
+  released on `LOCKED` plus `HELD`, never on a lock that is on its way out
+  (`crates/base-core/src/lock_proto.rs`).
 
 Measured end to end, nested sway:
 

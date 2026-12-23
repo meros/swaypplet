@@ -1,7 +1,7 @@
 //! The protocol between the idle supervisor (`idle::locker`) and the locker
-//! it runs (`swaypplet lock`): one command line in, two lines out, a handful
-//! of environment variables and three exit codes. Both ends read them from
-//! here, so neither can drift from the other.
+//! it runs (`swaypplet lock`): a few lines each way, a handful of environment
+//! variables and three exit codes. Both ends read them from here, so neither
+//! can drift from the other.
 //!
 //! A pre-warmed locker is spawned with [`ENV_WAIT`], prints [`READY`] once
 //! its first window has been paid for, and parks on stdin until the
@@ -9,6 +9,12 @@
 //! facts from [`ENV_REASON`] and [`ENV_FADE`] instead. Either way it prints
 //! [`LOCKED`] once the compositor has confirmed the lock, and exits with one
 //! of the codes below.
+//!
+//! Before the machine sleeps the supervisor writes [`HOLD`], and the locker
+//! answers [`HELD`]: no unlock has begun, and none will until [`FREE`]. A
+//! locker whose unlock had already begun has said [`UNLOCKING`] instead, and
+//! never says `HELD`. One of the two always answers, from the one thread that
+//! decides, so the machine cannot sleep on a lock that is on its way out.
 
 /// Set on a pre-warmed locker: warm up, then wait for a [`LockCmd`] on stdin.
 pub const ENV_WAIT: &str = "SWAYPPLET_LOCK_WAIT";
@@ -21,6 +27,16 @@ pub const ENV_FADE: &str = "SWAYPPLET_LOCK_FADE";
 pub const READY: &str = "READY";
 /// The compositor confirmed the lock. Only this counts as locked.
 pub const LOCKED: &str = "LOCKED";
+/// An unlock was accepted: the lock is on its way out.
+pub const UNLOCKING: &str = "UNLOCKING";
+/// The answer to [`HOLD`]: nothing unlocks this lock until [`FREE`].
+pub const HELD: &str = "HELD";
+
+/// Supervisor to a running locker: accept no unlock, the machine is about to
+/// sleep.
+pub const HOLD: &str = "HOLD";
+/// Supervisor to a running locker: the machine is awake, unlocks count again.
+pub const FREE: &str = "FREE";
 
 /// Clean unlock: successful auth, or the compositor ended the lock.
 pub const EXIT_UNLOCKED: i32 = 0;
@@ -69,9 +85,25 @@ impl LockCmd {
     }
 }
 
-/// Whether a line the locker printed is the lock confirmation.
-pub fn is_locked(line: &str) -> bool {
-    line.trim() == LOCKED
+/// What a running locker tells its supervisor.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Said {
+    Locked,
+    Unlocking,
+    Held,
+}
+
+impl Said {
+    /// Read a line the locker printed. `None` for [`READY`] and for anything
+    /// else that ends up on its stdout.
+    pub fn parse(line: &str) -> Option<Self> {
+        match line.trim() {
+            LOCKED => Some(Self::Locked),
+            UNLOCKING => Some(Self::Unlocking),
+            HELD => Some(Self::Held),
+            _ => None,
+        }
+    }
 }
 
 #[cfg(test)]
@@ -117,9 +149,11 @@ mod tests {
 
     #[test]
     fn only_the_locked_line_confirms_the_lock() {
-        assert!(is_locked("LOCKED"));
-        assert!(is_locked("  LOCKED \n"));
-        assert!(!is_locked(READY));
-        assert!(!is_locked("NOT LOCKED"));
+        assert_eq!(Said::parse("LOCKED"), Some(Said::Locked));
+        assert_eq!(Said::parse("  LOCKED \n"), Some(Said::Locked));
+        assert_eq!(Said::parse(UNLOCKING), Some(Said::Unlocking));
+        assert_eq!(Said::parse(HELD), Some(Said::Held));
+        assert_eq!(Said::parse(READY), None);
+        assert_eq!(Said::parse("NOT LOCKED"), None);
     }
 }

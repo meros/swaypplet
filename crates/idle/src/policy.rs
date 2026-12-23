@@ -31,6 +31,12 @@ use crate::wayland::{LOCK_IDLE, Timeout};
 /// trip.
 pub(crate) const SLEEP_RELEASE_MAX: Duration = Duration::from_secs(4);
 
+/// How long unlocks stay held without a resume. logind always says when the
+/// machine is awake again, unless it restarted in between, and then nothing
+/// else would ever let the user back in. Counted on a clock that stands still
+/// while the machine sleeps, so a long sleep does not use it up.
+pub(crate) const HOLD_MAX: Duration = Duration::from_secs(30);
+
 /// What the rules read from the machine, at the moment they read it.
 pub(crate) trait World {
     fn now(&self) -> Instant;
@@ -56,6 +62,9 @@ pub(crate) enum Effect {
     StartLocker(&'static str),
     /// Warm the next locker.
     Prewarm,
+    /// Tell the locker to accept no unlock (`true`), or that unlocks count
+    /// again. Applies to a locker started later too.
+    HoldUnlock(bool),
     ReleaseSleepInhibitor,
     SetLockedHint(bool),
     /// Re-arm the wayland thread's timers for this tier set.
@@ -95,6 +104,17 @@ pub(crate) struct State {
     /// True only between the compositor's lock confirmation (LockerUp) and
     /// LockerGone. locker_active alone means "a launch is in flight".
     pub locker_confirmed: bool,
+    /// The locker accepted an unlock and has not exited yet. Its lock is
+    /// still up, but nothing may count on it.
+    pub locker_leaving: bool,
+    /// The locker promised to accept no unlock until it is freed.
+    pub locker_held: bool,
+    /// A lock was asked for while the locker was leaving: start this one when
+    /// it is gone.
+    pub relock: Option<&'static str>,
+    /// Some(_) from PrepareForSleep(true) to PrepareForSleep(false), while
+    /// unlocks are held; the instant is where that is given up (`HOLD_MAX`).
+    pub sleeping: Option<Instant>,
     /// Deadline for releasing the sleep inhibitor while a locker launch is in
     /// flight. Some(_) means PrepareForSleep(true) arrived and we still hold
     /// the inhibitor.
@@ -137,6 +157,10 @@ impl State {
             next_settings_check,
             locker_active: false,
             locker_confirmed: false,
+            locker_leaving: false,
+            locker_held: false,
+            relock: None,
+            sleeping: None,
             sleep_release: None,
             lock_dim_at: None,
             blank_at: None,
@@ -159,6 +183,7 @@ impl State {
         [
             Some(self.next_settings_check),
             self.sleep_release,
+            self.sleeping,
             self.lock_dim_at,
             self.blank_at,
         ]
@@ -245,13 +270,31 @@ fn release_inhibitor(s: &mut State, out: &mut Vec<Effect>) {
     }
 }
 
+/// Let the machine sleep once the lock is real and nothing can end it.
+fn release_if_safe(s: &mut State, out: &mut Vec<Effect>) {
+    if s.locker_confirmed && s.locker_held && !s.locker_leaving {
+        release_inhibitor(s, out);
+    }
+}
+
 fn ensure_locked(s: &mut State, reason: &'static str, out: &mut Vec<Effect>) {
+    if s.locker_active && s.locker_leaving {
+        // The unlock came first, so this lock is still owed.
+        if s.relock.is_none() {
+            log::info!("lock: unlock under way — locking again after it ({reason})");
+            s.relock = Some(reason);
+            // Warm now: a sleep that waits for this has four seconds.
+            out.push(Effect::Prewarm);
+        }
+        return;
+    }
     if s.locker_active {
         log::info!("lock: locker already running — skip ({reason})");
         return;
     }
     s.locker_active = true;
     s.locker_confirmed = false;
+    s.locker_held = false;
     s.lock_reason = reason;
     out.push(Effect::StartLocker(reason));
 }
@@ -404,7 +447,7 @@ fn settings(
 fn deadlines(s: &mut State, w: &impl World, out: &mut Vec<Effect>) {
     if s.sleep_release.is_some_and(|d| w.now() >= d) {
         log::warn!(
-            "before-sleep: locker not up after {SLEEP_RELEASE_MAX:?} — releasing inhibitor anyway"
+            "before-sleep: no lock to rely on after {SLEEP_RELEASE_MAX:?} — releasing inhibitor anyway"
         );
         // Whatever is on the panel is not a locked screen, and with the
         // cross-fade it may be a half-dissolved one. Blank before releasing,
@@ -414,6 +457,12 @@ fn deadlines(s: &mut State, w: &impl World, out: &mut Vec<Effect>) {
         s.lock_dim_at = None;
         out.push(Effect::Power("before-sleep.timeout", Power::Off));
         release_inhibitor(s, out);
+    }
+    if s.sleeping.is_some_and(|d| w.now() >= d) {
+        log::warn!("before-sleep: no resume after {HOLD_MAX:?} awake — accepting unlocks again");
+        s.sleeping = None;
+        s.locker_held = false;
+        out.push(Effect::HoldUnlock(false));
     }
     if s.blank_at.is_some_and(|d| w.now() >= d) {
         s.blank_at = None;
@@ -575,22 +624,26 @@ fn event(s: &mut State, ev: Ev, w: &impl World, out: &mut Vec<Effect>) {
 
         Ev::Sleep(true) => {
             log::info!("before-sleep: fire");
-            if s.locker_confirmed {
-                // Already locked — nothing to wait for.
-                s.sleep_release = Some(w.now());
-                release_inhibitor(s, out);
-            } else {
-                // No lock, or a launch is in flight but the compositor hasn't
-                // confirmed it yet: hold the inhibitor until LockerUp.
-                // Releasing on a mere spawn is how a suspend freeze once
-                // caught the locker mid-startup and slept the machine
-                // unlocked.
+            s.sleeping = Some(w.now() + HOLD_MAX);
+            s.sleep_release = Some(w.now() + SLEEP_RELEASE_MAX);
+            // Hold the inhibitor until the lock is confirmed (LockerUp) and
+            // the locker has promised to keep it (LockerHeld). Releasing on a
+            // mere spawn is how a suspend freeze once caught the locker
+            // mid-startup and slept the machine unlocked. Releasing on a
+            // confirmed lock alone did the same when an unlock had just been
+            // accepted, or was accepted before the machine froze.
+            s.locker_held = false;
+            out.push(Effect::HoldUnlock(true));
+            if !s.locker_confirmed || s.locker_leaving {
                 ensure_locked(s, "sleep", out);
-                s.sleep_release = Some(w.now() + SLEEP_RELEASE_MAX);
             }
         }
         Ev::Sleep(false) => {
             // logind.rs re-takes the inhibitor itself on resume.
+            s.sleeping = None;
+            s.sleep_release = None;
+            s.locker_held = false;
+            out.push(Effect::HoldUnlock(false));
             s.dimmed = false;
             s.blanked = false;
             if s.locker_confirmed {
@@ -599,6 +652,12 @@ fn event(s: &mut State, ev: Ev, w: &impl World, out: &mut Vec<Effect>) {
                 s.lock_dim_at = lock_dim_deadline(&s.cfg, w.now(), Duration::ZERO);
             }
             out.push(Effect::PowerBrightness("after-resume", Power::On, 100));
+            if !s.locker_active {
+                // Awake with no lock at all: the one for this sleep could not
+                // be had. Late is better than never.
+                log::warn!("after-resume: not locked — locking now");
+                ensure_locked(s, "sleep", out);
+            }
         }
 
         Ev::LockSignal => {
@@ -625,7 +684,7 @@ fn event(s: &mut State, ev: Ev, w: &impl World, out: &mut Vec<Effect>) {
         }
         Ev::LockerUp => {
             s.locker_confirmed = true;
-            if s.sleep_release.is_some() {
+            if s.sleep_release.is_some() && !s.locker_leaving {
                 // Suspend path: blank now. The machine is about to sleep and
                 // the inhibitor must not wait on a timer. This is the one
                 // blank that is not an idle policy.
@@ -661,7 +720,27 @@ fn event(s: &mut State, ev: Ev, w: &impl World, out: &mut Vec<Effect>) {
             // Record the lock in logind so a service restart can recover it
             // (see Ev::RecoverLock).
             out.push(Effect::SetLockedHint(true));
-            release_inhibitor(s, out);
+            release_if_safe(s, out);
+        }
+        Ev::LockerHeld => {
+            if s.sleeping.is_some() {
+                s.locker_held = true;
+                release_if_safe(s, out);
+            }
+        }
+        Ev::LockerUnlocking => {
+            if s.locker_active {
+                s.locker_leaving = true;
+                if s.sleeping.is_some() {
+                    ensure_locked(s, "sleep", out);
+                }
+            }
+        }
+        Ev::LockerCrashed => {
+            // Its replacement is the lock a relock would have started.
+            s.locker_leaving = false;
+            s.locker_held = false;
+            s.relock = None;
         }
         Ev::SessionActive(false) => {
             s.session_active = false;
@@ -688,14 +767,26 @@ fn event(s: &mut State, ev: Ev, w: &impl World, out: &mut Vec<Effect>) {
         Ev::LockerGone { rc } => {
             s.locker_active = false;
             s.locker_confirmed = false;
+            s.locker_leaving = false;
+            s.locker_held = false;
+            // An unlock on the way into sleep, or before a lock that was
+            // asked for since: lock again. Not after a locker that could not
+            // lock at all, which would only fail again; the resume retries.
+            let relock = s
+                .relock
+                .take()
+                .or(s.sleeping.map(|_| "sleep"))
+                .filter(|_| rc == EXIT_UNLOCKED);
             // The lock episode is over, so the lock deadlines go with it.
             // The fire-time gate would refuse anyway, but leaving a live
             // deadline pointing at an unlocked session is the kind of state
             // that survives one refactor and blanks a desktop after the next.
             s.blank_at = None;
             s.lock_dim_at = None;
-            // Locked-or-bailed either way: don't hold suspend for this.
-            release_inhibitor(s, out);
+            if relock.is_none() {
+                // Nothing is coming that suspend could wait for.
+                release_inhibitor(s, out);
+            }
             match rc {
                 EXIT_UNLOCKED => {
                     log::info!("lock: clean unlock");
@@ -708,6 +799,14 @@ fn event(s: &mut State, ev: Ev, w: &impl World, out: &mut Vec<Effect>) {
                     log::warn!("lock: lock unavailable (rc=2) — another locker or no protocol")
                 }
                 _ => log::error!("lock: locker never started (rc={rc}) — NOT blanking"),
+            }
+            // The outputs are lit above for this one too: the compositor
+            // confirms a lock only once it is on the screen. It takes the
+            // warmed locker, and the next is warmed when it is gone.
+            if let Some(reason) = relock {
+                log::info!("lock: locking again ({reason})");
+                ensure_locked(s, reason, out);
+                return;
             }
             // Arm the next one straight away, so the warm-up lands now rather
             // than on whoever locks next. rc=2 included: a lock that could
@@ -899,8 +998,12 @@ mod tests {
         let w = Fake::new();
         let mut s = state(&w);
         let out = step(&mut s, Input::Event(Ev::Sleep(true)), &w);
-        assert_eq!(out, [Effect::StartLocker("sleep")]);
+        assert_eq!(
+            out,
+            [Effect::HoldUnlock(true), Effect::StartLocker("sleep")]
+        );
         assert!(!blanks(&step(&mut s, Input::Deadlines, &w)));
+        assert!(step(&mut s, Input::Event(Ev::LockerHeld), &w).is_empty());
         let out = step(&mut s, Input::Event(Ev::LockerUp), &w);
         assert_eq!(
             out,
@@ -947,6 +1050,211 @@ mod tests {
         );
         assert!(!out.contains(&Effect::ReleaseSleepInhibitor), "{out:?}");
         assert!(out.contains(&Effect::StartLocker("sleep")), "{out:?}");
+    }
+
+    /// Locked and confirmed.
+    fn locked(w: &Fake) -> State {
+        let mut s = state(w);
+        step(&mut s, Input::Event(Ev::LockSignal), w);
+        step(&mut s, Input::Event(Ev::LockerUp), w);
+        s
+    }
+
+    #[test]
+    fn a_sleep_during_an_unlock_waits_for_the_next_lock() {
+        let w = Fake::new();
+        let mut s = locked(&w);
+        assert!(step(&mut s, Input::Event(Ev::LockerUnlocking), &w).is_empty());
+        // The next locker warms while this one fades.
+        assert_eq!(
+            step(&mut s, Input::Event(Ev::Sleep(true)), &w),
+            [Effect::HoldUnlock(true), Effect::Prewarm]
+        );
+        assert_eq!(
+            step(
+                &mut s,
+                Input::Event(Ev::LockerGone { rc: EXIT_UNLOCKED }),
+                &w
+            ),
+            [
+                Effect::SetLockedHint(false),
+                Effect::PowerBrightness("unlock", Power::On, 100),
+                Effect::StartLocker("sleep"),
+            ]
+        );
+        assert!(step(&mut s, Input::Event(Ev::LockerHeld), &w).is_empty());
+        assert_eq!(
+            step(&mut s, Input::Event(Ev::LockerUp), &w),
+            [
+                Effect::Power("lock.blank", Power::Off),
+                Effect::SetLockedHint(true),
+                Effect::ReleaseSleepInhibitor,
+            ]
+        );
+    }
+
+    #[test]
+    fn a_confirmed_lock_is_slept_behind_once_it_is_held() {
+        let w = Fake::new();
+        let mut s = locked(&w);
+        assert_eq!(
+            step(&mut s, Input::Event(Ev::Sleep(true)), &w),
+            [Effect::HoldUnlock(true)]
+        );
+        assert_eq!(
+            step(&mut s, Input::Event(Ev::LockerHeld), &w),
+            [Effect::ReleaseSleepInhibitor]
+        );
+        // Awake: the same lock, and it opens again.
+        assert_eq!(
+            step(&mut s, Input::Event(Ev::Sleep(false)), &w),
+            [
+                Effect::HoldUnlock(false),
+                Effect::PowerBrightness("after-resume", Power::On, 100),
+            ]
+        );
+        step(&mut s, Input::Event(Ev::LockerUnlocking), &w);
+        let out = step(
+            &mut s,
+            Input::Event(Ev::LockerGone { rc: EXIT_UNLOCKED }),
+            &w,
+        );
+        assert!(!out.contains(&Effect::StartLocker("sleep")), "{out:?}");
+    }
+
+    #[test]
+    fn an_unlock_that_beats_the_hold_is_locked_again() {
+        let w = Fake::new();
+        let mut s = locked(&w);
+        step(&mut s, Input::Event(Ev::Sleep(true)), &w);
+        assert_eq!(
+            step(&mut s, Input::Event(Ev::LockerUnlocking), &w),
+            [Effect::Prewarm]
+        );
+        let out = step(
+            &mut s,
+            Input::Event(Ev::LockerGone { rc: EXIT_UNLOCKED }),
+            &w,
+        );
+        assert!(!out.contains(&Effect::ReleaseSleepInhibitor), "{out:?}");
+        assert!(out.contains(&Effect::StartLocker("sleep")), "{out:?}");
+    }
+
+    #[test]
+    fn a_password_typed_during_the_entrance_is_no_lock_to_sleep_behind() {
+        let w = Fake::new();
+        let mut s = state(&w);
+        step(&mut s, Input::Event(Ev::Sleep(true)), &w);
+        step(&mut s, Input::Event(Ev::LockerUnlocking), &w);
+        // The compositor confirms the lock, which the locker ends at once.
+        assert_eq!(
+            step(&mut s, Input::Event(Ev::LockerUp), &w),
+            [Effect::SetLockedHint(true)]
+        );
+        let out = step(
+            &mut s,
+            Input::Event(Ev::LockerGone { rc: EXIT_UNLOCKED }),
+            &w,
+        );
+        assert!(!out.contains(&Effect::ReleaseSleepInhibitor), "{out:?}");
+        assert!(out.contains(&Effect::StartLocker("sleep")), "{out:?}");
+    }
+
+    #[test]
+    fn an_unlock_that_never_finishes_still_lets_the_machine_sleep() {
+        let w = Fake::new();
+        let mut s = locked(&w);
+        step(&mut s, Input::Event(Ev::LockerUnlocking), &w);
+        step(&mut s, Input::Event(Ev::Sleep(true)), &w);
+        w.advance(SLEEP_RELEASE_MAX);
+        assert_eq!(
+            step(&mut s, Input::Deadlines, &w),
+            [
+                Effect::Power("before-sleep.timeout", Power::Off),
+                Effect::ReleaseSleepInhibitor,
+            ]
+        );
+        // It finishes after the resume: the lock is still owed.
+        step(&mut s, Input::Event(Ev::Sleep(false)), &w);
+        let out = step(
+            &mut s,
+            Input::Event(Ev::LockerGone { rc: EXIT_UNLOCKED }),
+            &w,
+        );
+        assert!(out.contains(&Effect::StartLocker("sleep")), "{out:?}");
+    }
+
+    #[test]
+    fn a_normal_unlock_starts_no_new_locker() {
+        let w = Fake::new();
+        let mut s = locked(&w);
+        assert!(step(&mut s, Input::Event(Ev::LockerUnlocking), &w).is_empty());
+        assert_eq!(
+            step(
+                &mut s,
+                Input::Event(Ev::LockerGone { rc: EXIT_UNLOCKED }),
+                &w
+            ),
+            [
+                Effect::SetLockedHint(false),
+                Effect::PowerBrightness("unlock", Power::On, 100),
+                Effect::Prewarm,
+            ]
+        );
+    }
+
+    #[test]
+    fn a_sleep_that_could_not_lock_does_not_spin_and_locks_on_resume() {
+        let w = Fake::new();
+        let mut s = state(&w);
+        step(&mut s, Input::Event(Ev::Sleep(true)), &w);
+        assert_eq!(
+            step(
+                &mut s,
+                Input::Event(Ev::LockerGone {
+                    rc: EXIT_UNAVAILABLE
+                }),
+                &w
+            ),
+            [Effect::ReleaseSleepInhibitor, Effect::Prewarm]
+        );
+        let out = step(&mut s, Input::Event(Ev::Sleep(false)), &w);
+        assert!(out.contains(&Effect::StartLocker("sleep")), "{out:?}");
+    }
+
+    #[test]
+    fn a_resume_that_is_never_announced_does_not_lock_the_user_out() {
+        let w = Fake::new();
+        let mut s = locked(&w);
+        step(&mut s, Input::Event(Ev::Sleep(true)), &w);
+        step(&mut s, Input::Event(Ev::LockerHeld), &w);
+        w.advance(HOLD_MAX);
+        assert!(s.deadline() <= w.now());
+        let out = step(&mut s, Input::Deadlines, &w);
+        assert!(out.contains(&Effect::HoldUnlock(false)), "{out:?}");
+        step(&mut s, Input::Event(Ev::LockerUnlocking), &w);
+        let out = step(
+            &mut s,
+            Input::Event(Ev::LockerGone { rc: EXIT_UNLOCKED }),
+            &w,
+        );
+        assert!(!out.contains(&Effect::StartLocker("sleep")), "{out:?}");
+    }
+
+    #[test]
+    fn a_locker_that_crashes_takes_its_promises_with_it() {
+        let w = Fake::new();
+        let mut s = locked(&w);
+        step(&mut s, Input::Event(Ev::LockerUnlocking), &w);
+        step(&mut s, Input::Event(Ev::Sleep(true)), &w);
+        assert!(step(&mut s, Input::Event(Ev::LockerCrashed), &w).is_empty());
+        // The replacement confirms, but has promised nothing yet.
+        let out = step(&mut s, Input::Event(Ev::LockerUp), &w);
+        assert!(!out.contains(&Effect::ReleaseSleepInhibitor), "{out:?}");
+        assert_eq!(
+            step(&mut s, Input::Event(Ev::LockerHeld), &w),
+            [Effect::ReleaseSleepInhibitor]
+        );
     }
 
     #[test]
