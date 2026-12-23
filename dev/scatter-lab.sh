@@ -22,6 +22,9 @@
 # No `set -e`: polls with `cond && break`.
 set -uo pipefail
 
+# A session of its own: runtime directory, bus, cache and state.
+. "$(dirname "$0")/private-session.sh"
+
 BIN=""
 OUT="/tmp/swaypplet-scatter"
 FRAMES=12
@@ -45,7 +48,7 @@ fi
 [ "$FRAMES" -ge 2 ] 2>/dev/null || FRAMES=2
 [ -x "$BIN" ] || { echo "no lab binary at $BIN (cargo build -p swaypplet-ui --example scatter_lab)"; exit 1; }
 
-RUNTIME="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+RUNTIME="$XDG_RUNTIME_DIR"
 CFG="$(mktemp /tmp/swpp-scatter-XXXX.conf)"
 LOG="$(mktemp /tmp/swpp-scatter-XXXX.log)"
 SOCK="$RUNTIME/sway-scatter-$$.sock"

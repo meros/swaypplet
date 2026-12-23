@@ -1,10 +1,9 @@
 #!/usr/bin/env bash
 # Headless render harness for swaypplet visual validation.
 #
-# Boots a nested headless sway under its OWN dbus session (so swaypplet's
-# GApplication single-instance lock doesn't defer to the live-session copy),
-# runs a swaypplet binary inside it, opens the requested surface, and captures
-# a PNG with grim. Lets us iterate on CSS/layout with real screenshots without
+# Boots a nested headless sway in a session of its own
+# (dev/private-session.sh), runs a swaypplet binary inside it, opens the
+# requested surface, and captures a PNG with grim. Lets us iterate on CSS/layout with real screenshots without
 # a nixos rebuild or touching the live session.
 #
 # Usage:
@@ -29,6 +28,7 @@
 #   SWPP_THEME=light SWPP_BG=black dev/render.sh --mode panel     # light mode over a black desktop
 #   SWPP_BG=~/Pictures/wallpapers/x.jpg dev/render.sh --mode osd   # over a given wallpaper
 #   SWPP_KEYS="'shut down' -k Return" dev/render.sh --mode panel  # typed, as a keyboard would
+#   SWPP_LIVE=1 SWAYPPLET_PANEL_QUERY=:audio dev/render.sh         # with the real sound devices
 #   SWPP_SCALE=2 dev/render.sh --res 2880x1800 --mode jump          # the laptop's 2x
 #   SWPP_TOPLEVELS=1 ...                                            # and every window, grim -T, beside OUT
 #
@@ -40,11 +40,9 @@
 # explicitly with `|| { …; exit 1; }` instead.
 set -uo pipefail
 
-# Re-exec under a private dbus session bus so GApplication single-instance
-# doesn't hand off to the live-session swaypplet.
-if [ -z "${SWPP_DBUS:-}" ]; then
-  exec env SWPP_DBUS=1 dbus-run-session -- "$0" "$@"
-fi
+# A session of its own: runtime directory, bus, cache and state. The sound
+# rows and elephant's results need SWPP_LIVE=1.
+. "$(dirname "$0")/private-session.sh"
 
 BIN="${SWAYPPLET_BIN:-swaypplet}"
 # See preset-sheet.sh: the PATH sway can be a build whose liquid glass shader
@@ -63,7 +61,7 @@ while [ $# -gt 0 ]; do
   esac
 done
 W="${RES%x*}"; H="${RES#*x}"
-RUNTIME="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+RUNTIME="$XDG_RUNTIME_DIR"
 CFG="$(mktemp /tmp/swpp-sway-XXXX.conf)"
 LOG="$(mktemp /tmp/swpp-sway-XXXX.log)"
 SOCK="$RUNTIME/sway-render-$$.sock"
@@ -180,7 +178,6 @@ if [ -n "${SWPP_BEFORE:-}" ]; then
   done
 fi
 
-rm -f "$RUNTIME/swaypplet.pid"
 # Never the real thing: the app below runs as this user, and a restart, shut
 # down or log out typed or clicked in it would act on this machine
 # (widgets/power.rs, Session::run, logs instead). The same switch keeps it

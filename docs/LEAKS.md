@@ -136,7 +136,8 @@ updated, then dropped), `crates/notifications/src/card.rs`, and
 
 ## The soak
 
-`dev/leak-soak.sh` boots a headless sway on a private bus, starts the panel
+`dev/leak-soak.sh` boots a headless sway in a session of its own
+(`dev/private-session.sh`), starts the panel
 with a Bluetooth scan that never settles (`SWAYPPLET_FAKE_BLUETOOTH`), and
 repeats each scenario N times between censuses (with the Helm and
 settings dropped 300 ms after they close, so every open is a new build):

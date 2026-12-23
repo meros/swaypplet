@@ -230,9 +230,11 @@
               }
               ''
                 source ${./nix/headless-session.sh}
-                # It re-executes itself under dbus-run-session: a runnable
-                # copy with a shebang the sandbox has.
+                # It runs itself again in a session of its own: a runnable
+                # copy with a shebang the sandbox has, and what it sources
+                # beside it.
                 install -m755 ${./dev/leak-soak.sh} soak.sh
+                install -m644 ${./dev/private-session.sh} private-session.sh
                 patchShebangs soak.sh
                 ./soak.sh --bin swaypplet --reps 10
                 touch $out

@@ -1,0 +1,91 @@
+# shellcheck shell=bash
+# Sourced, not run, as the first thing a harness that boots a nested sway
+# does, with the harness's own arguments still in "$@":
+#
+#   . "$(dirname "$0")/private-session.sh"
+#
+# It runs the harness again inside a session of its own, removes that
+# session when the harness ends, and exits with the harness's status. In
+# the second run it only returns. What is the harness's own then:
+#
+# - XDG_RUNTIME_DIR. The session's has the live panel's pid file, and the
+#   sockets of its keyring, portals and pam-race. A private bus alone keeps
+#   none of them apart: they are found by path, not by bus.
+# - The session bus (so GApplication does not hand off to the live panel),
+#   and it starts no services. A keyring started on it once replaced the
+#   session's (the user's service file for it runs `--replace`), a dozen
+#   times in one soak, and a document portal mounted over the live one.
+#   What the panel asks for that is not here, it does without.
+# - The panel's cache and state, as copies: it reads what the user has, and
+#   its writes stay here. The wallpaper's colours are in that cache, and
+#   every swaypplet process reads them. An XDG_CACHE_HOME or XDG_STATE_HOME
+#   that is not the default is the caller's own, and is kept.
+#
+# The settings (XDG_CONFIG_HOME) are the harness's to choose: the renders
+# show the user's.
+#
+# SWPP_LIVE=1 links the session's sound server and elephant into the
+# runtime directory, for a picture that needs their rows. What the harness
+# does to the sound then happens to the real one.
+#
+# In the harness, $SWPP_SESSION is the directory all of this is in.
+
+if [ -z "${SWPP_SESSION:-}" ]; then
+  # Short: a Unix socket's path must fit in 108 bytes, and the longest here
+  # (sway's, the panel's) want about 45 of them.
+  _ps_tmp="${TMPDIR:-/tmp}"
+  [ "${#_ps_tmp}" -le 40 ] || _ps_tmp=/tmp
+  SWPP_SESSION="$(mktemp -d "$_ps_tmp/swpp-XXXXXX")" || exit 2
+  mkdir -m 700 "$SWPP_SESSION/run"
+  mkdir "$SWPP_SESSION/cache" "$SWPP_SESSION/state"
+  cat > "$SWPP_SESSION/bus.conf" <<XML
+<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd">
+<busconfig>
+  <type>session</type>
+  <listen>unix:dir=$SWPP_SESSION/run</listen>
+  <policy context="default">
+    <allow send_destination="*" eavesdrop="true"/>
+    <allow eavesdrop="true"/>
+    <allow own="*"/>
+  </policy>
+</busconfig>
+XML
+
+  _ps_cache="$HOME/.cache" _ps_state="$HOME/.local/state"
+  if [ "${XDG_CACHE_HOME:-$_ps_cache}" = "$_ps_cache" ]; then
+    cp -r "$_ps_cache/swaypplet" "$SWPP_SESSION/cache/" 2>/dev/null
+    # The compiled shaders and the font index stay warm: a cold one is
+    # seconds in the first frame, which the frame gate reads.
+    for _ps_d in fontconfig gtk-4.0 mesa_shader_cache mesa_shader_cache_db radv_builtin_shaders; do
+      [ -d "$_ps_cache/$_ps_d" ] && ln -s "$_ps_cache/$_ps_d" "$SWPP_SESSION/cache/"
+    done
+    export XDG_CACHE_HOME="$SWPP_SESSION/cache"
+  fi
+  if [ "${XDG_STATE_HOME:-$_ps_state}" = "$_ps_state" ]; then
+    cp -r "$_ps_state/swaypplet" "$SWPP_SESSION/state/" 2>/dev/null
+    export XDG_STATE_HOME="$SWPP_SESSION/state"
+  fi
+  if [ -n "${SWPP_LIVE:-}" ]; then
+    _ps_live="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+    # libpulse refuses a `pulse` directory that is a link.
+    mkdir -m 700 "$SWPP_SESSION/run/pulse"
+    for _ps_d in pipewire-0 pulse/native elephant; do
+      [ -e "$_ps_live/$_ps_d" ] && ln -s "$_ps_live/$_ps_d" "$SWPP_SESSION/run/$_ps_d"
+    done
+  fi
+
+  export SWPP_SESSION XDG_RUNTIME_DIR="$SWPP_SESSION/run"
+  # The panel tells a nested bus from the session's by the `bus` socket in
+  # the runtime directory, which this one does not have. Say it: the apps'
+  # dark mode is the session's.
+  export SWAYPPLET_APPS="${SWAYPPLET_APPS:-off}"
+
+  # A signal ends the harness, whose own trap cleans up; then this goes on.
+  trap : INT TERM HUP
+  dbus-run-session --config-file="$SWPP_SESSION/bus.conf" -- "$0" "$@"
+  _ps_status=$?
+  # Never across a mount, whatever got mounted in there.
+  rm -rf --one-file-system "$SWPP_SESSION"
+  exit "$_ps_status"
+fi

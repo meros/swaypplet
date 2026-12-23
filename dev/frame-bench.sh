@@ -63,9 +63,8 @@
 # the laptop's; differences between two binaries on it are.
 set -uo pipefail
 
-if [ -z "${SWPP_DBUS:-}" ]; then
-  exec env SWPP_DBUS=1 dbus-run-session -- "$0" "$@"
-fi
+# A session of its own: runtime directory, bus, cache and state.
+. "$(dirname "$0")/private-session.sh"
 
 BIN="target/release/swaypplet"
 SWAY_BIN="${SWAYPPLET_SWAY:-sway}"
@@ -88,7 +87,7 @@ while [ $# -gt 0 ]; do
   esac
 done
 W="${RES%x*}"; H="${RES#*x}"
-RUNTIME="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+RUNTIME="$XDG_RUNTIME_DIR"
 CFG="$(mktemp /tmp/swpp-bench-XXXX.conf)"
 LOG="$(mktemp /tmp/swpp-bench-XXXX.log)"
 APP="$(mktemp /tmp/swpp-bench-XXXX.app)"
@@ -106,12 +105,9 @@ SOCK="$RUNTIME/sway-bench-$$.sock"
 } > "$CFG"
 
 PIDFILE="$RUNTIME/swaypplet.pid"
-SAVED_PID="$(cat "$PIDFILE" 2>/dev/null)"
 cleanup() {
   [ -n "${APP_PID:-}" ] && kill "$APP_PID" 2>/dev/null
   [ -n "${SWAY_PID:-}" ] && kill "$SWAY_PID" 2>/dev/null
-  # The pid file is shared with the live session; put its pid back.
-  [ -n "${SAVED_PID:-}" ] && printf '%s' "$SAVED_PID" > "$PIDFILE"
   [ -n "${SWPP_BENCH_KEEP:-}" ] && cp "${STATS:-/dev/null}" "$SWPP_BENCH_KEEP"
   [ -n "${SWPP_BENCH_APPLOG:-}" ] && cp "$APP" "$SWPP_BENCH_APPLOG"
   rm -f "$CFG" "$LOG" "$APP" "${STATS:-}"
@@ -136,7 +132,6 @@ done
 [ -n "$WD" ] || { echo "no WAYLAND_DISPLAY"; exit 1; }
 export WAYLAND_DISPLAY="$WD"
 
-rm -f "$PIDFILE"
 # The mode comes from a settings file of the run's own, not SWAYPPLET_MODE,
 # which would pin it: the theme step flips it there, as the Look pane does.
 CONF="$(mktemp -d /tmp/swpp-bench-conf-XXXX)"
