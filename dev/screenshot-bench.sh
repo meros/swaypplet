@@ -17,13 +17,11 @@
 # (crates/displays/examples/fake-pointer.rs), fed through a FIFO.
 #
 # Numbers from the headless backend are not the laptop's; differences
-# between two binaries on it are. In a sandboxed shell, give it a short
-# private runtime dir: XDG_RUNTIME_DIR=/tmp/x (mode 0700).
+# between two binaries on it are.
 set -uo pipefail
 
-if [ -z "${SWPP_DBUS:-}" ]; then
-  exec env SWPP_DBUS=1 dbus-run-session -- "$0" "$@"
-fi
+# A session of its own: runtime directory, bus, cache and state.
+. "$(dirname "$0")/private-session.sh"
 
 BIN="target/release/swaypplet"
 POINTER="${SWPP_FAKE_POINTER:-target/release/examples/fake-pointer}"
@@ -43,7 +41,7 @@ W="${RES%x*}"; H="${RES#*x}"
 # Logical size, which is what the pointer's absolute motion is in.
 LW="$(awk -v w="$W" -v s="$SCALE" 'BEGIN { printf "%d", w / s }')"
 LH="$(awk -v h="$H" -v s="$SCALE" 'BEGIN { printf "%d", h / s }')"
-RUNTIME="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+RUNTIME="$XDG_RUNTIME_DIR"
 CFG="$(mktemp /tmp/swpp-sbench-XXXX.conf)"
 LOG="$(mktemp /tmp/swpp-sbench-XXXX.log)"
 APP="$(mktemp /tmp/swpp-sbench-XXXX.app)"
@@ -59,13 +57,11 @@ FIFO="$RUNTIME/sbench-pointer-$$"
 } > "$CFG"
 
 PIDFILE="$RUNTIME/swaypplet.pid"
-SAVED_PID="$(cat "$PIDFILE" 2>/dev/null)"
 cleanup() {
   exec 7>&- 2>/dev/null
   [ -n "${PTR_PID:-}" ] && kill "$PTR_PID" 2>/dev/null
   [ -n "${APP_PID:-}" ] && kill "$APP_PID" 2>/dev/null
   [ -n "${SWAY_PID:-}" ] && kill "$SWAY_PID" 2>/dev/null
-  [ -n "${SAVED_PID:-}" ] && printf '%s' "$SAVED_PID" > "$PIDFILE"
   [ -n "${SWPP_BENCH_APPLOG:-}" ] && cp "$APP" "$SWPP_BENCH_APPLOG"
   [ -n "${SWPP_BENCH_KEEP:-}" ] && cp "$STATS" "$SWPP_BENCH_KEEP"
   [ -n "${SWPP_BENCH_SHOTS:-}" ] && cp -r "$SHOTS" "$SWPP_BENCH_SHOTS"
@@ -89,7 +85,6 @@ done
 [ -n "$WD" ] || { echo "no WAYLAND_DISPLAY"; exit 1; }
 export WAYLAND_DISPLAY="$WD"
 
-rm -f "$PIDFILE"
 export GTK_A11Y=none NO_AT_BRIDGE=1 SWAYPPLET_DRY_SESSION=1 SWAYPPLET_SCREENS=HEADLESS-1
 # Shots land in a throwaway home, not ~/Pictures, with default settings.
 HOME="$SHOTS" RUST_LOG="warn,swaypplet_screenshot=debug" SWAYPPLET_FRAME_STATS="$STATS" \
