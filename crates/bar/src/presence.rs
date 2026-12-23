@@ -57,6 +57,7 @@ pub fn build() -> Option<gtk4::Button> {
             match event {
                 Event::Changed(state) => present = Some(state),
                 Event::Attention(value) => attention = Some(value),
+                Event::Gone => (present, attention) = (None, None),
             }
 
             let (Some(btn), Some(label)) = (weak_btn.upgrade(), weak_label.upgrade()) else {

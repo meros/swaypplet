@@ -77,6 +77,16 @@
 //! can never cross its threshold. The `PROXIMITY_NEAR_LEVEL=5` udev rule on
 //! the nixos side is inert for the same reason.
 //!
+//! # A sensor that comes late, or goes away
+//!
+//! The sensor hub can fail to start at boot (2026-12-19: no IIO device for
+//! four days, and nobody noticed). The nixos side then rebinds its driver,
+//! which can bring the device up a minute into the session, so the owner
+//! waits for it on the kernel's uevents rather than giving up at start. A
+//! device can also go away; the owner says so with [`Event::Gone`], because
+//! a last reading of "present" would hold off the idle lock for the rest of
+//! the session, and then waits for the device again.
+//!
 //! # Cadence
 //!
 //! The ISH does its own hysteresis, so a poll asks about settled state
@@ -100,6 +110,8 @@ use std::os::unix::fs::OpenOptionsExt;
 use std::path::PathBuf;
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
+
+use crate::uevent::Listener;
 
 const IIO_DEVICES: &str = "/sys/bus/iio/devices";
 const RAW: &str = "in_proximity0_raw";
@@ -127,6 +139,11 @@ const ATTENTION_EVERY: u32 = 4;
 /// deliberately: that path exists so a lone process still works, not so it
 /// can compete for the device.
 const FALLBACK_POLL: Duration = Duration::from_millis(1000);
+
+/// How long a device that just appeared gets before its first reading. The
+/// kernel announces it before udev has enabled the buffer and opened the
+/// chardev to the `presence` group.
+const SETTLE: Duration = Duration::from_secs(2);
 
 // ── The device ──────────────────────────────────────────────────────────
 
@@ -201,6 +218,13 @@ impl Presence {
     /// happened.
     pub fn exists() -> bool {
         find().is_ok()
+    }
+
+    /// Whether the device went away under us (its driver was unbound). Only
+    /// looked at once the buffer is closed, which its first failed read does,
+    /// so it costs nothing while samples are arriving.
+    fn gone(&self) -> bool {
+        self.chardev.is_none() && !self.dir.join(RAW).exists()
     }
 
     /// Attach to the IIO buffer if udev has enabled it.
@@ -364,6 +388,9 @@ pub enum Event {
     Changed(bool),
     /// Engagement. Display only; nothing acts on it.
     Attention(i32),
+    /// The sensor went away, so what it last said no longer holds. Only the
+    /// owner's own channel carries it; on the bus it reads as not present.
+    Gone,
 }
 
 // ── The owner ───────────────────────────────────────────────────────────
@@ -418,8 +445,8 @@ impl Cadence {
 
 /// Take the sensor and publish it on the session bus.
 ///
-/// `None` on hardware without one, which leaves the caller on its
-/// timer-only behaviour. Events also come back on the returned channel, so
+/// Without a sensor the channel stays silent, which leaves the caller on its
+/// timer-only behaviour, until one appears. Events also come back on the returned channel, so
 /// the owner does not have to listen to itself over D-Bus to learn what it
 /// just read. The [`Cadence`] sets how often the sensor is read.
 ///
@@ -427,13 +454,29 @@ impl Cadence {
 /// different runtimes: the idle manager and the face engine take it with
 /// `recv_blocking`/`try_recv` from a plain loop, the bar awaits it on the
 /// GTK main context. One transport, no adapters.
-pub fn serve() -> Option<(async_channel::Receiver<Event>, Cadence)> {
-    let sensor = Presence::detect()?;
+pub fn serve() -> (async_channel::Receiver<Event>, Cadence) {
+    let found = Presence::detect();
     let (tx, rx) = async_channel::unbounded();
     let cadence = Cadence::new(POLL);
     let reader_cadence = cadence.clone();
 
     swaypplet_base_core::spawn::spawn_tokio("presence", async move {
+        let sensor = match found {
+            Some(sensor) => sensor,
+            None => {
+                // The wait blocks, so it gets a thread; this only awaits it.
+                let (late_tx, late) = async_channel::bounded(1);
+                swaypplet_base_core::spawn::spawn_thread("presence-wait", move || {
+                    if let Some(sensor) = wait_for_sensor() {
+                        let _ = late_tx.send_blocking(sensor);
+                    }
+                });
+                let Ok(sensor) = late.recv().await else {
+                    return;
+                };
+                sensor
+            }
+        };
         // Own it, or fall in behind whoever already does, or read it here.
         // A second idle manager losing the name race must not leave this one
         // blind to presence for the rest of the session — that would stop
@@ -446,7 +489,27 @@ pub fn serve() -> Option<(async_channel::Receiver<Event>, Cadence)> {
             }
         }
     });
-    Some((rx, cadence))
+    (rx, cadence)
+}
+
+/// Block until the sensor is there. `None` only when uevents cannot be read.
+fn wait_for_sensor() -> Option<Presence> {
+    // Opened before the look, so a device that appears in between is heard.
+    let mut uevents = Listener::open()
+        .inspect_err(|e| log::warn!("presence: no uevent socket ({e}); not waiting for a sensor"))
+        .ok()?;
+    loop {
+        if find().is_ok() {
+            std::thread::sleep(SETTLE);
+            if let Some(sensor) = Presence::detect() {
+                return Some(sensor);
+            }
+        }
+        if let Err(e) = uevents.wait_for("iio") {
+            log::warn!("presence: uevent socket failed ({e}); not waiting for a sensor");
+            return None;
+        }
+    }
 }
 
 /// The published state. zbus emits `PropertiesChanged` when the generated
@@ -497,9 +560,28 @@ async fn own(
     let (changes_tx, changes) = async_channel::unbounded::<Event>();
     let events = events.clone();
     swaypplet_base_core::spawn::spawn_thread("presence-read", move || {
-        sample(sensor, attention, &cadence, |event| {
-            events.send_blocking(event).is_ok() && changes_tx.send_blocking(event).is_ok()
-        });
+        let mut emit =
+            |event| events.send_blocking(event).is_ok() && changes_tx.send_blocking(event).is_ok();
+        let mut attention = attention;
+        while sample(&mut sensor, attention, &cadence, &mut emit) == Ended::Gone {
+            log::warn!("presence: the sensor went away — waiting for it");
+            if !emit(Event::Gone) {
+                return;
+            }
+            let Some(found) = wait_for_sensor() else {
+                return;
+            };
+            sensor = found;
+            // An opening reading, so it is published but not sent to the
+            // owner: "nobody there" from a sensor that just started must not
+            // lock the session as if someone had left.
+            let present = sensor.read().unwrap_or(false);
+            sensor.state = Some(present);
+            attention = sensor.attention().unwrap_or(0);
+            if changes_tx.send_blocking(Event::Changed(present)).is_err() {
+                return;
+            }
+        }
     });
 
     while let Ok(event) = changes.recv().await {
@@ -513,20 +595,33 @@ async fn own(
                 published.attention = attention;
                 published.attention_changed(iface.signal_context()).await?;
             }
+            Event::Gone => {
+                published.present = false;
+                published.present_changed(iface.signal_context()).await?;
+            }
         }
     }
     // The reader stopped because the consumer is gone, and so is the process.
     Ok(())
 }
 
+/// Why [`sample`] stopped.
+#[derive(Debug, PartialEq, Eq)]
+enum Ended {
+    /// `emit` said nobody is listening.
+    Unheard,
+    /// The device went away.
+    Gone,
+}
+
 /// Read the sensor at `cadence` and hand every change to `emit`, until
-/// `emit` says nobody is listening.
+/// nobody is listening or the sensor is gone.
 fn sample(
-    mut sensor: Presence,
+    sensor: &mut Presence,
     attention: i32,
     cadence: &Cadence,
     mut emit: impl FnMut(Event) -> bool,
-) {
+) -> Ended {
     let mut last_attention = attention;
     let mut tick: u32 = 0;
     loop {
@@ -536,7 +631,10 @@ fn sample(
         if let Some(present) = sensor.poll()
             && !emit(Event::Changed(present))
         {
-            return;
+            return Ended::Unheard;
+        }
+        if sensor.gone() {
+            return Ended::Gone;
         }
 
         if tick.is_multiple_of(ATTENTION_EVERY)
@@ -545,7 +643,7 @@ fn sample(
         {
             last_attention = attention;
             if !emit(Event::Attention(attention)) {
-                return;
+                return Ended::Unheard;
             }
         }
     }
@@ -666,6 +764,37 @@ fn fallback(events: &async_channel::Sender<Event>) {
 }
 
 #[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Unbinding the driver removes the IIO directory under the owner.
+    #[test]
+    fn a_device_that_goes_away_ends_the_sampling() {
+        let dir = std::env::temp_dir().join(format!("swpp-presence-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join(RAW), "1\n").unwrap();
+        let mut sensor = Presence {
+            dir: dir.clone(),
+            state: Some(false),
+            chardev: None,
+            record: 0,
+            prox_slot: 0,
+            attention_slot: None,
+            last_attention: None,
+        };
+        let cadence = Cadence::new(Duration::from_millis(1));
+        let mut seen = Vec::new();
+        let ended = sample(&mut sensor, 0, &cadence, |event| {
+            seen.push(event);
+            fs::remove_dir_all(&dir).unwrap();
+            true
+        });
+        assert_eq!(ended, Ended::Gone);
+        assert_eq!(seen, [Event::Changed(true)]);
+    }
+}
+
+#[cfg(test)]
 mod live {
     use super::*;
     use std::time::Instant;
@@ -679,8 +808,7 @@ mod live {
     #[test]
     #[ignore]
     fn a_subscriber_hears_the_owner() {
-        let owned = serve().is_some();
-        println!("claimed the sensor here: {owned}");
+        let _owner = serve();
 
         let events = subscribe();
         let started = Instant::now();
@@ -693,7 +821,7 @@ mod live {
                     present = Some(state);
                     break;
                 }
-                Ok(Event::Attention(_)) => {}
+                Ok(Event::Attention(_) | Event::Gone) => {}
                 Err(_) => std::thread::sleep(Duration::from_millis(20)),
             }
         }

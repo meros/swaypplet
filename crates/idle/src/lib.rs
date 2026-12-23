@@ -266,8 +266,8 @@ pub fn run() -> ! {
     // and the hardware serves about three a second, so three independent
     // readers meant all three queued. See `swaypplet_system::presence`.
     //
-    // None on hardware without the sensor, which keeps the timer-only
-    // behaviour intact.
+    // Silent without a sensor, which keeps the timer-only behaviour intact,
+    // and picked up without a restart when one appears later.
     //
     // The loop sleeps on `rx`, not on a tick, so a presence edge has to wake
     // it. Without the forwarder below it was drained only when some other
@@ -275,7 +275,8 @@ pub fn run() -> ! {
     // and only because the face unlock woke the loop. On a blanked lock
     // screen that is a walk-up to a dark panel while face unlock runs
     // behind it.
-    let presence = presence::serve().map(|(events, cadence)| {
+    let (events, cadence) = presence::serve();
+    let presence = {
         let (queue, drained) = mpsc::channel();
         let wake = tx.clone();
         std::thread::Builder::new()
@@ -288,8 +289,8 @@ pub fn run() -> ! {
                 }
             })
             .expect("spawn presence-wake");
-        (drained, cadence)
-    });
+        drained
+    };
 
     let apply = |effects: Vec<Effect>| {
         for effect in effects {
@@ -320,11 +321,9 @@ pub fn run() -> ! {
         // Transitions arrive from the owner thread, which samples on its own
         // cadence; each one also sends `Ev::Wake`, so the loop is here within
         // microseconds of the sensor changing.
-        if let Some((events, _)) = &presence {
-            let batch: Vec<PresenceEvent> = events.try_iter().collect();
-            if !batch.is_empty() {
-                apply(step(&mut state, Input::Presence(batch), &world));
-            }
+        let batch: Vec<PresenceEvent> = presence.try_iter().collect();
+        if !batch.is_empty() {
+            apply(step(&mut state, Input::Presence(batch), &world));
         }
 
         let now = Instant::now();
@@ -347,9 +346,7 @@ pub fn run() -> ! {
         // once: a lock in force (a return lights the screen and starts face
         // unlock) or the walk-away lock on (a departure locks). Otherwise
         // only the bar's readout listens, and it can wait a second.
-        if let Some((_, cadence)) = &presence {
-            cadence.set(presence_cadence(&state));
-        }
+        cadence.set(presence_cadence(&state));
 
         // Asleep until the next event or the nearest deadline: no tick.
         let ev = rx.recv_timeout(state.deadline().saturating_duration_since(Instant::now()));
