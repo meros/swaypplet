@@ -13,17 +13,22 @@
 //! confirms the lock; only that emits LockerUp. Time-based settle windows
 //! are not a lock — suspend can freeze the cgroup mid-startup.
 //!
+//! Before a sleep the main loop holds unlocks ([`hold_unlock`]): the child is
+//! told on stdin, and answers that it accepts none (LockerHeld) unless one had
+//! begun (LockerUnlocking).
+//!
 //! No flock: idempotency is the main loop's `locker_active` flag — all lock
 //! triggers (idle tier, logind Lock signal, before-sleep) land on the same
 //! thread.
 
 use std::io::{BufRead, Write};
 use std::path::PathBuf;
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::mpsc::Sender;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use swaypplet_base_core::lock_proto::{self, EXIT_UNAVAILABLE, EXIT_UNLOCKED, LockCmd};
+use swaypplet_base_core::lock_proto::{self, EXIT_UNAVAILABLE, EXIT_UNLOCKED, LockCmd, Said};
 
 use super::Ev;
 
@@ -35,7 +40,47 @@ use super::Ev;
 /// swaypplet docs/LOCK_TRANSITION.md). Paying it while nothing is waiting
 /// is the difference between a lock screen that appears in a second and one
 /// that appears in a frame.
-static ARMED: std::sync::Mutex<Option<Child>> = std::sync::Mutex::new(None);
+static ARMED: Mutex<Option<Child>> = Mutex::new(None);
+
+/// The running locker's stdin, and whether unlocks are held. Together under
+/// one lock, so a locker that starts while they are held is told too.
+struct Line {
+    stdin: Option<ChildStdin>,
+    hold: bool,
+}
+
+static LINE: Mutex<Line> = Mutex::new(Line {
+    stdin: None,
+    hold: false,
+});
+
+impl Line {
+    fn tell(&mut self, word: &str) {
+        let Some(stdin) = self.stdin.as_mut() else {
+            return;
+        };
+        if let Err(e) = writeln!(stdin, "{word}").and_then(|()| stdin.flush()) {
+            // On its way out: its exit says the rest.
+            log::info!("lock: locker did not take {word}: {e}");
+        }
+    }
+}
+
+fn line() -> std::sync::MutexGuard<'static, Line> {
+    LINE.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Tell the locker to accept no unlock, or to accept them again. A locker
+/// started later is told when it starts.
+pub fn hold_unlock(hold: bool) {
+    let mut line = line();
+    line.hold = hold;
+    line.tell(if hold {
+        lock_proto::HOLD
+    } else {
+        lock_proto::FREE
+    });
+}
 
 /// The program whose `lock` is the locker. The idle manager runs as
 /// `swaypplet-idle`, which has no lock screen in it (it does not link GTK):
@@ -175,6 +220,7 @@ fn supervise(ev: Sender<Ev>, reason: &'static str) {
                 .arg("lock")
                 .env(lock_proto::ENV_REASON, reason)
                 .env(lock_proto::ENV_FADE, if fade { "1" } else { "0" })
+                .stdin(Stdio::piped())
                 .stdout(Stdio::piped())
                 .spawn()
             {
@@ -192,19 +238,38 @@ fn supervise(ev: Sender<Ev>, reason: &'static str) {
         // Only that emits LockerUp — a merely-alive child proves nothing (a
         // suspend freeze can land before its lock request is even sent).
         // Reading to EOF keeps the pipe from ever blocking the child.
+        {
+            let mut line = line();
+            line.stdin = child.stdin.take();
+            if line.hold {
+                line.tell(lock_proto::HOLD);
+            }
+        }
+        // Where this child's word stops counting: what it printed last must
+        // not be taken for the next one's.
+        let retired = Arc::new(Mutex::new(false));
+        let (read_all, all_read) = std::sync::mpsc::channel::<()>();
         if let Some(out) = child.stdout.take() {
             let ev = ev.clone();
+            let retired = retired.clone();
             std::thread::Builder::new()
                 .name("idle-locker-ready".into())
                 .spawn(move || {
+                    // Dropped at the end of the pipe, which is what says so.
+                    let _read_all = read_all;
                     for line in std::io::BufReader::new(out).lines() {
-                        match line {
-                            Ok(l) if lock_proto::is_locked(&l) => {
-                                let _ = ev.send(Ev::LockerUp);
-                            }
-                            Ok(_) => {}
-                            Err(_) => break,
+                        let Ok(line) = line else { break };
+                        let said = match Said::parse(&line) {
+                            Some(Said::Locked) => Ev::LockerUp,
+                            Some(Said::Unlocking) => Ev::LockerUnlocking,
+                            Some(Said::Held) => Ev::LockerHeld,
+                            None => continue,
+                        };
+                        let retired = retired.lock().unwrap_or_else(|e| e.into_inner());
+                        if *retired {
+                            break;
                         }
+                        let _ = ev.send(said);
                     }
                 })
                 .expect("spawn idle-locker-ready thread");
@@ -217,6 +282,11 @@ fn supervise(ev: Sender<Ev>, reason: &'static str) {
                 1
             }
         };
+        line().stdin = None;
+        // Its last lines go ahead of its exit. Bounded: something it spawned
+        // may still hold the pipe open.
+        let _ = all_read.recv_timeout(Duration::from_millis(200));
+        *retired.lock().unwrap_or_else(|e| e.into_inner()) = true;
         match rc {
             EXIT_UNLOCKED | EXIT_UNAVAILABLE => {
                 let _ = ev.send(Ev::LockerGone { rc });
@@ -224,6 +294,7 @@ fn supervise(ev: Sender<Ev>, reason: &'static str) {
             }
             _ => {
                 relaunch = true;
+                let _ = ev.send(Ev::LockerCrashed);
                 log::warn!("lock: locker died rc={rc} while locked — re-powering, relaunching");
                 let _ = Command::new("swaymsg")
                     .args(["-q", "output", "*", "power", "on"])

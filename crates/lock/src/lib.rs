@@ -192,12 +192,7 @@ fn warm_and_wait() {
     // Tell the supervisor the expensive part is behind us. It does not wait
     // for this -- a LOCK written early simply sits in the pipe -- but it makes
     // the readiness visible in a log or a manual run.
-    {
-        use std::io::Write;
-        let mut out = std::io::stdout();
-        let _ = writeln!(out, "{}", lock_proto::READY);
-        let _ = out.flush();
-    }
+    tell_supervisor(lock_proto::READY);
 
     // The wait itself. One line is all this ever reads, so the source breaks
     // on the first readable event and the loop quits with it.
@@ -239,6 +234,55 @@ fn warm_and_wait() {
     }
     let _ = REASON.set(cmd.reason);
     stage("lock commanded");
+}
+
+/// One line to the supervisor. Errors ignored: stdout may be a closed pipe.
+fn tell_supervisor(word: &str) {
+    use std::io::Write;
+    let mut out = std::io::stdout();
+    let _ = writeln!(out, "{word}");
+    let _ = out.flush();
+}
+
+/// Follow the supervisor's HOLD and FREE on stdin, on the main thread.
+///
+/// A HOLD means the machine is about to sleep, and the supervisor keeps it
+/// awake until this process has answered. The gate is asked and the answer
+/// written in one go on the thread every unlock is claimed on, so HELD and
+/// UNLOCKING can never both be true.
+///
+/// Read through `std::io::stdin()` on a thread rather than by watching the
+/// descriptor: a HOLD written right behind the LOCK line may sit in the
+/// buffer `warm_and_wait` read that line through, where no poll sees it.
+fn follow_holds(unlock: Rc<RefCell<auth::UnlockGate>>) {
+    let (tx, rx) = async_channel::unbounded::<bool>();
+    std::thread::spawn(move || {
+        for line in std::io::stdin().lines() {
+            let hold = match line.as_deref().map(str::trim) {
+                Ok(lock_proto::HOLD) => true,
+                Ok(lock_proto::FREE) => false,
+                Ok(_) => continue,
+                Err(_) => break,
+            };
+            if tx.send_blocking(hold).is_err() {
+                return;
+            }
+        }
+        // The supervisor is gone, and nobody else would ever let go.
+        let _ = tx.send_blocking(false);
+    });
+    glib::spawn_future_local(async move {
+        while let Ok(hold) = rx.recv().await {
+            if !hold {
+                unlock.borrow_mut().free();
+            } else if unlock.borrow_mut().hold() {
+                log::info!("lock: going to sleep, accepting no unlock");
+                tell_supervisor(lock_proto::HELD);
+            } else {
+                log::info!("lock: going to sleep, but an unlock is under way");
+            }
+        }
+    });
 }
 
 /// Call `on_unlock` on the main thread whenever logind emits Unlock for this
@@ -344,6 +388,28 @@ pub fn run() -> ! {
     // One unlock, whoever gets there first, and none before the lock is
     // real (auth::UnlockGate).
     let unlock = Rc::new(RefCell::new(auth::UnlockGate::default()));
+    // Only under the supervisor: run by hand, stdin is somebody's terminal.
+    if std::env::var_os(lock_proto::ENV_WAIT).is_some()
+        || std::env::var_os(lock_proto::ENV_REASON).is_some()
+    {
+        follow_holds(unlock.clone());
+    }
+
+    // How every authenticator asks to end the lock. The supervisor hears of
+    // it here, before anything fades: from now on this is not a lock to put
+    // the machine to sleep behind.
+    let claim: Rc<dyn Fn() -> auth::Claim> = {
+        let unlock = unlock.clone();
+        Rc::new(move || {
+            let claim = unlock.borrow_mut().claim();
+            match claim {
+                auth::Claim::Won => tell_supervisor(lock_proto::UNLOCKING),
+                auth::Claim::Held => log::info!("lock: going to sleep, unlock refused"),
+                auth::Claim::Lost => {}
+            }
+            claim
+        })
+    };
 
     // The one way out of the lock: ramp the surfaces down to transparent,
     // then hand the compositor unlock_and_destroy.
@@ -369,7 +435,7 @@ pub fn run() -> ! {
         let surfaces = surfaces.clone();
         let gate = gate.clone();
         let end_lock = end_lock.clone();
-        let unlock = unlock.clone();
+        let claim = claim.clone();
         let user = user.clone();
         Rc::new(move |password: String| {
             if !gate.borrow_mut().try_begin(&password) {
@@ -381,17 +447,23 @@ pub fn run() -> ! {
             let surfaces = surfaces.clone();
             let gate = gate.clone();
             let end_lock = end_lock.clone();
-            let unlock = unlock.clone();
+            let claim = claim.clone();
             spawn_work(
                 move || auth::pam_verify(&user, &password),
                 move |result| match result {
                     Ok(()) => {
                         gate.borrow_mut().finish(true);
-                        if !unlock.borrow_mut().claim() {
-                            return;
+                        match claim() {
+                            auth::Claim::Won => {
+                                surfaces.flash_success();
+                                end_lock();
+                            }
+                            auth::Claim::Held => {
+                                surfaces.set_verifying(false);
+                                surfaces.set_status("Going to sleep", Tone::Info);
+                            }
+                            auth::Claim::Lost => {}
                         }
-                        surfaces.flash_success();
-                        end_lock();
                     }
                     Err(e) => {
                         let failures = gate.borrow_mut().finish(false);
@@ -445,10 +517,10 @@ pub fn run() -> ! {
     // send it, and the signal comes from logind's own bus name.
     {
         let end_lock = end_lock.clone();
-        let unlock = unlock.clone();
+        let claim = claim.clone();
         let surfaces = surfaces.clone();
         follow_unlock(move || {
-            if !unlock.borrow_mut().claim() {
+            if claim() != auth::Claim::Won {
                 return;
             }
             log::info!("lock: logind Unlock, ending the lock");
@@ -532,13 +604,7 @@ pub fn run() -> ! {
             // supervisor gates DPMS-off and the logind sleep inhibitor on
             // this — process-alive is not session-locked (a suspend freeze
             // can land mid-startup, before the lock request is even sent).
-            // Errors ignored: stdout may be a closed pipe on relaunch.
-            {
-                use std::io::Write;
-                let mut out = std::io::stdout();
-                let _ = writeln!(out, "{}", lock_proto::LOCKED);
-                let _ = out.flush();
-            }
+            tell_supervisor(lock_proto::LOCKED);
 
             let locked = unlock.borrow_mut().on_locked();
             match locked {
@@ -598,10 +664,11 @@ pub fn run() -> ! {
                 log::info!("lock: face unlock off (setting)");
             }
             if face_unlock {
-                let face_rx = face::start(user_for_face.clone());
+                let user = user_for_face.clone();
+                let mut face_rx = face::start(user.clone());
                 let surfaces = surfaces.clone();
                 let end_lock = end_lock.clone();
-                let unlock = unlock.clone();
+                let claim = claim.clone();
                 // Awaited rather than polled. A 200 ms poll added up to
                 // 200 ms between faced's match and the unlock starting, and
                 // the same again to every progress hint, on the one path
@@ -619,8 +686,17 @@ pub fn run() -> ! {
                                 // thing that fixes that (see face_settle);
                                 // long enough to see, short enough that the
                                 // attempt still reads as instant.
-                                if !unlock.borrow_mut().claim() {
-                                    return;
+                                match claim() {
+                                    auth::Claim::Won => {}
+                                    auth::Claim::Lost => return,
+                                    // The worker ended with its match. A new
+                                    // one waits for the resume like the first
+                                    // would have.
+                                    auth::Claim::Held => {
+                                        surfaces.show_face(None, "");
+                                        face_rx = face::start(user.clone());
+                                        continue;
+                                    }
                                 }
                                 surfaces.show_face(
                                     Some(swaypplet_ui::ui::FaceState::Ok),
@@ -663,10 +739,10 @@ pub fn run() -> ! {
                 log::info!("fingerprint: no enrolled prints for this user, not claiming");
                 return;
             }
-            let rx = fprint::start();
+            let mut rx = fprint::start(unlock.borrow().held());
             let surfaces = surfaces.clone();
             let end_lock = end_lock.clone();
-            let unlock = unlock.clone();
+            let claim = claim.clone();
             // Awaited, like the face channel above: a 40 ms poll stood
             // between the reader's match and the unlock starting.
             glib::spawn_future_local(async move {
@@ -677,8 +753,16 @@ pub fn run() -> ! {
                         }
                         EngineEvent::Hint(h) => surfaces.fp_hint(&h),
                         EngineEvent::Match(_) => {
-                            if !unlock.borrow_mut().claim() {
-                                return;
+                            match claim() {
+                                auth::Claim::Won => {}
+                                auth::Claim::Lost => return,
+                                // As with the face: the worker is spent, and
+                                // the next one takes the reader on resume.
+                                auth::Claim::Held => {
+                                    surfaces.set_fp_armed(false);
+                                    rx = fprint::start(true);
+                                    continue;
+                                }
                             }
                             surfaces.flash_success();
                             end_lock();

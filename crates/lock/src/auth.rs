@@ -58,6 +58,19 @@ pub struct UnlockGate {
     locked: bool,
     pending: bool,
     unlocking: bool,
+    held: bool,
+}
+
+/// What [`UnlockGate::claim`] answers an authenticator that succeeded.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Claim {
+    /// The first one: end the lock.
+    Won,
+    /// Another one is ending it already: do nothing.
+    Lost,
+    /// The machine is about to sleep: this success does not count, and the
+    /// lock stays. Ask again after [`UnlockGate::free`].
+    Held,
 }
 
 /// What [`UnlockGate::end`] asks of the lock.
@@ -81,10 +94,33 @@ pub enum Locked {
 }
 
 impl UnlockGate {
-    /// An authenticator succeeded. `true` for the first one only; every
-    /// later one must do nothing.
-    pub fn claim(&mut self) -> bool {
-        !std::mem::replace(&mut self.unlocking, true)
+    /// An authenticator succeeded. Only the first one wins, and none while
+    /// the gate is held.
+    pub fn claim(&mut self) -> Claim {
+        if self.unlocking {
+            Claim::Lost
+        } else if self.held {
+            Claim::Held
+        } else {
+            self.unlocking = true;
+            Claim::Won
+        }
+    }
+
+    /// The machine is about to sleep: accept no unlock from here on. `false`
+    /// when one is under way already, which nothing can take back.
+    pub fn hold(&mut self) -> bool {
+        self.held = !self.unlocking;
+        self.held
+    }
+
+    pub fn held(&self) -> bool {
+        self.held
+    }
+
+    /// The machine is awake again: unlocks count.
+    pub fn free(&mut self) {
+        self.held = false;
     }
 
     /// The winner ends the lock.
@@ -129,15 +165,45 @@ mod tests {
     fn only_the_first_authenticator_unlocks() {
         let mut gate = UnlockGate::default();
         assert_eq!(gate.on_locked(), Locked::Arm);
-        assert!(gate.claim());
-        assert!(!gate.claim(), "a fingerprint after the password");
+        assert_eq!(gate.claim(), Claim::Won);
+        assert_eq!(
+            gate.claim(),
+            Claim::Lost,
+            "a fingerprint after the password"
+        );
         assert_eq!(gate.end(), End::Now);
+    }
+
+    #[test]
+    fn nothing_unlocks_a_held_gate_until_it_is_free() {
+        let mut gate = UnlockGate::default();
+        assert_eq!(gate.on_locked(), Locked::Arm);
+        assert!(gate.hold());
+        assert_eq!(gate.claim(), Claim::Held);
+        gate.free();
+        assert_eq!(gate.claim(), Claim::Won);
+    }
+
+    #[test]
+    fn an_unlock_under_way_cannot_be_held() {
+        let mut gate = UnlockGate::default();
+        assert_eq!(gate.claim(), Claim::Won);
+        assert!(!gate.hold());
+        assert_eq!(gate.claim(), Claim::Lost);
+    }
+
+    #[test]
+    fn a_gate_held_before_the_lock_is_real_still_arms() {
+        let mut gate = UnlockGate::default();
+        assert!(gate.hold());
+        assert_eq!(gate.on_locked(), Locked::Arm);
+        assert_eq!(gate.claim(), Claim::Held);
     }
 
     #[test]
     fn an_unlock_before_the_lock_is_real_waits_for_it() {
         let mut gate = UnlockGate::default();
-        assert!(gate.claim());
+        assert_eq!(gate.claim(), Claim::Won);
         assert_eq!(gate.end(), End::WhenLocked);
         assert_eq!(gate.on_locked(), Locked::Unlock);
         assert_eq!(gate.end(), End::Now);
@@ -146,7 +212,7 @@ mod tests {
     #[test]
     fn a_lock_confirmed_mid_unlock_arms_nothing() {
         let mut gate = UnlockGate::default();
-        assert!(gate.claim());
+        assert_eq!(gate.claim(), Claim::Won);
         // The winner has not called end() yet (the face settle).
         assert_eq!(gate.on_locked(), Locked::Quiet);
         assert_eq!(gate.end(), End::Now);

@@ -47,9 +47,12 @@
 //! unlock was trying to tell the user what it was doing.
 //!
 //! before-sleep: lock + blank while holding the logind sleep delay-inhibitor,
-//! release only once the compositor has CONFIRMED the lock (bounded by
+//! release only once the compositor has CONFIRMED the lock and the locker has
+//! promised to accept no unlock until the machine is awake again (bounded by
 //! SLEEP_RELEASE_MAX — logind force-continues at its own inhibitor timeout
-//! anyway). after-resume/unlock: re-power outputs + restore brightness.
+//! anyway). An unlock that had already begun cannot be taken back, so there the
+//! inhibitor waits for that locker to leave and for a new lock to be confirmed.
+//! after-resume/unlock: re-power outputs + restore brightness.
 //!
 //! Security invariant (from the old lockScript): never blank outputs unless
 //! the session is confirmed locked — blanking without a lock would power off
@@ -126,6 +129,14 @@ pub enum Ev {
     /// the ext-session-lock `locked` event). May repeat after a
     /// crash-while-locked relaunch; handlers are idempotent.
     LockerUp,
+    /// The locker accepted an unlock and is on its way out. The lock is still
+    /// up, but it is not one to sleep behind.
+    LockerUnlocking,
+    /// The locker answered the hold: it accepts no unlock until it is freed.
+    LockerHeld,
+    /// The locker died while locked and is being relaunched. The compositor
+    /// keeps the lock; whatever the dead locker had promised is void.
+    LockerCrashed,
     /// logind's LockedHint was set at our startup: a lock outlived a service
     /// restart and must be relaunched (the old locker died with the cgroup).
     RecoverLock,
@@ -290,6 +301,7 @@ pub fn run() -> ! {
                 Effect::Brightness(scope, level) => outputs.brightness(scope, level),
                 Effect::StartLocker(reason) => locker::start(tx.clone(), reason),
                 Effect::Prewarm => locker::prewarm(),
+                Effect::HoldUnlock(hold) => locker::hold_unlock(hold),
                 Effect::ReleaseSleepInhibitor => logind.release_sleep_inhibitor(),
                 Effect::SetLockedHint(locked) => logind.set_locked_hint(locked),
                 Effect::Retime(cfg) => {
