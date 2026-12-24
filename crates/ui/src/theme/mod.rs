@@ -412,6 +412,12 @@ pub fn watch(on_material: impl Fn(swaypplet_tokens::Inputs) + 'static) {
     changed();
 }
 
+/// Put the borders back after a `swaymsg reload`, which puts the config's on.
+/// The owner process only, as [`watch`].
+pub fn reapply_borders() {
+    sway::apply_borders(shown());
+}
+
 /// A sender of the glass material, as [`watch`] takes it.
 type OnMaterial = Box<dyn Fn(swaypplet_tokens::Inputs)>;
 

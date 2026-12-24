@@ -663,8 +663,8 @@ pub fn run() {
             sway_model = Some(sway.clone());
             pins.set_sway(sway.clone());
             popups.set_sway(sway.clone());
-            // A `swaymsg reload` puts every layer_effects back to the config,
-            // so the glass tuned in the settings pane would last only until
+            // A `swaymsg reload` puts every layer_effects and the window
+            // borders back to the config, so the glass tuned in the settings pane would last only until
             // the next one. Put it back each time.
             {
                 let last = std::cell::Cell::new(0);
@@ -673,6 +673,7 @@ pub fn run() {
                     let reloads = watched.snapshot().reloads;
                     if reloads != last.replace(reloads) {
                         swaypplet_ui::glass::apply_saved();
+                        swaypplet_ui::theme::reapply_borders();
                         swaypplet_displays::on_reload();
                     }
                 });
