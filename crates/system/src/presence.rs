@@ -20,10 +20,10 @@
 //! every wake and every face-unlock attempt.
 //!
 //! An older note here measured 1 → 0 → 0 (attention 100) → 1 across 8 s for a
-//! step away and back, which is what the debounce was built for. If a glance
-//! aside starts locking the session, that blip is back and the fix is a hold
-//! on the *absence* edge only — never on the return, which must stay
-//! immediate.
+//! step away and back, which is what the debounce was built for. That blip did
+//! come back, so the idle manager holds the *absence* edge before it locks
+//! (`AWAY_HOLD` and `AWAY_QUIET` in its policy). Not here, and never on the
+//! return, which must stay immediate.
 //!
 //! # What a read costs
 //!
