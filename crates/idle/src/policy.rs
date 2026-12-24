@@ -37,6 +37,17 @@ pub(crate) const SLEEP_RELEASE_MAX: Duration = Duration::from_secs(4);
 /// while the machine sleeps, so a long sleep does not use it up.
 pub(crate) const HOLD_MAX: Duration = Duration::from_secs(30);
 
+/// How long the sensor has to say "gone" before the walk-away lock believes
+/// it. It reads 0 for a moment with someone sitting still in front of it: of
+/// 350 departures it reported in two weeks, 14 were over within 2 s.
+const AWAY_HOLD: Duration = Duration::from_secs(3);
+
+/// How long the machine has to be left alone, no input and no unlock, before
+/// a departure locks it. Hands on the keyboard are better evidence than the
+/// sensor, which said "gone" for ten seconds after a fingerprint had matched
+/// (2026-12-24), and locked a session five seconds after its unlock.
+const AWAY_QUIET: Duration = Duration::from_secs(10);
+
 /// What the rules read from the machine, at the moment they read it.
 pub(crate) trait World {
     fn now(&self) -> Instant;
@@ -146,6 +157,14 @@ pub(crate) struct State {
     /// Mirrors the sensor, for the tiers that ask whether anyone is here.
     /// None until the first reading lands.
     pub present: Option<bool>,
+    /// When the sensor said the user left, until that locks the session or
+    /// turns out wrong. One departure is one lock at most.
+    pub away_since: Option<Instant>,
+    /// Input within the last `LOCK_IDLE`, as the compositor tells it.
+    pub input_active: bool,
+    /// The last sign of someone at the machine: the end of input, or an
+    /// unlock (a fingerprint or a face is no input to the compositor).
+    pub last_input: Option<Instant>,
 }
 
 impl State {
@@ -170,7 +189,20 @@ impl State {
             session_active: true,
             dimmed: false,
             present: None,
+            away_since: None,
+            input_active: false,
+            last_input: None,
         }
+    }
+
+    /// When the departure under way locks the session. `None` while there is
+    /// none, or while input says otherwise: the end of input sets the time.
+    fn away_lock_at(&self) -> Option<Instant> {
+        let held = self.away_since? + AWAY_HOLD;
+        if self.input_active {
+            return None;
+        }
+        Some(self.last_input.map_or(held, |t| held.max(t + AWAY_QUIET)))
     }
 
     /// Whether the settings check runs this pass.
@@ -186,6 +218,7 @@ impl State {
             self.sleeping,
             self.lock_dim_at,
             self.blank_at,
+            self.away_lock_at(),
         ]
         .into_iter()
         .flatten()
@@ -296,6 +329,7 @@ fn ensure_locked(s: &mut State, reason: &'static str, out: &mut Vec<Effect>) {
     s.locker_confirmed = false;
     s.locker_held = false;
     s.lock_reason = reason;
+    s.away_since = None;
     out.push(Effect::StartLocker(reason));
 }
 
@@ -319,6 +353,7 @@ fn presence(s: &mut State, events: Vec<PresenceEvent>, w: &impl World, out: &mut
             PresenceEvent::Gone => {
                 log::info!("presence: sensor gone — idle timers decide");
                 s.present = None;
+                s.away_since = None;
                 now_present = None;
             }
         }
@@ -347,6 +382,7 @@ fn presence(s: &mut State, events: Vec<PresenceEvent>, w: &impl World, out: &mut
         // panel on with nothing left to turn it off again, and the lock
         // screen would sit lit until someone touched a key.
         s.blanked = false;
+        s.away_since = None;
         if s.locker_confirmed {
             s.battery = w.on_battery();
             s.blank_at = blank_deadline(&s.cfg, s.battery, w.now(), Duration::ZERO);
@@ -355,22 +391,34 @@ fn presence(s: &mut State, events: Vec<PresenceEvent>, w: &impl World, out: &mut
             }
         }
         out.push(Effect::Power("presence.back", Power::On));
-    } else if !s.cfg.walk_away_lock {
-        log::info!("presence: user gone — walk-away lock off (setting), not locking");
+    } else if s.locker_active && !s.locker_leaving {
+        log::info!("presence: user gone — already locked");
+    } else if walk_away_locks(s, w) {
+        log::info!("presence: user gone — locking once that holds and nobody touches anything");
+        s.away_since = Some(w.now());
+    }
+}
+
+/// Whether a departure locks the session, and why not. Asked when the sensor
+/// reports it and again when it would lock.
+fn walk_away_locks(s: &State, w: &impl World) -> bool {
+    let why = if !s.cfg.walk_away_lock {
+        "walk-away lock off (setting)"
     } else if w.no_lock() {
-        log::info!("presence: user gone — No Lock armed, not locking");
+        "No Lock armed"
     } else if w.idle_inhibited() {
         // Absence is the one tier the compositor cannot suppress for us. The
         // timeout tiers ride ext-idle-notify, which honours idle inhibitors
         // on its own (wayland.rs), so a video player or a hand-set
         // `inhibit_idle` already holds them off; walking away is not idle,
-        // so this path has to ask. One IPC round trip, on an edge rather
-        // than on the tick.
-        log::info!("presence: user gone — idle inhibited, not locking");
+        // so this path has to ask. One IPC round trip, twice a departure
+        // rather than on the tick.
+        "idle inhibited"
     } else {
-        log::info!("presence: user gone — locking");
-        ensure_locked(s, "presence", out);
-    }
+        return true;
+    };
+    log::info!("presence: user gone — {why}, not locking");
+    false
 }
 
 /// The settings file (an event) and the clock (each minute boundary). An
@@ -453,6 +501,13 @@ fn settings(
 
 /// Deadlines fire on every pass, event traffic or not.
 fn deadlines(s: &mut State, w: &impl World, out: &mut Vec<Effect>) {
+    if s.away_lock_at().is_some_and(|d| w.now() >= d) {
+        s.away_since = None;
+        if walk_away_locks(s, w) {
+            log::info!("presence: still gone — locking");
+            ensure_locked(s, "presence", out);
+        }
+    }
     if s.sleep_release.is_some_and(|d| w.now() >= d) {
         log::warn!(
             "before-sleep: no lock to rely on after {SLEEP_RELEASE_MAX:?} — releasing inhibitor anyway"
@@ -560,6 +615,8 @@ fn event(s: &mut State, ev: Ev, w: &impl World, out: &mut Vec<Effect>) {
         // and the blank, subtracting `LOCK_IDLE` so the detector's own wait
         // is not double-counted.
         Ev::Idled(Timeout::LockIdle) => {
+            s.input_active = false;
+            s.last_input = w.now().checked_sub(LOCK_IDLE);
             if s.locker_confirmed && !s.blanked {
                 s.battery = w.on_battery();
                 s.blank_at = blank_deadline(&s.cfg, s.battery, w.now(), LOCK_IDLE);
@@ -584,6 +641,7 @@ fn event(s: &mut State, ev: Ev, w: &impl World, out: &mut Vec<Effect>) {
         // unlocked and already lit, since `LockIdle` fires after every 2 s
         // pause.
         Ev::Resumed(Timeout::LockIdle) => {
+            s.input_active = true;
             if s.blank_at.take().is_some() {
                 log::info!("lock.blank: disarmed (input)");
             }
@@ -798,6 +856,7 @@ fn event(s: &mut State, ev: Ev, w: &impl World, out: &mut Vec<Effect>) {
             match rc {
                 EXIT_UNLOCKED => {
                     log::info!("lock: clean unlock");
+                    s.last_input = Some(w.now());
                     s.dimmed = false;
                     s.blanked = false;
                     out.push(Effect::SetLockedHint(false));
@@ -1300,6 +1359,92 @@ mod tests {
             &w,
         );
         assert!(step(&mut s, Input::Event(Ev::Idled(Timeout::Lock)), &w).is_empty());
+    }
+
+    fn sensor(s: &mut State, w: &Fake, present: bool) -> Vec<Effect> {
+        step(s, Input::Presence(vec![PresenceEvent::Changed(present)]), w)
+    }
+
+    /// Let `by` pass, then fire what is due.
+    fn wait(s: &mut State, w: &Fake, by: Duration) -> Vec<Effect> {
+        w.advance(by);
+        step(s, Input::Deadlines, w)
+    }
+
+    const LOCKS: [Effect; 1] = [Effect::StartLocker("presence")];
+
+    #[test]
+    fn walking_away_locks_once_the_sensor_holds_to_it() {
+        let w = Fake::new();
+        let mut s = state(&w);
+        sensor(&mut s, &w, true);
+        assert!(sensor(&mut s, &w, false).is_empty());
+        assert_eq!(s.deadline(), w.now() + AWAY_HOLD);
+        assert_eq!(wait(&mut s, &w, AWAY_HOLD), LOCKS);
+        assert!(s.away_since.is_none());
+    }
+
+    #[test]
+    fn a_moment_of_gone_locks_nothing() {
+        let w = Fake::new();
+        let mut s = state(&w);
+        sensor(&mut s, &w, true);
+        sensor(&mut s, &w, false);
+        assert!(wait(&mut s, &w, Duration::from_secs(2)).is_empty());
+        sensor(&mut s, &w, true);
+        assert!(wait(&mut s, &w, Duration::from_secs(60)).is_empty());
+    }
+
+    /// 2026-12-23 23:16: unlocked, and locked again five seconds later.
+    #[test]
+    fn a_gone_right_after_an_unlock_waits_for_the_user_to_be_still() {
+        let w = Fake::new();
+        let mut s = locked(&w);
+        sensor(&mut s, &w, true);
+        step(&mut s, Input::Event(Ev::LockerGone { rc: 0 }), &w);
+        w.advance(Duration::from_secs(4));
+        assert!(sensor(&mut s, &w, false).is_empty());
+        assert!(wait(&mut s, &w, Duration::from_secs(5)).is_empty());
+        // Nobody touched it: this one did leave.
+        assert_eq!(wait(&mut s, &w, Duration::from_secs(1)), LOCKS);
+    }
+
+    #[test]
+    fn a_gone_does_not_lock_someone_who_is_typing() {
+        let w = Fake::new();
+        let mut s = state(&w);
+        sensor(&mut s, &w, true);
+        step(&mut s, Input::Event(Ev::Resumed(Timeout::LockIdle)), &w);
+        sensor(&mut s, &w, false);
+        assert!(wait(&mut s, &w, Duration::from_secs(60)).is_empty());
+        // The typing stops, and the sensor still sees nobody.
+        w.advance(LOCK_IDLE);
+        step(&mut s, Input::Event(Ev::Idled(Timeout::LockIdle)), &w);
+        let left = AWAY_QUIET - LOCK_IDLE;
+        assert_eq!(s.away_lock_at(), Some(w.now() + left));
+        assert_eq!(wait(&mut s, &w, left), LOCKS);
+    }
+
+    #[test]
+    fn a_gone_from_before_the_unlock_is_not_acted_on_after_it() {
+        let w = Fake::new();
+        let mut s = locked(&w);
+        sensor(&mut s, &w, true);
+        sensor(&mut s, &w, false);
+        step(&mut s, Input::Event(Ev::LockerGone { rc: 0 }), &w);
+        assert!(wait(&mut s, &w, Duration::from_secs(60)).is_empty());
+    }
+
+    #[test]
+    fn no_lock_set_while_a_departure_waits_is_obeyed() {
+        let mut w = Fake::new();
+        let mut s = state(&w);
+        sensor(&mut s, &w, true);
+        sensor(&mut s, &w, false);
+        w.no_lock = true;
+        assert!(wait(&mut s, &w, AWAY_HOLD).is_empty());
+        w.no_lock = false;
+        assert!(wait(&mut s, &w, Duration::from_secs(60)).is_empty());
     }
 
     #[test]

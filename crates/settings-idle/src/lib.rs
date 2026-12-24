@@ -375,7 +375,7 @@ impl IdlePane {
         );
         let (walk_row, walk_away) = switch_row(
             "Lock when I walk away",
-            "Lock as soon as the presence sensor sees you leave. Off, walking away is no different from sitting still.",
+            "Lock a few seconds after the presence sensor sees you leave. Off, walking away is no different from sitting still.",
             idle.walk_away_lock,
         );
         form::subtitle(&walk_row, "Uses the presence sensor");
