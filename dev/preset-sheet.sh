@@ -5,7 +5,7 @@
 # point in a shader's parameter space, and a diff of `preset.rs` says nothing
 # about whether two buttons are worth pressing separately. This boots the
 # nested headless sway dev/render.sh uses, replays one preset's material into
-# it per pass (as the `~/.config/swaypplet/glass.json` override `apply_saved`
+# it per pass (as the `~/.config/posture/glass.json` override `apply_saved`
 # reads at panel start), puts a card on screen, and lays the six side by side.
 #
 # The wallpaper matters and is the point: a material over a flat colour is
@@ -16,7 +16,7 @@
 #   dev/preset-sheet.sh [--bin PATH] [--out DIR] [--wallpaper FILE]
 #
 # The tunings come from the ignored test that writes them:
-#   SWPP_PRESET_OUT=<dir> cargo test -- --ignored write_preset_tunings
+#   PSTR_PRESET_OUT=<dir> cargo test -- --ignored write_preset_tunings
 #
 # No `set -e`: this polls with `cond && break` loops, which trip the set -e +
 # &&-list gotcha.
@@ -25,15 +25,15 @@ set -uo pipefail
 # A session of its own: runtime directory, bus, cache and state.
 . "$(dirname "$0")/private-session.sh"
 
-BIN="${SWAYPPLET_BIN:-swaypplet}"
+BIN="${POSTURE_BIN:-posture}"
 # The compositor to boot headless. Defaults to PATH, which on a NixOS host
 # can be a wrapper build whose scenefx fails the liquid glass shader compile
 # on the headless GLES2 path — pass SWAY_BIN=/…/swayfx-unwrapped/bin/sway.
 SWAY_BIN="${SWAY_BIN:-sway}"
 GRIM_BIN="${GRIM_BIN:-grim}"
-OUT="/tmp/swaypplet-presets"
+OUT="/tmp/posture-presets"
 TUNINGS=""
-WALLPAPER="${SWPP_WALLPAPER:-}"
+WALLPAPER="${PSTR_WALLPAPER:-}"
 RES="520x300"
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -54,15 +54,15 @@ W="${RES%x*}"; H="${RES#*x}"
 # are the contract between a card's alpha and whether the compositor sees it,
 # and a preset sheet that invented them would be showing a material no session
 # renders. Only `material` is what each pass replaces.
-SYSTEM="${SWAYPPLET_GLASS_CONFIG:-/etc/swaypplet/glass.json}"
+SYSTEM="${POSTURE_GLASS_CONFIG:-/etc/posture/glass.json}"
 [ -r "$SYSTEM" ] || { echo "no system glass config at $SYSTEM" >&2; exit 1; }
 
 shot_one() {
   local tuning="$1" name="$2"
-  local work; work="$(mktemp -d /tmp/swpp-preset-XXXX)"
-  mkdir -p "$work/run" "$work/config/swaypplet"
+  local work; work="$(mktemp -d /tmp/pstr-preset-XXXX)"
+  mkdir -p "$work/run" "$work/config/posture"
   chmod 700 "$work/run"
-  cp "$tuning" "$work/config/swaypplet/glass.json"
+  cp "$tuning" "$work/config/posture/glass.json"
 
   local cfg="$work/sway.conf" log="$work/sway.log"
   {
@@ -74,7 +74,7 @@ shot_one() {
   XDG_RUNTIME_DIR="$work/run" \
   XDG_CONFIG_HOME="$work/config" \
   SWAYSOCK="$work/sway.sock" I3SOCK="$work/sway.sock" \
-  SWAYPPLET_GLASS_CONFIG="$SYSTEM" \
+  POSTURE_GLASS_CONFIG="$SYSTEM" \
     bash -c '
       WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 timeout 90 '"$SWAY_BIN"' -d --config "'"$cfg"'" >"'"$log"'" 2>&1 &
       sway_pid=$!
@@ -88,7 +88,7 @@ shot_one() {
       [ -n "$wd" ] || { echo "no nested display"; exit 1; }
       export WAYLAND_DISPLAY="$wd"
       timeout 60 "'"$BIN"'" >"'"$work"'/app.log" 2>&1 &
-      for _ in $(seq 1 200); do [ -e "$XDG_RUNTIME_DIR/swaypplet.pid" ] && break; sleep 0.1; done
+      for _ in $(seq 1 200); do [ -e "$XDG_RUNTIME_DIR/posture.pid" ] && break; sleep 0.1; done
       sleep 2
       notify-send -t 60000 -a "'"$name"'" "Glass preset" "Möte nu — Åsa, Öresund. 12 GB in 4 m 12 s." || true
       sleep 2.5

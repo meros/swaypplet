@@ -23,8 +23,8 @@ Windows 11's base material for long-lived windows. It is almost opaque and tinte
 - The tint is subtle enough that many users cannot tell it is on.
 - Adoption by Win32 apps was slow; many shipped only after 22H2 exposed `DWMWA_SYSTEMBACKDROP_TYPE`.
 
-## Lessons for swaypplet
-- Take: "tinted by the wallpaper, not showing it" is a cheap mode for surfaces that do not need glass (settings page body, the greeter). swaypplet's `full` tint on neutrals is Mica's idea applied to tokens.
+## Lessons for posture
+- Take: "tinted by the wallpaper, not showing it" is a cheap mode for surfaces that do not need glass (settings page body, the greeter). posture's `full` tint on neutrals is Mica's idea applied to tokens.
 - Take the inactive fallback: a card that loses focus could drop to its solid key; worth testing for the launcher and settings.
 - Take the battery fallback: glass off (or frost off) on battery saver.
 

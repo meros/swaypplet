@@ -6,8 +6,8 @@ use std::cell::{Cell, RefCell};
 use std::time::{Duration, Instant};
 
 use super::wallpaper::Sample;
-use swaypplet_model::schema::{Look, ThemeMode, Tint as Reach};
-use swaypplet_tokens::{Backdrop, Inputs, Mode, Tint};
+use posture_model::schema::{Look, ThemeMode, Tint as Reach};
+use posture_tokens::{Backdrop, Inputs, Mode, Tint};
 
 /// How long a sun-driven switch may wait for the session to be locked
 /// before it happens anyway (§2.1).
@@ -43,7 +43,7 @@ thread_local! {
 }
 
 /// Force dark mode over the Look setting, or stop forcing it: the
-/// wallpaper's `black` on battery (`swaypplet_ambient::wallpaper_battery`). Layered
+/// wallpaper's `black` on battery (`posture_ambient::wallpaper_battery`). Layered
 /// over the setting rather than written to it, so plugging in brings back
 /// what the person chose. Whether it moved: the caller resolves again only
 /// then.
@@ -82,7 +82,7 @@ pub fn own_mode() {
 /// (the render harness) or the greeter has its own. In the runtime
 /// directory, so a new session never reads the last one's answer.
 pub fn theme_file() -> std::path::PathBuf {
-    swaypplet_base_core::paths::per_display_file("swaypplet/theme", "json", "wayland-0")
+    posture_base_core::paths::per_display_file("posture/theme", "json", "wayland-0")
 }
 
 /// The inputs the owner published, or `None` before it has (the panel is not
@@ -100,7 +100,7 @@ fn publish(inputs: Inputs) {
     let path = theme_file();
     let written = serde_json::to_string(&inputs)
         .map_err(std::io::Error::other)
-        .and_then(|json| swaypplet_base_core::fs::write_atomic(&path, json));
+        .and_then(|json| posture_base_core::fs::write_atomic(&path, json));
     if let Err(e) = written {
         log::warn!("theme: cannot write {}: {e}", path.display());
         PUBLISHED.with(|p| p.set(None));
@@ -119,7 +119,7 @@ pub(super) fn shown() -> Inputs {
     if let Some(followed) = FOLLOWED.with(Cell::get) {
         return followed;
     }
-    let look = swaypplet_model::store::with(|s| s.look());
+    let look = posture_model::store::with(|s| s.look());
     build(
         &look,
         SHOWN.with(Cell::get),
@@ -204,9 +204,9 @@ fn auto_mode(sun: Mode, chosen_now: bool) -> Mode {
     when_unseen(sun)
 }
 
-/// `SWAYPPLET_MODE` forces a mode: the render harness checks both.
+/// `POSTURE_MODE` forces a mode: the render harness checks both.
 fn forced() -> Option<Mode> {
-    match std::env::var("SWAYPPLET_MODE").as_deref() {
+    match std::env::var("POSTURE_MODE").as_deref() {
         Ok("light") => Some(Mode::Light),
         Ok("dark") => Some(Mode::Dark),
         _ => None,
@@ -236,7 +236,7 @@ pub fn inputs() -> Inputs {
 /// Resolve the inputs from the Look settings, the sun and the wallpaper's
 /// cache line.
 fn resolve() -> Inputs {
-    let look = swaypplet_model::store::with(|s| s.look());
+    let look = posture_model::store::with(|s| s.look());
     // Whether the mode setting moved since the last resolution: then the
     // person just chose it, and Auto shows the sun's answer at once.
     let chosen_now = SETTING.with(|c| c.replace(Some(look.mode))) != Some(look.mode);
@@ -323,7 +323,7 @@ mod tests {
     fn the_published_inputs_round_trip() {
         let inputs = Inputs {
             mode: Mode::Light,
-            tint: swaypplet_tokens::Tint::Full(swaypplet_tokens::Palette {
+            tint: posture_tokens::Tint::Full(posture_tokens::Palette {
                 primary: 200,
                 ground: 30,
                 secondary: Some(310),

@@ -23,7 +23,7 @@ Unity was Ubuntu's shell from 11.04 to 17.10: a left Launcher of pinned and runn
 - Tied to Canonical's convergence plan (Unity 8, Mir, phone); when the phone failed, the desktop went with it.
 - The launcher could not be moved to the bottom until 16.04.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Avoid: sending local launcher queries to the network, even as an option on by default.
 - Take: progress and count as data an app publishes and the shell renders in its own style (the LauncherEntry idea), if a task-progress mark is ever wanted.
 

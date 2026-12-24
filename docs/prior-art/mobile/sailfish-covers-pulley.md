@@ -24,7 +24,7 @@ Sailfish OS, by Jolla (founded by former Nokia MeeGo staff), continues the N9's 
 - Pulley menus are invisible past the glow; users miss them.
 - Cover actions are available only to native apps.
 
-## Lessons for swaypplet
+## Lessons for posture
 - **Take the remorse timer**: "Clearing 12 notifications, undo" with a short countdown beats a dialog, and fits P10's stand-down thinking.
 - **Adapt active covers**: Super+Tab tiles could carry one action (mute, pause) for the window's app where MPRIS or similar gives it.
 

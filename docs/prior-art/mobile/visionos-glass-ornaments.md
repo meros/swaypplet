@@ -23,10 +23,10 @@ visionOS draws every app window on a system glass material that adapts to the re
 - The whole approach depends on eye tracking and head-fixed depth cues. A flat desktop has neither, so ornaments turn into ordinary attached toolbars.
 - Vision Pro sales stayed small, so the patterns are known mostly from the guidelines, not from wide use.
 
-## Lessons for swaypplet
+## Lessons for posture
 - **Adapt vibrancy levels to the three text levels.** `--fg`, `--fg-muted` and `--fg-faint` are already three tiers; visionOS shows they can be defined relative to the material, not as absolute colours, and still hold.
 - **Take "no light glass".** visionOS avoids light glass because contrast is easier to guarantee on a darkened backdrop. That is worth weighing when light mode sits over a bright wallpaper.
-- Ornaments show a clean split between content and controls, the same line as swaypplet's "glass is the surface; nothing on it is glass".
+- Ornaments show a clean split between content and controls, the same line as posture's "glass is the surface; nothing on it is glass".
 
 ## Sources
 - https://www.createwithswift.com/ensuring-interface-legibility-and-contrast-in-visionos/ — glass adapts to backdrop, vibrancy levels [verified via search summary]

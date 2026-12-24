@@ -20,7 +20,7 @@ Most-recently-used order makes the most common switch (back to the previous thin
 ## What went wrong / limits
 App-vs-window disagreement: Cmd-Tab to an app with a minimised window shows nothing, a long-standing complaint. Thumbnails too small with many windows; MRU order means positions move, so users cannot learn where a thing is. Windows 10 mixed Edge tabs into Alt-Tab (2020), which many turned off.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take: Super+Tab's tap-to-previous (MRU for the first step) with stable spatial order for browsing is the combination that avoids both failure modes; state which order applies.
 - Take: release commits, Escape cancels, no pointer needed.
 - Avoid: mixing other kinds of items (browser tabs, files) into the switcher.

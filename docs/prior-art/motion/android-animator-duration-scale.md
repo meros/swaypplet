@@ -21,8 +21,8 @@ A single system-wide knob that stretches every animation, which makes motion bug
 - Scale 0 skips animations entirely, and apps that chain logic on animation end callbacks break or hang; Espresso tests are advised to turn animations off, which hides those bugs.
 - Buried in developer options; power users set 0.5x for speed, which ships as an accessibility setting by accident.
 
-## Lessons for swaypplet
-- Take (partly in place): swaypplet collapses reduced motion to one frame, not zero, precisely to avoid the callback trap. Keep it, and add a user-visible slowdown factor (like niri's `slowdown`) for debugging.
+## Lessons for posture
+- Take (partly in place): posture collapses reduced motion to one frame, not zero, precisely to avoid the callback trap. Keep it, and add a user-visible slowdown factor (like niri's `slowdown`) for debugging.
 - Take: a frame-bench mode at 10x scale that filmstrips each transition would turn curve mismatches like the old 89 %/0.51 exit into a visible diff.
 
 ## Sources

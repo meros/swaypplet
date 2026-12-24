@@ -22,7 +22,7 @@ dwm for Wayland: a single C file of a few thousand lines on wlroots, configured 
 - Patches conflict with each other and rot on every wlroots bump; users maintain private forks.
 - Forks such as mango (MangoWC) grew out of patch piles to ship animations and blur [memory].
 
-## Lessons for swaypplet
+## Lessons for posture
 - Avoid patch-set distribution for the swayfx changes: keep them as a rebased branch with tests, not a pile of diffs.
 
 ## Sources

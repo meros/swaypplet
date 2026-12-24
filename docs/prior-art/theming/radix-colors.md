@@ -24,9 +24,9 @@ A colour system of 12-step scales per hue, each in light and dark, with solid an
 - Hand-tuned scales: adding a hue means hand work, which the custom generator only approximates.
 - Contrast targets are informal (APCA-guided, not tested per pair).
 
-## Lessons for swaypplet
-- Already the model for swaypplet's primitives (§3.1) including the per-accent on-accent decision.
-- Borrow the alpha-scale idea explicitly for the glass: swaypplet's `--fill-*` as `currentColor` mixes are the same answer for an unknown backdrop.
+## Lessons for posture
+- Already the model for posture's primitives (§3.1) including the per-accent on-accent decision.
+- Borrow the alpha-scale idea explicitly for the glass: posture's `--fill-*` as `currentColor` mixes are the same answer for an unknown backdrop.
 
 ## Sources
 - https://www.radix-ui.com/colors/docs/palette-composition/understanding-the-scale — step jobs [verified via search summary]

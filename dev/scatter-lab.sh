@@ -26,7 +26,7 @@ set -uo pipefail
 . "$(dirname "$0")/private-session.sh"
 
 BIN=""
-OUT="/tmp/swaypplet-scatter"
+OUT="/tmp/posture-scatter"
 FRAMES=12
 EXTRA=()
 while [ $# -gt 0 ]; do
@@ -46,11 +46,11 @@ fi
 [ -n "$OUT" ] || { echo "--out needs a directory"; exit 2; }
 # The lab clamps to 2 itself; the sheet layout below has to agree.
 [ "$FRAMES" -ge 2 ] 2>/dev/null || FRAMES=2
-[ -x "$BIN" ] || { echo "no lab binary at $BIN (cargo build -p swaypplet-ui --example scatter_lab)"; exit 1; }
+[ -x "$BIN" ] || { echo "no lab binary at $BIN (cargo build -p posture-ui --example scatter_lab)"; exit 1; }
 
 RUNTIME="$XDG_RUNTIME_DIR"
-CFG="$(mktemp /tmp/swpp-scatter-XXXX.conf)"
-LOG="$(mktemp /tmp/swpp-scatter-XXXX.log)"
+CFG="$(mktemp /tmp/pstr-scatter-XXXX.conf)"
+LOG="$(mktemp /tmp/pstr-scatter-XXXX.log)"
 SOCK="$RUNTIME/sway-scatter-$$.sock"
 printf 'output HEADLESS-1 resolution 760x760 position 0 0 scale 1\ndefault_border none\nxwayland disable\n' > "$CFG"
 

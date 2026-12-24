@@ -23,7 +23,7 @@ Since iOS 17, an iPhone that is charging, locked and lying on its side turns int
 - The always-on part needs an always-on display (iPhone 14 Pro and later); on other models the screen sleeps after about 20 seconds, which halves its use.
 - Red can make photos and colour-coded widgets unreadable.
 
-## Lessons for swaypplet
+## Lessons for posture
 - **Adapt the idle surface**: a docked laptop left idle on AC (lid open, screen not yet locked) could show a StandBy-like clock before blanking, using the idle hint the lock already uses.
 - **Take red night mode**: the lock screen at night could shift to a warm, low-luminance palette instead of normal dark mode, reusing the night light's sun position (`services::gamma`).
 

@@ -25,10 +25,10 @@ Android 12's system theme derived from the wallpaper. The system extracts a sour
 - Many apps keep brand colour and ignore dynamic colour, so the OS looks consistent only in Google's own apps.
 - Tertiary colour is computed by hue rotation (+60° in TonalSpot), not taken from the image, so it can clash with the wallpaper.
 
-## Lessons for swaypplet
-- Take (already taken): hue from the image, tone from the role. swaypplet's §2.2 rule of "only hue moves" is the same contract.
+## Lessons for posture
+- Take (already taken): hue from the image, tone from the role. posture's §2.2 rule of "only hue moves" is the same contract.
 - Adapt: offer the 3–4 candidate hues from the palette as picks instead of only primary, as Android's picker does; a wrong Score pick then costs one click.
-- Avoid deriving a secondary by rotation; swaypplet's image-sourced secondary with a 45° floor is better grounded.
+- Avoid deriving a secondary by rotation; posture's image-sourced secondary with a 45° floor is better grounded.
 
 ## Sources
 - https://m3.material.io/styles/color/dynamic-color/overview — role/tone pairing, accessibility by construction [verified]

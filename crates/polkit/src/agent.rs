@@ -10,7 +10,7 @@
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
-use swaypplet_base_core::logind;
+use posture_base_core::logind;
 use tokio::sync::oneshot;
 use zbus::export::futures_util::StreamExt;
 use zbus::interface;
@@ -97,7 +97,7 @@ impl Agent {
                 let uid_value = ident_details.get("uid")?;
                 let uid = u32::try_from(&**uid_value).ok()?;
                 let username =
-                    swaypplet_base_core::user::name_of(uid).unwrap_or_else(|| format!("uid {uid}"));
+                    posture_base_core::user::name_of(uid).unwrap_or_else(|| format!("uid {uid}"));
                 Some(ResolvedIdentity { username, uid })
             })
             .collect();
@@ -151,7 +151,7 @@ impl Agent {
 }
 
 /// Spin up the zbus server, register the agent interface at
-/// `/dev/swaypplet/PolkitAgent`, and call
+/// `/dev/posture/PolkitAgent`, and call
 /// `RegisterAuthenticationAgent` on the polkit Authority. Returns the
 /// receiving half of the event channel, awaited on the GTK main thread.
 ///
@@ -163,7 +163,7 @@ impl Agent {
 pub fn start() -> async_channel::Receiver<AgentEvent> {
     let (sender, rx) = async_channel::unbounded::<AgentEvent>();
 
-    swaypplet_base_core::spawn::spawn_tokio("polkit-agent", async move {
+    posture_base_core::spawn::spawn_tokio("polkit-agent", async move {
         match run(sender).await {
             Err(e) => log::error!("polkit agent stopped: {e}; exiting so it is restarted"),
             Ok(()) => log::error!("polkit agent stopped watching; exiting so it is restarted"),
@@ -174,7 +174,7 @@ pub fn start() -> async_channel::Receiver<AgentEvent> {
     rx
 }
 
-const AGENT_OBJECT_PATH: &str = "/dev/swaypplet/PolkitAgent";
+const AGENT_OBJECT_PATH: &str = "/dev/posture/PolkitAgent";
 const POLKIT_BUS_NAME: &str = "org.freedesktop.PolicyKit1";
 
 /// How long to keep retrying a refused registration before giving up.

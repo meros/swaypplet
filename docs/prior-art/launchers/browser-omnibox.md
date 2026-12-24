@@ -24,7 +24,7 @@ Firefox 3's awesomebar and Chrome's omnibox (both 2008) merged the URL field and
 - Search suggestions send every keystroke to the search engine.
 - Result reordering as async providers land causes mis-clicks; both browsers added rules to keep the top row stable.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take the stability rule: once elephant's rows land, the selected row must not move from under the cursor within ~100 ms of Enter.
 - Take inline completion only for a strong learned match.
 

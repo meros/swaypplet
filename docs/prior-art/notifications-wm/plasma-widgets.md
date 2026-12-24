@@ -20,8 +20,8 @@ Total composability: the shell is a container of the same widget type, so users 
 ## What went wrong / limits
 Store content runs with user rights, unreviewed. The combinatorial space of layouts and widgets makes bugs hard to reproduce. Widget-level configuration spreads settings across many dialogs.
 
-## Lessons for swaypplet
-- Avoid: a plugin surface for third-party code in the shell; swaypplet's fixed spatial grammar (BAR_VISION P4) is the deliberate opposite.
+## Lessons for posture
+- Avoid: a plugin surface for third-party code in the shell; posture's fixed spatial grammar (BAR_VISION P4) is the deliberate opposite.
 - Take: when something must be extensible, make it data (settings.json, tokens) rather than code.
 
 ## Sources

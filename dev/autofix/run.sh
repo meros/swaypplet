@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Auto-fix one issue: a worktree, one agent, one PR. Nothing starts this but
 # a person: the Auto-fix button in Settings → Quality runs it as a transient
-# user unit (`swaypplet-autofix-<n>`), and it is safe to run by hand.
+# user unit (`posture-autofix-<n>`), and it is safe to run by hand.
 #
 #   dev/autofix/run.sh --issue N [--allow-author LOGIN] [--dry-run] [--agent] [--fixture FILE]
 #
@@ -15,7 +15,7 @@
 #                     instead of GitHub; implies --dry-run
 #
 # The job's files, which the tab reads while it runs, live in
-# $STATE/jobs/<n>/ (STATE defaults to ~/.local/state/swaypplet-autofix):
+# $STATE/jobs/<n>/ (STATE defaults to ~/.local/state/posture-autofix):
 #   pid         this script's pid
 #   phase       one line: the phase it is in ("3/5 agent working")
 #   result      written once, at the end: "ready <PR URL>", "failed <why>",
@@ -28,7 +28,7 @@
 # Phases:
 #   1. queued, until the lock is free: one job at a time, the rest wait
 #   2. a worktree on `autofix/<n>` from origin/main, in
-#      ../.swaypplet-autofix/<n> beside the clone; the base binary built
+#      ../.posture-autofix/<n> beside the clone; the base binary built
 #   3. `claude -p` with prompt.md, bounded in time and money
 #   4. the result checked here, not taken on the agent's word: a commit
 #      exists, it touches none of the protected paths, it carries no
@@ -65,9 +65,9 @@ fi
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 CLONE="$(git -C "$HERE" rev-parse --show-toplevel)"
-REPO="${AUTOFIX_REPO:-meros/swaypplet}"
+REPO="${AUTOFIX_REPO:-meros/posture}"
 OWNER="${REPO%%/*}"
-STATE="${AUTOFIX_STATE:-${XDG_STATE_HOME:-$HOME/.local/state}/swaypplet-autofix}"
+STATE="${AUTOFIX_STATE:-${XDG_STATE_HOME:-$HOME/.local/state}/posture-autofix}"
 MINUTES="${AUTOFIX_MINUTES:-75}"
 BUDGET="${AUTOFIX_BUDGET_USD:-20}"
 MODEL="${AUTOFIX_MODEL:-opus}"
@@ -88,9 +88,9 @@ done
 
 JOB="$STATE/jobs/$NUMBER"
 OUT="$JOB/out"
-# Beside the clone, not in it or under STATE: ~/git/personal/.swaypplet-autofix/<n>
+# Beside the clone, not in it or under STATE: ~/git/personal/.posture-autofix/<n>
 # never shows in the clone's `git status`.
-WT="${AUTOFIX_WORKTREES:-$(dirname "$CLONE")/.swaypplet-autofix}/$NUMBER"
+WT="${AUTOFIX_WORKTREES:-$(dirname "$CLONE")/.posture-autofix}/$NUMBER"
 BRANCH="autofix/$NUMBER"
 rm -rf "$JOB"
 mkdir -p "$OUT/shots"
@@ -176,7 +176,7 @@ git -C "$CLONE" worktree add --quiet -b "$BRANCH" "$WT" origin/main || fail "cou
 BASE="$(git -C "$WT" rev-parse HEAD)"
 in_dev() { waiting env -C "$WT" nix develop --quiet -c "$@"; }
 in_dev cargo build --release --quiet >"$JOB/base-build.log" 2>&1 || fail "the base does not build" "$JOB/base-build.log"
-cp "$WT/target/release/swaypplet" "$JOB/base-swaypplet"
+cp "$WT/target/release/posture" "$JOB/base-posture"
 
 # ── 3. The agent ────────────────────────────────────────────────────────
 DELIM="=====$(head -c 12 /dev/urandom | od -An -tx1 | tr -d ' \n')====="
@@ -185,7 +185,7 @@ PROMPT="${PROMPT//\{\{NUMBER\}\}/$NUMBER}"
 PROMPT="${PROMPT//\{\{KIND\}\}/$KIND}"
 PROMPT="${PROMPT//\{\{AUTHOR\}\}/$AUTHOR}"
 PROMPT="${PROMPT//\{\{DELIM\}\}/$DELIM}"
-PROMPT="${PROMPT//\{\{BASE_BIN\}\}/$JOB/base-swaypplet}"
+PROMPT="${PROMPT//\{\{BASE_BIN\}\}/$JOB/base-posture}"
 PROMPT="${PROMPT//\{\{OUT\}\}/$OUT}"
 PROMPT="${PROMPT//\{\{MINUTES\}\}/$MINUTES}"
 # Title and body last, so text in them is never taken for a placeholder,
@@ -229,7 +229,7 @@ fi
 phase "3/5 agent working"
 log "at most $MINUTES min and \$$BUDGET"
 waiting env -C "$WT" -u GH_TOKEN -u GITHUB_TOKEN -u GH_ENTERPRISE_TOKEN -u SSH_AUTH_SOCK \
-  AUTOFIX_OUT="$OUT" AUTOFIX_BASE_BIN="$JOB/base-swaypplet" \
+  AUTOFIX_OUT="$OUT" AUTOFIX_BASE_BIN="$JOB/base-posture" \
   nix develop --quiet -c timeout --kill-after=60 "$((MINUTES * 60))" \
   "${CLAUDE[@]}" <"$JOB/prompt.md" >"$JOB/agent.jsonl" 2>"$JOB/agent.err"
 AGENT_EXIT=$?
@@ -261,7 +261,7 @@ ensure_assets_branch() {
   gh api "repos/$REPO/branches/$ASSETS" >/dev/null 2>&1 && return 0
   [ -n "$DRY" ] && { echo "DRY RUN: would create the orphan branch $ASSETS"; return 0; }
   local tree commit
-  tree="$(jq -n '{tree: [{path: "README.md", mode: "100644", type: "blob", content: "Pictures for swaypplet reports and auto-fix PRs.\n"}]}' |
+  tree="$(jq -n '{tree: [{path: "README.md", mode: "100644", type: "blob", content: "Pictures for posture reports and auto-fix PRs.\n"}]}' |
     gh api --method POST "repos/$REPO/git/trees" --input - --jq .sha)" || return 1
   commit="$(jq -n --arg t "$tree" '{message: "report assets", tree: $t, parents: []}' |
     gh api --method POST "repos/$REPO/git/commits" --input - --jq .sha)" || return 1

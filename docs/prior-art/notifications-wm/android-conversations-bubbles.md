@@ -20,7 +20,7 @@ Sorting by what a notification is (a person talking to you) rather than by app o
 ## What went wrong / limits
 Bubbles never took off beyond messaging apps and are easy to dismiss by accident. Classification relies on apps using the MessagingStyle/shortcut APIs.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Adapt: fixed sections in the notification list (from people, other, quiet/low) give order without AI; `category` `im.*` and `call.*` identify people-traffic.
 - Avoid: floating chat heads; they fight the tiling layout.
 

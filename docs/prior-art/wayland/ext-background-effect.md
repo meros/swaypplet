@@ -20,10 +20,10 @@ A staging protocol in which a client sets a surface-local blur region, double-bu
 
 ## What went wrong / limits
 - Took from January 2024 to merge; wlroots compositors (sway, swayfx) do not implement it yet [memory].
-- The compositor decides how the blur looks; a client cannot ask for strength or tint, which is exactly what swaypplet's glass controls.
+- The compositor decides how the blur looks; a client cannot ask for strength or tint, which is exactly what posture's glass controls.
 
-## Lessons for swaypplet
-- Adapt: implement the protocol in the swayfx patch so swaypplet sets per-card blur regions instead of whole-surface namespaces. This removes the binary-frost limit on transparent popover gaps and lets GTK apps (and foot) request blur.
+## Lessons for posture
+- Adapt: implement the protocol in the swayfx patch so posture sets per-card blur regions instead of whole-surface namespaces. This removes the binary-frost limit on transparent popover gaps and lets GTK apps (and foot) request blur.
 - Keep the material parameters in the Nix-generated table; the protocol only carries the region.
 
 ## Sources

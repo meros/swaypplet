@@ -23,9 +23,9 @@ relevance: medium
 - About 70 colour slots per scheme with no contrast validation; community schemes often fail on Inactive or Visited text.
 - Colours are absolute sRGB per mode; there is no generator, so a light and dark scheme are two unrelated files.
 
-## Lessons for swaypplet
-- swaypplet's generated modes avoid KDE's "two unrelated files" problem; keep it.
-- Idea: export a `.colors` file from the tokens so Qt/KDE apps under swaypplet follow the neutral, accent and status sets.
+## Lessons for posture
+- posture's generated modes avoid KDE's "two unrelated files" problem; keep it.
+- Idea: export a `.colors` file from the tokens so Qt/KDE apps under posture follow the neutral, accent and status sets.
 
 ## Sources
 - https://develop.kde.org/docs/plasma/ — Plasma developer docs [memory]

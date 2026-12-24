@@ -2,11 +2,11 @@
 //!
 //! Two files, three optional sections each, and the same shape as glass:
 //!
-//! - `/etc/swaypplet/settings.json` is the *system default*, written by Nix
+//! - `/etc/posture/settings.json` is the *system default*, written by Nix
 //!   (`users/modules/theme/settings.nix` in the nixos repo). Optional; a
 //!   host without one gets the constants this binary ships, which are the
 //!   same numbers.
-//! - `~/.config/swaypplet/settings.json` is the user's override. A section
+//! - `~/.config/posture/settings.json` is the user's override. A section
 //!   that is present replaces the system's section whole; one that is
 //!   absent means "the system default", which is what Reset returns to.
 //!
@@ -16,11 +16,11 @@
 //! line, which `wallpaper::system_default` reads back from the compositor.
 //!
 //! Three processes touch the user file and none of them share memory. The
-//! panel (`swaypplet_app::run`) writes on every edit, coalesced by [`SAVE_DEBOUNCE_MS`],
+//! panel (`posture_app::run`) writes on every edit, coalesced by [`SAVE_DEBOUNCE_MS`],
 //! and publishes the new value in-process through [`subscribe`] and [`watch`] so the bar's
-//! clock and the OSD route follow without a restart. `swaypplet settings`
+//! clock and the OSD route follow without a restart. `posture settings`
 //! (`cli.rs`) writes it from a keybind or a script. The idle manager
-//! (`swaypplet_idle::run`) only reads. So every reader watches the file's mtime on a
+//! (`posture_idle::run`) only reads. So every reader watches the file's mtime on a
 //! one-second tick — the idle loop on its own (`crates/idle/src/lib.rs`), the panel
 //! through [`watch`] — and reloads when it moves. Nothing here talks to
 //! systemd or sway.
@@ -37,7 +37,7 @@ use std::sync::OnceLock;
 use serde_json::Value;
 
 use glib::prelude::*;
-use swaypplet_base_core::service::{Observed, Subscription};
+use posture_base_core::service::{Observed, Subscription};
 
 pub use super::schema::*;
 
@@ -46,10 +46,10 @@ pub use super::schema::*;
 /// the panel is closed still lands.
 const SAVE_DEBOUNCE_MS: u64 = 800;
 
-/// Where Nix leaves the system defaults. `SWAYPPLET_SETTINGS_CONFIG`
+/// Where Nix leaves the system defaults. `POSTURE_SETTINGS_CONFIG`
 /// overrides it, for the render harness and for trying a set of defaults
 /// without a rebuild.
-const SYSTEM_CONFIG: &str = "/etc/swaypplet/settings.json";
+const SYSTEM_CONFIG: &str = "/etc/posture/settings.json";
 
 /// Which file is being read, which decides how loud an unknown key is.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -124,7 +124,7 @@ fn save_to(path: &Path, settings: &Settings) -> std::io::Result<()> {
     let mut json = serde_json::to_vec_pretty(settings)?;
     json.push(b'\n');
     // Whole or not at all, so that no reader meets half of it.
-    swaypplet_base_core::fs::write_atomic(path, json)
+    posture_base_core::fs::write_atomic(path, json)
 }
 
 impl Settings {
@@ -158,11 +158,11 @@ pub fn system() -> &'static Settings {
     static SYSTEM: OnceLock<Settings> = OnceLock::new();
     SYSTEM.get_or_init(|| {
         // This crate's tests read no system file: the host's
-        // /etc/swaypplet/settings.json is whatever the last switch wrote, and
+        // /etc/posture/settings.json is whatever the last switch wrote, and
         // a default changed here before that switch would fail the tests
         // that compare against the defaults, which blocks the push that the
         // switch waits for.
-        let path = match std::env::var("SWAYPPLET_SETTINGS_CONFIG") {
+        let path = match std::env::var("POSTURE_SETTINGS_CONFIG") {
             Ok(p) => PathBuf::from(p),
             Err(_) if cfg!(test) => return Settings::default(),
             Err(_) => PathBuf::from(SYSTEM_CONFIG),
@@ -171,11 +171,11 @@ pub fn system() -> &'static Settings {
     })
 }
 
-/// `~/.config/swaypplet/settings.json`.
+/// `~/.config/posture/settings.json`.
 pub fn path() -> PathBuf {
-    swaypplet_base_core::paths::config_dir()
+    posture_base_core::paths::config_dir()
         .unwrap_or_else(|| PathBuf::from("."))
-        .join("swaypplet")
+        .join("posture")
         .join("settings.json")
 }
 
@@ -186,7 +186,7 @@ pub fn path() -> PathBuf {
 
 thread_local! {
     static LIVE: Observed<Settings> = Observed::new(Settings::default());
-    static SAVE_TIMER: swaypplet_base_core::spawn::Timeout = swaypplet_base_core::spawn::Timeout::new();
+    static SAVE_TIMER: posture_base_core::spawn::Timeout = posture_base_core::spawn::Timeout::new();
     /// While `true` (e.g. during Grading Rail live scrubbing or Compare Before
     /// peek), in-memory edits notify observers immediately without scheduling
     /// disk writes until grading exits.
@@ -201,15 +201,15 @@ pub fn init() {
     LIVE.with(|live| live.set(Settings::load()));
 }
 
-/// Follow the file for the life of the process: a write by `swaypplet
+/// Follow the file for the life of the process: a write by `posture
 /// settings` (or by hand) lands in the live copy as soon as it is renamed
-/// into place (`swaypplet_base_core::watch`, inotify; nothing polls). The panel's own
+/// into place (`posture_base_core::watch`, inotify; nothing polls). The panel's own
 /// saves reload to what is already live, which `set_if_changed` drops. A
 /// file that cannot be read, such as one that is half written, changes
 /// nothing: the next edit would save the defaults over the user's choices.
 pub fn follow_file() {
     let monitors =
-        swaypplet_base_core::watch::files(&[path()], || match read(&path(), Layer::User) {
+        posture_base_core::watch::files(&[path()], || match read(&path(), Layer::User) {
             Ok(settings) => {
                 LIVE.with(|live| live.set_if_changed(settings));
             }
@@ -226,7 +226,7 @@ pub fn follow_file() {
 /// worker it does not fail and does not warn: it answers with a
 /// default-constructed `Settings`, which looks like a session where nothing
 /// was ever changed. Read what a worker needs before you spawn it and hand
-/// the values over. `swaypplet_ui::theme::wallpaper::picked_wallpaper` carries the scar.
+/// the values over. `posture_ui::theme::wallpaper::picked_wallpaper` carries the scar.
 pub fn current() -> Settings {
     LIVE.with(|live| live.with(Clone::clone))
 }
@@ -336,7 +336,7 @@ pub fn update(edit: impl FnOnce(&mut Settings)) {
     });
 }
 
-/// Defer disk writes to `~/.config/swaypplet/settings.json` while `defer` is
+/// Defer disk writes to `~/.config/posture/settings.json` while `defer` is
 /// true (live Grading Rail preview / Compare peek). Leaving deferred mode
 /// schedules one coalesced save if any edit landed while deferred.
 pub fn set_defer_save(defer: bool) {
@@ -403,7 +403,7 @@ mod tests {
     use super::*;
 
     fn scratch(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("swaypplet-settings-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("posture-settings-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         dir.join(name)
     }

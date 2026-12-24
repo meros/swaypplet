@@ -23,8 +23,8 @@ Two accessibility switches. Reduce Transparency replaces blurred materials with 
 - Third-party apps that hard-code colours ignore both.
 - Liquid Glass regressions (26.1–26.2) left transparency on in places with the switch enabled.
 
-## Lessons for swaypplet
-- swaypplet has `contrast: high` and honours `prefers-contrast: more`; add a reduce-transparency input that selects the `.no-glass` solid surface globally, so the fallback is a user choice and not only a missing-compositor path.
+## Lessons for posture
+- posture has `contrast: high` and honours `prefers-contrast: more`; add a reduce-transparency input that selects the `.no-glass` solid surface globally, so the fallback is a user choice and not only a missing-compositor path.
 - Publish both to the XDG portal (`contrast`) so GTK apps follow the shell.
 
 ## Sources

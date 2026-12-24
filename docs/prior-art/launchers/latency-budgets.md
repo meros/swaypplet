@@ -24,8 +24,8 @@ The numbers a launcher is judged by: time from hotkey to first frame, and from k
 - Launchers that wait for all providers (early GNOME Shell search, Windows search with Bing) feel slow regardless of hardware.
 - Debounce too long feels laggy; too short floods backends.
 
-## Lessons for swaypplet
-- swaypplet's design (local rows in the key's frame, elephant at 40 ms, generation numbers) matches best practice. Add measurement: log hotkey-to-present and key-to-present in a debug build, and state the targets (<16 ms keystroke, <50 ms open) in LAUNCHER.md.
+## Lessons for posture
+- posture's design (local rows in the key's frame, elephant at 40 ms, generation numbers) matches best practice. Add measurement: log hotkey-to-present and key-to-present in a debug build, and state the targets (<16 ms keystroke, <50 ms open) in LAUNCHER.md.
 
 ## Sources
 - https://www.nngroup.com/articles/response-times-3-important-limits/ — 0.1/1/10 s [memory]

@@ -22,8 +22,8 @@ Corners are the four easiest pointer targets on a screen (two edges stop the poi
 - No affordance: nothing on screen says the corner does anything (Windows 8's main failure).
 - GNOME added pressure thresholds (a pointer barrier) to reduce false triggers and made the corner optional in 3.34 settings.
 
-## Lessons for swaypplet
-- Avoid for primary functions; swaypplet is keyboard-first and BAR_VISION P8 rules out invisible pointer triggers.
+## Lessons for posture
+- Avoid for primary functions; posture is keyboard-first and BAR_VISION P8 rules out invisible pointer triggers.
 - If ever added, use pressure (distance past the edge over time), not mere contact.
 
 ## Sources

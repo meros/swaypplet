@@ -23,7 +23,7 @@ Acrylic (Fluent, 2017) is a live blur of what is behind a surface, plus exclusio
 - Acrylic on Windows 10 made window dragging lag on many machines; Microsoft limited in-app acrylic and moved system surfaces to Mica.
 - Mica reflects the wallpaper, not what is actually behind, which confuses users who expect see-through.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take: a Mica-like tier for large, static namespaces: sample the wallpaper blur once and composite it, no live backdrop pass.
 - Take: define inactive and battery fallbacks up front, as Microsoft did after the Acrylic lag.
 

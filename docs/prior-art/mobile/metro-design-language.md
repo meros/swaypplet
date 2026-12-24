@@ -24,9 +24,9 @@ Microsoft's typographic design language, grown in Windows Media Center and Zune 
 - Applied to the Windows 8 desktop it clashed with mouse and keyboard work.
 - Microsoft replaced it with Fluent (2017), which brought back depth, light and material (acrylic).
 
-## Lessons for swaypplet
+## Lessons for posture
 - **Take type-first hierarchy**: design-system principle 3 is Metro's core, and it is the part that aged well.
-- **Avoid flat to the point of no affordance**: Metro's move back to Fluent's material shows that depth cues, which swaypplet's glass gives, carry information.
+- **Avoid flat to the point of no affordance**: Metro's move back to Fluent's material shows that depth cues, which posture's glass gives, carry information.
 
 ## Sources
 - https://en.wikipedia.org/wiki/Metro_(design_language) — principles, Segoe, panorama and pivot [verified via search summary]

@@ -4,7 +4,7 @@
 # (dev/frame-bench.sh).
 #
 # With a display (any graphical session), the tests run with
-# SWAYPPLET_REQUIRE_DISPLAY=1: a widget test that cannot build its widgets
+# POSTURE_REQUIRE_DISPLAY=1: a widget test that cannot build its widgets
 # fails instead of passing without running (crates/ui/src/gtk_test.rs).
 #
 # The soak boots its own nested headless sway and dbus, runs the debug
@@ -18,7 +18,7 @@
 # both.
 #
 # Enable once per clone: git config core.hooksPath .githooks
-# Skip once, knowingly: SWPP_SKIP_GATE=1 git push
+# Skip once, knowingly: PSTR_SKIP_GATE=1 git push
 set -uo pipefail
 # This hook's own checkout: core.hooksPath may point every worktree at one
 # clone, so the branch being pushed may be older than the hook.
@@ -34,7 +34,7 @@ fi
 
 # The soak and the gate start a nested sway, which needs a runtime directory.
 # Said now, not after the tests.
-if [ -z "${SWPP_SKIP_GATE:-}" ] && [ ! -d "${XDG_RUNTIME_DIR:-}" ]; then
+if [ -z "${PSTR_SKIP_GATE:-}" ] && [ ! -d "${XDG_RUNTIME_DIR:-}" ]; then
   echo "pre-push: XDG_RUNTIME_DIR is ${XDG_RUNTIME_DIR:-not set}${XDG_RUNTIME_DIR:+, which is not a directory}; the leak soak and the frame gate need it"
   echo "pre-push: try XDG_RUNTIME_DIR=/run/user/$(id -u) git push"
   exit 1
@@ -47,7 +47,7 @@ fi
 nix develop -c sccache --start-server </dev/null >/dev/null 2>&1 9>&- || true
 
 if [ -n "${WAYLAND_DISPLAY:-}" ] || [ -n "${DISPLAY:-}" ]; then
-  export SWAYPPLET_REQUIRE_DISPLAY=1
+  export POSTURE_REQUIRE_DISPLAY=1
 else
   echo "pre-push: no display, the widget tests skip their bodies"
 fi
@@ -69,21 +69,21 @@ else
   exit 1
 fi
 
-[ -n "${SWPP_SKIP_GATE:-}" ] && { echo "pre-push: leak soak and frame gate skipped"; exit 0; }
+[ -n "${PSTR_SKIP_GATE:-}" ] && { echo "pre-push: leak soak and frame gate skipped"; exit 0; }
 
 # The dev build: the tests compiled nearly all of it already.
 nix develop -c cargo build --quiet || exit 1
 # nix develop for notify-send; the session's sway stays on PATH.
-if ! timeout 600 nix develop -c dev/leak-soak.sh --bin "$target/debug/swaypplet" --reps 10 \
+if ! timeout 600 nix develop -c dev/leak-soak.sh --bin "$target/debug/posture" --reps 10 \
      2>&1 | tail -16; then
   echo "pre-push: leak soak failed"
   exit 1
 fi
 # The release build happens in a tree all worktrees share (dev/gate-build.sh):
 # a fresh worktree compiles what its branch changed, not the whole graph.
-gate_bin="$target/gate/swaypplet"
+gate_bin="$target/gate/posture"
 nix develop -c "$here/dev/gate-build.sh" "$gate_bin" || { echo "pre-push: release build failed"; exit 1; }
-sway_bin="${SWAYPPLET_SWAY:-$(command -v sway)}"
+sway_bin="${POSTURE_SWAY:-$(command -v sway)}"
 # No surface may keep buffers the size of the screen once it is hidden.
 # Exit 2 is a machine without a GPU, where there is nothing to count.
 timeout 200 dev/hidden-buffers.sh --bin "$gate_bin" --sway "$sway_bin" 2>/dev/null | tail -8

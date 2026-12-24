@@ -22,9 +22,9 @@ Windows 8 introduced "PC Settings" beside the Control Panel; Windows 10 made Set
 - Two apps for a decade: users do not know which holds a setting; Settings often links out to an old applet with a different look.
 - Microsoft cites hardware/driver diversity and enterprise dependencies for the slow move.
 
-## Lessons for swaypplet
-- Avoid a split between the pane and hand-edited files for the same setting. swaypplet's single store with a CLI (`swaypplet settings`) and Nix layer avoids it; keep sections out of other config files.
-- Take deep links: a `:set look.accent` or `swaypplet settings open look` that opens the pane at a row.
+## Lessons for posture
+- Avoid a split between the pane and hand-edited files for the same setting. posture's single store with a CLI (`posture settings`) and Nix layer avoids it; keep sections out of other config files.
+- Take deep links: a `:set look.accent` or `posture settings open look` that opens the pane at a row.
 
 ## Sources
 - https://www.ghacks.net/2025/12/02/windows-11-ten-years-after-it-started-microsoft-is-still-moving-control-panel-options-to-settings/ — status Dec 2025 [verified via search summary]

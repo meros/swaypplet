@@ -10,7 +10,7 @@ use std::sync::mpsc::Sender;
 use zbus::export::futures_util::StreamExt;
 use zbus::zvariant::OwnedFd;
 
-use swaypplet_base_core::logind::{ManagerProxy, inhibit_sleep, session};
+use posture_base_core::logind::{ManagerProxy, inhibit_sleep, session};
 
 use super::Ev;
 
@@ -38,7 +38,7 @@ impl Logind {
 
 pub fn start(ev: Sender<Ev>) -> Logind {
     let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
-    swaypplet_base_core::spawn::spawn_tokio("idle-logind", async move {
+    posture_base_core::spawn::spawn_tokio("idle-logind", async move {
         if let Err(e) = run(ev.clone(), rx).await {
             let _ = ev.send(Ev::Fatal(format!("logind: {e}")));
         }
@@ -108,7 +108,7 @@ async fn run(
 }
 
 async fn take_inhibitor(manager: &ManagerProxy<'_>) -> zbus::Result<OwnedFd> {
-    let fd = inhibit_sleep(manager, "swaypplet", "lock screen before sleep").await?;
+    let fd = inhibit_sleep(manager, "posture", "lock screen before sleep").await?;
     log::info!("logind: sleep delay-inhibitor taken");
     Ok(fd)
 }

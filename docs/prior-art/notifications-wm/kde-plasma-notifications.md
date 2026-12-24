@@ -20,9 +20,9 @@ Presentation detection as a default, not a setting to find: mirroring is the pro
 ## What went wrong / limits
 Mirroring is a weak proxy: presenting over a video call's screen share or on an extended display is not caught. Grouping by app only, no threads.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take: automatic DND with a one-click override that states why it is on ("on while screens are mirrored").
-- Adapt: use the stronger signals swaypplet has: screen capture active (the privacy indicator) and a fullscreen window on the focused output, in addition to mirroring.
+- Adapt: use the stronger signals posture has: screen capture active (the privacy indicator) and a fullscreen window on the focused output, in addition to mirroring.
 - Take: critical breaks through, everything else waits.
 
 ## Sources

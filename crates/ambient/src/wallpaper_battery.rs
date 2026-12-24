@@ -53,14 +53,14 @@
 //! `-p` while the screen is off, a person over IPC) stays paused, though its
 //! speed still goes back, since nothing else moves it.
 //!
-//! Three things re-assert the state: a battery change (`swaypplet_system::battery`,
+//! Three things re-assert the state: a battery change (`posture_system::battery`,
 //! UPower), a settings change, and a 30-second tick while the wallpaper is
 //! not meant to be playing, for a player that restarted (nothing announces
 //! it) or that something else resumed. Polling only then keeps a machine on
 //! mains free of the wake-up.
 //!
 //! Paused or black and settled, the player's unit is frozen (systemd's
-//! cgroup freezer, `swaypplet_system::wallpaper::freeze_video`): mpvpaper polls on a
+//! cgroup freezer, `posture_system::wallpaper::freeze_video`): mpvpaper polls on a
 //! 10 ms timer whether mpv plays or not, about 200 wake-ups a second and
 //! 0.7 % of a core paused (meros-laptop, 2026-10-03), and none frozen. Its
 //! last frame, the paused video or black, stays on screen and behind the
@@ -92,8 +92,8 @@ use std::time::{Duration, Instant};
 use serde_json::{Value, json};
 
 use crate::{wallpaper_curtain, wallpaper_curtain::Curtain};
-use swaypplet_model::store::{OnBattery, Wallpaper};
-use swaypplet_system::battery;
+use posture_model::store::{OnBattery, Wallpaper};
+use posture_system::battery;
 
 /// How often the state is re-asserted while the wallpaper is not meant to
 /// be playing.
@@ -141,8 +141,8 @@ const COVER_WAIT: Duration = Duration::from_secs(10);
 const EPS: f64 = 1e-3;
 
 /// The player's `user-data` keys this service keeps its own marks under.
-const BASE_KEY: &str = "user-data/swaypplet/base-speed";
-const HELD_KEY: &str = "user-data/swaypplet/held";
+const BASE_KEY: &str = "user-data/posture/base-speed";
+const HELD_KEY: &str = "user-data/posture/held";
 
 /// What the wallpaper should be doing now.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -512,14 +512,14 @@ struct ToCurtain(wallpaper_curtain::Cmd, u64);
 /// restarts. In the runtime directory, so a new login starts without it, as
 /// it starts with swaybg showing the wallpaper.
 fn black_marker() -> PathBuf {
-    runtime_dir().join("swaypplet").join("wallpaper-black")
+    runtime_dir().join("posture").join("wallpaper-black")
 }
 
 /// The runtime directory, or glib's answer without one (the cache
 /// directory), which is where these files have always gone.
 fn runtime_dir() -> PathBuf {
-    swaypplet_base_core::paths::runtime_dir()
-        .or_else(swaypplet_base_core::paths::cache_dir)
+    posture_base_core::paths::runtime_dir()
+        .or_else(posture_base_core::paths::cache_dir)
         .unwrap_or_else(glib::user_runtime_dir)
 }
 
@@ -543,19 +543,19 @@ fn remember_black(black: bool) {
 fn restore(pick: Option<&Wallpaper>, speed: f64) {
     let wallpaper = pick
         .cloned()
-        .or_else(swaypplet_system::wallpaper::system_default);
+        .or_else(posture_system::wallpaper::system_default);
     let Some(w) = wallpaper else {
         log::warn!("wallpaper-battery: no wallpaper to put back");
         return;
     };
-    match swaypplet_system::wallpaper::apply_blocking(&w, speed) {
+    match posture_system::wallpaper::apply_blocking(&w, speed) {
         Ok(()) => remember_black(false),
         Err(e) => log::warn!("wallpaper-battery: {e}"),
     }
 }
 
 fn blackout() -> bool {
-    match swaypplet_base_core::sway::ipc::run_command_blocking("output * bg #000000 solid_color") {
+    match posture_base_core::sway::ipc::run_command_blocking("output * bg #000000 solid_color") {
         Ok(()) => {
             remember_black(true);
             true
@@ -636,7 +636,7 @@ impl Worker {
     /// connection in the kernel and never answers it.
     fn connect(&self, path: &Path) -> io::Result<Ipc> {
         if self.frozen.replace(false) {
-            swaypplet_system::wallpaper::freeze_video(false);
+            posture_system::wallpaper::freeze_video(false);
         }
         Ipc::connect(path)
     }
@@ -646,7 +646,7 @@ impl Worker {
     fn hold(&self) {
         if self.target != Target::Play && !self.frozen.replace(true) {
             log::debug!("wallpaper-battery: freezing the player");
-            swaypplet_system::wallpaper::freeze_video(true);
+            posture_system::wallpaper::freeze_video(true);
         }
     }
 
@@ -671,7 +671,7 @@ impl Worker {
             return;
         }
         let speed = self.speed.get();
-        swaypplet_system::wallpaper::sync_video_speed(speed);
+        posture_system::wallpaper::sync_video_speed(speed);
         let mut ipc = match self.connect(path) {
             Ok(ipc) => ipc,
             Err(e) => {
@@ -933,17 +933,17 @@ fn plays_at_base(target: Target) -> bool {
 }
 
 thread_local! {
-    /// The target `SWAYPPLET_WALLPAPER_SCRIPT` has put in place of the
+    /// The target `POSTURE_WALLPAPER_SCRIPT` has put in place of the
     /// battery's, while it runs.
     static SCRIPTED: Cell<Option<Target>> = const { Cell::new(None) };
 }
 
-/// `SWAYPPLET_WALLPAPER_SCRIPT="black:6,play:6"`: a test hook for the
+/// `POSTURE_WALLPAPER_SCRIPT="black:6,play:6"`: a test hook for the
 /// nested-sway check, which has no battery to unplug. Each target in turn
 /// stands in for the battery's for that many seconds, through the same path
 /// a real unplug takes; the last one stays.
 fn script() -> Option<Vec<(Target, f64)>> {
-    let raw = std::env::var("SWAYPPLET_WALLPAPER_SCRIPT").ok()?;
+    let raw = std::env::var("POSTURE_WALLPAPER_SCRIPT").ok()?;
     let steps: Option<Vec<_>> = raw
         .split(',')
         .map(|item| {
@@ -958,7 +958,7 @@ fn script() -> Option<Vec<(Target, f64)>> {
         })
         .collect();
     if steps.is_none() {
-        log::warn!("wallpaper-battery: SWAYPPLET_WALLPAPER_SCRIPT={raw:?} is not target:seconds,…");
+        log::warn!("wallpaper-battery: POSTURE_WALLPAPER_SCRIPT={raw:?} is not target:seconds,…");
     }
     steps
 }
@@ -999,7 +999,7 @@ pub fn follow(app: &gtk4::Application) {
                 if cmd == wallpaper_curtain::Cmd::Out && !black_wanted.get() {
                     // The picture comes back as the curtain starts going:
                     // the mode goes with it.
-                    swaypplet_ui::theme::set_battery_dark(false);
+                    posture_ui::theme::set_battery_dark(false);
                 }
                 let tx = tx.clone();
                 curtain.apply(cmd, move || {
@@ -1011,13 +1011,13 @@ pub fn follow(app: &gtk4::Application) {
 
     let want_now = || {
         let (setting, restore) =
-            swaypplet_model::store::with(|s| (s.look().wallpaper_on_battery, s.wallpaper.clone()));
+            posture_model::store::with(|s| (s.look().wallpaper_on_battery, s.wallpaper.clone()));
         let target = SCRIPTED
             .with(Cell::get)
             .unwrap_or_else(|| wanted(setting, battery::current().map(|b| b.on_battery())));
         Want { target, restore }
     };
-    let tick: Rc<swaypplet_base_core::spawn::Timeout> = Rc::default();
+    let tick: Rc<posture_base_core::spawn::Timeout> = Rc::default();
     let apply = Rc::new(move || {
         let want = want_now();
         let still = want.target != Target::Play;
@@ -1026,7 +1026,7 @@ pub fn follow(app: &gtk4::Application) {
         // The shell darkens as the curtain starts, through the theme's own
         // cross-fade. It lightens when the worker lets the curtain go.
         if black {
-            swaypplet_ui::theme::set_battery_dark(true);
+            posture_ui::theme::set_battery_dark(true);
         }
         let _ = tx.send(Msg::Want(want));
         match (still, tick.is_armed()) {
@@ -1058,21 +1058,21 @@ pub fn follow(app: &gtk4::Application) {
         let apply = apply.clone();
         battery::observe_forever(move || apply());
     }
-    swaypplet_model::store::observe_forever(move || apply());
+    posture_model::store::observe_forever(move || apply());
 }
 
 /// Tell the worker `look.video_speed` now and whenever it changes.
 fn follow_speed(tx: mpsc::Sender<Msg>) {
     let last: Rc<Cell<Option<f64>>> = Rc::default();
     let send = move || {
-        let speed = swaypplet_model::store::with(|s| s.look().video_speed);
+        let speed = posture_model::store::with(|s| s.look().video_speed);
         if last.get() != Some(speed) {
             last.set(Some(speed));
             let _ = tx.send(Msg::Speed(speed));
         }
     };
     send();
-    swaypplet_model::store::observe_forever(send);
+    posture_model::store::observe_forever(send);
 }
 
 #[cfg(test)]
@@ -1419,7 +1419,7 @@ mod tests {
     /// `WALLPAPER_SOCK=<mpv socket> WALLPAPER_SCRIPT="pause:4,play:1.2"`
     /// (each target held for that many seconds; `speed=1.5:1` tells a new
     /// `look.video_speed`), with `SWAYSOCK` set for the background. The
-    /// curtain itself needs the panel: `SWAYPPLET_WALLPAPER_SCRIPT`.
+    /// curtain itself needs the panel: `POSTURE_WALLPAPER_SCRIPT`.
     #[test]
     #[ignore]
     fn drive_a_real_player() {

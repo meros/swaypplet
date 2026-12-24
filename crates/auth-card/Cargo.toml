@@ -1,15 +1,15 @@
 [package]
-name = "swaypplet-auth-card"
+name = "posture-auth-card"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 
 [dependencies]
-swaypplet-base-core.workspace = true
-swaypplet-tokens.workspace = true
-swaypplet-ui.workspace = true
-swaypplet-system.workspace = true
-swaypplet-switch-user.workspace = true
+posture-base-core.workspace = true
+posture-tokens.workspace = true
+posture-ui.workspace = true
+posture-system.workspace = true
+posture-switch-user.workspace = true
 gtk4.workspace = true
 glib.workspace = true
 gdk4.workspace = true

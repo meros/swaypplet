@@ -23,8 +23,8 @@ A panel opened from one menu-bar icon, introduced in Big Sur (2020), grouping Wi
 - Big Sur's module layout was fixed for five years; users could only pin modules to the menu bar, not rearrange the panel.
 - Expand-in-place loses context: the rest of the panel disappears while a detail view is open.
 
-## Lessons for swaypplet
-- Take: a module may be both a panel tile and an optional bar item, with one source of state; this matches swaypplet's panel-holds-controls rule.
+## Lessons for posture
+- Take: a module may be both a panel tile and an optional bar item, with one source of state; this matches posture's panel-holds-controls rule.
 - Adapt: expand-in-place for the panel sections, with the shared-element motion from ROADMAP item 1 (tile grows into its section).
 
 ## Sources

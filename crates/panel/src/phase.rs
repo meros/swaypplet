@@ -19,7 +19,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::Duration;
 
-use swaypplet_ui::ui::Pose;
+use posture_ui::ui::Pose;
 
 /// Natural-language dwell duration before migrating off `Search` (`9vh`)
 /// into a task-specific phase (`GradingRail` or `Monolith`).
@@ -65,15 +65,15 @@ impl Phase {
     /// - Panoramic window overview (`CinemaScope`, entered explicitly via `Tab`):
     ///   deeper theatrical veil framing the live 16:9 window cards while
     ///   keeping the desktop at `1 1 0 0` so 1:1 Spatial Zoom lands pixel-exact.
-    pub const fn veil_alpha(self, mode: swaypplet_tokens::Mode) -> f64 {
+    pub const fn veil_alpha(self, mode: posture_tokens::Mode) -> f64 {
         match (self, mode) {
             (Phase::GradingRail | Phase::QuakeCurtain, _) => 0.0,
-            (Phase::Monolith | Phase::SpatialPage, swaypplet_tokens::Mode::Dark) => 0.10,
-            (Phase::Monolith | Phase::SpatialPage, swaypplet_tokens::Mode::Light) => 0.05,
-            (Phase::Rest | Phase::Search, swaypplet_tokens::Mode::Dark) => 0.16,
-            (Phase::Rest | Phase::Search, swaypplet_tokens::Mode::Light) => 0.09,
-            (Phase::CinemaScope, swaypplet_tokens::Mode::Dark) => 0.38,
-            (Phase::CinemaScope, swaypplet_tokens::Mode::Light) => 0.22,
+            (Phase::Monolith | Phase::SpatialPage, posture_tokens::Mode::Dark) => 0.10,
+            (Phase::Monolith | Phase::SpatialPage, posture_tokens::Mode::Light) => 0.05,
+            (Phase::Rest | Phase::Search, posture_tokens::Mode::Dark) => 0.16,
+            (Phase::Rest | Phase::Search, posture_tokens::Mode::Light) => 0.09,
+            (Phase::CinemaScope, posture_tokens::Mode::Dark) => 0.38,
+            (Phase::CinemaScope, posture_tokens::Mode::Light) => 0.22,
         }
     }
 
@@ -84,7 +84,7 @@ impl Phase {
             Phase::CinemaScope => "󰖯",
             Phase::GradingRail => "󰒓",
             Phase::Monolith => "󰃬",
-            Phase::QuakeCurtain => swaypplet_ui::ui::icons::TERMINAL,
+            Phase::QuakeCurtain => posture_ui::ui::icons::TERMINAL,
             Phase::SpatialPage => "󰀻",
         }
     }
@@ -361,11 +361,11 @@ impl PhaseMachine {
 type OnPhase = Rc<dyn Fn(Phase)>;
 
 /// GLib-wired `PhaseController` wrapping [`PhaseMachine`] with a `160 ms`
-/// cancellable dwell timer (`swaypplet_base_core::spawn::Timeout`).
+/// cancellable dwell timer (`posture_base_core::spawn::Timeout`).
 #[derive(Clone)]
 pub struct PhaseController {
     machine: Rc<RefCell<PhaseMachine>>,
-    dwell: Rc<swaypplet_base_core::spawn::Timeout>,
+    dwell: Rc<posture_base_core::spawn::Timeout>,
     on_phase: Rc<RefCell<Option<OnPhase>>>,
 }
 
@@ -373,7 +373,7 @@ impl PhaseController {
     pub fn new() -> Self {
         Self {
             machine: Rc::new(RefCell::new(PhaseMachine::new())),
-            dwell: Rc::new(swaypplet_base_core::spawn::Timeout::new()),
+            dwell: Rc::new(posture_base_core::spawn::Timeout::new()),
             on_phase: Rc::new(RefCell::new(None)),
         }
     }
@@ -578,8 +578,8 @@ impl StageGeometry {
     pub fn compute(stage_w: f64, stage_h: f64) -> Self {
         let w = stage_w.max(320.0);
         let h = stage_h.max(240.0);
-        let margin_x = f64::from(swaypplet_tokens::space(4)); // 12 px outer safety
-        let gutter = f64::from(swaypplet_tokens::space(4)); // 12 px air gap (--space-4)
+        let margin_x = f64::from(posture_tokens::space(4)); // 12 px outer safety
+        let gutter = f64::from(posture_tokens::space(4)); // 12 px air gap (--space-4)
         let max_w = (w - margin_x * 2.0).max(280.0);
 
         // ── Constant #viewfinder width across Rest, Search, SpatialPage, GradingRail ──
@@ -641,11 +641,11 @@ impl StageGeometry {
             (vf, rail, rail_y + rail_h + gutter)
         };
 
-        let deck_gutter = f64::from(swaypplet_tokens::space(5)); // 16 px panoramic air gap
+        let deck_gutter = f64::from(posture_tokens::space(5)); // 16 px panoramic air gap
         let deck_avail_h = (h - deck_top_y - bottom_pad).max(160.0);
         // Card padding (space-3 * 2 = 16 px) + footer (~56 px) = 72 px vertical chrome,
         // 16 px horizontal padding.
-        let card_pad_x = f64::from(swaypplet_tokens::space(3)) * 2.0;
+        let card_pad_x = f64::from(posture_tokens::space(3)) * 2.0;
         let card_chrome_h = 74.0;
         let cinema_wide = w >= 860.0;
 
@@ -692,7 +692,7 @@ impl StageGeometry {
         // keeps ≥85% of the live desktop crystal clear, avoids overlapping the
         // bottom bar's glass, avoids horizontal SearchEntry re-layout, and
         // guarantees zero mid-spring overlap from every prior phase.
-        let bar_inset = f64::from(swaypplet_tokens::BAR_HEIGHT) + 4.0;
+        let bar_inset = f64::from(posture_tokens::BAR_HEIGHT) + 4.0;
         let rail_w = (w * 0.94).min(1320.0).min(max_w).floor();
         let rail_x = ((w - rail_w) * 0.5).round();
         let rail_y = (h - bar_inset - GRADING_BOTTOM_MARGIN - GRADING_RAIL_H)
@@ -711,7 +711,7 @@ impl StageGeometry {
         let grading_max_pods = if rail_w >= 960.0 { 4 } else { 3 };
 
         // ── Braun Calculator Monolith: centered y ≈ 36vh viewfinder + 460×260 slab ──
-        let mono_gap = f64::from(swaypplet_tokens::space(3)); // 8 px (--space-3)
+        let mono_gap = f64::from(posture_tokens::space(3)); // 8 px (--space-3)
         let mono_w = MONOLITH_W.min(max_w).round();
         let mono_x = ((w - mono_w) * 0.5).round();
         let mono_avail_h = (h - bar_inset - 32.0 - VIEWFINDER_H - mono_gap).max(160.0);
@@ -777,7 +777,7 @@ impl StageGeometry {
     /// Starting pose for the centered Monolith slab entering from below its
     /// target so it never overlaps `#viewfinder` during the spring glide.
     pub fn enter_monolith(&self, from_vf_y: f64) -> Pose {
-        let gap = f64::from(swaypplet_tokens::space(3));
+        let gap = f64::from(posture_tokens::space(3));
         let min_y = (from_vf_y + VIEWFINDER_H + gap)
             .max(self.monolith_slab.y + 18.0)
             .round();
@@ -807,7 +807,7 @@ impl StageGeometry {
     /// Keeps `scale = 1.0` so GTK4's glyph atlas and `ScrollFade` offscreen
     /// render targets stay cached across every frame of the glide.
     pub fn enter_from_below(&self, target: Pose, from_vf_y: f64) -> Pose {
-        let gutter = f64::from(swaypplet_tokens::space(4));
+        let gutter = f64::from(posture_tokens::space(4));
         let min_y = (from_vf_y + VIEWFINDER_H + gutter).max(target.y);
         Pose::rect(target.x, min_y, target.width, target.height).with_scale(target.scale)
     }
@@ -833,7 +833,7 @@ fn fit_cinema_card(max_w: f64, max_h: f64, pad_x: f64, chrome_h: f64) -> (f64, f
 #[cfg(test)]
 mod tests {
     use super::*;
-    use swaypplet_ui::ui::spatial::check_non_overlapping;
+    use posture_ui::ui::spatial::check_non_overlapping;
 
     #[test]
     fn tier1_explicit_prefixes_commit_at_0ms() {
@@ -993,7 +993,7 @@ mod tests {
 
     #[test]
     fn veil_hierarchy_orders_stages_smoothly_in_both_modes() {
-        use swaypplet_tokens::Mode;
+        use posture_tokens::Mode;
 
         // Atmospheric veil hierarchy in both modes:
         // GradingRail/Quake (0) < Monolith/SpatialPage < Rest = Search < CinemaScope.
@@ -1145,12 +1145,12 @@ mod tests {
             assert_eq!(g.viewfinder_quake.width, w);
         }
         assert_eq!(
-            Phase::GradingRail.veil_alpha(swaypplet_tokens::Mode::Dark),
+            Phase::GradingRail.veil_alpha(posture_tokens::Mode::Dark),
             0.0,
             "GradingRail must keep desktop 100% clear and true-color"
         );
         assert_eq!(
-            Phase::QuakeCurtain.veil_alpha(swaypplet_tokens::Mode::Dark),
+            Phase::QuakeCurtain.veil_alpha(posture_tokens::Mode::Dark),
             0.0,
             "QuakeCurtain must keep desktop below clear"
         );
@@ -1233,7 +1233,7 @@ mod tests {
         // 1 px border across every phase.
         assert_eq!(
             VIEWFINDER_H,
-            f64::from(swaypplet_tokens::radius("card")) * 2.0
+            f64::from(posture_tokens::radius("card")) * 2.0
         );
 
         let g = StageGeometry::compute(1440.0, 900.0);

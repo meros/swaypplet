@@ -1,4 +1,4 @@
-//! `swaypplet lock` — ext-session-lock-v1 screen locker.
+//! `posture lock` — ext-session-lock-v1 screen locker.
 //!
 //! Standalone process: plain `gtk4::init()` + a GLib main loop. Deliberately
 //! no GApplication and no session D-Bus in the lock path, so locking works
@@ -6,14 +6,14 @@
 //! at the protocol level (second locker gets `::failed`).
 //!
 //! Exit codes (the idle supervisor branches on these; both ends read them
-//! from `swaypplet_base_core::lock_proto`):
+//! from `posture_base_core::lock_proto`):
 //!   0 — clean unlock: successful auth, or the compositor ended the lock
 //!   2 — lock unavailable: protocol unsupported, or another client holds it
 //!   1 — anything else (crash-ish). While locked, a dead client keeps the
 //!       session locked (compositor renders a fallback); the supervisor
 //!       relaunches us.
 //!
-//! Auth: PAM password (worker thread, service `swaypplet-lock`) concurrent
+//! Auth: PAM password (worker thread, service `posture-lock`) concurrent
 //! with fprintd fingerprint (`fprint.rs`) and, when the Idle & Lock tab
 //! allows it, faced face verification (`face.rs`). logind's Unlock for this
 //! session (`follow_unlock`, sent by `switch-user --resume` after the
@@ -43,13 +43,13 @@ use std::time::Duration;
 use gtk4::glib;
 use gtk4::prelude::*;
 
-use swaypplet_auth_card::SurfaceSet;
-use swaypplet_base_core::lock_proto::{
+use posture_auth_card::SurfaceSet;
+use posture_base_core::lock_proto::{
     self, EXIT_ERROR, EXIT_UNAVAILABLE, EXIT_UNLOCKED, LockCmd, UNKNOWN_REASON,
 };
-use swaypplet_base_core::spawn::spawn_work;
-use swaypplet_fp::EngineEvent;
-use swaypplet_ui::auth_field::Tone;
+use posture_base_core::spawn::spawn_work;
+use posture_fp::EngineEvent;
+use posture_ui::auth_field::Tone;
 
 /// How long a matched face stays on screen before the session unlocks.
 ///
@@ -60,7 +60,7 @@ use swaypplet_ui::auth_field::Tone;
 /// channel is already polled every 200 ms, so this is under two ticks and is
 /// not what governs how fast an unlock feels.
 fn face_settle() -> Duration {
-    swaypplet_ui::anim::span(swaypplet_tokens::motion::ENTER)
+    posture_ui::anim::span(posture_tokens::motion::ENTER)
 }
 
 /// Startup timing, in milliseconds since `run()` was entered.
@@ -86,7 +86,7 @@ pub(crate) fn stage(what: &str) {
 /// there is a fingerprint slot in it at all — and the reader's own report
 /// (`EngineEvent::Ready`) lands a few hundred milliseconds into the entrance,
 /// which is precisely when a card must not change size. Unset means nobody
-/// asked (cold `swaypplet lock`) or fprintd would not say; both read as
+/// asked (cold `posture lock`) or fprintd would not say; both read as
 /// "leave room", since blank space costs less than a jump.
 static WARM_FP: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
 
@@ -156,12 +156,12 @@ fn warm_and_wait() {
     stage("warm: start");
     {
         let app = gtk4::Application::builder()
-            .application_id("dev.swaypplet.lockwarm")
+            .application_id("dev.posture.lockwarm")
             .flags(gtk4::gio::ApplicationFlags::NON_UNIQUE)
             .build();
         let _ = app.register(None::<&gtk4::gio::Cancellable>);
         let surface =
-            swaypplet_ui::shell::Surface::builder(&app, swaypplet_ui::shell::Namespace::LockWarm)
+            posture_ui::shell::Surface::builder(&app, posture_ui::shell::Namespace::LockWarm)
                 .layer(gtk4_layer_shell::Layer::Background)
                 .width(1)
                 .height(1)
@@ -183,7 +183,7 @@ fn warm_and_wait() {
     // a card is built, and a lock that beats the probe gets the default —
     // leave room — which is the safe one.
     std::thread::spawn(|| {
-        if let Some(enrolled) = swaypplet_fp::self_enrolled_blocking() {
+        if let Some(enrolled) = posture_fp::self_enrolled_blocking() {
             let _ = WARM_FP.set(enrolled);
         }
         stage("warm: fingerprint");
@@ -201,7 +201,7 @@ fn warm_and_wait() {
     {
         let line = line.clone();
         let waiting = waiting.clone();
-        swaypplet_base_core::glib_unix::fd_add_local(
+        posture_base_core::glib_unix::fd_add_local(
             std::io::stdin().as_raw_fd(),
             glib::IOCondition::IN | glib::IOCondition::HUP | glib::IOCondition::ERR,
             move |_fd, _cond| {
@@ -220,7 +220,7 @@ fn warm_and_wait() {
                         glib::ControlFlow::Break
                     }
                     Err(e) => {
-                        eprintln!("swaypplet lock: reading lock command failed: {e}");
+                        eprintln!("posture lock: reading lock command failed: {e}");
                         std::process::exit(EXIT_ERROR);
                     }
                 }
@@ -291,11 +291,11 @@ fn follow_holds(unlock: Rc<RefCell<auth::UnlockGate>>) {
 fn follow_unlock(on_unlock: impl Fn() + 'static) {
     use zbus::export::futures_util::StreamExt;
     let (tx, rx) = async_channel::unbounded::<()>();
-    swaypplet_base_core::spawn::spawn_tokio("lock-unlock-signal", async move {
+    posture_base_core::spawn::spawn_tokio("lock-unlock-signal", async move {
         let run = async {
             let conn = zbus::Connection::system().await?;
-            let manager = swaypplet_base_core::logind::ManagerProxy::new(&conn).await?;
-            let session = swaypplet_base_core::logind::session(&conn, &manager).await?;
+            let manager = posture_base_core::logind::ManagerProxy::new(&conn).await?;
+            let session = posture_base_core::logind::session(&conn, &manager).await?;
             let mut unlocks = session.receive_unlock().await?;
             while unlocks.next().await.is_some() {
                 if tx.send(()).await.is_err() {
@@ -318,19 +318,19 @@ fn follow_unlock(on_unlock: impl Fn() + 'static) {
 pub fn run() -> ! {
     stage("entry");
     if let Err(e) = gtk4::init() {
-        eprintln!("swaypplet lock: GTK init failed: {e}");
+        eprintln!("posture lock: GTK init failed: {e}");
         std::process::exit(EXIT_ERROR);
     }
     if !gtk4_session_lock::is_supported() {
-        eprintln!("swaypplet lock: compositor lacks ext-session-lock-v1");
+        eprintln!("posture lock: compositor lacks ext-session-lock-v1");
         std::process::exit(EXIT_UNAVAILABLE);
     }
 
     stage("gtk init");
     let instance = gtk4_session_lock::Instance::new();
 
-    let Some(user) = swaypplet_base_core::user::current() else {
-        eprintln!("swaypplet lock: cannot determine current user");
+    let Some(user) = posture_base_core::user::current() else {
+        eprintln!("posture lock: cannot determine current user");
         std::process::exit(EXIT_ERROR);
     };
 
@@ -343,15 +343,15 @@ pub fn run() -> ! {
     // The panel's theme, like every other surface, and followed from here
     // on, parked or locked: the panel publishes the inputs before it sends
     // the glass, so the text and the glass change together (`theme::follow`).
-    swaypplet_ui::theme::load_css();
-    swaypplet_ui::theme::follow();
+    posture_ui::theme::load_css();
+    posture_ui::theme::follow();
     // The motion setting, for the fade and the ring (`anim::duration`).
-    swaypplet_model::store::init();
+    posture_model::store::init();
     stage("css");
     // The inhibitor glyphs on the surfaces: real state now, outside
     // changes followed.
-    swaypplet_system::inhibit::prime();
-    swaypplet_system::inhibit::watch_external();
+    posture_system::inhibit::prime();
+    posture_system::inhibit::watch_external();
 
     // Pre-warmed mode: absorb the first-window cost and park until told to
     // lock. Spawned the old way (no supervisor), fall straight through.
@@ -364,7 +364,7 @@ pub fn run() -> ! {
     let fade = fade::LockFade::new();
     // The shape manager's roundtrip, for the same reason as the alpha
     // modifier's: here, and not inside lock().
-    swaypplet_ui::effect_shape::preload();
+    posture_ui::effect_shape::preload();
 
     let main_loop = glib::MainLoop::new(None, false);
     let exit_code = Rc::new(RefCell::new(EXIT_ERROR));
@@ -381,7 +381,7 @@ pub fn run() -> ! {
     // greeter draws, which on this surface asked a question it could not
     // answer — a locked session authenticates one user, so every chip but one
     // had to hand the seat away and the one that didn't was inert. The card
-    // says both of those with one "Switch user" button now (`swaypplet_auth_card`), and
+    // says both of those with one "Switch user" button now (`posture_auth_card`), and
     // the warm-up's `switch_user::list()` plus its off-thread refresh went with
     // the row: two D-Bus round trips per lock whose only consumer it was.
 
@@ -502,7 +502,7 @@ pub fn run() -> ! {
         let code = exit_code.clone();
         let ml = main_loop.clone();
         instance.connect_failed(move |_| {
-            eprintln!("swaypplet lock: could not acquire session lock (already locked?)");
+            eprintln!("posture lock: could not acquire session lock (already locked?)");
             *code.borrow_mut() = EXIT_UNAVAILABLE;
             let ml = ml.clone();
             glib::idle_add_local_once(move || ml.quit());
@@ -632,8 +632,8 @@ pub fn run() -> ! {
             // The Claude Code line under the date. The directory watch sees
             // every hook write; the tick sees a session whose process died
             // without one.
-            let status = swaypplet_system::status::StatusService::start(vec![Box::new(
-                swaypplet_system::status::claude::ClaudeSource::new(),
+            let status = posture_system::status::StatusService::start(vec![Box::new(
+                posture_system::status::claude::ClaudeSource::new(),
             )]);
             surfaces.set_sessions(&status.items());
             // One lock screen per process.
@@ -659,7 +659,7 @@ pub fn run() -> ! {
             // Gated on the Idle & Lock tab's switch, read from the file at
             // lock time: this is its own process, and a lock is the moment
             // the answer matters. Off only removes a way in.
-            let face_unlock = swaypplet_model::store::Settings::load().idle().face_unlock;
+            let face_unlock = posture_model::store::Settings::load().idle().face_unlock;
             if !face_unlock {
                 log::info!("lock: face unlock off (setting)");
             }
@@ -699,7 +699,7 @@ pub fn run() -> ! {
                                     }
                                 }
                                 surfaces.show_face(
-                                    Some(swaypplet_ui::ui::FaceState::Ok),
+                                    Some(posture_ui::ui::FaceState::Ok),
                                     "Recognised you",
                                 );
                                 surfaces.flash_success();
@@ -714,7 +714,7 @@ pub fn run() -> ! {
                             }
                             EngineEvent::Hint(hint) => {
                                 log::info!("face: {hint}");
-                                surfaces.show_face(Some(swaypplet_ui::ui::FaceState::Fail), &hint);
+                                surfaces.show_face(Some(posture_ui::ui::FaceState::Fail), &hint);
                                 // Clear it rather than leaving a stale
                                 // failure on screen between attempts.
                                 let surfaces = surfaces.clone();
@@ -793,7 +793,7 @@ pub fn run() -> ! {
     if !instance.lock() {
         // ::failed also fires (and would quit the loop), but when lock()
         // reports synchronous failure the loop may not be running yet.
-        eprintln!("swaypplet lock: lock request failed");
+        eprintln!("posture lock: lock request failed");
         std::process::exit(EXIT_UNAVAILABLE);
     }
     // If a window never reports a first paint (an output powered off has no

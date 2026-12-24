@@ -5,20 +5,20 @@ use gtk4::gdk;
 use gtk4::prelude::*;
 use gtk4_layer_shell::Edge;
 
-use swaypplet_base_core::spawn::{Timeout, spawn_work};
-use swaypplet_system::brightness;
-use swaypplet_ui::shell::{Namespace, PerMonitor, Surface};
+use posture_base_core::spawn::{Timeout, spawn_work};
+use posture_system::brightness;
+use posture_ui::shell::{Namespace, PerMonitor, Surface};
 
 const OSD_TIMEOUT_MS: u32 = 1500;
 
 /// One press of a volume or brightness key, from the Bar tab's Keys group.
 /// The ceiling is the over-amplification limit the panel's slider also
-/// stops at (`swaypplet_widgets::audio`), and where the OSD's bar is full.
-fn keys() -> swaypplet_model::store::Keys {
-    swaypplet_model::store::with(|s| s.keys())
+/// stops at (`posture_widgets::audio`), and where the OSD's bar is full.
+fn keys() -> posture_model::store::Keys {
+    posture_model::store::with(|s| s.keys())
 }
 
-use swaypplet_ui::ui::icons;
+use posture_ui::ui::icons;
 
 // ── Commands ─────────────────────────────────────────────────────────────────
 
@@ -94,7 +94,7 @@ enum OsdDisplay {
 // ── Action execution + state reading ─────────────────────────────────────────
 
 /// The commands that still need a process spawned. Volume left with the
-/// `wpctl` dependency: it is answered from `swaypplet_audio`'s snapshot on the
+/// `wpctl` dependency: it is answered from `posture_audio`'s snapshot on the
 /// GTK thread, which is both faster and the only way the OSD and the panel
 /// slider can agree on what the volume is.
 fn execute_command(cmd: &OsdCommand) -> OsdDisplay {
@@ -192,7 +192,7 @@ fn read_lock_display(lock_name: &str, icon_on: &str, icon_off: &str, label: &str
 // ── OSD Widget ───────────────────────────────────────────────────────────────
 
 /// Volume/brightness route into the bar's decision slot (icon, fraction,
-/// text) → handled? Installed by `swaypplet_app` once the bar exists.
+/// text) → handled? Installed by `posture_app` once the bar exists.
 type BarRoute = Box<dyn Fn(&str, f64, &str) -> bool>;
 type Hold = Box<dyn Fn() -> bool>;
 
@@ -243,7 +243,7 @@ impl Card {
             .monitor(Some(monitor))
             .anchor(&[Edge::Bottom])
             .margin(Edge::Bottom, 72)
-            .card(swaypplet_ui::ui::Card::Thin)
+            .card(posture_ui::ui::Card::Thin)
             // The window's geometry was tuned with this apron's padding.
             .apron(gtk4::Align::Center, "osd-wrapper")
             .build();
@@ -260,28 +260,28 @@ impl Card {
             .xalign(0.5)
             .build();
         icon_label.add_css_class("osd-icon");
-        swaypplet_ui::ui::glyph::adopt(
+        posture_ui::ui::glyph::adopt(
             &icon_label,
-            swaypplet_ui::ui::Text::Display,
-            swaypplet_ui::ui::Tone::Fg,
+            posture_ui::ui::Text::Display,
+            posture_ui::ui::Tone::Fg,
         );
 
         // Bar mode: bar + percentage below
-        let bar_box = swaypplet_ui::ui::vbox(3);
+        let bar_box = posture_ui::ui::vbox(3);
 
         let bar = gtk4::ProgressBar::builder().hexpand(true).build();
-        swaypplet_ui::ui::progress::adopt(&bar);
+        posture_ui::ui::progress::adopt(&bar);
 
         let text_label = gtk4::Label::builder()
             .label("")
             .halign(gtk4::Align::Center)
             .build();
-        swaypplet_ui::ui::set_text_style(
+        posture_ui::ui::set_text_style(
             &text_label,
-            swaypplet_ui::ui::Text::Title,
-            swaypplet_ui::ui::Tone::Fg,
+            posture_ui::ui::Text::Title,
+            posture_ui::ui::Tone::Fg,
         );
-        swaypplet_ui::ui::set_numeric(&text_label, true);
+        posture_ui::ui::set_numeric(&text_label, true);
 
         bar_box.append(&bar);
         bar_box.append(&text_label);
@@ -291,10 +291,10 @@ impl Card {
             .label("")
             .halign(gtk4::Align::Center)
             .build();
-        swaypplet_ui::ui::set_text_style(
+        posture_ui::ui::set_text_style(
             &indicator_label,
-            swaypplet_ui::ui::Text::TitleSm,
-            swaypplet_ui::ui::Tone::Muted,
+            posture_ui::ui::Text::TitleSm,
+            posture_ui::ui::Tone::Muted,
         );
         indicator_label.set_visible(false);
 
@@ -345,13 +345,13 @@ impl Card {
                 self.indicator_label.set_visible(true);
                 // The accent says the lock is on; off is muted.
                 let tone = if *active {
-                    swaypplet_ui::ui::Tone::Accent
+                    posture_ui::ui::Tone::Accent
                 } else {
-                    swaypplet_ui::ui::Tone::Muted
+                    posture_ui::ui::Tone::Muted
                 };
-                swaypplet_ui::ui::set_text_style(
+                posture_ui::ui::set_text_style(
                     &self.indicator_label,
-                    swaypplet_ui::ui::Text::TitleSm,
+                    posture_ui::ui::Text::TitleSm,
                     tone,
                 );
             }
@@ -373,7 +373,7 @@ pub struct Osd {
     hold: Rc<RefCell<Option<Hold>>>,
     /// Set once the panel exists. Absent only in the standalone paths that
     /// never send a volume command.
-    audio: Rc<RefCell<Option<Rc<swaypplet_audio::AudioService>>>>,
+    audio: Rc<RefCell<Option<Rc<posture_audio::AudioService>>>>,
     showing: Rc<Cell<Showing>>,
     pending: Rc<RefCell<Pending>>,
     /// The rounded percentage and mute currently on the card. A snapshot
@@ -400,7 +400,7 @@ impl Osd {
         let app = app.clone();
         let current = osd.current.clone();
         // Not on an extra screen unless switched on (`shell::extra`).
-        swaypplet_ui::shell::extra::follow(&osd.cards, swaypplet_ui::shell::extra::Kind::Osd);
+        posture_ui::shell::extra::follow(&osd.cards, posture_ui::shell::extra::Kind::Osd);
         osd.cards.watch(move |monitor| {
             let card = Card::new(&app, monitor);
             if let Some(display) = &*current.borrow() {
@@ -421,14 +421,14 @@ impl Osd {
     }
 
     /// Install the question "hold the card now?", asked per display: true
-    /// while the screen is shared (`swaypplet_notifyd::context`).
+    /// while the screen is shared (`posture_notifyd::context`).
     pub fn set_hold(&self, hold: impl Fn() -> bool + 'static) {
         *self.hold.borrow_mut() = Some(Box::new(hold));
     }
 
     /// Hand the OSD the sound server connection, so volume keys are answered
     /// from the same snapshot the panel's slider draws.
-    pub fn set_audio(&self, audio: Rc<swaypplet_audio::AudioService>) {
+    pub fn set_audio(&self, audio: Rc<posture_audio::AudioService>) {
         *self.audio.borrow_mut() = Some(audio.clone());
         let osd = self.clone();
         // The OSD is one per process.
@@ -524,7 +524,7 @@ impl Osd {
     /// number the key press did not produce is worse than showing it a
     /// millisecond early.
     fn volume_key(&self, cmd: &OsdCommand) -> Option<OsdDisplay> {
-        use swaypplet_audio::Command as AudioCommand;
+        use posture_audio::Command as AudioCommand;
 
         let audio = self.audio.borrow().clone()?;
         let state = audio.snapshot();

@@ -1,5 +1,5 @@
 //! Names a person reads for a display, and the key a name they gave it is
-//! stored under (`swaypplet_devices::DeviceKey::Display`).
+//! stored under (`posture_devices::DeviceKey::Display`).
 //!
 //! The connector ("eDP-1", "DP-3") names a port, not a screen: the same
 //! monitor is DP-3 on one dock port and DP-5 on the next. The automatic
@@ -16,14 +16,14 @@ pub fn is_builtin(connector: &str) -> bool {
 }
 
 /// An output sway made with `create_output`: no screen of its own, only
-/// pixels for a capture to send somewhere (`swaypplet_cast`). sway names
+/// pixels for a capture to send somewhere (`posture_cast`). sway names
 /// every one of them HEADLESS-N, counting up, and does not reuse a number
 /// within a session.
 pub fn is_virtual(connector: &str) -> bool {
     connector.starts_with("HEADLESS-") && !harness_screen(connector)
 }
 
-/// Harness hook: `SWAYPPLET_SCREENS=HEADLESS-1,HEADLESS-2` makes those
+/// Harness hook: `POSTURE_SCREENS=HEADLESS-1,HEADLESS-2` makes those
 /// headless outputs count as screens. A nested session's outputs are all
 /// headless, so without it nothing there is an extra screen, and what an
 /// extra screen gets (`shell::extra`) cannot be seen.
@@ -31,7 +31,7 @@ fn harness_screen(connector: &str) -> bool {
     static SCREENS: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
     SCREENS
         .get_or_init(|| {
-            std::env::var("SWAYPPLET_SCREENS")
+            std::env::var("POSTURE_SCREENS")
                 .map(|v| v.split(',').map(|s| s.trim().to_string()).collect())
                 .unwrap_or_default()
         })

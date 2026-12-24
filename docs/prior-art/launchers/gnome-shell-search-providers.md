@@ -23,8 +23,8 @@ The D-Bus interface `org.gnome.Shell.SearchProvider2` that lets apps (Files, Cal
 - Every enabled provider is D-Bus-activated on the first keystroke; a slow or badly written provider delays the overview, and users disable providers to get speed back.
 - Grouped-by-app layout means no global ranking: the best hit can sit under the third app.
 
-## Lessons for swaypplet
-- Take subsearch: narrow the last answer locally before asking again; swaypplet already does this for elephant rows.
+## Lessons for posture
+- Take subsearch: narrow the last answer locally before asking again; posture already does this for elephant rows.
 - Take "metas only for visible rows" to keep icon loads off the path.
 - Consider being a SearchProvider2 *client*: then GNOME apps' providers become elephant-like sources for free.
 

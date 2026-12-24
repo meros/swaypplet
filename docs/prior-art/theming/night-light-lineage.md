@@ -24,8 +24,8 @@ Software that warms the display after sunset. f.lux (2009) started it; Redshift 
 - Gamma-ramp tricks conflict with colour-managed/HDR pipelines and with screenshots or colour-critical work (f.lux added per-app disable).
 - On Wayland, gamma control is a privileged protocol; multiple tools fight over it.
 
-## Lessons for swaypplet
-- swaypplet's ramp in mired from +3° to −6° elevation is Redshift's best idea done correctly. Take f.lux's per-app/fullscreen exceptions (disable for an image editor or a video) as a later addition.
+## Lessons for posture
+- posture's ramp in mired from +3° to −6° elevation is Redshift's best idea done correctly. Take f.lux's per-app/fullscreen exceptions (disable for an image editor or a video) as a later addition.
 - Take f.lux's "later is warmer" as an optional second stage after bedtime or the night window.
 
 ## Sources

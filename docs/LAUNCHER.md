@@ -55,6 +55,6 @@ The empty query opens with up to six of the most used items, drawn from
 memory before elephant answers. Calculator results, clipboard entries, symbols
 and windows are not remembered: they are gone by the next launch.
 
-The store is `$XDG_STATE_HOME/swaypplet/launcher-frecency.json`, read on a
+The store is `$XDG_STATE_HOME/posture/launcher-frecency.json`, read on a
 worker once per process, written on a worker 2 s after the last launch (write
 then rename), at most 300 items. Forget history on the Launcher tab deletes it.

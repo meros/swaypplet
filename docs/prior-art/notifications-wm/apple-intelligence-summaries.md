@@ -20,7 +20,7 @@ Summarising a group rather than showing its latest item; useful for chatty group
 ## What went wrong / limits
 A summary sits in the same visual slot as the sender's own text, so the model's errors were read as the publisher's words. Compressing already-short texts removes the negations and qualifiers that carry meaning. The fix was visual distinction and opt-out, i.e. admitting the output is a different kind of content.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Avoid: generating or rewriting notification text; a group summary should be mechanical (count, senders, latest title) and verifiable.
 - Take: anything the shell synthesises must look different from what the sender wrote.
 - Adapt: priority ordering can be rule-based (urgency, people categories) instead of model-based.

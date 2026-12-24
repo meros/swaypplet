@@ -20,7 +20,7 @@ Grayscale as a de-stimulation tool; limits that interrupt rather than just repor
 ## What went wrong / limits
 Limits are one tap from being ignored; reports alone change little. Mostly used for parental control, not self-control.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Avoid: usage tracking dashboards; they add surveillance of the owner for little change in behaviour.
 - Adapt: "Wind Down" as a bundle (night light already in process, plus DND) is cheap if quiet modes gain a schedule; not a priority.
 

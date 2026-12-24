@@ -22,8 +22,8 @@ The global menu on the screen edge exploits Fitts's law: the target has infinite
 - No built-in overflow for status items: on notched MacBooks (2021+) items silently hide behind the notch, which spawned Bartender, Ice and similar apps. Third-party items accumulate without limits.
 - Tahoe's transparent bar lost contrast over busy wallpapers; the fix was a setting, not an adaptive material.
 
-## Lessons for swaypplet
-- Avoid: an unbounded status-item area. swaypplet's BAR_VISION rule (tray shows only `NeedsAttention`, the rest in the panel) is the answer macOS lacks.
+## Lessons for posture
+- Avoid: an unbounded status-item area. posture's BAR_VISION rule (tray shows only `NeedsAttention`, the rest in the panel) is the answer macOS lacks.
 - Take: edge placement as a Fitts target. A bottom bar at 38 px keeps this if hit targets extend to the screen edge (no dead pixel row below).
 - Avoid: making legibility over the wallpaper a user toggle; keep the opaque-frost default that BAR_VISION specifies.
 

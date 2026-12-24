@@ -1,12 +1,12 @@
 [package]
-name = "swaypplet-settings-bar"
+name = "posture-settings-bar"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 
 [dependencies]
-swaypplet-model.workspace = true
-swaypplet-settings-kit.workspace = true
+posture-model.workspace = true
+posture-settings-kit.workspace = true
 gtk4.workspace = true
 serde_json.workspace = true
 

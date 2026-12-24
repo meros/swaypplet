@@ -24,9 +24,9 @@ The material introduced at WWDC 2025 across iOS, iPadOS, macOS (Tahoe 26), watch
 - iOS/macOS 26.1 added a Clear/Tinted switch; Tinted raises opacity. Reduce Transparency was partly broken in macOS 26.1–26.2 and fixed in 26.3.
 - Consistency complaints: in-app and system surfaces use the glass differently.
 
-## Lessons for swaypplet
-- swaypplet's glass with photochromic ceiling/lift plus a tested APCA floor is already stricter than Apple's shipped behaviour; keep the test as a release gate.
-- Take the Tinted lesson: a single user-facing "opaque–clear" axis (swaypplet's Clarity) is what users actually wanted; keep it prominent.
+## Lessons for posture
+- posture's glass with photochromic ceiling/lift plus a tested APCA floor is already stricter than Apple's shipped behaviour; keep the test as a release gate.
+- Take the Tinted lesson: a single user-facing "opaque–clear" axis (posture's Clarity) is what users actually wanted; keep it prominent.
 - Make sure the Reduce Transparency equivalent (`.no-glass` fallback) is tested on every surface; Apple's regression shows how easily it rots.
 
 ## Sources

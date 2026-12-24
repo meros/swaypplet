@@ -20,7 +20,7 @@
 
 use std::collections::HashMap;
 
-use swaypplet_base_core::dbus::{as_string, proxy, system};
+use posture_base_core::dbus::{as_string, proxy, system};
 use zbus::zvariant::{OwnedObjectPath, OwnedValue};
 
 use super::{IFACE_ADAPTER, IFACE_BATTERY, IFACE_DEVICE, IFACE_OBJECT_MANAGER, SERVICE};

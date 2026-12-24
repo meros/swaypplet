@@ -12,7 +12,7 @@
 //!
 //! The nice level, not a realtime class: a realtime GTK thread that spins
 //! on a bad frame would starve the machine, and rtkit would kill it.
-//! `SWAYPPLET_NO_PRIORITY=1` leaves every thread at nice 0, for an A/B.
+//! `POSTURE_NO_PRIORITY=1` leaves every thread at nice 0, for an A/B.
 
 /// The nice level asked for. PipeWire's own threads ask for -11; rtkit's
 /// default floor is -15.
@@ -38,7 +38,7 @@ pub fn raise_thread_soon(name: &'static str, tid: u64) {
 }
 
 fn raise(name: &str, tid: u64) {
-    if std::env::var_os("SWAYPPLET_NO_PRIORITY").is_some() {
+    if std::env::var_os("POSTURE_NO_PRIORITY").is_some() {
         return;
     }
     match ask_rtkit(tid) {

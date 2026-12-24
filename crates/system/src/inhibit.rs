@@ -32,7 +32,7 @@
 //!
 //! `systemd-inhibit` also makes both switches visible outside this project:
 //! they appear in `systemd-inhibit --list` with a name and a reason, rather
-//! than being a flag only swaypplet knows how to read. No Lock's `idle`
+//! than being a flag only posture knows how to read. No Lock's `idle`
 //! inhibitor is honest about what it means (this session is not to be treated
 //! as idle) and costs nothing on this host, where logind's own `IdleAction`
 //! is `ignore`.
@@ -49,7 +49,7 @@ use std::cell::Cell;
 
 use swayipc::Node;
 
-use swaypplet_base_core::service::Observed;
+use posture_base_core::service::Observed;
 
 use crate::systemd::{Transient, Unit, Verb};
 
@@ -70,8 +70,8 @@ impl Inhibitor {
     /// next arm cannot reuse.
     fn unit(self) -> &'static str {
         match self {
-            NoSleep => "swaypplet-nosleep-inhibit.service",
-            NoLock => "swaypplet-nolock-inhibit.service",
+            NoSleep => "posture-nosleep-inhibit.service",
+            NoLock => "posture-nolock-inhibit.service",
         }
     }
 
@@ -198,7 +198,7 @@ impl Inhibitor {
                 [
                     "systemd-inhibit".to_string(),
                     format!("--what={}", self.what()),
-                    "--who=swaypplet".into(),
+                    "--who=posture".into(),
                     format!("--why={} mode", self.label()),
                     "--mode=block".into(),
                     "sleep".into(),
@@ -206,7 +206,7 @@ impl Inhibitor {
                 ],
             )
             .description(format!(
-                "swaypplet {} ({} inhibitor){until}",
+                "posture {} ({} inhibitor){until}",
                 self.label(),
                 self.what()
             ));
@@ -243,23 +243,23 @@ thread_local! {
     /// [`prime`] runs once per process, not once per bar window.
     static PRIMED: Cell<bool> = const { Cell::new(false) };
     /// [`watch_external`] arms one watch per process.
-    static EXTERNAL: std::cell::RefCell<Option<swaypplet_base_core::watch::Monitors>> =
+    static EXTERNAL: std::cell::RefCell<Option<posture_base_core::watch::Monitors>> =
         const { std::cell::RefCell::new(None) };
 }
 
 /// The file another process touches after it started or stopped one of the
 /// inhibitor units (the laptop-companion BLE agent does, on a phone switch):
-/// `$XDG_RUNTIME_DIR/swaypplet/inhibit-changed`. Its content is irrelevant;
+/// `$XDG_RUNTIME_DIR/posture/inhibit-changed`. Its content is irrelevant;
 /// only that it was created or rewritten.
 pub fn signal_path(runtime_dir: Option<std::path::PathBuf>) -> Option<std::path::PathBuf> {
-    Some(runtime_dir?.join("swaypplet").join("inhibit-changed"))
+    Some(runtime_dir?.join("posture").join("inhibit-changed"))
 }
 
 /// Re-read every inhibitor on a worker and publish, so the bar and the
 /// tiles follow a change made outside this process.
 fn refresh_all() {
     for which in Inhibitor::ALL {
-        swaypplet_base_core::spawn::spawn_work(
+        posture_base_core::spawn::spawn_work(
             move || which.read(),
             move |state| {
                 if let Some(armed) = state {
@@ -282,7 +282,7 @@ pub fn watch_external() {
     if EXTERNAL.with(|e| e.borrow().is_some()) {
         return;
     }
-    let Some(path) = signal_path(swaypplet_base_core::paths::runtime_dir()) else {
+    let Some(path) = signal_path(posture_base_core::paths::runtime_dir()) else {
         log::warn!("inhibit: no XDG_RUNTIME_DIR, not following outside changes");
         return;
     };
@@ -292,7 +292,7 @@ pub fn watch_external() {
         log::warn!("inhibit: cannot create {}: {e}", dir.display());
         return;
     }
-    let monitors = swaypplet_base_core::watch::files_within(&[path], SIGNAL_SETTLE, refresh_all);
+    let monitors = posture_base_core::watch::files_within(&[path], SIGNAL_SETTLE, refresh_all);
     EXTERNAL.with(|e| *e.borrow_mut() = Some(monitors));
 }
 
@@ -307,7 +307,7 @@ pub fn publish(which: Inhibitor, armed: bool) {
 }
 
 /// Read every inhibitor once and publish, so a process that shows inhibitor
-/// state without ever toggling one (the standalone `swaypplet bar`) starts
+/// state without ever toggling one (the standalone `posture bar`) starts
 /// out correct instead of blind until the first toggle.
 pub fn prime() {
     if PRIMED.with(|p| p.replace(true)) {
@@ -346,7 +346,7 @@ fn user_inhibitor(node: &Node) -> bool {
 
 /// Run `f` over a fresh tree snapshot. `None` if sway could not be reached.
 fn tree<R>(f: impl FnOnce(&Node) -> R) -> Option<R> {
-    match swaypplet_base_core::sway::ipc::connect().and_then(|mut c| c.get_tree()) {
+    match posture_base_core::sway::ipc::connect().and_then(|mut c| c.get_tree()) {
         Ok(root) => Some(f(&root)),
         Err(e) => {
             log::warn!("inhibit: sway get_tree failed: {e}");
@@ -406,11 +406,11 @@ mod tests {
     #[test]
     fn a_timed_arm_reads_back_its_end() {
         assert_eq!(
-            parse_until("swaypplet No Sleep (handle-lid-switch inhibitor) until 14:30").as_deref(),
+            parse_until("posture No Sleep (handle-lid-switch inhibitor) until 14:30").as_deref(),
             Some("14:30")
         );
         assert_eq!(
-            parse_until("swaypplet No Sleep (handle-lid-switch inhibitor)"),
+            parse_until("posture No Sleep (handle-lid-switch inhibitor)"),
             None
         );
         assert_eq!(parse_until(""), None);
@@ -420,7 +420,7 @@ mod tests {
     fn the_signal_file_lives_under_the_runtime_dir() {
         assert_eq!(
             signal_path(Some("/run/user/1000".into())),
-            Some("/run/user/1000/swaypplet/inhibit-changed".into())
+            Some("/run/user/1000/posture/inhibit-changed".into())
         );
         assert_eq!(signal_path(None), None);
     }

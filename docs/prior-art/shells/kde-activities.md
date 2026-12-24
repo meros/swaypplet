@@ -22,8 +22,8 @@ A context bigger than a workspace: switching activity changes the desktop, recen
 - Apps had to integrate with the activity manager for recent documents to be per-activity; few did.
 - Developers repeatedly discussed simplifying or removing them; they remain but are de-emphasized in Plasma 6.
 
-## Lessons for swaypplet
-- Avoid: a second axis of grouping on top of workspaces. swaypplet's task workspaces (numbered groups per task) already are its activities; do not add another layer.
+## Lessons for posture
+- Avoid: a second axis of grouping on top of workspaces. posture's task workspaces (numbered groups per task) already are its activities; do not add another layer.
 - Note: per-context behaviour (quiet mode, power) is better keyed to detectable context (ROADMAP item 3) than to a manual mode the user must switch.
 
 ## Sources

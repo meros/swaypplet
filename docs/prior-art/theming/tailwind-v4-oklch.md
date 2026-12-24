@@ -23,9 +23,9 @@ Tailwind v4 (January 2025) redefined its default palette (22 hues × 11 shades, 
 - Shades are numbered, not jobbed; contrast between shade numbers varies by hue (yellow-500 vs blue-500).
 - P3 colours clip unpredictably in screenshots and on sRGB displays.
 
-## Lessons for swaypplet
+## Lessons for posture
 - GTK does not do wide gamut; keep sRGB output but OKLCH generation.
-- Confirms `color-mix` over opacity is the portable state-overlay primitive swaypplet uses.
+- Confirms `color-mix` over opacity is the portable state-overlay primitive posture uses.
 
 ## Sources
 - https://tailwindcss.com/blog/tailwindcss-v4 — OKLCH palette, CSS-first theme [verified via search summary]

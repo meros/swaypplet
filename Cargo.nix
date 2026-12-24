@@ -43,430 +43,430 @@ rec {
   # You can override the features with
   # workspaceMembers."${crateName}".build.override { features = [ "default" "feature1" ... ]; }.
   workspaceMembers = {
-    "swaypplet" = rec {
-      packageId = "swaypplet";
+    "posture" = rec {
+      packageId = "posture";
       build = internal.buildRustCrateWithFeatures {
-        packageId = "swaypplet";
+        packageId = "posture";
       };
 
       # Debug support which might change between releases.
       # File a bug if you depend on any for non-debug work!
       debug = internal.debugCrate { inherit packageId; };
     };
-    "swaypplet-ambient" = rec {
-      packageId = "swaypplet-ambient";
+    "posture-ambient" = rec {
+      packageId = "posture-ambient";
       build = internal.buildRustCrateWithFeatures {
-        packageId = "swaypplet-ambient";
+        packageId = "posture-ambient";
       };
 
       # Debug support which might change between releases.
       # File a bug if you depend on any for non-debug work!
       debug = internal.debugCrate { inherit packageId; };
     };
-    "swaypplet-app" = rec {
-      packageId = "swaypplet-app";
+    "posture-app" = rec {
+      packageId = "posture-app";
       build = internal.buildRustCrateWithFeatures {
-        packageId = "swaypplet-app";
+        packageId = "posture-app";
       };
 
       # Debug support which might change between releases.
       # File a bug if you depend on any for non-debug work!
       debug = internal.debugCrate { inherit packageId; };
     };
-    "swaypplet-audio" = rec {
-      packageId = "swaypplet-audio";
+    "posture-audio" = rec {
+      packageId = "posture-audio";
       build = internal.buildRustCrateWithFeatures {
-        packageId = "swaypplet-audio";
+        packageId = "posture-audio";
       };
 
       # Debug support which might change between releases.
       # File a bug if you depend on any for non-debug work!
       debug = internal.debugCrate { inherit packageId; };
     };
-    "swaypplet-auth-card" = rec {
-      packageId = "swaypplet-auth-card";
+    "posture-auth-card" = rec {
+      packageId = "posture-auth-card";
       build = internal.buildRustCrateWithFeatures {
-        packageId = "swaypplet-auth-card";
+        packageId = "posture-auth-card";
       };
 
       # Debug support which might change between releases.
       # File a bug if you depend on any for non-debug work!
       debug = internal.debugCrate { inherit packageId; };
     };
-    "swaypplet-bar" = rec {
-      packageId = "swaypplet-bar";
+    "posture-bar" = rec {
+      packageId = "posture-bar";
       build = internal.buildRustCrateWithFeatures {
-        packageId = "swaypplet-bar";
+        packageId = "posture-bar";
       };
 
       # Debug support which might change between releases.
       # File a bug if you depend on any for non-debug work!
       debug = internal.debugCrate { inherit packageId; };
     };
-    "swaypplet-base-core" = rec {
-      packageId = "swaypplet-base-core";
+    "posture-base-core" = rec {
+      packageId = "posture-base-core";
       build = internal.buildRustCrateWithFeatures {
-        packageId = "swaypplet-base-core";
+        packageId = "posture-base-core";
       };
 
       # Debug support which might change between releases.
       # File a bug if you depend on any for non-debug work!
       debug = internal.debugCrate { inherit packageId; };
     };
-    "swaypplet-base-gtk" = rec {
-      packageId = "swaypplet-base-gtk";
+    "posture-base-gtk" = rec {
+      packageId = "posture-base-gtk";
       build = internal.buildRustCrateWithFeatures {
-        packageId = "swaypplet-base-gtk";
+        packageId = "posture-base-gtk";
       };
 
       # Debug support which might change between releases.
       # File a bug if you depend on any for non-debug work!
       debug = internal.debugCrate { inherit packageId; };
     };
-    "swaypplet-cast" = rec {
-      packageId = "swaypplet-cast";
+    "posture-cast" = rec {
+      packageId = "posture-cast";
       build = internal.buildRustCrateWithFeatures {
-        packageId = "swaypplet-cast";
+        packageId = "posture-cast";
       };
 
       # Debug support which might change between releases.
       # File a bug if you depend on any for non-debug work!
       debug = internal.debugCrate { inherit packageId; };
     };
-    "swaypplet-devices" = rec {
-      packageId = "swaypplet-devices";
+    "posture-devices" = rec {
+      packageId = "posture-devices";
       build = internal.buildRustCrateWithFeatures {
-        packageId = "swaypplet-devices";
+        packageId = "posture-devices";
       };
 
       # Debug support which might change between releases.
       # File a bug if you depend on any for non-debug work!
       debug = internal.debugCrate { inherit packageId; };
     };
-    "swaypplet-displays" = rec {
-      packageId = "swaypplet-displays";
+    "posture-displays" = rec {
+      packageId = "posture-displays";
       build = internal.buildRustCrateWithFeatures {
-        packageId = "swaypplet-displays";
+        packageId = "posture-displays";
       };
 
       # Debug support which might change between releases.
       # File a bug if you depend on any for non-debug work!
       debug = internal.debugCrate { inherit packageId; };
     };
-    "swaypplet-dmenu" = rec {
-      packageId = "swaypplet-dmenu";
+    "posture-dmenu" = rec {
+      packageId = "posture-dmenu";
       build = internal.buildRustCrateWithFeatures {
-        packageId = "swaypplet-dmenu";
+        packageId = "posture-dmenu";
       };
 
       # Debug support which might change between releases.
       # File a bug if you depend on any for non-debug work!
       debug = internal.debugCrate { inherit packageId; };
     };
-    "swaypplet-fp" = rec {
-      packageId = "swaypplet-fp";
+    "posture-fp" = rec {
+      packageId = "posture-fp";
       build = internal.buildRustCrateWithFeatures {
-        packageId = "swaypplet-fp";
+        packageId = "posture-fp";
       };
 
       # Debug support which might change between releases.
       # File a bug if you depend on any for non-debug work!
       debug = internal.debugCrate { inherit packageId; };
     };
-    "swaypplet-greet" = rec {
-      packageId = "swaypplet-greet";
+    "posture-greet" = rec {
+      packageId = "posture-greet";
       build = internal.buildRustCrateWithFeatures {
-        packageId = "swaypplet-greet";
+        packageId = "posture-greet";
       };
 
       # Debug support which might change between releases.
       # File a bug if you depend on any for non-debug work!
       debug = internal.debugCrate { inherit packageId; };
     };
-    "swaypplet-idle" = rec {
-      packageId = "swaypplet-idle";
+    "posture-idle" = rec {
+      packageId = "posture-idle";
       build = internal.buildRustCrateWithFeatures {
-        packageId = "swaypplet-idle";
+        packageId = "posture-idle";
       };
 
       # Debug support which might change between releases.
       # File a bug if you depend on any for non-debug work!
       debug = internal.debugCrate { inherit packageId; };
     };
-    "swaypplet-jump" = rec {
-      packageId = "swaypplet-jump";
+    "posture-jump" = rec {
+      packageId = "posture-jump";
       build = internal.buildRustCrateWithFeatures {
-        packageId = "swaypplet-jump";
+        packageId = "posture-jump";
       };
 
       # Debug support which might change between releases.
       # File a bug if you depend on any for non-debug work!
       debug = internal.debugCrate { inherit packageId; };
     };
-    "swaypplet-label" = rec {
-      packageId = "swaypplet-label";
+    "posture-label" = rec {
+      packageId = "posture-label";
       build = internal.buildRustCrateWithFeatures {
-        packageId = "swaypplet-label";
+        packageId = "posture-label";
       };
 
       # Debug support which might change between releases.
       # File a bug if you depend on any for non-debug work!
       debug = internal.debugCrate { inherit packageId; };
     };
-    "swaypplet-launcher" = rec {
-      packageId = "swaypplet-launcher";
+    "posture-launcher" = rec {
+      packageId = "posture-launcher";
       build = internal.buildRustCrateWithFeatures {
-        packageId = "swaypplet-launcher";
+        packageId = "posture-launcher";
       };
 
       # Debug support which might change between releases.
       # File a bug if you depend on any for non-debug work!
       debug = internal.debugCrate { inherit packageId; };
     };
-    "swaypplet-lock" = rec {
-      packageId = "swaypplet-lock";
+    "posture-lock" = rec {
+      packageId = "posture-lock";
       build = internal.buildRustCrateWithFeatures {
-        packageId = "swaypplet-lock";
+        packageId = "posture-lock";
       };
 
       # Debug support which might change between releases.
       # File a bug if you depend on any for non-debug work!
       debug = internal.debugCrate { inherit packageId; };
     };
-    "swaypplet-model" = rec {
-      packageId = "swaypplet-model";
+    "posture-model" = rec {
+      packageId = "posture-model";
       build = internal.buildRustCrateWithFeatures {
-        packageId = "swaypplet-model";
+        packageId = "posture-model";
       };
 
       # Debug support which might change between releases.
       # File a bug if you depend on any for non-debug work!
       debug = internal.debugCrate { inherit packageId; };
     };
-    "swaypplet-notifications" = rec {
-      packageId = "swaypplet-notifications";
+    "posture-notifications" = rec {
+      packageId = "posture-notifications";
       build = internal.buildRustCrateWithFeatures {
-        packageId = "swaypplet-notifications";
+        packageId = "posture-notifications";
       };
 
       # Debug support which might change between releases.
       # File a bug if you depend on any for non-debug work!
       debug = internal.debugCrate { inherit packageId; };
     };
-    "swaypplet-notifyd" = rec {
-      packageId = "swaypplet-notifyd";
+    "posture-notifyd" = rec {
+      packageId = "posture-notifyd";
       build = internal.buildRustCrateWithFeatures {
-        packageId = "swaypplet-notifyd";
+        packageId = "posture-notifyd";
       };
 
       # Debug support which might change between releases.
       # File a bug if you depend on any for non-debug work!
       debug = internal.debugCrate { inherit packageId; };
     };
-    "swaypplet-osd" = rec {
-      packageId = "swaypplet-osd";
+    "posture-osd" = rec {
+      packageId = "posture-osd";
       build = internal.buildRustCrateWithFeatures {
-        packageId = "swaypplet-osd";
+        packageId = "posture-osd";
       };
 
       # Debug support which might change between releases.
       # File a bug if you depend on any for non-debug work!
       debug = internal.debugCrate { inherit packageId; };
     };
-    "swaypplet-panel" = rec {
-      packageId = "swaypplet-panel";
+    "posture-panel" = rec {
+      packageId = "posture-panel";
       build = internal.buildRustCrateWithFeatures {
-        packageId = "swaypplet-panel";
+        packageId = "posture-panel";
       };
 
       # Debug support which might change between releases.
       # File a bug if you depend on any for non-debug work!
       debug = internal.debugCrate { inherit packageId; };
     };
-    "swaypplet-polkit" = rec {
-      packageId = "swaypplet-polkit";
+    "posture-polkit" = rec {
+      packageId = "posture-polkit";
       build = internal.buildRustCrateWithFeatures {
-        packageId = "swaypplet-polkit";
+        packageId = "posture-polkit";
       };
 
       # Debug support which might change between releases.
       # File a bug if you depend on any for non-debug work!
       debug = internal.debugCrate { inherit packageId; };
     };
-    "swaypplet-screenshot" = rec {
-      packageId = "swaypplet-screenshot";
+    "posture-screenshot" = rec {
+      packageId = "posture-screenshot";
       build = internal.buildRustCrateWithFeatures {
-        packageId = "swaypplet-screenshot";
+        packageId = "posture-screenshot";
       };
 
       # Debug support which might change between releases.
       # File a bug if you depend on any for non-debug work!
       debug = internal.debugCrate { inherit packageId; };
     };
-    "swaypplet-settings" = rec {
-      packageId = "swaypplet-settings";
+    "posture-settings" = rec {
+      packageId = "posture-settings";
       build = internal.buildRustCrateWithFeatures {
-        packageId = "swaypplet-settings";
+        packageId = "posture-settings";
       };
 
       # Debug support which might change between releases.
       # File a bug if you depend on any for non-debug work!
       debug = internal.debugCrate { inherit packageId; };
     };
-    "swaypplet-settings-alerts" = rec {
-      packageId = "swaypplet-settings-alerts";
+    "posture-settings-alerts" = rec {
+      packageId = "posture-settings-alerts";
       build = internal.buildRustCrateWithFeatures {
-        packageId = "swaypplet-settings-alerts";
+        packageId = "posture-settings-alerts";
       };
 
       # Debug support which might change between releases.
       # File a bug if you depend on any for non-debug work!
       debug = internal.debugCrate { inherit packageId; };
     };
-    "swaypplet-settings-bar" = rec {
-      packageId = "swaypplet-settings-bar";
+    "posture-settings-bar" = rec {
+      packageId = "posture-settings-bar";
       build = internal.buildRustCrateWithFeatures {
-        packageId = "swaypplet-settings-bar";
+        packageId = "posture-settings-bar";
       };
 
       # Debug support which might change between releases.
       # File a bug if you depend on any for non-debug work!
       debug = internal.debugCrate { inherit packageId; };
     };
-    "swaypplet-settings-displays" = rec {
-      packageId = "swaypplet-settings-displays";
+    "posture-settings-displays" = rec {
+      packageId = "posture-settings-displays";
       build = internal.buildRustCrateWithFeatures {
-        packageId = "swaypplet-settings-displays";
+        packageId = "posture-settings-displays";
       };
 
       # Debug support which might change between releases.
       # File a bug if you depend on any for non-debug work!
       debug = internal.debugCrate { inherit packageId; };
     };
-    "swaypplet-settings-glass" = rec {
-      packageId = "swaypplet-settings-glass";
+    "posture-settings-glass" = rec {
+      packageId = "posture-settings-glass";
       build = internal.buildRustCrateWithFeatures {
-        packageId = "swaypplet-settings-glass";
+        packageId = "posture-settings-glass";
       };
 
       # Debug support which might change between releases.
       # File a bug if you depend on any for non-debug work!
       debug = internal.debugCrate { inherit packageId; };
     };
-    "swaypplet-settings-idle" = rec {
-      packageId = "swaypplet-settings-idle";
+    "posture-settings-idle" = rec {
+      packageId = "posture-settings-idle";
       build = internal.buildRustCrateWithFeatures {
-        packageId = "swaypplet-settings-idle";
+        packageId = "posture-settings-idle";
       };
 
       # Debug support which might change between releases.
       # File a bug if you depend on any for non-debug work!
       debug = internal.debugCrate { inherit packageId; };
     };
-    "swaypplet-settings-input" = rec {
-      packageId = "swaypplet-settings-input";
+    "posture-settings-input" = rec {
+      packageId = "posture-settings-input";
       build = internal.buildRustCrateWithFeatures {
-        packageId = "swaypplet-settings-input";
+        packageId = "posture-settings-input";
       };
 
       # Debug support which might change between releases.
       # File a bug if you depend on any for non-debug work!
       debug = internal.debugCrate { inherit packageId; };
     };
-    "swaypplet-settings-kit" = rec {
-      packageId = "swaypplet-settings-kit";
+    "posture-settings-kit" = rec {
+      packageId = "posture-settings-kit";
       build = internal.buildRustCrateWithFeatures {
-        packageId = "swaypplet-settings-kit";
+        packageId = "posture-settings-kit";
       };
 
       # Debug support which might change between releases.
       # File a bug if you depend on any for non-debug work!
       debug = internal.debugCrate { inherit packageId; };
     };
-    "swaypplet-settings-launcher" = rec {
-      packageId = "swaypplet-settings-launcher";
+    "posture-settings-launcher" = rec {
+      packageId = "posture-settings-launcher";
       build = internal.buildRustCrateWithFeatures {
-        packageId = "swaypplet-settings-launcher";
+        packageId = "posture-settings-launcher";
       };
 
       # Debug support which might change between releases.
       # File a bug if you depend on any for non-debug work!
       debug = internal.debugCrate { inherit packageId; };
     };
-    "swaypplet-settings-look" = rec {
-      packageId = "swaypplet-settings-look";
+    "posture-settings-look" = rec {
+      packageId = "posture-settings-look";
       build = internal.buildRustCrateWithFeatures {
-        packageId = "swaypplet-settings-look";
+        packageId = "posture-settings-look";
       };
 
       # Debug support which might change between releases.
       # File a bug if you depend on any for non-debug work!
       debug = internal.debugCrate { inherit packageId; };
     };
-    "swaypplet-settings-quality" = rec {
-      packageId = "swaypplet-settings-quality";
+    "posture-settings-quality" = rec {
+      packageId = "posture-settings-quality";
       build = internal.buildRustCrateWithFeatures {
-        packageId = "swaypplet-settings-quality";
+        packageId = "posture-settings-quality";
       };
 
       # Debug support which might change between releases.
       # File a bug if you depend on any for non-debug work!
       debug = internal.debugCrate { inherit packageId; };
     };
-    "swaypplet-settings-system" = rec {
-      packageId = "swaypplet-settings-system";
+    "posture-settings-system" = rec {
+      packageId = "posture-settings-system";
       build = internal.buildRustCrateWithFeatures {
-        packageId = "swaypplet-settings-system";
+        packageId = "posture-settings-system";
       };
 
       # Debug support which might change between releases.
       # File a bug if you depend on any for non-debug work!
       debug = internal.debugCrate { inherit packageId; };
     };
-    "swaypplet-switch-user" = rec {
-      packageId = "swaypplet-switch-user";
+    "posture-switch-user" = rec {
+      packageId = "posture-switch-user";
       build = internal.buildRustCrateWithFeatures {
-        packageId = "swaypplet-switch-user";
+        packageId = "posture-switch-user";
       };
 
       # Debug support which might change between releases.
       # File a bug if you depend on any for non-debug work!
       debug = internal.debugCrate { inherit packageId; };
     };
-    "swaypplet-system" = rec {
-      packageId = "swaypplet-system";
+    "posture-system" = rec {
+      packageId = "posture-system";
       build = internal.buildRustCrateWithFeatures {
-        packageId = "swaypplet-system";
+        packageId = "posture-system";
       };
 
       # Debug support which might change between releases.
       # File a bug if you depend on any for non-debug work!
       debug = internal.debugCrate { inherit packageId; };
     };
-    "swaypplet-tokens" = rec {
-      packageId = "swaypplet-tokens";
+    "posture-tokens" = rec {
+      packageId = "posture-tokens";
       build = internal.buildRustCrateWithFeatures {
-        packageId = "swaypplet-tokens";
+        packageId = "posture-tokens";
       };
 
       # Debug support which might change between releases.
       # File a bug if you depend on any for non-debug work!
       debug = internal.debugCrate { inherit packageId; };
     };
-    "swaypplet-ui" = rec {
-      packageId = "swaypplet-ui";
+    "posture-ui" = rec {
+      packageId = "posture-ui";
       build = internal.buildRustCrateWithFeatures {
-        packageId = "swaypplet-ui";
+        packageId = "posture-ui";
       };
 
       # Debug support which might change between releases.
       # File a bug if you depend on any for non-debug work!
       debug = internal.debugCrate { inherit packageId; };
     };
-    "swaypplet-widgets" = rec {
-      packageId = "swaypplet-widgets";
+    "posture-widgets" = rec {
+      packageId = "posture-widgets";
       build = internal.buildRustCrateWithFeatures {
-        packageId = "swaypplet-widgets";
+        packageId = "posture-widgets";
       };
 
       # Debug support which might change between releases.
@@ -5576,6 +5576,2500 @@ rec {
         };
         resolvedDefaultFeatures = [ "alloc" ];
       };
+      "posture" = rec {
+        crateName = "posture";
+        version = "0.1.0";
+        edition = "2024";
+        crateBin = [
+          {
+            name = "posture";
+            path = "src/main.rs";
+            requiredFeatures = [ ];
+          }
+          {
+            name = "posture-idle";
+            path = "src/bin/posture-idle.rs";
+            requiredFeatures = [ ];
+          }
+        ];
+        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/posture; };
+        dependencies = [
+          {
+            name = "log";
+            packageId = "log";
+          }
+          {
+            name = "posture-app";
+            packageId = "posture-app";
+          }
+          {
+            name = "posture-bar";
+            packageId = "posture-bar";
+          }
+          {
+            name = "posture-base-core";
+            packageId = "posture-base-core";
+          }
+          {
+            name = "posture-cast";
+            packageId = "posture-cast";
+          }
+          {
+            name = "posture-dmenu";
+            packageId = "posture-dmenu";
+          }
+          {
+            name = "posture-fp";
+            packageId = "posture-fp";
+          }
+          {
+            name = "posture-greet";
+            packageId = "posture-greet";
+          }
+          {
+            name = "posture-idle";
+            packageId = "posture-idle";
+          }
+          {
+            name = "posture-lock";
+            packageId = "posture-lock";
+          }
+          {
+            name = "posture-model";
+            packageId = "posture-model";
+          }
+          {
+            name = "posture-polkit";
+            packageId = "posture-polkit";
+          }
+          {
+            name = "posture-screenshot";
+            packageId = "posture-screenshot";
+          }
+          {
+            name = "posture-switch-user";
+            packageId = "posture-switch-user";
+          }
+        ];
+        devDependencies = [
+          {
+            name = "libc";
+            packageId = "libc";
+          }
+          {
+            name = "toml";
+            packageId = "toml";
+          }
+        ];
+
+      };
+      "posture-ambient" = rec {
+        crateName = "posture-ambient";
+        version = "0.1.0";
+        edition = "2024";
+        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/ambient; };
+        libName = "posture_ambient";
+        dependencies = [
+          {
+            name = "async-channel";
+            packageId = "async-channel";
+          }
+          {
+            name = "glib";
+            packageId = "glib";
+          }
+          {
+            name = "gtk4";
+            packageId = "gtk4";
+            features = [ "v4_14" ];
+          }
+          {
+            name = "gtk4-layer-shell";
+            packageId = "gtk4-layer-shell";
+          }
+          {
+            name = "libc";
+            packageId = "libc";
+          }
+          {
+            name = "log";
+            packageId = "log";
+          }
+          {
+            name = "posture-base-core";
+            packageId = "posture-base-core";
+          }
+          {
+            name = "posture-model";
+            packageId = "posture-model";
+          }
+          {
+            name = "posture-system";
+            packageId = "posture-system";
+          }
+          {
+            name = "posture-ui";
+            packageId = "posture-ui";
+          }
+          {
+            name = "serde_json";
+            packageId = "serde_json";
+          }
+          {
+            name = "wayland-client";
+            packageId = "wayland-client";
+          }
+          {
+            name = "wayland-protocols-wlr";
+            packageId = "wayland-protocols-wlr";
+            features = [ "client" ];
+          }
+        ];
+
+      };
+      "posture-app" = rec {
+        crateName = "posture-app";
+        version = "0.1.0";
+        edition = "2024";
+        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/app; };
+        libName = "posture_app";
+        dependencies = [
+          {
+            name = "gio";
+            packageId = "gio";
+          }
+          {
+            name = "glib";
+            packageId = "glib";
+          }
+          {
+            name = "gtk4";
+            packageId = "gtk4";
+            features = [ "v4_14" ];
+          }
+          {
+            name = "gtk4-layer-shell";
+            packageId = "gtk4-layer-shell";
+          }
+          {
+            name = "log";
+            packageId = "log";
+          }
+          {
+            name = "posture-ambient";
+            packageId = "posture-ambient";
+          }
+          {
+            name = "posture-audio";
+            packageId = "posture-audio";
+          }
+          {
+            name = "posture-auth-card";
+            packageId = "posture-auth-card";
+          }
+          {
+            name = "posture-bar";
+            packageId = "posture-bar";
+          }
+          {
+            name = "posture-base-core";
+            packageId = "posture-base-core";
+          }
+          {
+            name = "posture-base-gtk";
+            packageId = "posture-base-gtk";
+          }
+          {
+            name = "posture-cast";
+            packageId = "posture-cast";
+          }
+          {
+            name = "posture-devices";
+            packageId = "posture-devices";
+          }
+          {
+            name = "posture-displays";
+            packageId = "posture-displays";
+          }
+          {
+            name = "posture-dmenu";
+            packageId = "posture-dmenu";
+          }
+          {
+            name = "posture-jump";
+            packageId = "posture-jump";
+          }
+          {
+            name = "posture-label";
+            packageId = "posture-label";
+          }
+          {
+            name = "posture-launcher";
+            packageId = "posture-launcher";
+          }
+          {
+            name = "posture-model";
+            packageId = "posture-model";
+          }
+          {
+            name = "posture-notifications";
+            packageId = "posture-notifications";
+          }
+          {
+            name = "posture-notifyd";
+            packageId = "posture-notifyd";
+          }
+          {
+            name = "posture-osd";
+            packageId = "posture-osd";
+          }
+          {
+            name = "posture-panel";
+            packageId = "posture-panel";
+          }
+          {
+            name = "posture-polkit";
+            packageId = "posture-polkit";
+          }
+          {
+            name = "posture-screenshot";
+            packageId = "posture-screenshot";
+          }
+          {
+            name = "posture-settings";
+            packageId = "posture-settings";
+          }
+          {
+            name = "posture-system";
+            packageId = "posture-system";
+          }
+          {
+            name = "posture-tokens";
+            packageId = "posture-tokens";
+          }
+          {
+            name = "posture-ui";
+            packageId = "posture-ui";
+          }
+          {
+            name = "posture-widgets";
+            packageId = "posture-widgets";
+          }
+          {
+            name = "serde_json";
+            packageId = "serde_json";
+          }
+        ];
+
+      };
+      "posture-audio" = rec {
+        crateName = "posture-audio";
+        version = "0.1.0";
+        edition = "2024";
+        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/audio; };
+        libName = "posture_audio";
+        dependencies = [
+          {
+            name = "async-channel";
+            packageId = "async-channel";
+          }
+          {
+            name = "libpulse-binding";
+            packageId = "libpulse-binding";
+          }
+          {
+            name = "log";
+            packageId = "log";
+          }
+          {
+            name = "posture-base-core";
+            packageId = "posture-base-core";
+          }
+          {
+            name = "posture-model";
+            packageId = "posture-model";
+          }
+        ];
+
+      };
+      "posture-auth-card" = rec {
+        crateName = "posture-auth-card";
+        version = "0.1.0";
+        edition = "2024";
+        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/auth-card; };
+        libName = "posture_auth_card";
+        dependencies = [
+          {
+            name = "gdk4";
+            packageId = "gdk4";
+          }
+          {
+            name = "glib";
+            packageId = "glib";
+          }
+          {
+            name = "gtk4";
+            packageId = "gtk4";
+            features = [ "v4_14" ];
+          }
+          {
+            name = "log";
+            packageId = "log";
+          }
+          {
+            name = "posture-base-core";
+            packageId = "posture-base-core";
+          }
+          {
+            name = "posture-switch-user";
+            packageId = "posture-switch-user";
+          }
+          {
+            name = "posture-system";
+            packageId = "posture-system";
+          }
+          {
+            name = "posture-tokens";
+            packageId = "posture-tokens";
+          }
+          {
+            name = "posture-ui";
+            packageId = "posture-ui";
+          }
+        ];
+
+      };
+      "posture-bar" = rec {
+        crateName = "posture-bar";
+        version = "0.1.0";
+        edition = "2024";
+        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/bar; };
+        libName = "posture_bar";
+        dependencies = [
+          {
+            name = "gio";
+            packageId = "gio";
+          }
+          {
+            name = "glib";
+            packageId = "glib";
+          }
+          {
+            name = "gtk4";
+            packageId = "gtk4";
+            features = [ "v4_14" ];
+          }
+          {
+            name = "gtk4-layer-shell";
+            packageId = "gtk4-layer-shell";
+          }
+          {
+            name = "libc";
+            packageId = "libc";
+          }
+          {
+            name = "log";
+            packageId = "log";
+          }
+          {
+            name = "posture-audio";
+            packageId = "posture-audio";
+          }
+          {
+            name = "posture-base-core";
+            packageId = "posture-base-core";
+          }
+          {
+            name = "posture-cast";
+            packageId = "posture-cast";
+          }
+          {
+            name = "posture-devices";
+            packageId = "posture-devices";
+          }
+          {
+            name = "posture-jump";
+            packageId = "posture-jump";
+          }
+          {
+            name = "posture-label";
+            packageId = "posture-label";
+          }
+          {
+            name = "posture-model";
+            packageId = "posture-model";
+          }
+          {
+            name = "posture-notifyd";
+            packageId = "posture-notifyd";
+          }
+          {
+            name = "posture-screenshot";
+            packageId = "posture-screenshot";
+          }
+          {
+            name = "posture-system";
+            packageId = "posture-system";
+          }
+          {
+            name = "posture-tokens";
+            packageId = "posture-tokens";
+          }
+          {
+            name = "posture-ui";
+            packageId = "posture-ui";
+          }
+          {
+            name = "posture-widgets";
+            packageId = "posture-widgets";
+          }
+          {
+            name = "system-tray";
+            packageId = "system-tray";
+            usesDefaultFeatures = false;
+            features = [ "data" ];
+          }
+        ];
+
+      };
+      "posture-base-core" = rec {
+        crateName = "posture-base-core";
+        version = "0.1.0";
+        edition = "2024";
+        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/base-core; };
+        libName = "posture_base_core";
+        dependencies = [
+          {
+            name = "async-channel";
+            packageId = "async-channel";
+          }
+          {
+            name = "env_logger";
+            packageId = "env_logger";
+          }
+          {
+            name = "gio";
+            packageId = "gio";
+          }
+          {
+            name = "glib";
+            packageId = "glib";
+          }
+          {
+            name = "libc";
+            packageId = "libc";
+          }
+          {
+            name = "log";
+            packageId = "log";
+          }
+          {
+            name = "serde_json";
+            packageId = "serde_json";
+          }
+          {
+            name = "swayipc";
+            packageId = "swayipc";
+          }
+          {
+            name = "tokio";
+            packageId = "tokio";
+            features = [ "rt" "net" "time" "macros" "io-util" "sync" ];
+          }
+          {
+            name = "wayland-client";
+            packageId = "wayland-client";
+          }
+          {
+            name = "wayland-protocols";
+            packageId = "wayland-protocols";
+            features = [ "client" "staging" ];
+          }
+          {
+            name = "zbus";
+            packageId = "zbus 4.4.0";
+            usesDefaultFeatures = false;
+            features = [ "tokio" ];
+          }
+        ];
+
+      };
+      "posture-base-gtk" = rec {
+        crateName = "posture-base-gtk";
+        version = "0.1.0";
+        edition = "2024";
+        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/base-gtk; };
+        libName = "posture_base_gtk";
+        dependencies = [
+          {
+            name = "gdk4";
+            packageId = "gdk4";
+          }
+          {
+            name = "gdk4-wayland";
+            packageId = "gdk4-wayland";
+            features = [ "wayland_crate" ];
+          }
+          {
+            name = "glib";
+            packageId = "glib";
+          }
+          {
+            name = "gtk4";
+            packageId = "gtk4";
+            features = [ "v4_14" ];
+          }
+          {
+            name = "gtk4-layer-shell";
+            packageId = "gtk4-layer-shell";
+          }
+          {
+            name = "log";
+            packageId = "log";
+          }
+          {
+            name = "posture-base-core";
+            packageId = "posture-base-core";
+          }
+          {
+            name = "wayland-client";
+            packageId = "wayland-client";
+          }
+          {
+            name = "wayland-protocols";
+            packageId = "wayland-protocols";
+            features = [ "client" "staging" ];
+          }
+        ];
+
+      };
+      "posture-cast" = rec {
+        crateName = "posture-cast";
+        version = "0.1.0";
+        edition = "2024";
+        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/cast; };
+        libName = "posture_cast";
+        dependencies = [
+          {
+            name = "glib";
+            packageId = "glib";
+          }
+          {
+            name = "libc";
+            packageId = "libc";
+          }
+          {
+            name = "log";
+            packageId = "log";
+          }
+          {
+            name = "posture-base-core";
+            packageId = "posture-base-core";
+          }
+          {
+            name = "posture-displays";
+            packageId = "posture-displays";
+          }
+          {
+            name = "posture-model";
+            packageId = "posture-model";
+          }
+          {
+            name = "rustls";
+            packageId = "rustls";
+            usesDefaultFeatures = false;
+            features = [ "ring" "std" "tls12" "logging" ];
+          }
+          {
+            name = "serde_json";
+            packageId = "serde_json";
+          }
+          {
+            name = "swayipc";
+            packageId = "swayipc";
+          }
+          {
+            name = "tokio";
+            packageId = "tokio";
+            features = [ "rt" "net" "time" "macros" "io-util" "sync" ];
+          }
+          {
+            name = "zbus";
+            packageId = "zbus 4.4.0";
+            usesDefaultFeatures = false;
+            features = [ "tokio" ];
+          }
+        ];
+        devDependencies = [
+          {
+            name = "rcgen";
+            packageId = "rcgen";
+            usesDefaultFeatures = false;
+            features = [ "ring" "pem" ];
+          }
+        ];
+
+      };
+      "posture-devices" = rec {
+        crateName = "posture-devices";
+        version = "0.1.0";
+        edition = "2024";
+        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/devices; };
+        libName = "posture_devices";
+        dependencies = [
+          {
+            name = "async-channel";
+            packageId = "async-channel";
+          }
+          {
+            name = "glib";
+            packageId = "glib";
+          }
+          {
+            name = "log";
+            packageId = "log";
+          }
+          {
+            name = "posture-base-core";
+            packageId = "posture-base-core";
+          }
+          {
+            name = "posture-model";
+            packageId = "posture-model";
+          }
+          {
+            name = "serde";
+            packageId = "serde";
+            features = [ "derive" ];
+          }
+          {
+            name = "serde_json";
+            packageId = "serde_json";
+          }
+          {
+            name = "swayipc";
+            packageId = "swayipc";
+          }
+          {
+            name = "tokio";
+            packageId = "tokio";
+            features = [ "rt" "net" "time" "macros" "io-util" "sync" ];
+          }
+          {
+            name = "zbus";
+            packageId = "zbus 4.4.0";
+            usesDefaultFeatures = false;
+            features = [ "tokio" ];
+          }
+        ];
+        devDependencies = [
+          {
+            name = "posture-audio";
+            packageId = "posture-audio";
+          }
+        ];
+
+      };
+      "posture-displays" = rec {
+        crateName = "posture-displays";
+        version = "0.1.0";
+        edition = "2024";
+        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/displays; };
+        libName = "posture_displays";
+        dependencies = [
+          {
+            name = "async-channel";
+            packageId = "async-channel";
+          }
+          {
+            name = "glib";
+            packageId = "glib";
+          }
+          {
+            name = "log";
+            packageId = "log";
+          }
+          {
+            name = "posture-base-core";
+            packageId = "posture-base-core";
+          }
+          {
+            name = "posture-model";
+            packageId = "posture-model";
+          }
+          {
+            name = "wayland-client";
+            packageId = "wayland-client";
+          }
+          {
+            name = "wayland-protocols-wlr";
+            packageId = "wayland-protocols-wlr";
+            features = [ "client" ];
+          }
+        ];
+
+      };
+      "posture-dmenu" = rec {
+        crateName = "posture-dmenu";
+        version = "0.1.0";
+        edition = "2024";
+        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/dmenu; };
+        libName = "posture_dmenu";
+        dependencies = [
+          {
+            name = "async-channel";
+            packageId = "async-channel";
+          }
+          {
+            name = "gdk4";
+            packageId = "gdk4";
+          }
+          {
+            name = "glib";
+            packageId = "glib";
+          }
+          {
+            name = "gtk4";
+            packageId = "gtk4";
+            features = [ "v4_14" ];
+          }
+          {
+            name = "gtk4-layer-shell";
+            packageId = "gtk4-layer-shell";
+          }
+          {
+            name = "log";
+            packageId = "log";
+          }
+          {
+            name = "posture-base-core";
+            packageId = "posture-base-core";
+          }
+          {
+            name = "posture-ui";
+            packageId = "posture-ui";
+          }
+          {
+            name = "serde";
+            packageId = "serde";
+            features = [ "derive" ];
+          }
+          {
+            name = "serde_json";
+            packageId = "serde_json";
+          }
+        ];
+
+      };
+      "posture-fp" = rec {
+        crateName = "posture-fp";
+        version = "0.1.0";
+        edition = "2024";
+        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/fp; };
+        libName = "posture_fp";
+        dependencies = [
+          {
+            name = "async-channel";
+            packageId = "async-channel";
+          }
+          {
+            name = "libc";
+            packageId = "libc";
+          }
+          {
+            name = "log";
+            packageId = "log";
+          }
+          {
+            name = "posture-base-core";
+            packageId = "posture-base-core";
+          }
+          {
+            name = "serde";
+            packageId = "serde";
+            features = [ "derive" ];
+          }
+          {
+            name = "serde_json";
+            packageId = "serde_json";
+          }
+          {
+            name = "tokio";
+            packageId = "tokio";
+            features = [ "rt" "net" "time" "macros" "io-util" "sync" ];
+          }
+          {
+            name = "zbus";
+            packageId = "zbus 4.4.0";
+            usesDefaultFeatures = false;
+            features = [ "tokio" ];
+          }
+        ];
+
+      };
+      "posture-greet" = rec {
+        crateName = "posture-greet";
+        version = "0.1.0";
+        edition = "2024";
+        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/greet; };
+        libName = "posture_greet";
+        dependencies = [
+          {
+            name = "async-channel";
+            packageId = "async-channel";
+          }
+          {
+            name = "glib";
+            packageId = "glib";
+          }
+          {
+            name = "greetd_ipc";
+            packageId = "greetd_ipc";
+            features = [ "sync-codec" ];
+          }
+          {
+            name = "gtk4";
+            packageId = "gtk4";
+            features = [ "v4_14" ];
+          }
+          {
+            name = "gtk4-layer-shell";
+            packageId = "gtk4-layer-shell";
+          }
+          {
+            name = "log";
+            packageId = "log";
+          }
+          {
+            name = "posture-auth-card";
+            packageId = "posture-auth-card";
+          }
+          {
+            name = "posture-base-core";
+            packageId = "posture-base-core";
+          }
+          {
+            name = "posture-displays";
+            packageId = "posture-displays";
+          }
+          {
+            name = "posture-fp";
+            packageId = "posture-fp";
+          }
+          {
+            name = "posture-model";
+            packageId = "posture-model";
+          }
+          {
+            name = "posture-switch-user";
+            packageId = "posture-switch-user";
+          }
+          {
+            name = "posture-ui";
+            packageId = "posture-ui";
+          }
+          {
+            name = "tokio";
+            packageId = "tokio";
+            features = [ "rt" "net" "time" "macros" "io-util" "sync" ];
+          }
+        ];
+
+      };
+      "posture-idle" = rec {
+        crateName = "posture-idle";
+        version = "0.1.0";
+        edition = "2024";
+        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/idle; };
+        libName = "posture_idle";
+        dependencies = [
+          {
+            name = "libc";
+            packageId = "libc";
+          }
+          {
+            name = "log";
+            packageId = "log";
+          }
+          {
+            name = "posture-base-core";
+            packageId = "posture-base-core";
+          }
+          {
+            name = "posture-model";
+            packageId = "posture-model";
+          }
+          {
+            name = "posture-system";
+            packageId = "posture-system";
+          }
+          {
+            name = "tokio";
+            packageId = "tokio";
+            features = [ "rt" "net" "time" "macros" "io-util" "sync" ];
+          }
+          {
+            name = "wayland-client";
+            packageId = "wayland-client";
+          }
+          {
+            name = "wayland-protocols";
+            packageId = "wayland-protocols";
+            features = [ "client" "staging" ];
+          }
+          {
+            name = "zbus";
+            packageId = "zbus 4.4.0";
+            usesDefaultFeatures = false;
+            features = [ "tokio" ];
+          }
+        ];
+
+      };
+      "posture-jump" = rec {
+        crateName = "posture-jump";
+        version = "0.1.0";
+        edition = "2024";
+        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/jump; };
+        libName = "posture_jump";
+        dependencies = [
+          {
+            name = "async-channel";
+            packageId = "async-channel";
+          }
+          {
+            name = "gbm";
+            packageId = "gbm";
+            usesDefaultFeatures = false;
+          }
+          {
+            name = "glib";
+            packageId = "glib";
+          }
+          {
+            name = "glow";
+            packageId = "glow";
+          }
+          {
+            name = "gtk4";
+            packageId = "gtk4";
+            features = [ "v4_14" ];
+          }
+          {
+            name = "gtk4-layer-shell";
+            packageId = "gtk4-layer-shell";
+          }
+          {
+            name = "khronos-egl";
+            packageId = "khronos-egl";
+            features = [ "static" "1_5" ];
+          }
+          {
+            name = "libc";
+            packageId = "libc";
+          }
+          {
+            name = "log";
+            packageId = "log";
+          }
+          {
+            name = "posture-base-core";
+            packageId = "posture-base-core";
+          }
+          {
+            name = "posture-model";
+            packageId = "posture-model";
+          }
+          {
+            name = "posture-tokens";
+            packageId = "posture-tokens";
+          }
+          {
+            name = "posture-ui";
+            packageId = "posture-ui";
+          }
+          {
+            name = "serde_json";
+            packageId = "serde_json";
+          }
+          {
+            name = "swayipc";
+            packageId = "swayipc";
+          }
+          {
+            name = "wayland-client";
+            packageId = "wayland-client";
+          }
+          {
+            name = "wayland-protocols";
+            packageId = "wayland-protocols";
+            features = [ "client" "staging" ];
+          }
+        ];
+
+      };
+      "posture-label" = rec {
+        crateName = "posture-label";
+        version = "0.1.0";
+        edition = "2024";
+        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/label; };
+        libName = "posture_label";
+        dependencies = [
+          {
+            name = "gio";
+            packageId = "gio";
+          }
+          {
+            name = "glib";
+            packageId = "glib";
+          }
+          {
+            name = "gtk4";
+            packageId = "gtk4";
+            features = [ "v4_14" ];
+          }
+          {
+            name = "gtk4-layer-shell";
+            packageId = "gtk4-layer-shell";
+          }
+          {
+            name = "log";
+            packageId = "log";
+          }
+          {
+            name = "posture-base-core";
+            packageId = "posture-base-core";
+          }
+          {
+            name = "posture-ui";
+            packageId = "posture-ui";
+          }
+          {
+            name = "serde_json";
+            packageId = "serde_json";
+          }
+        ];
+
+      };
+      "posture-launcher" = rec {
+        crateName = "posture-launcher";
+        version = "0.1.0";
+        edition = "2024";
+        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/launcher; };
+        libName = "posture_launcher";
+        dependencies = [
+          {
+            name = "async-channel";
+            packageId = "async-channel";
+          }
+          {
+            name = "glib";
+            packageId = "glib";
+          }
+          {
+            name = "gtk4";
+            packageId = "gtk4";
+            features = [ "v4_14" ];
+          }
+          {
+            name = "gtk4-layer-shell";
+            packageId = "gtk4-layer-shell";
+          }
+          {
+            name = "log";
+            packageId = "log";
+          }
+          {
+            name = "posture-base-core";
+            packageId = "posture-base-core";
+          }
+          {
+            name = "posture-base-gtk";
+            packageId = "posture-base-gtk";
+          }
+          {
+            name = "posture-jump";
+            packageId = "posture-jump";
+          }
+          {
+            name = "posture-model";
+            packageId = "posture-model";
+          }
+          {
+            name = "posture-settings-kit";
+            packageId = "posture-settings-kit";
+          }
+          {
+            name = "posture-system";
+            packageId = "posture-system";
+          }
+          {
+            name = "posture-ui";
+            packageId = "posture-ui";
+          }
+          {
+            name = "protobuf";
+            packageId = "protobuf";
+          }
+          {
+            name = "serde";
+            packageId = "serde";
+            features = [ "derive" ];
+          }
+          {
+            name = "serde_json";
+            packageId = "serde_json";
+          }
+        ];
+        buildDependencies = [
+          {
+            name = "protobuf-codegen";
+            packageId = "protobuf-codegen";
+          }
+        ];
+
+      };
+      "posture-lock" = rec {
+        crateName = "posture-lock";
+        version = "0.1.0";
+        edition = "2024";
+        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/lock; };
+        libName = "posture_lock";
+        dependencies = [
+          {
+            name = "async-channel";
+            packageId = "async-channel";
+          }
+          {
+            name = "gdk4";
+            packageId = "gdk4";
+          }
+          {
+            name = "glib";
+            packageId = "glib";
+          }
+          {
+            name = "gtk4";
+            packageId = "gtk4";
+            features = [ "v4_14" ];
+          }
+          {
+            name = "gtk4-layer-shell";
+            packageId = "gtk4-layer-shell";
+          }
+          {
+            name = "gtk4-session-lock";
+            packageId = "gtk4-session-lock";
+            features = [ "v1_2" ];
+          }
+          {
+            name = "log";
+            packageId = "log";
+          }
+          {
+            name = "pam";
+            packageId = "pam";
+          }
+          {
+            name = "posture-auth-card";
+            packageId = "posture-auth-card";
+          }
+          {
+            name = "posture-base-core";
+            packageId = "posture-base-core";
+          }
+          {
+            name = "posture-base-gtk";
+            packageId = "posture-base-gtk";
+          }
+          {
+            name = "posture-fp";
+            packageId = "posture-fp";
+          }
+          {
+            name = "posture-model";
+            packageId = "posture-model";
+          }
+          {
+            name = "posture-system";
+            packageId = "posture-system";
+          }
+          {
+            name = "posture-tokens";
+            packageId = "posture-tokens";
+          }
+          {
+            name = "posture-ui";
+            packageId = "posture-ui";
+          }
+          {
+            name = "tokio";
+            packageId = "tokio";
+            features = [ "rt" "net" "time" "macros" "io-util" "sync" ];
+          }
+          {
+            name = "zbus";
+            packageId = "zbus 4.4.0";
+            usesDefaultFeatures = false;
+            features = [ "tokio" ];
+          }
+        ];
+
+      };
+      "posture-model" = rec {
+        crateName = "posture-model";
+        version = "0.1.0";
+        edition = "2024";
+        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/model; };
+        libName = "posture_model";
+        dependencies = [
+          {
+            name = "glib";
+            packageId = "glib";
+          }
+          {
+            name = "log";
+            packageId = "log";
+          }
+          {
+            name = "posture-base-core";
+            packageId = "posture-base-core";
+          }
+          {
+            name = "posture-tokens";
+            packageId = "posture-tokens";
+          }
+          {
+            name = "serde";
+            packageId = "serde";
+            features = [ "derive" ];
+          }
+          {
+            name = "serde_json";
+            packageId = "serde_json";
+          }
+        ];
+
+      };
+      "posture-notifications" = rec {
+        crateName = "posture-notifications";
+        version = "0.1.0";
+        edition = "2024";
+        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/notifications; };
+        libName = "posture_notifications";
+        dependencies = [
+          {
+            name = "cairo-rs";
+            packageId = "cairo-rs";
+          }
+          {
+            name = "gio";
+            packageId = "gio";
+          }
+          {
+            name = "glib";
+            packageId = "glib";
+          }
+          {
+            name = "gtk4";
+            packageId = "gtk4";
+            features = [ "v4_14" ];
+          }
+          {
+            name = "gtk4-layer-shell";
+            packageId = "gtk4-layer-shell";
+          }
+          {
+            name = "log";
+            packageId = "log";
+          }
+          {
+            name = "posture-base-core";
+            packageId = "posture-base-core";
+          }
+          {
+            name = "posture-model";
+            packageId = "posture-model";
+          }
+          {
+            name = "posture-notifyd";
+            packageId = "posture-notifyd";
+          }
+          {
+            name = "posture-system";
+            packageId = "posture-system";
+          }
+          {
+            name = "posture-tokens";
+            packageId = "posture-tokens";
+          }
+          {
+            name = "posture-ui";
+            packageId = "posture-ui";
+          }
+        ];
+
+      };
+      "posture-notifyd" = rec {
+        crateName = "posture-notifyd";
+        version = "0.1.0";
+        edition = "2024";
+        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/notifyd; };
+        libName = "posture_notifyd";
+        dependencies = [
+          {
+            name = "async-channel";
+            packageId = "async-channel";
+          }
+          {
+            name = "glib";
+            packageId = "glib";
+          }
+          {
+            name = "log";
+            packageId = "log";
+          }
+          {
+            name = "posture-base-core";
+            packageId = "posture-base-core";
+          }
+          {
+            name = "posture-model";
+            packageId = "posture-model";
+          }
+          {
+            name = "tokio";
+            packageId = "tokio";
+            features = [ "rt" "net" "time" "macros" "io-util" "sync" ];
+          }
+          {
+            name = "zbus";
+            packageId = "zbus 4.4.0";
+            usesDefaultFeatures = false;
+            features = [ "tokio" ];
+          }
+        ];
+
+      };
+      "posture-osd" = rec {
+        crateName = "posture-osd";
+        version = "0.1.0";
+        edition = "2024";
+        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/osd; };
+        libName = "posture_osd";
+        dependencies = [
+          {
+            name = "glib";
+            packageId = "glib";
+          }
+          {
+            name = "gtk4";
+            packageId = "gtk4";
+            features = [ "v4_14" ];
+          }
+          {
+            name = "gtk4-layer-shell";
+            packageId = "gtk4-layer-shell";
+          }
+          {
+            name = "log";
+            packageId = "log";
+          }
+          {
+            name = "posture-audio";
+            packageId = "posture-audio";
+          }
+          {
+            name = "posture-base-core";
+            packageId = "posture-base-core";
+          }
+          {
+            name = "posture-model";
+            packageId = "posture-model";
+          }
+          {
+            name = "posture-system";
+            packageId = "posture-system";
+          }
+          {
+            name = "posture-ui";
+            packageId = "posture-ui";
+          }
+        ];
+
+      };
+      "posture-panel" = rec {
+        crateName = "posture-panel";
+        version = "0.1.0";
+        edition = "2024";
+        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/panel; };
+        libName = "posture_panel";
+        dependencies = [
+          {
+            name = "glib";
+            packageId = "glib";
+          }
+          {
+            name = "gtk4";
+            packageId = "gtk4";
+            features = [ "v4_14" ];
+          }
+          {
+            name = "log";
+            packageId = "log";
+          }
+          {
+            name = "posture-ambient";
+            packageId = "posture-ambient";
+          }
+          {
+            name = "posture-audio";
+            packageId = "posture-audio";
+          }
+          {
+            name = "posture-base-core";
+            packageId = "posture-base-core";
+          }
+          {
+            name = "posture-devices";
+            packageId = "posture-devices";
+          }
+          {
+            name = "posture-jump";
+            packageId = "posture-jump";
+          }
+          {
+            name = "posture-launcher";
+            packageId = "posture-launcher";
+          }
+          {
+            name = "posture-model";
+            packageId = "posture-model";
+          }
+          {
+            name = "posture-notifyd";
+            packageId = "posture-notifyd";
+          }
+          {
+            name = "posture-screenshot";
+            packageId = "posture-screenshot";
+          }
+          {
+            name = "posture-settings";
+            packageId = "posture-settings";
+          }
+          {
+            name = "posture-settings-kit";
+            packageId = "posture-settings-kit";
+          }
+          {
+            name = "posture-system";
+            packageId = "posture-system";
+          }
+          {
+            name = "posture-tokens";
+            packageId = "posture-tokens";
+          }
+          {
+            name = "posture-ui";
+            packageId = "posture-ui";
+          }
+          {
+            name = "posture-widgets";
+            packageId = "posture-widgets";
+          }
+          {
+            name = "serde_json";
+            packageId = "serde_json";
+          }
+        ];
+
+      };
+      "posture-polkit" = rec {
+        crateName = "posture-polkit";
+        version = "0.1.0";
+        edition = "2024";
+        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/polkit; };
+        libName = "posture_polkit";
+        dependencies = [
+          {
+            name = "async-channel";
+            packageId = "async-channel";
+          }
+          {
+            name = "gdk4";
+            packageId = "gdk4";
+          }
+          {
+            name = "gio";
+            packageId = "gio";
+          }
+          {
+            name = "glib";
+            packageId = "glib";
+          }
+          {
+            name = "gtk4";
+            packageId = "gtk4";
+            features = [ "v4_14" ];
+          }
+          {
+            name = "gtk4-layer-shell";
+            packageId = "gtk4-layer-shell";
+          }
+          {
+            name = "libc";
+            packageId = "libc";
+          }
+          {
+            name = "log";
+            packageId = "log";
+          }
+          {
+            name = "posture-base-core";
+            packageId = "posture-base-core";
+          }
+          {
+            name = "posture-model";
+            packageId = "posture-model";
+          }
+          {
+            name = "posture-tokens";
+            packageId = "posture-tokens";
+          }
+          {
+            name = "posture-ui";
+            packageId = "posture-ui";
+          }
+          {
+            name = "serde_json";
+            packageId = "serde_json";
+          }
+          {
+            name = "tokio";
+            packageId = "tokio";
+            features = [ "rt" "net" "time" "macros" "io-util" "sync" ];
+          }
+          {
+            name = "zbus";
+            packageId = "zbus 4.4.0";
+            usesDefaultFeatures = false;
+            features = [ "tokio" ];
+          }
+        ];
+
+      };
+      "posture-screenshot" = rec {
+        crateName = "posture-screenshot";
+        version = "0.1.0";
+        edition = "2024";
+        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/screenshot; };
+        libName = "posture_screenshot";
+        dependencies = [
+          {
+            name = "async-channel";
+            packageId = "async-channel";
+          }
+          {
+            name = "cairo-rs";
+            packageId = "cairo-rs";
+          }
+          {
+            name = "glib";
+            packageId = "glib";
+          }
+          {
+            name = "gtk4";
+            packageId = "gtk4";
+            features = [ "v4_14" ];
+          }
+          {
+            name = "gtk4-layer-shell";
+            packageId = "gtk4-layer-shell";
+          }
+          {
+            name = "libc";
+            packageId = "libc";
+          }
+          {
+            name = "log";
+            packageId = "log";
+          }
+          {
+            name = "posture-base-core";
+            packageId = "posture-base-core";
+          }
+          {
+            name = "posture-base-gtk";
+            packageId = "posture-base-gtk";
+          }
+          {
+            name = "posture-jump";
+            packageId = "posture-jump";
+          }
+          {
+            name = "posture-model";
+            packageId = "posture-model";
+          }
+          {
+            name = "posture-notifyd";
+            packageId = "posture-notifyd";
+          }
+          {
+            name = "posture-system";
+            packageId = "posture-system";
+          }
+          {
+            name = "posture-tokens";
+            packageId = "posture-tokens";
+          }
+          {
+            name = "posture-ui";
+            packageId = "posture-ui";
+          }
+          {
+            name = "serde";
+            packageId = "serde";
+            features = [ "derive" ];
+          }
+          {
+            name = "serde_json";
+            packageId = "serde_json";
+          }
+          {
+            name = "wayland-client";
+            packageId = "wayland-client";
+          }
+          {
+            name = "wayland-protocols";
+            packageId = "wayland-protocols";
+            features = [ "client" "staging" ];
+          }
+        ];
+
+      };
+      "posture-settings" = rec {
+        crateName = "posture-settings";
+        version = "0.1.0";
+        edition = "2024";
+        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/settings; };
+        libName = "posture_settings";
+        dependencies = [
+          {
+            name = "glib";
+            packageId = "glib";
+          }
+          {
+            name = "gtk4";
+            packageId = "gtk4";
+            features = [ "v4_14" ];
+          }
+          {
+            name = "gtk4-layer-shell";
+            packageId = "gtk4-layer-shell";
+          }
+          {
+            name = "log";
+            packageId = "log";
+          }
+          {
+            name = "posture-model";
+            packageId = "posture-model";
+          }
+          {
+            name = "posture-settings-alerts";
+            packageId = "posture-settings-alerts";
+          }
+          {
+            name = "posture-settings-bar";
+            packageId = "posture-settings-bar";
+          }
+          {
+            name = "posture-settings-displays";
+            packageId = "posture-settings-displays";
+          }
+          {
+            name = "posture-settings-glass";
+            packageId = "posture-settings-glass";
+          }
+          {
+            name = "posture-settings-idle";
+            packageId = "posture-settings-idle";
+          }
+          {
+            name = "posture-settings-input";
+            packageId = "posture-settings-input";
+          }
+          {
+            name = "posture-settings-kit";
+            packageId = "posture-settings-kit";
+          }
+          {
+            name = "posture-settings-launcher";
+            packageId = "posture-settings-launcher";
+          }
+          {
+            name = "posture-settings-look";
+            packageId = "posture-settings-look";
+          }
+          {
+            name = "posture-settings-quality";
+            packageId = "posture-settings-quality";
+          }
+          {
+            name = "posture-settings-system";
+            packageId = "posture-settings-system";
+          }
+          {
+            name = "posture-tokens";
+            packageId = "posture-tokens";
+          }
+          {
+            name = "posture-ui";
+            packageId = "posture-ui";
+          }
+          {
+            name = "serde_json";
+            packageId = "serde_json";
+          }
+        ];
+
+      };
+      "posture-settings-alerts" = rec {
+        crateName = "posture-settings-alerts";
+        version = "0.1.0";
+        edition = "2024";
+        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/settings-alerts; };
+        libName = "posture_settings_alerts";
+        dependencies = [
+          {
+            name = "gtk4";
+            packageId = "gtk4";
+            features = [ "v4_14" ];
+          }
+          {
+            name = "posture-model";
+            packageId = "posture-model";
+          }
+          {
+            name = "posture-settings-kit";
+            packageId = "posture-settings-kit";
+          }
+          {
+            name = "posture-ui";
+            packageId = "posture-ui";
+          }
+        ];
+
+      };
+      "posture-settings-bar" = rec {
+        crateName = "posture-settings-bar";
+        version = "0.1.0";
+        edition = "2024";
+        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/settings-bar; };
+        libName = "posture_settings_bar";
+        dependencies = [
+          {
+            name = "gtk4";
+            packageId = "gtk4";
+            features = [ "v4_14" ];
+          }
+          {
+            name = "posture-model";
+            packageId = "posture-model";
+          }
+          {
+            name = "posture-settings-kit";
+            packageId = "posture-settings-kit";
+          }
+          {
+            name = "serde_json";
+            packageId = "serde_json";
+          }
+        ];
+
+      };
+      "posture-settings-displays" = rec {
+        crateName = "posture-settings-displays";
+        version = "0.1.0";
+        edition = "2024";
+        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/settings-displays; };
+        libName = "posture_settings_displays";
+        dependencies = [
+          {
+            name = "glib";
+            packageId = "glib";
+          }
+          {
+            name = "gtk4";
+            packageId = "gtk4";
+            features = [ "v4_14" ];
+          }
+          {
+            name = "log";
+            packageId = "log";
+          }
+          {
+            name = "posture-base-core";
+            packageId = "posture-base-core";
+          }
+          {
+            name = "posture-devices";
+            packageId = "posture-devices";
+          }
+          {
+            name = "posture-displays";
+            packageId = "posture-displays";
+          }
+          {
+            name = "posture-jump";
+            packageId = "posture-jump";
+          }
+          {
+            name = "posture-model";
+            packageId = "posture-model";
+          }
+          {
+            name = "posture-settings-kit";
+            packageId = "posture-settings-kit";
+          }
+          {
+            name = "posture-tokens";
+            packageId = "posture-tokens";
+          }
+          {
+            name = "posture-ui";
+            packageId = "posture-ui";
+          }
+          {
+            name = "posture-widgets";
+            packageId = "posture-widgets";
+          }
+        ];
+
+      };
+      "posture-settings-glass" = rec {
+        crateName = "posture-settings-glass";
+        version = "0.1.0";
+        edition = "2024";
+        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/settings-glass; };
+        libName = "posture_settings_glass";
+        dependencies = [
+          {
+            name = "glib";
+            packageId = "glib";
+          }
+          {
+            name = "gtk4";
+            packageId = "gtk4";
+            features = [ "v4_14" ];
+          }
+          {
+            name = "posture-base-core";
+            packageId = "posture-base-core";
+          }
+          {
+            name = "posture-settings-kit";
+            packageId = "posture-settings-kit";
+          }
+          {
+            name = "posture-tokens";
+            packageId = "posture-tokens";
+          }
+          {
+            name = "posture-ui";
+            packageId = "posture-ui";
+          }
+        ];
+
+      };
+      "posture-settings-idle" = rec {
+        crateName = "posture-settings-idle";
+        version = "0.1.0";
+        edition = "2024";
+        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/settings-idle; };
+        libName = "posture_settings_idle";
+        dependencies = [
+          {
+            name = "gtk4";
+            packageId = "gtk4";
+            features = [ "v4_14" ];
+          }
+          {
+            name = "log";
+            packageId = "log";
+          }
+          {
+            name = "posture-model";
+            packageId = "posture-model";
+          }
+          {
+            name = "posture-settings-kit";
+            packageId = "posture-settings-kit";
+          }
+          {
+            name = "posture-ui";
+            packageId = "posture-ui";
+          }
+        ];
+
+      };
+      "posture-settings-input" = rec {
+        crateName = "posture-settings-input";
+        version = "0.1.0";
+        edition = "2024";
+        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/settings-input; };
+        libName = "posture_settings_input";
+        dependencies = [
+          {
+            name = "glib";
+            packageId = "glib";
+          }
+          {
+            name = "gtk4";
+            packageId = "gtk4";
+            features = [ "v4_14" ];
+          }
+          {
+            name = "posture-devices";
+            packageId = "posture-devices";
+          }
+          {
+            name = "posture-model";
+            packageId = "posture-model";
+          }
+          {
+            name = "posture-settings-kit";
+            packageId = "posture-settings-kit";
+          }
+          {
+            name = "posture-tokens";
+            packageId = "posture-tokens";
+          }
+          {
+            name = "posture-ui";
+            packageId = "posture-ui";
+          }
+          {
+            name = "posture-widgets";
+            packageId = "posture-widgets";
+          }
+        ];
+
+      };
+      "posture-settings-kit" = rec {
+        crateName = "posture-settings-kit";
+        version = "0.1.0";
+        edition = "2024";
+        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/settings-kit; };
+        libName = "posture_settings_kit";
+        dependencies = [
+          {
+            name = "gtk4";
+            packageId = "gtk4";
+            features = [ "v4_14" ];
+          }
+          {
+            name = "log";
+            packageId = "log";
+          }
+          {
+            name = "posture-model";
+            packageId = "posture-model";
+          }
+          {
+            name = "posture-ui";
+            packageId = "posture-ui";
+          }
+          {
+            name = "serde_json";
+            packageId = "serde_json";
+          }
+        ];
+
+      };
+      "posture-settings-launcher" = rec {
+        crateName = "posture-settings-launcher";
+        version = "0.1.0";
+        edition = "2024";
+        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/settings-launcher; };
+        libName = "posture_settings_launcher";
+        dependencies = [
+          {
+            name = "gtk4";
+            packageId = "gtk4";
+            features = [ "v4_14" ];
+          }
+          {
+            name = "posture-launcher";
+            packageId = "posture-launcher";
+          }
+          {
+            name = "posture-model";
+            packageId = "posture-model";
+          }
+          {
+            name = "posture-settings-kit";
+            packageId = "posture-settings-kit";
+          }
+          {
+            name = "posture-ui";
+            packageId = "posture-ui";
+          }
+        ];
+
+      };
+      "posture-settings-look" = rec {
+        crateName = "posture-settings-look";
+        version = "0.1.0";
+        edition = "2024";
+        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/settings-look; };
+        libName = "posture_settings_look";
+        dependencies = [
+          {
+            name = "gio";
+            packageId = "gio";
+          }
+          {
+            name = "glib";
+            packageId = "glib";
+          }
+          {
+            name = "gtk4";
+            packageId = "gtk4";
+            features = [ "v4_14" ];
+          }
+          {
+            name = "log";
+            packageId = "log";
+          }
+          {
+            name = "posture-base-core";
+            packageId = "posture-base-core";
+          }
+          {
+            name = "posture-model";
+            packageId = "posture-model";
+          }
+          {
+            name = "posture-settings-kit";
+            packageId = "posture-settings-kit";
+          }
+          {
+            name = "posture-system";
+            packageId = "posture-system";
+          }
+          {
+            name = "posture-tokens";
+            packageId = "posture-tokens";
+          }
+          {
+            name = "posture-ui";
+            packageId = "posture-ui";
+          }
+        ];
+
+      };
+      "posture-settings-quality" = rec {
+        crateName = "posture-settings-quality";
+        version = "0.1.0";
+        edition = "2024";
+        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/settings-quality; };
+        libName = "posture_settings_quality";
+        dependencies = [
+          {
+            name = "glib";
+            packageId = "glib";
+          }
+          {
+            name = "gtk4";
+            packageId = "gtk4";
+            features = [ "v4_14" ];
+          }
+          {
+            name = "libc";
+            packageId = "libc";
+          }
+          {
+            name = "log";
+            packageId = "log";
+          }
+          {
+            name = "posture-base-core";
+            packageId = "posture-base-core";
+          }
+          {
+            name = "posture-screenshot";
+            packageId = "posture-screenshot";
+          }
+          {
+            name = "posture-settings-kit";
+            packageId = "posture-settings-kit";
+          }
+          {
+            name = "posture-system";
+            packageId = "posture-system";
+          }
+          {
+            name = "posture-ui";
+            packageId = "posture-ui";
+          }
+          {
+            name = "serde_json";
+            packageId = "serde_json";
+          }
+        ];
+
+      };
+      "posture-settings-system" = rec {
+        crateName = "posture-settings-system";
+        version = "0.1.0";
+        edition = "2024";
+        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/settings-system; };
+        libName = "posture_settings_system";
+        dependencies = [
+          {
+            name = "glib";
+            packageId = "glib";
+          }
+          {
+            name = "gtk4";
+            packageId = "gtk4";
+            features = [ "v4_14" ];
+          }
+          {
+            name = "libc";
+            packageId = "libc";
+          }
+          {
+            name = "log";
+            packageId = "log";
+          }
+          {
+            name = "posture-base-core";
+            packageId = "posture-base-core";
+          }
+          {
+            name = "posture-settings-kit";
+            packageId = "posture-settings-kit";
+          }
+          {
+            name = "posture-system";
+            packageId = "posture-system";
+          }
+          {
+            name = "posture-ui";
+            packageId = "posture-ui";
+          }
+          {
+            name = "serde_json";
+            packageId = "serde_json";
+          }
+        ];
+
+      };
+      "posture-switch-user" = rec {
+        crateName = "posture-switch-user";
+        version = "0.1.0";
+        edition = "2024";
+        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/switch-user; };
+        libName = "posture_switch_user";
+        dependencies = [
+          {
+            name = "log";
+            packageId = "log";
+          }
+          {
+            name = "posture-base-core";
+            packageId = "posture-base-core";
+          }
+          {
+            name = "posture-fp";
+            packageId = "posture-fp";
+          }
+          {
+            name = "serde";
+            packageId = "serde";
+            features = [ "derive" ];
+          }
+          {
+            name = "serde_json";
+            packageId = "serde_json";
+          }
+          {
+            name = "tokio";
+            packageId = "tokio";
+            features = [ "rt" "net" "time" "macros" "io-util" "sync" ];
+          }
+          {
+            name = "zbus";
+            packageId = "zbus 4.4.0";
+            usesDefaultFeatures = false;
+            features = [ "tokio" ];
+          }
+        ];
+
+      };
+      "posture-system" = rec {
+        crateName = "posture-system";
+        version = "0.1.0";
+        edition = "2024";
+        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/system; };
+        libName = "posture_system";
+        dependencies = [
+          {
+            name = "async-channel";
+            packageId = "async-channel";
+          }
+          {
+            name = "gio";
+            packageId = "gio";
+          }
+          {
+            name = "glib";
+            packageId = "glib";
+          }
+          {
+            name = "libc";
+            packageId = "libc";
+          }
+          {
+            name = "log";
+            packageId = "log";
+          }
+          {
+            name = "posture-base-core";
+            packageId = "posture-base-core";
+          }
+          {
+            name = "posture-model";
+            packageId = "posture-model";
+          }
+          {
+            name = "serde";
+            packageId = "serde";
+            features = [ "derive" ];
+          }
+          {
+            name = "serde_json";
+            packageId = "serde_json";
+          }
+          {
+            name = "swayipc";
+            packageId = "swayipc";
+          }
+          {
+            name = "system-tray";
+            packageId = "system-tray";
+            usesDefaultFeatures = false;
+            features = [ "data" ];
+          }
+          {
+            name = "tokio";
+            packageId = "tokio";
+            features = [ "rt" "net" "time" "macros" "io-util" "sync" ];
+          }
+          {
+            name = "wayland-client";
+            packageId = "wayland-client";
+          }
+          {
+            name = "wayland-protocols";
+            packageId = "wayland-protocols";
+            features = [ "client" "staging" ];
+          }
+          {
+            name = "zbus";
+            packageId = "zbus 4.4.0";
+            usesDefaultFeatures = false;
+            features = [ "tokio" ];
+          }
+        ];
+
+      };
+      "posture-tokens" = rec {
+        crateName = "posture-tokens";
+        version = "0.1.0";
+        edition = "2024";
+        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/tokens; };
+        libName = "posture_tokens";
+        dependencies = [
+          {
+            name = "serde";
+            packageId = "serde";
+            features = [ "derive" ];
+          }
+        ];
+
+      };
+      "posture-ui" = rec {
+        crateName = "posture-ui";
+        version = "0.1.0";
+        edition = "2024";
+        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/ui; };
+        libName = "posture_ui";
+        dependencies = [
+          {
+            name = "gdk4";
+            packageId = "gdk4";
+          }
+          {
+            name = "gdk4-wayland";
+            packageId = "gdk4-wayland";
+            features = [ "wayland_crate" ];
+          }
+          {
+            name = "gio";
+            packageId = "gio";
+          }
+          {
+            name = "glib";
+            packageId = "glib";
+          }
+          {
+            name = "gtk4";
+            packageId = "gtk4";
+            features = [ "v4_14" ];
+          }
+          {
+            name = "gtk4-layer-shell";
+            packageId = "gtk4-layer-shell";
+          }
+          {
+            name = "log";
+            packageId = "log";
+          }
+          {
+            name = "material-colors";
+            packageId = "material-colors";
+            usesDefaultFeatures = false;
+            features = [ "std" "quantize" ];
+          }
+          {
+            name = "posture-base-core";
+            packageId = "posture-base-core";
+          }
+          {
+            name = "posture-base-gtk";
+            packageId = "posture-base-gtk";
+          }
+          {
+            name = "posture-model";
+            packageId = "posture-model";
+          }
+          {
+            name = "posture-tokens";
+            packageId = "posture-tokens";
+          }
+          {
+            name = "serde";
+            packageId = "serde";
+            features = [ "derive" ];
+          }
+          {
+            name = "serde_json";
+            packageId = "serde_json";
+          }
+          {
+            name = "wayland-client";
+            packageId = "wayland-client";
+          }
+          {
+            name = "wayland-protocols";
+            packageId = "wayland-protocols";
+            features = [ "client" "staging" ];
+          }
+          {
+            name = "wayland-protocols-wlr";
+            packageId = "wayland-protocols-wlr";
+            features = [ "client" ];
+          }
+          {
+            name = "wayland-scanner";
+            packageId = "wayland-scanner";
+          }
+        ];
+
+      };
+      "posture-widgets" = rec {
+        crateName = "posture-widgets";
+        version = "0.1.0";
+        edition = "2024";
+        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/widgets; };
+        libName = "posture_widgets";
+        dependencies = [
+          {
+            name = "async-channel";
+            packageId = "async-channel";
+          }
+          {
+            name = "glib";
+            packageId = "glib";
+          }
+          {
+            name = "gtk4";
+            packageId = "gtk4";
+            features = [ "v4_14" ];
+          }
+          {
+            name = "log";
+            packageId = "log";
+          }
+          {
+            name = "posture-ambient";
+            packageId = "posture-ambient";
+          }
+          {
+            name = "posture-audio";
+            packageId = "posture-audio";
+          }
+          {
+            name = "posture-base-core";
+            packageId = "posture-base-core";
+          }
+          {
+            name = "posture-cast";
+            packageId = "posture-cast";
+          }
+          {
+            name = "posture-devices";
+            packageId = "posture-devices";
+          }
+          {
+            name = "posture-displays";
+            packageId = "posture-displays";
+          }
+          {
+            name = "posture-model";
+            packageId = "posture-model";
+          }
+          {
+            name = "posture-notifications";
+            packageId = "posture-notifications";
+          }
+          {
+            name = "posture-notifyd";
+            packageId = "posture-notifyd";
+          }
+          {
+            name = "posture-switch-user";
+            packageId = "posture-switch-user";
+          }
+          {
+            name = "posture-system";
+            packageId = "posture-system";
+          }
+          {
+            name = "posture-tokens";
+            packageId = "posture-tokens";
+          }
+          {
+            name = "posture-ui";
+            packageId = "posture-ui";
+          }
+        ];
+
+      };
       "powerfmt" = rec {
         crateName = "powerfmt";
         version = "0.2.1";
@@ -7063,2500 +9557,6 @@ rec {
           "thiserror" = [ "dep:thiserror" ];
         };
         resolvedDefaultFeatures = [ "default" "error" "thiserror" ];
-      };
-      "swaypplet" = rec {
-        crateName = "swaypplet";
-        version = "0.1.0";
-        edition = "2024";
-        crateBin = [
-          {
-            name = "swaypplet";
-            path = "src/main.rs";
-            requiredFeatures = [ ];
-          }
-          {
-            name = "swaypplet-idle";
-            path = "src/bin/swaypplet-idle.rs";
-            requiredFeatures = [ ];
-          }
-        ];
-        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/swaypplet; };
-        dependencies = [
-          {
-            name = "log";
-            packageId = "log";
-          }
-          {
-            name = "swaypplet-app";
-            packageId = "swaypplet-app";
-          }
-          {
-            name = "swaypplet-bar";
-            packageId = "swaypplet-bar";
-          }
-          {
-            name = "swaypplet-base-core";
-            packageId = "swaypplet-base-core";
-          }
-          {
-            name = "swaypplet-cast";
-            packageId = "swaypplet-cast";
-          }
-          {
-            name = "swaypplet-dmenu";
-            packageId = "swaypplet-dmenu";
-          }
-          {
-            name = "swaypplet-fp";
-            packageId = "swaypplet-fp";
-          }
-          {
-            name = "swaypplet-greet";
-            packageId = "swaypplet-greet";
-          }
-          {
-            name = "swaypplet-idle";
-            packageId = "swaypplet-idle";
-          }
-          {
-            name = "swaypplet-lock";
-            packageId = "swaypplet-lock";
-          }
-          {
-            name = "swaypplet-model";
-            packageId = "swaypplet-model";
-          }
-          {
-            name = "swaypplet-polkit";
-            packageId = "swaypplet-polkit";
-          }
-          {
-            name = "swaypplet-screenshot";
-            packageId = "swaypplet-screenshot";
-          }
-          {
-            name = "swaypplet-switch-user";
-            packageId = "swaypplet-switch-user";
-          }
-        ];
-        devDependencies = [
-          {
-            name = "libc";
-            packageId = "libc";
-          }
-          {
-            name = "toml";
-            packageId = "toml";
-          }
-        ];
-
-      };
-      "swaypplet-ambient" = rec {
-        crateName = "swaypplet-ambient";
-        version = "0.1.0";
-        edition = "2024";
-        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/ambient; };
-        libName = "swaypplet_ambient";
-        dependencies = [
-          {
-            name = "async-channel";
-            packageId = "async-channel";
-          }
-          {
-            name = "glib";
-            packageId = "glib";
-          }
-          {
-            name = "gtk4";
-            packageId = "gtk4";
-            features = [ "v4_14" ];
-          }
-          {
-            name = "gtk4-layer-shell";
-            packageId = "gtk4-layer-shell";
-          }
-          {
-            name = "libc";
-            packageId = "libc";
-          }
-          {
-            name = "log";
-            packageId = "log";
-          }
-          {
-            name = "serde_json";
-            packageId = "serde_json";
-          }
-          {
-            name = "swaypplet-base-core";
-            packageId = "swaypplet-base-core";
-          }
-          {
-            name = "swaypplet-model";
-            packageId = "swaypplet-model";
-          }
-          {
-            name = "swaypplet-system";
-            packageId = "swaypplet-system";
-          }
-          {
-            name = "swaypplet-ui";
-            packageId = "swaypplet-ui";
-          }
-          {
-            name = "wayland-client";
-            packageId = "wayland-client";
-          }
-          {
-            name = "wayland-protocols-wlr";
-            packageId = "wayland-protocols-wlr";
-            features = [ "client" ];
-          }
-        ];
-
-      };
-      "swaypplet-app" = rec {
-        crateName = "swaypplet-app";
-        version = "0.1.0";
-        edition = "2024";
-        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/app; };
-        libName = "swaypplet_app";
-        dependencies = [
-          {
-            name = "gio";
-            packageId = "gio";
-          }
-          {
-            name = "glib";
-            packageId = "glib";
-          }
-          {
-            name = "gtk4";
-            packageId = "gtk4";
-            features = [ "v4_14" ];
-          }
-          {
-            name = "gtk4-layer-shell";
-            packageId = "gtk4-layer-shell";
-          }
-          {
-            name = "log";
-            packageId = "log";
-          }
-          {
-            name = "serde_json";
-            packageId = "serde_json";
-          }
-          {
-            name = "swaypplet-ambient";
-            packageId = "swaypplet-ambient";
-          }
-          {
-            name = "swaypplet-audio";
-            packageId = "swaypplet-audio";
-          }
-          {
-            name = "swaypplet-auth-card";
-            packageId = "swaypplet-auth-card";
-          }
-          {
-            name = "swaypplet-bar";
-            packageId = "swaypplet-bar";
-          }
-          {
-            name = "swaypplet-base-core";
-            packageId = "swaypplet-base-core";
-          }
-          {
-            name = "swaypplet-base-gtk";
-            packageId = "swaypplet-base-gtk";
-          }
-          {
-            name = "swaypplet-cast";
-            packageId = "swaypplet-cast";
-          }
-          {
-            name = "swaypplet-devices";
-            packageId = "swaypplet-devices";
-          }
-          {
-            name = "swaypplet-displays";
-            packageId = "swaypplet-displays";
-          }
-          {
-            name = "swaypplet-dmenu";
-            packageId = "swaypplet-dmenu";
-          }
-          {
-            name = "swaypplet-jump";
-            packageId = "swaypplet-jump";
-          }
-          {
-            name = "swaypplet-label";
-            packageId = "swaypplet-label";
-          }
-          {
-            name = "swaypplet-launcher";
-            packageId = "swaypplet-launcher";
-          }
-          {
-            name = "swaypplet-model";
-            packageId = "swaypplet-model";
-          }
-          {
-            name = "swaypplet-notifications";
-            packageId = "swaypplet-notifications";
-          }
-          {
-            name = "swaypplet-notifyd";
-            packageId = "swaypplet-notifyd";
-          }
-          {
-            name = "swaypplet-osd";
-            packageId = "swaypplet-osd";
-          }
-          {
-            name = "swaypplet-panel";
-            packageId = "swaypplet-panel";
-          }
-          {
-            name = "swaypplet-polkit";
-            packageId = "swaypplet-polkit";
-          }
-          {
-            name = "swaypplet-screenshot";
-            packageId = "swaypplet-screenshot";
-          }
-          {
-            name = "swaypplet-settings";
-            packageId = "swaypplet-settings";
-          }
-          {
-            name = "swaypplet-system";
-            packageId = "swaypplet-system";
-          }
-          {
-            name = "swaypplet-tokens";
-            packageId = "swaypplet-tokens";
-          }
-          {
-            name = "swaypplet-ui";
-            packageId = "swaypplet-ui";
-          }
-          {
-            name = "swaypplet-widgets";
-            packageId = "swaypplet-widgets";
-          }
-        ];
-
-      };
-      "swaypplet-audio" = rec {
-        crateName = "swaypplet-audio";
-        version = "0.1.0";
-        edition = "2024";
-        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/audio; };
-        libName = "swaypplet_audio";
-        dependencies = [
-          {
-            name = "async-channel";
-            packageId = "async-channel";
-          }
-          {
-            name = "libpulse-binding";
-            packageId = "libpulse-binding";
-          }
-          {
-            name = "log";
-            packageId = "log";
-          }
-          {
-            name = "swaypplet-base-core";
-            packageId = "swaypplet-base-core";
-          }
-          {
-            name = "swaypplet-model";
-            packageId = "swaypplet-model";
-          }
-        ];
-
-      };
-      "swaypplet-auth-card" = rec {
-        crateName = "swaypplet-auth-card";
-        version = "0.1.0";
-        edition = "2024";
-        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/auth-card; };
-        libName = "swaypplet_auth_card";
-        dependencies = [
-          {
-            name = "gdk4";
-            packageId = "gdk4";
-          }
-          {
-            name = "glib";
-            packageId = "glib";
-          }
-          {
-            name = "gtk4";
-            packageId = "gtk4";
-            features = [ "v4_14" ];
-          }
-          {
-            name = "log";
-            packageId = "log";
-          }
-          {
-            name = "swaypplet-base-core";
-            packageId = "swaypplet-base-core";
-          }
-          {
-            name = "swaypplet-switch-user";
-            packageId = "swaypplet-switch-user";
-          }
-          {
-            name = "swaypplet-system";
-            packageId = "swaypplet-system";
-          }
-          {
-            name = "swaypplet-tokens";
-            packageId = "swaypplet-tokens";
-          }
-          {
-            name = "swaypplet-ui";
-            packageId = "swaypplet-ui";
-          }
-        ];
-
-      };
-      "swaypplet-bar" = rec {
-        crateName = "swaypplet-bar";
-        version = "0.1.0";
-        edition = "2024";
-        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/bar; };
-        libName = "swaypplet_bar";
-        dependencies = [
-          {
-            name = "gio";
-            packageId = "gio";
-          }
-          {
-            name = "glib";
-            packageId = "glib";
-          }
-          {
-            name = "gtk4";
-            packageId = "gtk4";
-            features = [ "v4_14" ];
-          }
-          {
-            name = "gtk4-layer-shell";
-            packageId = "gtk4-layer-shell";
-          }
-          {
-            name = "libc";
-            packageId = "libc";
-          }
-          {
-            name = "log";
-            packageId = "log";
-          }
-          {
-            name = "swaypplet-audio";
-            packageId = "swaypplet-audio";
-          }
-          {
-            name = "swaypplet-base-core";
-            packageId = "swaypplet-base-core";
-          }
-          {
-            name = "swaypplet-cast";
-            packageId = "swaypplet-cast";
-          }
-          {
-            name = "swaypplet-devices";
-            packageId = "swaypplet-devices";
-          }
-          {
-            name = "swaypplet-jump";
-            packageId = "swaypplet-jump";
-          }
-          {
-            name = "swaypplet-label";
-            packageId = "swaypplet-label";
-          }
-          {
-            name = "swaypplet-model";
-            packageId = "swaypplet-model";
-          }
-          {
-            name = "swaypplet-notifyd";
-            packageId = "swaypplet-notifyd";
-          }
-          {
-            name = "swaypplet-screenshot";
-            packageId = "swaypplet-screenshot";
-          }
-          {
-            name = "swaypplet-system";
-            packageId = "swaypplet-system";
-          }
-          {
-            name = "swaypplet-tokens";
-            packageId = "swaypplet-tokens";
-          }
-          {
-            name = "swaypplet-ui";
-            packageId = "swaypplet-ui";
-          }
-          {
-            name = "swaypplet-widgets";
-            packageId = "swaypplet-widgets";
-          }
-          {
-            name = "system-tray";
-            packageId = "system-tray";
-            usesDefaultFeatures = false;
-            features = [ "data" ];
-          }
-        ];
-
-      };
-      "swaypplet-base-core" = rec {
-        crateName = "swaypplet-base-core";
-        version = "0.1.0";
-        edition = "2024";
-        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/base-core; };
-        libName = "swaypplet_base_core";
-        dependencies = [
-          {
-            name = "async-channel";
-            packageId = "async-channel";
-          }
-          {
-            name = "env_logger";
-            packageId = "env_logger";
-          }
-          {
-            name = "gio";
-            packageId = "gio";
-          }
-          {
-            name = "glib";
-            packageId = "glib";
-          }
-          {
-            name = "libc";
-            packageId = "libc";
-          }
-          {
-            name = "log";
-            packageId = "log";
-          }
-          {
-            name = "serde_json";
-            packageId = "serde_json";
-          }
-          {
-            name = "swayipc";
-            packageId = "swayipc";
-          }
-          {
-            name = "tokio";
-            packageId = "tokio";
-            features = [ "rt" "net" "time" "macros" "io-util" "sync" ];
-          }
-          {
-            name = "wayland-client";
-            packageId = "wayland-client";
-          }
-          {
-            name = "wayland-protocols";
-            packageId = "wayland-protocols";
-            features = [ "client" "staging" ];
-          }
-          {
-            name = "zbus";
-            packageId = "zbus 4.4.0";
-            usesDefaultFeatures = false;
-            features = [ "tokio" ];
-          }
-        ];
-
-      };
-      "swaypplet-base-gtk" = rec {
-        crateName = "swaypplet-base-gtk";
-        version = "0.1.0";
-        edition = "2024";
-        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/base-gtk; };
-        libName = "swaypplet_base_gtk";
-        dependencies = [
-          {
-            name = "gdk4";
-            packageId = "gdk4";
-          }
-          {
-            name = "gdk4-wayland";
-            packageId = "gdk4-wayland";
-            features = [ "wayland_crate" ];
-          }
-          {
-            name = "glib";
-            packageId = "glib";
-          }
-          {
-            name = "gtk4";
-            packageId = "gtk4";
-            features = [ "v4_14" ];
-          }
-          {
-            name = "gtk4-layer-shell";
-            packageId = "gtk4-layer-shell";
-          }
-          {
-            name = "log";
-            packageId = "log";
-          }
-          {
-            name = "swaypplet-base-core";
-            packageId = "swaypplet-base-core";
-          }
-          {
-            name = "wayland-client";
-            packageId = "wayland-client";
-          }
-          {
-            name = "wayland-protocols";
-            packageId = "wayland-protocols";
-            features = [ "client" "staging" ];
-          }
-        ];
-
-      };
-      "swaypplet-cast" = rec {
-        crateName = "swaypplet-cast";
-        version = "0.1.0";
-        edition = "2024";
-        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/cast; };
-        libName = "swaypplet_cast";
-        dependencies = [
-          {
-            name = "glib";
-            packageId = "glib";
-          }
-          {
-            name = "libc";
-            packageId = "libc";
-          }
-          {
-            name = "log";
-            packageId = "log";
-          }
-          {
-            name = "rustls";
-            packageId = "rustls";
-            usesDefaultFeatures = false;
-            features = [ "ring" "std" "tls12" "logging" ];
-          }
-          {
-            name = "serde_json";
-            packageId = "serde_json";
-          }
-          {
-            name = "swayipc";
-            packageId = "swayipc";
-          }
-          {
-            name = "swaypplet-base-core";
-            packageId = "swaypplet-base-core";
-          }
-          {
-            name = "swaypplet-displays";
-            packageId = "swaypplet-displays";
-          }
-          {
-            name = "swaypplet-model";
-            packageId = "swaypplet-model";
-          }
-          {
-            name = "tokio";
-            packageId = "tokio";
-            features = [ "rt" "net" "time" "macros" "io-util" "sync" ];
-          }
-          {
-            name = "zbus";
-            packageId = "zbus 4.4.0";
-            usesDefaultFeatures = false;
-            features = [ "tokio" ];
-          }
-        ];
-        devDependencies = [
-          {
-            name = "rcgen";
-            packageId = "rcgen";
-            usesDefaultFeatures = false;
-            features = [ "ring" "pem" ];
-          }
-        ];
-
-      };
-      "swaypplet-devices" = rec {
-        crateName = "swaypplet-devices";
-        version = "0.1.0";
-        edition = "2024";
-        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/devices; };
-        libName = "swaypplet_devices";
-        dependencies = [
-          {
-            name = "async-channel";
-            packageId = "async-channel";
-          }
-          {
-            name = "glib";
-            packageId = "glib";
-          }
-          {
-            name = "log";
-            packageId = "log";
-          }
-          {
-            name = "serde";
-            packageId = "serde";
-            features = [ "derive" ];
-          }
-          {
-            name = "serde_json";
-            packageId = "serde_json";
-          }
-          {
-            name = "swayipc";
-            packageId = "swayipc";
-          }
-          {
-            name = "swaypplet-base-core";
-            packageId = "swaypplet-base-core";
-          }
-          {
-            name = "swaypplet-model";
-            packageId = "swaypplet-model";
-          }
-          {
-            name = "tokio";
-            packageId = "tokio";
-            features = [ "rt" "net" "time" "macros" "io-util" "sync" ];
-          }
-          {
-            name = "zbus";
-            packageId = "zbus 4.4.0";
-            usesDefaultFeatures = false;
-            features = [ "tokio" ];
-          }
-        ];
-        devDependencies = [
-          {
-            name = "swaypplet-audio";
-            packageId = "swaypplet-audio";
-          }
-        ];
-
-      };
-      "swaypplet-displays" = rec {
-        crateName = "swaypplet-displays";
-        version = "0.1.0";
-        edition = "2024";
-        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/displays; };
-        libName = "swaypplet_displays";
-        dependencies = [
-          {
-            name = "async-channel";
-            packageId = "async-channel";
-          }
-          {
-            name = "glib";
-            packageId = "glib";
-          }
-          {
-            name = "log";
-            packageId = "log";
-          }
-          {
-            name = "swaypplet-base-core";
-            packageId = "swaypplet-base-core";
-          }
-          {
-            name = "swaypplet-model";
-            packageId = "swaypplet-model";
-          }
-          {
-            name = "wayland-client";
-            packageId = "wayland-client";
-          }
-          {
-            name = "wayland-protocols-wlr";
-            packageId = "wayland-protocols-wlr";
-            features = [ "client" ];
-          }
-        ];
-
-      };
-      "swaypplet-dmenu" = rec {
-        crateName = "swaypplet-dmenu";
-        version = "0.1.0";
-        edition = "2024";
-        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/dmenu; };
-        libName = "swaypplet_dmenu";
-        dependencies = [
-          {
-            name = "async-channel";
-            packageId = "async-channel";
-          }
-          {
-            name = "gdk4";
-            packageId = "gdk4";
-          }
-          {
-            name = "glib";
-            packageId = "glib";
-          }
-          {
-            name = "gtk4";
-            packageId = "gtk4";
-            features = [ "v4_14" ];
-          }
-          {
-            name = "gtk4-layer-shell";
-            packageId = "gtk4-layer-shell";
-          }
-          {
-            name = "log";
-            packageId = "log";
-          }
-          {
-            name = "serde";
-            packageId = "serde";
-            features = [ "derive" ];
-          }
-          {
-            name = "serde_json";
-            packageId = "serde_json";
-          }
-          {
-            name = "swaypplet-base-core";
-            packageId = "swaypplet-base-core";
-          }
-          {
-            name = "swaypplet-ui";
-            packageId = "swaypplet-ui";
-          }
-        ];
-
-      };
-      "swaypplet-fp" = rec {
-        crateName = "swaypplet-fp";
-        version = "0.1.0";
-        edition = "2024";
-        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/fp; };
-        libName = "swaypplet_fp";
-        dependencies = [
-          {
-            name = "async-channel";
-            packageId = "async-channel";
-          }
-          {
-            name = "libc";
-            packageId = "libc";
-          }
-          {
-            name = "log";
-            packageId = "log";
-          }
-          {
-            name = "serde";
-            packageId = "serde";
-            features = [ "derive" ];
-          }
-          {
-            name = "serde_json";
-            packageId = "serde_json";
-          }
-          {
-            name = "swaypplet-base-core";
-            packageId = "swaypplet-base-core";
-          }
-          {
-            name = "tokio";
-            packageId = "tokio";
-            features = [ "rt" "net" "time" "macros" "io-util" "sync" ];
-          }
-          {
-            name = "zbus";
-            packageId = "zbus 4.4.0";
-            usesDefaultFeatures = false;
-            features = [ "tokio" ];
-          }
-        ];
-
-      };
-      "swaypplet-greet" = rec {
-        crateName = "swaypplet-greet";
-        version = "0.1.0";
-        edition = "2024";
-        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/greet; };
-        libName = "swaypplet_greet";
-        dependencies = [
-          {
-            name = "async-channel";
-            packageId = "async-channel";
-          }
-          {
-            name = "glib";
-            packageId = "glib";
-          }
-          {
-            name = "greetd_ipc";
-            packageId = "greetd_ipc";
-            features = [ "sync-codec" ];
-          }
-          {
-            name = "gtk4";
-            packageId = "gtk4";
-            features = [ "v4_14" ];
-          }
-          {
-            name = "gtk4-layer-shell";
-            packageId = "gtk4-layer-shell";
-          }
-          {
-            name = "log";
-            packageId = "log";
-          }
-          {
-            name = "swaypplet-auth-card";
-            packageId = "swaypplet-auth-card";
-          }
-          {
-            name = "swaypplet-base-core";
-            packageId = "swaypplet-base-core";
-          }
-          {
-            name = "swaypplet-displays";
-            packageId = "swaypplet-displays";
-          }
-          {
-            name = "swaypplet-fp";
-            packageId = "swaypplet-fp";
-          }
-          {
-            name = "swaypplet-model";
-            packageId = "swaypplet-model";
-          }
-          {
-            name = "swaypplet-switch-user";
-            packageId = "swaypplet-switch-user";
-          }
-          {
-            name = "swaypplet-ui";
-            packageId = "swaypplet-ui";
-          }
-          {
-            name = "tokio";
-            packageId = "tokio";
-            features = [ "rt" "net" "time" "macros" "io-util" "sync" ];
-          }
-        ];
-
-      };
-      "swaypplet-idle" = rec {
-        crateName = "swaypplet-idle";
-        version = "0.1.0";
-        edition = "2024";
-        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/idle; };
-        libName = "swaypplet_idle";
-        dependencies = [
-          {
-            name = "libc";
-            packageId = "libc";
-          }
-          {
-            name = "log";
-            packageId = "log";
-          }
-          {
-            name = "swaypplet-base-core";
-            packageId = "swaypplet-base-core";
-          }
-          {
-            name = "swaypplet-model";
-            packageId = "swaypplet-model";
-          }
-          {
-            name = "swaypplet-system";
-            packageId = "swaypplet-system";
-          }
-          {
-            name = "tokio";
-            packageId = "tokio";
-            features = [ "rt" "net" "time" "macros" "io-util" "sync" ];
-          }
-          {
-            name = "wayland-client";
-            packageId = "wayland-client";
-          }
-          {
-            name = "wayland-protocols";
-            packageId = "wayland-protocols";
-            features = [ "client" "staging" ];
-          }
-          {
-            name = "zbus";
-            packageId = "zbus 4.4.0";
-            usesDefaultFeatures = false;
-            features = [ "tokio" ];
-          }
-        ];
-
-      };
-      "swaypplet-jump" = rec {
-        crateName = "swaypplet-jump";
-        version = "0.1.0";
-        edition = "2024";
-        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/jump; };
-        libName = "swaypplet_jump";
-        dependencies = [
-          {
-            name = "async-channel";
-            packageId = "async-channel";
-          }
-          {
-            name = "gbm";
-            packageId = "gbm";
-            usesDefaultFeatures = false;
-          }
-          {
-            name = "glib";
-            packageId = "glib";
-          }
-          {
-            name = "glow";
-            packageId = "glow";
-          }
-          {
-            name = "gtk4";
-            packageId = "gtk4";
-            features = [ "v4_14" ];
-          }
-          {
-            name = "gtk4-layer-shell";
-            packageId = "gtk4-layer-shell";
-          }
-          {
-            name = "khronos-egl";
-            packageId = "khronos-egl";
-            features = [ "static" "1_5" ];
-          }
-          {
-            name = "libc";
-            packageId = "libc";
-          }
-          {
-            name = "log";
-            packageId = "log";
-          }
-          {
-            name = "serde_json";
-            packageId = "serde_json";
-          }
-          {
-            name = "swayipc";
-            packageId = "swayipc";
-          }
-          {
-            name = "swaypplet-base-core";
-            packageId = "swaypplet-base-core";
-          }
-          {
-            name = "swaypplet-model";
-            packageId = "swaypplet-model";
-          }
-          {
-            name = "swaypplet-tokens";
-            packageId = "swaypplet-tokens";
-          }
-          {
-            name = "swaypplet-ui";
-            packageId = "swaypplet-ui";
-          }
-          {
-            name = "wayland-client";
-            packageId = "wayland-client";
-          }
-          {
-            name = "wayland-protocols";
-            packageId = "wayland-protocols";
-            features = [ "client" "staging" ];
-          }
-        ];
-
-      };
-      "swaypplet-label" = rec {
-        crateName = "swaypplet-label";
-        version = "0.1.0";
-        edition = "2024";
-        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/label; };
-        libName = "swaypplet_label";
-        dependencies = [
-          {
-            name = "gio";
-            packageId = "gio";
-          }
-          {
-            name = "glib";
-            packageId = "glib";
-          }
-          {
-            name = "gtk4";
-            packageId = "gtk4";
-            features = [ "v4_14" ];
-          }
-          {
-            name = "gtk4-layer-shell";
-            packageId = "gtk4-layer-shell";
-          }
-          {
-            name = "log";
-            packageId = "log";
-          }
-          {
-            name = "serde_json";
-            packageId = "serde_json";
-          }
-          {
-            name = "swaypplet-base-core";
-            packageId = "swaypplet-base-core";
-          }
-          {
-            name = "swaypplet-ui";
-            packageId = "swaypplet-ui";
-          }
-        ];
-
-      };
-      "swaypplet-launcher" = rec {
-        crateName = "swaypplet-launcher";
-        version = "0.1.0";
-        edition = "2024";
-        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/launcher; };
-        libName = "swaypplet_launcher";
-        dependencies = [
-          {
-            name = "async-channel";
-            packageId = "async-channel";
-          }
-          {
-            name = "glib";
-            packageId = "glib";
-          }
-          {
-            name = "gtk4";
-            packageId = "gtk4";
-            features = [ "v4_14" ];
-          }
-          {
-            name = "gtk4-layer-shell";
-            packageId = "gtk4-layer-shell";
-          }
-          {
-            name = "log";
-            packageId = "log";
-          }
-          {
-            name = "protobuf";
-            packageId = "protobuf";
-          }
-          {
-            name = "serde";
-            packageId = "serde";
-            features = [ "derive" ];
-          }
-          {
-            name = "serde_json";
-            packageId = "serde_json";
-          }
-          {
-            name = "swaypplet-base-core";
-            packageId = "swaypplet-base-core";
-          }
-          {
-            name = "swaypplet-base-gtk";
-            packageId = "swaypplet-base-gtk";
-          }
-          {
-            name = "swaypplet-jump";
-            packageId = "swaypplet-jump";
-          }
-          {
-            name = "swaypplet-model";
-            packageId = "swaypplet-model";
-          }
-          {
-            name = "swaypplet-settings-kit";
-            packageId = "swaypplet-settings-kit";
-          }
-          {
-            name = "swaypplet-system";
-            packageId = "swaypplet-system";
-          }
-          {
-            name = "swaypplet-ui";
-            packageId = "swaypplet-ui";
-          }
-        ];
-        buildDependencies = [
-          {
-            name = "protobuf-codegen";
-            packageId = "protobuf-codegen";
-          }
-        ];
-
-      };
-      "swaypplet-lock" = rec {
-        crateName = "swaypplet-lock";
-        version = "0.1.0";
-        edition = "2024";
-        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/lock; };
-        libName = "swaypplet_lock";
-        dependencies = [
-          {
-            name = "async-channel";
-            packageId = "async-channel";
-          }
-          {
-            name = "gdk4";
-            packageId = "gdk4";
-          }
-          {
-            name = "glib";
-            packageId = "glib";
-          }
-          {
-            name = "gtk4";
-            packageId = "gtk4";
-            features = [ "v4_14" ];
-          }
-          {
-            name = "gtk4-layer-shell";
-            packageId = "gtk4-layer-shell";
-          }
-          {
-            name = "gtk4-session-lock";
-            packageId = "gtk4-session-lock";
-            features = [ "v1_2" ];
-          }
-          {
-            name = "log";
-            packageId = "log";
-          }
-          {
-            name = "pam";
-            packageId = "pam";
-          }
-          {
-            name = "swaypplet-auth-card";
-            packageId = "swaypplet-auth-card";
-          }
-          {
-            name = "swaypplet-base-core";
-            packageId = "swaypplet-base-core";
-          }
-          {
-            name = "swaypplet-base-gtk";
-            packageId = "swaypplet-base-gtk";
-          }
-          {
-            name = "swaypplet-fp";
-            packageId = "swaypplet-fp";
-          }
-          {
-            name = "swaypplet-model";
-            packageId = "swaypplet-model";
-          }
-          {
-            name = "swaypplet-system";
-            packageId = "swaypplet-system";
-          }
-          {
-            name = "swaypplet-tokens";
-            packageId = "swaypplet-tokens";
-          }
-          {
-            name = "swaypplet-ui";
-            packageId = "swaypplet-ui";
-          }
-          {
-            name = "tokio";
-            packageId = "tokio";
-            features = [ "rt" "net" "time" "macros" "io-util" "sync" ];
-          }
-          {
-            name = "zbus";
-            packageId = "zbus 4.4.0";
-            usesDefaultFeatures = false;
-            features = [ "tokio" ];
-          }
-        ];
-
-      };
-      "swaypplet-model" = rec {
-        crateName = "swaypplet-model";
-        version = "0.1.0";
-        edition = "2024";
-        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/model; };
-        libName = "swaypplet_model";
-        dependencies = [
-          {
-            name = "glib";
-            packageId = "glib";
-          }
-          {
-            name = "log";
-            packageId = "log";
-          }
-          {
-            name = "serde";
-            packageId = "serde";
-            features = [ "derive" ];
-          }
-          {
-            name = "serde_json";
-            packageId = "serde_json";
-          }
-          {
-            name = "swaypplet-base-core";
-            packageId = "swaypplet-base-core";
-          }
-          {
-            name = "swaypplet-tokens";
-            packageId = "swaypplet-tokens";
-          }
-        ];
-
-      };
-      "swaypplet-notifications" = rec {
-        crateName = "swaypplet-notifications";
-        version = "0.1.0";
-        edition = "2024";
-        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/notifications; };
-        libName = "swaypplet_notifications";
-        dependencies = [
-          {
-            name = "cairo-rs";
-            packageId = "cairo-rs";
-          }
-          {
-            name = "gio";
-            packageId = "gio";
-          }
-          {
-            name = "glib";
-            packageId = "glib";
-          }
-          {
-            name = "gtk4";
-            packageId = "gtk4";
-            features = [ "v4_14" ];
-          }
-          {
-            name = "gtk4-layer-shell";
-            packageId = "gtk4-layer-shell";
-          }
-          {
-            name = "log";
-            packageId = "log";
-          }
-          {
-            name = "swaypplet-base-core";
-            packageId = "swaypplet-base-core";
-          }
-          {
-            name = "swaypplet-model";
-            packageId = "swaypplet-model";
-          }
-          {
-            name = "swaypplet-notifyd";
-            packageId = "swaypplet-notifyd";
-          }
-          {
-            name = "swaypplet-system";
-            packageId = "swaypplet-system";
-          }
-          {
-            name = "swaypplet-tokens";
-            packageId = "swaypplet-tokens";
-          }
-          {
-            name = "swaypplet-ui";
-            packageId = "swaypplet-ui";
-          }
-        ];
-
-      };
-      "swaypplet-notifyd" = rec {
-        crateName = "swaypplet-notifyd";
-        version = "0.1.0";
-        edition = "2024";
-        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/notifyd; };
-        libName = "swaypplet_notifyd";
-        dependencies = [
-          {
-            name = "async-channel";
-            packageId = "async-channel";
-          }
-          {
-            name = "glib";
-            packageId = "glib";
-          }
-          {
-            name = "log";
-            packageId = "log";
-          }
-          {
-            name = "swaypplet-base-core";
-            packageId = "swaypplet-base-core";
-          }
-          {
-            name = "swaypplet-model";
-            packageId = "swaypplet-model";
-          }
-          {
-            name = "tokio";
-            packageId = "tokio";
-            features = [ "rt" "net" "time" "macros" "io-util" "sync" ];
-          }
-          {
-            name = "zbus";
-            packageId = "zbus 4.4.0";
-            usesDefaultFeatures = false;
-            features = [ "tokio" ];
-          }
-        ];
-
-      };
-      "swaypplet-osd" = rec {
-        crateName = "swaypplet-osd";
-        version = "0.1.0";
-        edition = "2024";
-        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/osd; };
-        libName = "swaypplet_osd";
-        dependencies = [
-          {
-            name = "glib";
-            packageId = "glib";
-          }
-          {
-            name = "gtk4";
-            packageId = "gtk4";
-            features = [ "v4_14" ];
-          }
-          {
-            name = "gtk4-layer-shell";
-            packageId = "gtk4-layer-shell";
-          }
-          {
-            name = "log";
-            packageId = "log";
-          }
-          {
-            name = "swaypplet-audio";
-            packageId = "swaypplet-audio";
-          }
-          {
-            name = "swaypplet-base-core";
-            packageId = "swaypplet-base-core";
-          }
-          {
-            name = "swaypplet-model";
-            packageId = "swaypplet-model";
-          }
-          {
-            name = "swaypplet-system";
-            packageId = "swaypplet-system";
-          }
-          {
-            name = "swaypplet-ui";
-            packageId = "swaypplet-ui";
-          }
-        ];
-
-      };
-      "swaypplet-panel" = rec {
-        crateName = "swaypplet-panel";
-        version = "0.1.0";
-        edition = "2024";
-        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/panel; };
-        libName = "swaypplet_panel";
-        dependencies = [
-          {
-            name = "glib";
-            packageId = "glib";
-          }
-          {
-            name = "gtk4";
-            packageId = "gtk4";
-            features = [ "v4_14" ];
-          }
-          {
-            name = "log";
-            packageId = "log";
-          }
-          {
-            name = "serde_json";
-            packageId = "serde_json";
-          }
-          {
-            name = "swaypplet-ambient";
-            packageId = "swaypplet-ambient";
-          }
-          {
-            name = "swaypplet-audio";
-            packageId = "swaypplet-audio";
-          }
-          {
-            name = "swaypplet-base-core";
-            packageId = "swaypplet-base-core";
-          }
-          {
-            name = "swaypplet-devices";
-            packageId = "swaypplet-devices";
-          }
-          {
-            name = "swaypplet-jump";
-            packageId = "swaypplet-jump";
-          }
-          {
-            name = "swaypplet-launcher";
-            packageId = "swaypplet-launcher";
-          }
-          {
-            name = "swaypplet-model";
-            packageId = "swaypplet-model";
-          }
-          {
-            name = "swaypplet-notifyd";
-            packageId = "swaypplet-notifyd";
-          }
-          {
-            name = "swaypplet-screenshot";
-            packageId = "swaypplet-screenshot";
-          }
-          {
-            name = "swaypplet-settings";
-            packageId = "swaypplet-settings";
-          }
-          {
-            name = "swaypplet-settings-kit";
-            packageId = "swaypplet-settings-kit";
-          }
-          {
-            name = "swaypplet-system";
-            packageId = "swaypplet-system";
-          }
-          {
-            name = "swaypplet-tokens";
-            packageId = "swaypplet-tokens";
-          }
-          {
-            name = "swaypplet-ui";
-            packageId = "swaypplet-ui";
-          }
-          {
-            name = "swaypplet-widgets";
-            packageId = "swaypplet-widgets";
-          }
-        ];
-
-      };
-      "swaypplet-polkit" = rec {
-        crateName = "swaypplet-polkit";
-        version = "0.1.0";
-        edition = "2024";
-        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/polkit; };
-        libName = "swaypplet_polkit";
-        dependencies = [
-          {
-            name = "async-channel";
-            packageId = "async-channel";
-          }
-          {
-            name = "gdk4";
-            packageId = "gdk4";
-          }
-          {
-            name = "gio";
-            packageId = "gio";
-          }
-          {
-            name = "glib";
-            packageId = "glib";
-          }
-          {
-            name = "gtk4";
-            packageId = "gtk4";
-            features = [ "v4_14" ];
-          }
-          {
-            name = "gtk4-layer-shell";
-            packageId = "gtk4-layer-shell";
-          }
-          {
-            name = "libc";
-            packageId = "libc";
-          }
-          {
-            name = "log";
-            packageId = "log";
-          }
-          {
-            name = "serde_json";
-            packageId = "serde_json";
-          }
-          {
-            name = "swaypplet-base-core";
-            packageId = "swaypplet-base-core";
-          }
-          {
-            name = "swaypplet-model";
-            packageId = "swaypplet-model";
-          }
-          {
-            name = "swaypplet-tokens";
-            packageId = "swaypplet-tokens";
-          }
-          {
-            name = "swaypplet-ui";
-            packageId = "swaypplet-ui";
-          }
-          {
-            name = "tokio";
-            packageId = "tokio";
-            features = [ "rt" "net" "time" "macros" "io-util" "sync" ];
-          }
-          {
-            name = "zbus";
-            packageId = "zbus 4.4.0";
-            usesDefaultFeatures = false;
-            features = [ "tokio" ];
-          }
-        ];
-
-      };
-      "swaypplet-screenshot" = rec {
-        crateName = "swaypplet-screenshot";
-        version = "0.1.0";
-        edition = "2024";
-        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/screenshot; };
-        libName = "swaypplet_screenshot";
-        dependencies = [
-          {
-            name = "async-channel";
-            packageId = "async-channel";
-          }
-          {
-            name = "cairo-rs";
-            packageId = "cairo-rs";
-          }
-          {
-            name = "glib";
-            packageId = "glib";
-          }
-          {
-            name = "gtk4";
-            packageId = "gtk4";
-            features = [ "v4_14" ];
-          }
-          {
-            name = "gtk4-layer-shell";
-            packageId = "gtk4-layer-shell";
-          }
-          {
-            name = "libc";
-            packageId = "libc";
-          }
-          {
-            name = "log";
-            packageId = "log";
-          }
-          {
-            name = "serde";
-            packageId = "serde";
-            features = [ "derive" ];
-          }
-          {
-            name = "serde_json";
-            packageId = "serde_json";
-          }
-          {
-            name = "swaypplet-base-core";
-            packageId = "swaypplet-base-core";
-          }
-          {
-            name = "swaypplet-base-gtk";
-            packageId = "swaypplet-base-gtk";
-          }
-          {
-            name = "swaypplet-jump";
-            packageId = "swaypplet-jump";
-          }
-          {
-            name = "swaypplet-model";
-            packageId = "swaypplet-model";
-          }
-          {
-            name = "swaypplet-notifyd";
-            packageId = "swaypplet-notifyd";
-          }
-          {
-            name = "swaypplet-system";
-            packageId = "swaypplet-system";
-          }
-          {
-            name = "swaypplet-tokens";
-            packageId = "swaypplet-tokens";
-          }
-          {
-            name = "swaypplet-ui";
-            packageId = "swaypplet-ui";
-          }
-          {
-            name = "wayland-client";
-            packageId = "wayland-client";
-          }
-          {
-            name = "wayland-protocols";
-            packageId = "wayland-protocols";
-            features = [ "client" "staging" ];
-          }
-        ];
-
-      };
-      "swaypplet-settings" = rec {
-        crateName = "swaypplet-settings";
-        version = "0.1.0";
-        edition = "2024";
-        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/settings; };
-        libName = "swaypplet_settings";
-        dependencies = [
-          {
-            name = "glib";
-            packageId = "glib";
-          }
-          {
-            name = "gtk4";
-            packageId = "gtk4";
-            features = [ "v4_14" ];
-          }
-          {
-            name = "gtk4-layer-shell";
-            packageId = "gtk4-layer-shell";
-          }
-          {
-            name = "log";
-            packageId = "log";
-          }
-          {
-            name = "serde_json";
-            packageId = "serde_json";
-          }
-          {
-            name = "swaypplet-model";
-            packageId = "swaypplet-model";
-          }
-          {
-            name = "swaypplet-settings-alerts";
-            packageId = "swaypplet-settings-alerts";
-          }
-          {
-            name = "swaypplet-settings-bar";
-            packageId = "swaypplet-settings-bar";
-          }
-          {
-            name = "swaypplet-settings-displays";
-            packageId = "swaypplet-settings-displays";
-          }
-          {
-            name = "swaypplet-settings-glass";
-            packageId = "swaypplet-settings-glass";
-          }
-          {
-            name = "swaypplet-settings-idle";
-            packageId = "swaypplet-settings-idle";
-          }
-          {
-            name = "swaypplet-settings-input";
-            packageId = "swaypplet-settings-input";
-          }
-          {
-            name = "swaypplet-settings-kit";
-            packageId = "swaypplet-settings-kit";
-          }
-          {
-            name = "swaypplet-settings-launcher";
-            packageId = "swaypplet-settings-launcher";
-          }
-          {
-            name = "swaypplet-settings-look";
-            packageId = "swaypplet-settings-look";
-          }
-          {
-            name = "swaypplet-settings-quality";
-            packageId = "swaypplet-settings-quality";
-          }
-          {
-            name = "swaypplet-settings-system";
-            packageId = "swaypplet-settings-system";
-          }
-          {
-            name = "swaypplet-tokens";
-            packageId = "swaypplet-tokens";
-          }
-          {
-            name = "swaypplet-ui";
-            packageId = "swaypplet-ui";
-          }
-        ];
-
-      };
-      "swaypplet-settings-alerts" = rec {
-        crateName = "swaypplet-settings-alerts";
-        version = "0.1.0";
-        edition = "2024";
-        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/settings-alerts; };
-        libName = "swaypplet_settings_alerts";
-        dependencies = [
-          {
-            name = "gtk4";
-            packageId = "gtk4";
-            features = [ "v4_14" ];
-          }
-          {
-            name = "swaypplet-model";
-            packageId = "swaypplet-model";
-          }
-          {
-            name = "swaypplet-settings-kit";
-            packageId = "swaypplet-settings-kit";
-          }
-          {
-            name = "swaypplet-ui";
-            packageId = "swaypplet-ui";
-          }
-        ];
-
-      };
-      "swaypplet-settings-bar" = rec {
-        crateName = "swaypplet-settings-bar";
-        version = "0.1.0";
-        edition = "2024";
-        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/settings-bar; };
-        libName = "swaypplet_settings_bar";
-        dependencies = [
-          {
-            name = "gtk4";
-            packageId = "gtk4";
-            features = [ "v4_14" ];
-          }
-          {
-            name = "serde_json";
-            packageId = "serde_json";
-          }
-          {
-            name = "swaypplet-model";
-            packageId = "swaypplet-model";
-          }
-          {
-            name = "swaypplet-settings-kit";
-            packageId = "swaypplet-settings-kit";
-          }
-        ];
-
-      };
-      "swaypplet-settings-displays" = rec {
-        crateName = "swaypplet-settings-displays";
-        version = "0.1.0";
-        edition = "2024";
-        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/settings-displays; };
-        libName = "swaypplet_settings_displays";
-        dependencies = [
-          {
-            name = "glib";
-            packageId = "glib";
-          }
-          {
-            name = "gtk4";
-            packageId = "gtk4";
-            features = [ "v4_14" ];
-          }
-          {
-            name = "log";
-            packageId = "log";
-          }
-          {
-            name = "swaypplet-base-core";
-            packageId = "swaypplet-base-core";
-          }
-          {
-            name = "swaypplet-devices";
-            packageId = "swaypplet-devices";
-          }
-          {
-            name = "swaypplet-displays";
-            packageId = "swaypplet-displays";
-          }
-          {
-            name = "swaypplet-jump";
-            packageId = "swaypplet-jump";
-          }
-          {
-            name = "swaypplet-model";
-            packageId = "swaypplet-model";
-          }
-          {
-            name = "swaypplet-settings-kit";
-            packageId = "swaypplet-settings-kit";
-          }
-          {
-            name = "swaypplet-tokens";
-            packageId = "swaypplet-tokens";
-          }
-          {
-            name = "swaypplet-ui";
-            packageId = "swaypplet-ui";
-          }
-          {
-            name = "swaypplet-widgets";
-            packageId = "swaypplet-widgets";
-          }
-        ];
-
-      };
-      "swaypplet-settings-glass" = rec {
-        crateName = "swaypplet-settings-glass";
-        version = "0.1.0";
-        edition = "2024";
-        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/settings-glass; };
-        libName = "swaypplet_settings_glass";
-        dependencies = [
-          {
-            name = "glib";
-            packageId = "glib";
-          }
-          {
-            name = "gtk4";
-            packageId = "gtk4";
-            features = [ "v4_14" ];
-          }
-          {
-            name = "swaypplet-base-core";
-            packageId = "swaypplet-base-core";
-          }
-          {
-            name = "swaypplet-settings-kit";
-            packageId = "swaypplet-settings-kit";
-          }
-          {
-            name = "swaypplet-tokens";
-            packageId = "swaypplet-tokens";
-          }
-          {
-            name = "swaypplet-ui";
-            packageId = "swaypplet-ui";
-          }
-        ];
-
-      };
-      "swaypplet-settings-idle" = rec {
-        crateName = "swaypplet-settings-idle";
-        version = "0.1.0";
-        edition = "2024";
-        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/settings-idle; };
-        libName = "swaypplet_settings_idle";
-        dependencies = [
-          {
-            name = "gtk4";
-            packageId = "gtk4";
-            features = [ "v4_14" ];
-          }
-          {
-            name = "log";
-            packageId = "log";
-          }
-          {
-            name = "swaypplet-model";
-            packageId = "swaypplet-model";
-          }
-          {
-            name = "swaypplet-settings-kit";
-            packageId = "swaypplet-settings-kit";
-          }
-          {
-            name = "swaypplet-ui";
-            packageId = "swaypplet-ui";
-          }
-        ];
-
-      };
-      "swaypplet-settings-input" = rec {
-        crateName = "swaypplet-settings-input";
-        version = "0.1.0";
-        edition = "2024";
-        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/settings-input; };
-        libName = "swaypplet_settings_input";
-        dependencies = [
-          {
-            name = "glib";
-            packageId = "glib";
-          }
-          {
-            name = "gtk4";
-            packageId = "gtk4";
-            features = [ "v4_14" ];
-          }
-          {
-            name = "swaypplet-devices";
-            packageId = "swaypplet-devices";
-          }
-          {
-            name = "swaypplet-model";
-            packageId = "swaypplet-model";
-          }
-          {
-            name = "swaypplet-settings-kit";
-            packageId = "swaypplet-settings-kit";
-          }
-          {
-            name = "swaypplet-tokens";
-            packageId = "swaypplet-tokens";
-          }
-          {
-            name = "swaypplet-ui";
-            packageId = "swaypplet-ui";
-          }
-          {
-            name = "swaypplet-widgets";
-            packageId = "swaypplet-widgets";
-          }
-        ];
-
-      };
-      "swaypplet-settings-kit" = rec {
-        crateName = "swaypplet-settings-kit";
-        version = "0.1.0";
-        edition = "2024";
-        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/settings-kit; };
-        libName = "swaypplet_settings_kit";
-        dependencies = [
-          {
-            name = "gtk4";
-            packageId = "gtk4";
-            features = [ "v4_14" ];
-          }
-          {
-            name = "log";
-            packageId = "log";
-          }
-          {
-            name = "serde_json";
-            packageId = "serde_json";
-          }
-          {
-            name = "swaypplet-model";
-            packageId = "swaypplet-model";
-          }
-          {
-            name = "swaypplet-ui";
-            packageId = "swaypplet-ui";
-          }
-        ];
-
-      };
-      "swaypplet-settings-launcher" = rec {
-        crateName = "swaypplet-settings-launcher";
-        version = "0.1.0";
-        edition = "2024";
-        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/settings-launcher; };
-        libName = "swaypplet_settings_launcher";
-        dependencies = [
-          {
-            name = "gtk4";
-            packageId = "gtk4";
-            features = [ "v4_14" ];
-          }
-          {
-            name = "swaypplet-launcher";
-            packageId = "swaypplet-launcher";
-          }
-          {
-            name = "swaypplet-model";
-            packageId = "swaypplet-model";
-          }
-          {
-            name = "swaypplet-settings-kit";
-            packageId = "swaypplet-settings-kit";
-          }
-          {
-            name = "swaypplet-ui";
-            packageId = "swaypplet-ui";
-          }
-        ];
-
-      };
-      "swaypplet-settings-look" = rec {
-        crateName = "swaypplet-settings-look";
-        version = "0.1.0";
-        edition = "2024";
-        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/settings-look; };
-        libName = "swaypplet_settings_look";
-        dependencies = [
-          {
-            name = "gio";
-            packageId = "gio";
-          }
-          {
-            name = "glib";
-            packageId = "glib";
-          }
-          {
-            name = "gtk4";
-            packageId = "gtk4";
-            features = [ "v4_14" ];
-          }
-          {
-            name = "log";
-            packageId = "log";
-          }
-          {
-            name = "swaypplet-base-core";
-            packageId = "swaypplet-base-core";
-          }
-          {
-            name = "swaypplet-model";
-            packageId = "swaypplet-model";
-          }
-          {
-            name = "swaypplet-settings-kit";
-            packageId = "swaypplet-settings-kit";
-          }
-          {
-            name = "swaypplet-system";
-            packageId = "swaypplet-system";
-          }
-          {
-            name = "swaypplet-tokens";
-            packageId = "swaypplet-tokens";
-          }
-          {
-            name = "swaypplet-ui";
-            packageId = "swaypplet-ui";
-          }
-        ];
-
-      };
-      "swaypplet-settings-quality" = rec {
-        crateName = "swaypplet-settings-quality";
-        version = "0.1.0";
-        edition = "2024";
-        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/settings-quality; };
-        libName = "swaypplet_settings_quality";
-        dependencies = [
-          {
-            name = "glib";
-            packageId = "glib";
-          }
-          {
-            name = "gtk4";
-            packageId = "gtk4";
-            features = [ "v4_14" ];
-          }
-          {
-            name = "libc";
-            packageId = "libc";
-          }
-          {
-            name = "log";
-            packageId = "log";
-          }
-          {
-            name = "serde_json";
-            packageId = "serde_json";
-          }
-          {
-            name = "swaypplet-base-core";
-            packageId = "swaypplet-base-core";
-          }
-          {
-            name = "swaypplet-screenshot";
-            packageId = "swaypplet-screenshot";
-          }
-          {
-            name = "swaypplet-settings-kit";
-            packageId = "swaypplet-settings-kit";
-          }
-          {
-            name = "swaypplet-system";
-            packageId = "swaypplet-system";
-          }
-          {
-            name = "swaypplet-ui";
-            packageId = "swaypplet-ui";
-          }
-        ];
-
-      };
-      "swaypplet-settings-system" = rec {
-        crateName = "swaypplet-settings-system";
-        version = "0.1.0";
-        edition = "2024";
-        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/settings-system; };
-        libName = "swaypplet_settings_system";
-        dependencies = [
-          {
-            name = "glib";
-            packageId = "glib";
-          }
-          {
-            name = "gtk4";
-            packageId = "gtk4";
-            features = [ "v4_14" ];
-          }
-          {
-            name = "libc";
-            packageId = "libc";
-          }
-          {
-            name = "log";
-            packageId = "log";
-          }
-          {
-            name = "serde_json";
-            packageId = "serde_json";
-          }
-          {
-            name = "swaypplet-base-core";
-            packageId = "swaypplet-base-core";
-          }
-          {
-            name = "swaypplet-settings-kit";
-            packageId = "swaypplet-settings-kit";
-          }
-          {
-            name = "swaypplet-system";
-            packageId = "swaypplet-system";
-          }
-          {
-            name = "swaypplet-ui";
-            packageId = "swaypplet-ui";
-          }
-        ];
-
-      };
-      "swaypplet-switch-user" = rec {
-        crateName = "swaypplet-switch-user";
-        version = "0.1.0";
-        edition = "2024";
-        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/switch-user; };
-        libName = "swaypplet_switch_user";
-        dependencies = [
-          {
-            name = "log";
-            packageId = "log";
-          }
-          {
-            name = "serde";
-            packageId = "serde";
-            features = [ "derive" ];
-          }
-          {
-            name = "serde_json";
-            packageId = "serde_json";
-          }
-          {
-            name = "swaypplet-base-core";
-            packageId = "swaypplet-base-core";
-          }
-          {
-            name = "swaypplet-fp";
-            packageId = "swaypplet-fp";
-          }
-          {
-            name = "tokio";
-            packageId = "tokio";
-            features = [ "rt" "net" "time" "macros" "io-util" "sync" ];
-          }
-          {
-            name = "zbus";
-            packageId = "zbus 4.4.0";
-            usesDefaultFeatures = false;
-            features = [ "tokio" ];
-          }
-        ];
-
-      };
-      "swaypplet-system" = rec {
-        crateName = "swaypplet-system";
-        version = "0.1.0";
-        edition = "2024";
-        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/system; };
-        libName = "swaypplet_system";
-        dependencies = [
-          {
-            name = "async-channel";
-            packageId = "async-channel";
-          }
-          {
-            name = "gio";
-            packageId = "gio";
-          }
-          {
-            name = "glib";
-            packageId = "glib";
-          }
-          {
-            name = "libc";
-            packageId = "libc";
-          }
-          {
-            name = "log";
-            packageId = "log";
-          }
-          {
-            name = "serde";
-            packageId = "serde";
-            features = [ "derive" ];
-          }
-          {
-            name = "serde_json";
-            packageId = "serde_json";
-          }
-          {
-            name = "swayipc";
-            packageId = "swayipc";
-          }
-          {
-            name = "swaypplet-base-core";
-            packageId = "swaypplet-base-core";
-          }
-          {
-            name = "swaypplet-model";
-            packageId = "swaypplet-model";
-          }
-          {
-            name = "system-tray";
-            packageId = "system-tray";
-            usesDefaultFeatures = false;
-            features = [ "data" ];
-          }
-          {
-            name = "tokio";
-            packageId = "tokio";
-            features = [ "rt" "net" "time" "macros" "io-util" "sync" ];
-          }
-          {
-            name = "wayland-client";
-            packageId = "wayland-client";
-          }
-          {
-            name = "wayland-protocols";
-            packageId = "wayland-protocols";
-            features = [ "client" "staging" ];
-          }
-          {
-            name = "zbus";
-            packageId = "zbus 4.4.0";
-            usesDefaultFeatures = false;
-            features = [ "tokio" ];
-          }
-        ];
-
-      };
-      "swaypplet-tokens" = rec {
-        crateName = "swaypplet-tokens";
-        version = "0.1.0";
-        edition = "2024";
-        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/tokens; };
-        libName = "swaypplet_tokens";
-        dependencies = [
-          {
-            name = "serde";
-            packageId = "serde";
-            features = [ "derive" ];
-          }
-        ];
-
-      };
-      "swaypplet-ui" = rec {
-        crateName = "swaypplet-ui";
-        version = "0.1.0";
-        edition = "2024";
-        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/ui; };
-        libName = "swaypplet_ui";
-        dependencies = [
-          {
-            name = "gdk4";
-            packageId = "gdk4";
-          }
-          {
-            name = "gdk4-wayland";
-            packageId = "gdk4-wayland";
-            features = [ "wayland_crate" ];
-          }
-          {
-            name = "gio";
-            packageId = "gio";
-          }
-          {
-            name = "glib";
-            packageId = "glib";
-          }
-          {
-            name = "gtk4";
-            packageId = "gtk4";
-            features = [ "v4_14" ];
-          }
-          {
-            name = "gtk4-layer-shell";
-            packageId = "gtk4-layer-shell";
-          }
-          {
-            name = "log";
-            packageId = "log";
-          }
-          {
-            name = "material-colors";
-            packageId = "material-colors";
-            usesDefaultFeatures = false;
-            features = [ "std" "quantize" ];
-          }
-          {
-            name = "serde";
-            packageId = "serde";
-            features = [ "derive" ];
-          }
-          {
-            name = "serde_json";
-            packageId = "serde_json";
-          }
-          {
-            name = "swaypplet-base-core";
-            packageId = "swaypplet-base-core";
-          }
-          {
-            name = "swaypplet-base-gtk";
-            packageId = "swaypplet-base-gtk";
-          }
-          {
-            name = "swaypplet-model";
-            packageId = "swaypplet-model";
-          }
-          {
-            name = "swaypplet-tokens";
-            packageId = "swaypplet-tokens";
-          }
-          {
-            name = "wayland-client";
-            packageId = "wayland-client";
-          }
-          {
-            name = "wayland-protocols";
-            packageId = "wayland-protocols";
-            features = [ "client" "staging" ];
-          }
-          {
-            name = "wayland-protocols-wlr";
-            packageId = "wayland-protocols-wlr";
-            features = [ "client" ];
-          }
-          {
-            name = "wayland-scanner";
-            packageId = "wayland-scanner";
-          }
-        ];
-
-      };
-      "swaypplet-widgets" = rec {
-        crateName = "swaypplet-widgets";
-        version = "0.1.0";
-        edition = "2024";
-        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/widgets; };
-        libName = "swaypplet_widgets";
-        dependencies = [
-          {
-            name = "async-channel";
-            packageId = "async-channel";
-          }
-          {
-            name = "glib";
-            packageId = "glib";
-          }
-          {
-            name = "gtk4";
-            packageId = "gtk4";
-            features = [ "v4_14" ];
-          }
-          {
-            name = "log";
-            packageId = "log";
-          }
-          {
-            name = "swaypplet-ambient";
-            packageId = "swaypplet-ambient";
-          }
-          {
-            name = "swaypplet-audio";
-            packageId = "swaypplet-audio";
-          }
-          {
-            name = "swaypplet-base-core";
-            packageId = "swaypplet-base-core";
-          }
-          {
-            name = "swaypplet-cast";
-            packageId = "swaypplet-cast";
-          }
-          {
-            name = "swaypplet-devices";
-            packageId = "swaypplet-devices";
-          }
-          {
-            name = "swaypplet-displays";
-            packageId = "swaypplet-displays";
-          }
-          {
-            name = "swaypplet-model";
-            packageId = "swaypplet-model";
-          }
-          {
-            name = "swaypplet-notifications";
-            packageId = "swaypplet-notifications";
-          }
-          {
-            name = "swaypplet-notifyd";
-            packageId = "swaypplet-notifyd";
-          }
-          {
-            name = "swaypplet-switch-user";
-            packageId = "swaypplet-switch-user";
-          }
-          {
-            name = "swaypplet-system";
-            packageId = "swaypplet-system";
-          }
-          {
-            name = "swaypplet-tokens";
-            packageId = "swaypplet-tokens";
-          }
-          {
-            name = "swaypplet-ui";
-            packageId = "swaypplet-ui";
-          }
-        ];
-
       };
       "syn 1.0.109" = rec {
         crateName = "syn";

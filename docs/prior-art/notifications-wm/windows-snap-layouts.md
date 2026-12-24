@@ -20,7 +20,7 @@ Tiling for people who never configure a tiling WM: pick a layout, then fill each
 ## What went wrong / limits
 Hover on the maximise button is discoverable but accidental; a setting exists to disable it. Layouts are fixed presets tied to screen width.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Note: sway already tiles; the idea worth borrowing is the "fill the remaining zone" picker, i.e. after splitting, offer recent windows to fill the new container.
 - Adapt: Win+Z is a keyboard path to a layout picker; a keyboard-first layout picker (split, tabbed, stacked, 3-column) for the focused workspace would teach sway layouts to a newcomer. Low priority for the owner.
 

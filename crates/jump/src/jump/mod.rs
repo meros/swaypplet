@@ -48,8 +48,8 @@ use gtk4::glib;
 use gtk4::prelude::*;
 
 use gesture::{Action, Ev, Gesture};
+use posture_ui::shell::{Namespace, Surface};
 use rows::Row;
-use swaypplet_ui::shell::{Namespace, Surface};
 
 /// How long a gesture may sit with no event before the surface assumes the
 /// release was lost and lets go. A grab that outlives its keypress holds the
@@ -65,12 +65,12 @@ const WATCHDOG_MS: u64 = 6_000;
 /// you press here are pressed with Super still held, and sway runs its own
 /// bindings before any client sees a key: `Super+Escape` closed the focused
 /// window and `Super+p` went to workspace p. The mode (users/modules/sway.nix
-/// in the nixos repo) binds both to `swaypplet-jump cancel` and
-/// `swaypplet-jump pin`, and `Escape` in it always goes back to the default
+/// in the nixos repo) binds both to `posture-jump cancel` and
+/// `posture-jump pin`, and `Escape` in it always goes back to the default
 /// mode, so a panel that dies with the switcher up cannot strand the
 /// keyboard. On a sway config without the mode, sway rejects the command and
 /// nothing changes.
-const MODE: &str = "swaypplet-jump";
+const MODE: &str = "posture-jump";
 
 struct State {
     gesture: Gesture,
@@ -87,7 +87,7 @@ struct State {
     origin_xy: (f64, f64),
     /// The selected position in `names`.
     selected: usize,
-    watchdog: swaypplet_base_core::spawn::Timeout,
+    watchdog: posture_base_core::spawn::Timeout,
 }
 
 /// What `p` does with the selected workspace's name: pin or unpin it, and
@@ -133,41 +133,35 @@ impl Jump {
         stage.set_vexpand(true);
         // The key that reaches this place without this surface: the part of
         // the caption worth learning.
-        let chord = swaypplet_ui::ui::key("");
+        let chord = posture_ui::ui::key("");
         // Straight on the wallpaper, so the words carry their own contrast.
-        let label = swaypplet_ui::ui::text(
-            "",
-            swaypplet_ui::ui::Text::TitleSm,
-            swaypplet_ui::ui::Tone::Fg,
-        );
-        swaypplet_ui::ui::on_wallpaper::adopt(&label);
-        let detail = swaypplet_ui::ui::text(
-            "",
-            swaypplet_ui::ui::Text::Label,
-            swaypplet_ui::ui::Tone::Fg,
-        );
-        swaypplet_ui::ui::on_wallpaper::adopt(&detail);
+        let label =
+            posture_ui::ui::text("", posture_ui::ui::Text::TitleSm, posture_ui::ui::Tone::Fg);
+        posture_ui::ui::on_wallpaper::adopt(&label);
+        let detail =
+            posture_ui::ui::text("", posture_ui::ui::Text::Label, posture_ui::ui::Tone::Fg);
+        posture_ui::ui::on_wallpaper::adopt(&detail);
         detail.set_ellipsize(gtk4::pango::EllipsizeMode::End);
         // The bar's pin glyph (bar/workspaces.rs), so a pin reads the same in
         // both places.
         let pinned = gtk4::Label::new(Some("\u{f0403}"));
-        swaypplet_ui::ui::glyph::adopt(
+        posture_ui::ui::glyph::adopt(
             &pinned,
-            swaypplet_ui::ui::Text::Label,
-            swaypplet_ui::ui::Tone::Fg,
+            posture_ui::ui::Text::Label,
+            posture_ui::ui::Tone::Fg,
         );
-        swaypplet_ui::ui::on_wallpaper::adopt(&pinned);
+        posture_ui::ui::on_wallpaper::adopt(&pinned);
         pinned.set_visible(false);
         // Centred under the middle workspace: the outer box is as wide as
         // the workspace (`place_caption`), the line itself only as wide as it is.
-        let line = swaypplet_ui::ui::hbox(3);
+        let line = posture_ui::ui::hbox(3);
         line.set_halign(gtk4::Align::Center);
         line.add_css_class("jump-caption");
         line.append(&chord);
         line.append(&label);
         line.append(&detail);
         line.append(&pinned);
-        let caption = swaypplet_ui::ui::hbox(0);
+        let caption = posture_ui::ui::hbox(0);
         caption.append(&line);
         line.set_hexpand(true);
         caption.set_can_target(false);
@@ -191,7 +185,7 @@ impl Jump {
                 row: None,
                 origin_xy: (0.0, 0.0),
                 selected: 0,
-                watchdog: swaypplet_base_core::spawn::Timeout::new(),
+                watchdog: posture_base_core::spawn::Timeout::new(),
             }),
         });
         this.wire();
@@ -435,9 +429,9 @@ impl Jump {
                     }
                 }
                 // Harness hook: the nested session has no keyboard to let go
-                // of, so `SWAYPPLET_JUMP_RELEASE_MS=<ms>` releases Super that
+                // of, so `POSTURE_JUMP_RELEASE_MS=<ms>` releases Super that
                 // long after the switcher maps, down the same path.
-                if let Some(ms) = std::env::var("SWAYPPLET_JUMP_RELEASE_MS")
+                if let Some(ms) = std::env::var("POSTURE_JUMP_RELEASE_MS")
                     .ok()
                     .and_then(|v| v.parse::<u64>().ok())
                 {
@@ -495,7 +489,7 @@ impl Jump {
                 // twice. Put the row away instead. The question is a round
                 // trip, so it is asked on a worker, and the commands follow
                 // its answer from there.
-                swaypplet_base_core::spawn::spawn_work(focused_workspace, move |now| {
+                posture_base_core::spawn::spawn_work(focused_workspace, move |now| {
                     if now.is_some_and(|now| now != origin) {
                         log::debug!("jump: cancelled, something else moved us from {origin:?}");
                         if let Some(r) = &r {
@@ -503,7 +497,7 @@ impl Jump {
                         }
                         return;
                     }
-                    swaypplet_base_core::sway::ipc::run_commands(cmds);
+                    posture_base_core::sway::ipc::run_commands(cmds);
                 });
             }
         }
@@ -525,7 +519,7 @@ impl Jump {
         self.stage.move_(
             &self.caption,
             x,
-            y + h + f64::from(swaypplet_tokens::space(4)),
+            y + h + f64::from(posture_tokens::space(4)),
         );
         self.caption.set_visible(true);
     }
@@ -577,7 +571,7 @@ fn send(looks: Vec<(String, row::Look)>) {
     if looks.is_empty() {
         return;
     }
-    swaypplet_base_core::sway::ipc::run_commands(looks.iter().map(|(n, l)| l.command(n)).collect());
+    posture_base_core::sway::ipc::run_commands(looks.iter().map(|(n, l)| l.command(n)).collect());
 }
 
 /// Everything the row needs.
@@ -592,7 +586,7 @@ struct Session {
 }
 
 fn read_session() -> Option<Session> {
-    let mut conn = swaypplet_base_core::sway::ipc::connect().ok()?;
+    let mut conn = posture_base_core::sway::ipc::connect().ok()?;
     let tree = conn.get_tree().ok()?;
     let config = conn.get_config().ok().map(|c| c.config).unwrap_or_default();
     let places = place::mru(&tree);
@@ -630,7 +624,7 @@ fn read_session() -> Option<Session> {
 /// in the switcher's mode. One round trip on a unix socket is well under a
 /// millisecond.
 fn set_mode(mode: &str) {
-    let done = swaypplet_base_core::sway::ipc::connect()
+    let done = posture_base_core::sway::ipc::connect()
         .map_err(|e| e.to_string())
         .and_then(|mut c| {
             c.run_command(format!("mode {mode}"))
@@ -642,7 +636,7 @@ fn set_mode(mode: &str) {
 }
 
 fn focused_workspace() -> Option<String> {
-    let mut conn = swaypplet_base_core::sway::ipc::connect().ok()?;
+    let mut conn = posture_base_core::sway::ipc::connect().ok()?;
     conn.get_workspaces()
         .ok()?
         .into_iter()

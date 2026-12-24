@@ -2,7 +2,7 @@
 //! rotation and adaptive sync, apply with a way back, and keep the result
 //! as a profile.
 //!
-//! The outputs come from `swaypplet_displays`, which already follows them
+//! The outputs come from `posture_displays`, which already follows them
 //! over `zwlr_output_manager_v1`; this tab edits a draft of them
 //! (`arrange::Draft`) and sends the draft through the same service, which
 //! tests every configuration before it applies it. An applied layout is on
@@ -26,15 +26,15 @@ use gtk4::prelude::*;
 use crate::arrange::{Draft, Rect};
 use crate::canvas::Canvas;
 use crate::keep::{Effect, End, Keep, Why};
-use swaypplet_devices as devices;
-use swaypplet_displays as displays;
-use swaypplet_displays::{HeadPlan, HeadState, Outcome};
-use swaypplet_model::store::ExtraScreens;
-use swaypplet_settings_kit::{
+use posture_devices as devices;
+use posture_displays as displays;
+use posture_displays::{HeadPlan, HeadState, Outcome};
+use posture_model::store::ExtraScreens;
+use posture_settings_kit::{
     form,
     form::{section_box, switch_row},
 };
-use swaypplet_ui::{
+use posture_ui::{
     ui,
     ui::{Kind, Text, Tone},
 };
@@ -151,7 +151,7 @@ struct Pane {
     /// The harness's drag demo ran (`demo_drag`).
     demoed: Cell<bool>,
     keep: RefCell<Keep<Before>>,
-    ticker: swaypplet_base_core::spawn::Timeout,
+    ticker: posture_base_core::spawn::Timeout,
     /// Itself, for the handlers made after it was built.
     me: RefCell<std::rc::Weak<Pane>>,
 }
@@ -266,17 +266,17 @@ impl DisplaysPane {
         let profile_list = ui::vbox(1);
         profile_list.add_css_class("settings-list");
         profiles.append(&profile_list);
-        profiles.append(&swaypplet_widgets::display::save_row("Save as profile"));
+        profiles.append(&posture_widgets::display::save_row("Save as profile"));
 
         // ── Extra screens: start one, then what of the shell shows on it ──
         let on_extra = section_box(
             "Extra screens",
             "A screen beside yours, for a TV or a VNC viewer. Others may see it, so nothing of the shell shows on it unless you switch it on below.",
         );
-        let extra_list = swaypplet_widgets::display::extra_screen_list(false);
+        let extra_list = posture_widgets::display::extra_screen_list(false);
         extra_list.add_css_class("settings-list");
         on_extra.append(&extra_list);
-        let now = swaypplet_model::store::current().extra_screens();
+        let now = posture_model::store::current().extra_screens();
         let switches: Vec<(gtk4::Switch, ExtraGet)> = EXTRA_ROWS
             .iter()
             .map(|r| {
@@ -285,14 +285,14 @@ impl DisplaysPane {
                 let set = r.set;
                 switch.connect_active_notify(move |s| {
                     let on = s.is_active();
-                    swaypplet_model::store::edit::<ExtraScreens>(|e| set(e, on));
+                    posture_model::store::edit::<ExtraScreens>(|e| set(e, on));
                 });
                 (switch, r.get)
             })
             .collect();
         // The file, the CLI or Reset changed it: the switches follow.
-        swaypplet_model::store::watch(&root, move |_| {
-            let now = swaypplet_model::store::current().extra_screens();
+        posture_model::store::watch(&root, move |_| {
+            let now = posture_model::store::current().extra_screens();
             for (switch, get) in &switches {
                 if switch.is_active() != get(&now) {
                     switch.set_active(get(&now));
@@ -316,7 +316,7 @@ impl DisplaysPane {
             &["displays", "extra_screens"],
         );
         let show_source = move || {
-            let s = swaypplet_model::store::current();
+            let s = posture_model::store::current();
             form::set_source(
                 &reset_status,
                 s.displays.is_some() || s.extra_screens.is_some(),
@@ -324,11 +324,11 @@ impl DisplaysPane {
             );
         };
         show_source();
-        swaypplet_model::store::watch(&root, move |_| show_source());
+        posture_model::store::watch(&root, move |_| show_source());
         reset.connect(
             || {
-                swaypplet_model::store::reset::<swaypplet_model::store::Displays>();
-                swaypplet_model::store::reset::<ExtraScreens>();
+                posture_model::store::reset::<posture_model::store::Displays>();
+                posture_model::store::reset::<ExtraScreens>();
             },
             // The profiles and the switches follow the store by themselves.
             || {},
@@ -379,7 +379,7 @@ impl DisplaysPane {
             stale: Cell::new(true),
             demoed: Cell::new(false),
             keep: RefCell::new(Keep::default()),
-            ticker: swaypplet_base_core::spawn::Timeout::new(),
+            ticker: posture_base_core::spawn::Timeout::new(),
             me: RefCell::default(),
         });
         *pane.me.borrow_mut() = Rc::downgrade(&pane);
@@ -416,7 +416,7 @@ impl DisplaysPane {
 
     /// For the render harness: drag the first output's tile by the hand's
     /// own path, through the same steps the canvas gesture takes, past the
-    /// last output and down, `SWAYPPLET_DEMO_DRAG_HOLD_MS` (1500) held
+    /// last output and down, `POSTURE_DEMO_DRAG_HOLD_MS` (1500) held
     /// before the release, so the carried tile, the drop outline and the
     /// glide can be shot. A headless seat has no pointer to do it with.
     pub fn demo_drag(&self) {
@@ -431,7 +431,7 @@ impl DisplaysPane {
             return;
         }
         let to = (b.0 - a.0 + 30.0, b.1 - a.1 + 60.0);
-        let hold: u64 = std::env::var("SWAYPPLET_DEMO_DRAG_HOLD_MS")
+        let hold: u64 = std::env::var("POSTURE_DEMO_DRAG_HOLD_MS")
             .ok()
             .and_then(|v| v.parse().ok())
             .unwrap_or(1500);
@@ -512,7 +512,7 @@ impl Pane {
             // the connector (`naming::display::key`).
             let selected = |p: &Pane| p.drafts.borrow().get(p.selected.get()).cloned();
             let (q, r) = (Rc::downgrade(p), Rc::downgrade(p));
-            let rename = swaypplet_widgets::rename::button(
+            let rename = posture_widgets::rename::button(
                 &p.details.title,
                 move || {
                     q.upgrade()
@@ -554,9 +554,9 @@ impl Pane {
         {
             let q = p.clone();
             p.root.connect_map(move |_| {
-                // SWAYPPLET_DEMO_DISPLAYS_DRAG=1: once, a second after the
+                // POSTURE_DEMO_DISPLAYS_DRAG=1: once, a second after the
                 // tab first shows (`DisplaysPane::demo_drag`).
-                if std::env::var_os("SWAYPPLET_DEMO_DISPLAYS_DRAG").is_some()
+                if std::env::var_os("POSTURE_DEMO_DISPLAYS_DRAG").is_some()
                     && !q.demoed.replace(true)
                 {
                     let r = q.clone();
@@ -753,7 +753,7 @@ impl Pane {
         self.unavailable.set_visible(!view.available);
         self.body.set_visible(view.available);
         self.profiles.set_visible(view.available);
-        swaypplet_widgets::display::fill_profiles(&self.profile_list, false);
+        posture_widgets::display::fill_profiles(&self.profile_list, false);
         // Left to right, then top to bottom, the ones switched off last: the
         // order the chips read in. The compositor lists them newest first.
         let mut heads = view.heads;
@@ -1140,7 +1140,7 @@ fn set_choices(d: &gtk4::DropDown, labels: &[String], selected: Option<usize>) {
 
 // ── Search ──────────────────────────────────────────────────────────────
 
-use swaypplet_settings_kit::search::{Entry, row};
+use posture_settings_kit::search::{Entry, row};
 
 /// This tab's rows as the launcher finds them (`search.rs`). A row added
 /// to the tab gets a line here; the test there fails until it does.
@@ -1169,7 +1169,7 @@ mod search_anchors {
     /// it builds has an entry.
     #[test]
     fn the_search_table_matches_the_rows() {
-        swaypplet_settings_kit::search::anchors::check(
+        posture_settings_kit::search::anchors::check(
             "displays",
             super::SEARCH,
             &[include_str!("lib.rs")],

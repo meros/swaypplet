@@ -31,10 +31,10 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use gtk4::prelude::*;
-use swaypplet_jump::jump::card::{Corners, Live, LivePicture};
-use swaypplet_jump::jump::{feed, live};
-use swaypplet_ui::anim;
-use swaypplet_ui::ui::screen_tile;
+use posture_jump::jump::card::{Corners, Live, LivePicture};
+use posture_jump::jump::{feed, live};
+use posture_ui::anim;
+use posture_ui::ui::screen_tile;
 
 use crate::arrange::{self, Draft, Fit, Rect};
 use crate::{Pane, SNAP};
@@ -94,7 +94,7 @@ pub(crate) struct Canvas {
     progress: Cell<f64>,
     /// On screen for [`SETTLE`]: the pictures may be captured.
     awake: Cell<bool>,
-    wake: swaypplet_base_core::spawn::Timeout,
+    wake: posture_base_core::spawn::Timeout,
 }
 
 impl Canvas {
@@ -125,7 +125,7 @@ impl Canvas {
             glide: RefCell::default(),
             progress: Cell::new(1.0),
             awake: Cell::new(false),
-            wake: swaypplet_base_core::spawn::Timeout::new(),
+            wake: posture_base_core::spawn::Timeout::new(),
         }
     }
 
@@ -389,7 +389,7 @@ impl Pane {
         if !d.moved {
             // A press that barely moves is a click: the button takes it
             // and selects.
-            if dx.hypot(dy) < f64::from(swaypplet_tokens::space(2)) {
+            if dx.hypot(dy) < f64::from(posture_tokens::space(2)) {
                 return false;
             }
             claimed = true;
@@ -403,7 +403,7 @@ impl Pane {
                 k,
                 f64::from(c.area.width()),
                 f64::from(c.area.height()),
-                f64::from(swaypplet_tokens::space(4)),
+                f64::from(posture_tokens::space(4)),
             );
             c.drag.set(Some(d));
             self.rc().glide_from(from);
@@ -431,7 +431,7 @@ impl Pane {
         );
         c.drag.set(Some(d));
         let want = d.fit.to_layout_point(d.at);
-        let snap = d.fit.to_layout(f64::from(swaypplet_tokens::space(SNAP)));
+        let snap = d.fit.to_layout(f64::from(posture_tokens::space(SNAP)));
         let p = arrange::settle(&rects, k, want, snap);
         self.drafts.borrow_mut()[d.index].position = p;
         self.relayout();
@@ -474,7 +474,7 @@ impl Pane {
     fn glide_from(self: &Rc<Pane>, from: Boxes) {
         let c = &self.canvas;
         c.stop_glide();
-        let ms = anim::ms(swaypplet_tokens::motion::MOVE);
+        let ms = anim::ms(posture_tokens::motion::MOVE);
         if from.is_empty() || ms <= 1.0 || !c.overlay.is_mapped() {
             self.relayout();
             return;
@@ -526,7 +526,7 @@ impl Pane {
             &rects,
             f64::from(w),
             f64::from(h),
-            f64::from(swaypplet_tokens::space(4)),
+            f64::from(posture_tokens::space(4)),
         ))
     }
 
@@ -538,7 +538,7 @@ impl Pane {
         let c = &self.canvas;
         // Each tile stands a little inside its rectangle, so two outputs
         // that touch read as two.
-        let inset = f64::from(swaypplet_tokens::space(1));
+        let inset = f64::from(posture_tokens::space(1));
         let place = |r: Rect| {
             let (x, y) = fit.to_canvas((r.x, r.y));
             (

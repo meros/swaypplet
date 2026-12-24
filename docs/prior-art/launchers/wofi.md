@@ -21,8 +21,8 @@ Showed that a layer-shell GTK surface with CSS theming covers most rofi use on W
 - GTK3 start-up cost is visible next to fuzzel/tofi; fuzzy matching and multi-line layout are basic.
 - Slow development on sourcehut; many sway/Hyprland users moved to fuzzel, tofi or walker.
 
-## Lessons for swaypplet
-- A GTK launcher must be resident, not spawned per use: swaypplet's in-process `LauncherView` already avoids wofi's per-open start cost.
+## Lessons for posture
+- A GTK launcher must be resident, not spawned per use: posture's in-process `LauncherView` already avoids wofi's per-open start cost.
 
 ## Sources
 - https://hg.sr.ht/~scoopta/wofi — project [memory]

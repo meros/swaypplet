@@ -11,7 +11,7 @@
 //!
 //! A knob the section leaves `None` is never sent, so the sway config's
 //! `input` blocks stay in force for it. A knob that goes back to `None`
-//! (Reset, `swaypplet settings reset input`) cannot be sent back to a value
+//! (Reset, `posture settings reset input`) cannot be sent back to a value
 //! this process never knew, so it costs a `reload`: sway reads its config
 //! again and the watcher puts the knobs still set back on top.
 //!
@@ -23,10 +23,10 @@ use std::cell::RefCell;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use swaypplet_base_core::sway::ipc;
-use swaypplet_model::schema::{AccelProfile, ClickMethod, Input, ScrollMethod};
-use swaypplet_model::store;
-use swaypplet_model::xkb;
+use posture_base_core::sway::ipc;
+use posture_model::schema::{AccelProfile, ClickMethod, Input, ScrollMethod};
+use posture_model::store;
+use posture_model::xkb;
 
 const KEYBOARD: &str = "input type:keyboard";
 const TOUCHPAD: &str = "input type:touchpad";
@@ -247,7 +247,7 @@ pub fn follow() {
     store::observe_section_forever(in_force_of, |_| follow_edit());
 
     let (tx, rx) = async_channel::bounded::<()>(1);
-    swaypplet_base_core::spawn::spawn_thread("sway-input", move || watch(tx));
+    posture_base_core::spawn::spawn_thread("sway-input", move || watch(tx));
     glib::MainContext::default().spawn_local(async move {
         while rx.recv().await.is_ok() {
             glib::timeout_future(std::time::Duration::from_millis(SETTLE_MS)).await;
@@ -260,7 +260,7 @@ pub fn follow() {
 
 /// The event thread: a device added, or the config read again.
 fn watch(tx: async_channel::Sender<()>) {
-    swaypplet_base_core::service::reconnect("input", || session(&tx), |_| true);
+    posture_base_core::service::reconnect("input", || session(&tx), |_| true);
 }
 
 /// One subscription's lifetime. `Ok(())` means the GTK side is gone.
@@ -367,7 +367,7 @@ pub fn parse_devices(reply: &Value) -> Vec<Device> {
 /// The connected devices, read on a worker thread; `then` runs on the GTK
 /// thread, with nothing when sway cannot be asked.
 pub fn devices(then: impl FnOnce(Vec<Device>) + 'static) {
-    swaypplet_base_core::spawn::spawn_work(
+    posture_base_core::spawn::spawn_work(
         || match ipc::inputs_json() {
             Ok(reply) => parse_devices(&reply),
             Err(e) => {

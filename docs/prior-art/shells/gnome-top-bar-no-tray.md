@@ -21,7 +21,7 @@ A deliberate position: the bar shows system state only, apps do not get a perman
 - Apps that rely on a tray (chat, sync clients, VPNs) lose their only UI; Ubuntu, Fedora variants and others patch it back with the AppIndicator extension.
 - The centred clock opens notifications and calendar together, mixing two roles.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take: filtering the tray by `Status` (only `NeedsAttention` on the bar, the rest in the panel) is the middle path between GNOME's removal and KDE's everything-visible.
 - Take: background apps listed in the panel as a first-class section.
 

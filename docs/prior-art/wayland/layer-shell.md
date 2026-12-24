@@ -23,7 +23,7 @@ relevance: high
 - Still `unstable` in the wlr repo; an `ext-` version has been discussed but not merged [memory].
 - No way to ask for effects, exact stacking between two layer surfaces, or per-output behaviour beyond choosing an output.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Treat namespaces as API: renaming one silently breaks glass and blur rules. Keep them in one generated table.
 - On-demand keyboard interactivity is right for panels; exclusive only for lock-like modals.
 

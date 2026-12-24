@@ -28,7 +28,7 @@ use wayland_protocols_wlr::output_management::v1::client::{
 };
 
 use super::matcher::{HeadPlan, HeadState, Mode, ModeChoice};
-use swaypplet_model::store::OutputTransform;
+use posture_model::store::OutputTransform;
 
 /// What the dispatch thread reports.
 #[derive(Debug)]
@@ -116,7 +116,7 @@ impl Outputs {
     /// Connect and start dispatching; events arrive on the returned channel.
     /// `None` off Wayland, or on a compositor without output management.
     pub fn start() -> Option<(Outputs, async_channel::Receiver<Event>)> {
-        let conn = swaypplet_base_core::wayland::connect("displays")?;
+        let conn = posture_base_core::wayland::connect("displays")?;
         let mut queue = conn.new_event_queue::<State>();
         let qh = queue.handle();
         let (tx, rx) = async_channel::unbounded();
@@ -139,8 +139,8 @@ impl Outputs {
             log::info!("displays: zwlr_output_manager_v1 not offered");
             return None;
         }
-        swaypplet_base_core::wayland::dispatch_on_thread(
-            "swaypplet-outputs",
+        posture_base_core::wayland::dispatch_on_thread(
+            "posture-outputs",
             "displays",
             queue,
             state,
@@ -284,7 +284,7 @@ fn from_wl(t: WEnum<wl_output::Transform>) -> OutputTransform {
 
 impl Shared {
     fn lock(&self) -> std::sync::MutexGuard<'_, Inner> {
-        swaypplet_base_core::wayland::lock(&self.inner)
+        posture_base_core::wayland::lock(&self.inner)
     }
 
     fn head_mut<'a>(inner: &'a mut Inner, proxy: &ZwlrOutputHeadV1) -> Option<&'a mut Head> {

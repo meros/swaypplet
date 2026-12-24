@@ -27,12 +27,12 @@ use std::time::{Duration, SystemTime};
 use gtk4::prelude::*;
 
 use super::popover::TaskPopover;
-use swaypplet_base_core::sway::ipc::SwayService;
-use swaypplet_system::task_state::{
+use posture_base_core::sway::ipc::SwayService;
+use posture_system::task_state::{
     Activity, SessionState, TaskSnapshot, TaskState, TaskStateService, task_of_name,
 };
-use swaypplet_ui::ui;
-use swaypplet_ui::{anim, anim::SlideBin};
+use posture_ui::ui;
+use posture_ui::{anim, anim::SlideBin};
 
 /// Age chip appears once a wait is no longer a blip.
 const CHIP_AFTER: Duration = Duration::from_secs(2 * 60);
@@ -179,7 +179,7 @@ pub(crate) fn session_age(s: &SessionState, now: SystemTime) -> Duration {
 /// `None` below the 2 min threshold. Shared with the decision slot.
 pub(crate) fn chip_label(age: Duration) -> Option<String> {
     (age >= CHIP_AFTER)
-        .then(|| swaypplet_base_core::fmt::hm(age.as_secs(), swaypplet_base_core::fmt::Hm::Largest))
+        .then(|| posture_base_core::fmt::hm(age.as_secs(), posture_base_core::fmt::Hm::Largest))
 }
 
 fn tooltip(n: u8, task: &TaskState) -> String {
@@ -331,7 +331,7 @@ impl Bay {
         chip.add_css_class("bar-bay-chip");
         let chip_reveal = ui::revealer(
             gtk4::RevealerTransitionType::Crossfade,
-            swaypplet_tokens::motion::EXPAND,
+            posture_tokens::motion::EXPAND,
         );
         chip_reveal.set_child(Some(&chip));
         let content = gtk4::Box::builder()
@@ -460,7 +460,7 @@ impl Bay {
     fn animate_fill(&self, target: f64) {
         let fill = self.fill.clone();
         self.fill_shown
-            .to(target, swaypplet_tokens::motion::MOVE, move || {
+            .to(target, posture_tokens::motion::MOVE, move || {
                 fill.queue_draw()
             });
     }
@@ -498,7 +498,7 @@ mod tests {
     /// refresh: that must not keep the bays.
     #[test]
     fn a_dropped_board_is_freed_while_its_refresh_lives_on() {
-        swaypplet_ui::gtk_test::run("board freed", || {
+        posture_ui::gtk_test::run("board freed", || {
             let root = gtk4::Box::new(gtk4::Orientation::Horizontal, 0);
             let now = SystemTime::now();
             let mut snapshot = TaskSnapshot::default();
@@ -511,7 +511,7 @@ mod tests {
             let (board, refresh) =
                 bays_board(Rc::new(move || (snapshot.clone(), None)), || Some(2), &root);
             refresh();
-            swaypplet_ui::gtk_test::assert_freed("board", board);
+            posture_ui::gtk_test::assert_freed("board", board);
             refresh();
         });
     }
@@ -520,13 +520,13 @@ mod tests {
     /// it takes its subscriptions to them along.
     #[test]
     fn a_dropped_board_leaves_the_services_as_it_found_them() {
-        swaypplet_ui::gtk_test::run("board subscriptions", || {
+        posture_ui::gtk_test::run("board subscriptions", || {
             let sway = SwayService::fixture(Default::default());
             let tasks = TaskStateService::fixture(&sway, TaskSnapshot::default());
             let root = gtk4::Box::new(gtk4::Orientation::Horizontal, 0);
             let board = build(&sway, &tasks, Some("eDP-1".into()), &root);
             assert_eq!((sway.changes().len(), tasks.changes().len()), (1, 1));
-            swaypplet_ui::gtk_test::assert_freed("board", board);
+            posture_ui::gtk_test::assert_freed("board", board);
             assert_eq!((sway.changes().len(), tasks.changes().len()), (0, 0));
             sway.changes().fire();
             tasks.changes().fire();
@@ -648,7 +648,7 @@ mod tests {
         let now = SystemTime::now();
         let with_progress = |acked| {
             let mut s = session(Activity::Working, acked, None, now);
-            s.progress = Some(swaypplet_system::task_state::Progress {
+            s.progress = Some(posture_system::task_state::Progress {
                 raw: "1/5 ETA ~15m".into(),
                 fraction: Some((1, 5)),
             });

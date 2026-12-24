@@ -20,7 +20,7 @@ Springs, bounces and any other curve can be expressed in CSS by sampling them in
 ## What went wrong / limits
 It is a baked curve for a fixed duration: no velocity handoff, no retargeting. Long stop lists are unreadable.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Adapt: GTK CSS has no `linear()`, but the idea applies: sample `anim.rs`'s curve (or a spring) into a table and use it on both sides, so Rust and CSS can never drift apart. Today they share only cubic-bezier.
 
 ## Sources

@@ -1,6 +1,6 @@
-# swaypplet design system
+# posture design system
 
-**Every surface swaypplet draws takes its colour, type, space, shape and
+**Every surface posture draws takes its colour, type, space, shape and
 motion from one set of tokens, and its widgets from one set of components.**
 The tokens are generated from five inputs (mode, accent, neutral, contrast,
 and the wallpaper tint); nothing else in the stylesheet or the code picks a
@@ -60,7 +60,7 @@ time zone only formats them as clock times.
   panel process checks once a minute and at wake from suspend.
 - **A switch never happens in front of you.** When the sun crosses, the
   switch waits for the first of: idle (the same idle hint the lock uses),
-  lock, unlock, or 10 minutes with no swaypplet surface open. It then fades
+  lock, unlock, or 10 minutes with no posture surface open. It then fades
   over `--motion-page` (§2.3).
 - Choosing `dark` or `light` in the pane sets that mode until you choose
   `auto` again.
@@ -70,7 +70,7 @@ time zone only formats them as clock times.
   light follows the same day and night.
 - **One process decides, every other one draws its answer.** The panel
   resolves the inputs (the mode, the Look settings, the wallpaper's tint and
-  text backdrop), writes them to `$XDG_RUNTIME_DIR/swaypplet/theme-<display>.json`,
+  text backdrop), writes them to `$XDG_RUNTIME_DIR/posture/theme-<display>.json`,
   and only then sends the glass from the same answer. The lock screen, the
   polkit agent and every other process read that file and reload when it
   changes (`theme::follow`), so their text changes with the glass. On the
@@ -104,7 +104,7 @@ it had in it.
 The image gives hue only. Taking its lightness is what breaks the contrast
 of palette generators that do (pywal); Material and KDE take hue and keep
 tone per role, and so does this. The panel samples the palette
-(`crates/ui/src/theme/wallpaper.rs`) into `$XDG_CACHE_HOME/swaypplet/wallpaper-source`
+(`crates/ui/src/theme/wallpaper.rs`) into `$XDG_CACHE_HOME/posture/wallpaper-source`
 once per wallpaper, off the main thread, and every process reads that one
 line. A wallpaper with no usable colour, or one not sampled yet, leaves the
 tint off; one with a single colour gives a palette of three equal hues.
@@ -584,7 +584,7 @@ users keep the halo.
 
 The lock and the greeter follow the mode: the plate's and the card's glass
 follow it like every other namespace. The greeter reads the system's Look
-from `/etc/swaypplet/settings.json`, which the machine's owner sets in the
+from `/etc/posture/settings.json`, which the machine's owner sets in the
 nixos flake, owns the theme on its compositor as the panel does in a
 session, and sends that compositor the matching material (`settings::glass::apply_greeter`).
 
@@ -760,28 +760,28 @@ The namespace is `shell::Namespace`, never a string (`layer-namespace`,
 address the surface by. `Namespace::glass()` is the geometry class the
 session's sway config gives it, which must agree with the nixos repo's
 `sessionSurfaces` table (`users/modules/theme/glass-config.nix`, delivered as
-`/etc/swaypplet/glass.json`); `settings::glass::System::drift` compares
+`/etc/posture/glass.json`); `settings::glass::System::drift` compares
 the two on load.
 
 | Namespace | String | Glass | Surface |
 |---|---|---|---|
-| `Panel` | `swaypplet` | panel | the control centre (`app::panel_surface`) |
-| `Bar` | `swaypplet-bar` | thin | the bar, one per output |
-| `Launcher` | `swaypplet-launcher` | panel | the launcher, and the dmenu picker |
-| `Osd` | `swaypplet-osd` | thin | the OSD, one per output |
-| `Notification` | `swaypplet-notification` | panel | one per popup card |
-| `Pin` | `swaypplet-pin` | panel | a pinned workspace or region |
-| `WindowPicker` | `swaypplet-window-picker` | panel | screenshot → window |
-| `Polkit` | `swaypplet-polkit` | panel | the polkit / sudo card |
-| `Report` | `swaypplet-report` | panel | the report card (`swaypplet report`) |
-| `FaceCue` | `swaypplet-face-cue` | thin | the look-at-the-camera pill |
-| `Keybinds` | `swaypplet-keybinds` | panel | the held-Super sheet, one per output |
-| `Jump` | `swaypplet-jump` | none | the Super+Tab stage |
-| `Screenshot` | `swaypplet-screenshot` | none, on purpose | the region selector's frozen screen |
-| `Greeter` | `swaypplet-greeter` | the greeter compositor's own | the greeter's cards |
-| `LockWarm` | `swaypplet-lock-warm` | none | the locker's one-pixel warm-up |
+| `Panel` | `posture` | panel | the control centre (`app::panel_surface`) |
+| `Bar` | `posture-bar` | thin | the bar, one per output |
+| `Launcher` | `posture-launcher` | panel | the launcher, and the dmenu picker |
+| `Osd` | `posture-osd` | thin | the OSD, one per output |
+| `Notification` | `posture-notification` | panel | one per popup card |
+| `Pin` | `posture-pin` | panel | a pinned workspace or region |
+| `WindowPicker` | `posture-window-picker` | panel | screenshot → window |
+| `Polkit` | `posture-polkit` | panel | the polkit / sudo card |
+| `Report` | `posture-report` | panel | the report card (`posture report`) |
+| `FaceCue` | `posture-face-cue` | thin | the look-at-the-camera pill |
+| `Keybinds` | `posture-keybinds` | panel | the held-Super sheet, one per output |
+| `Jump` | `posture-jump` | none | the Super+Tab stage |
+| `Screenshot` | `posture-screenshot` | none, on purpose | the region selector's frozen screen |
+| `Greeter` | `posture-greeter` | the greeter compositor's own | the greeter's cards |
+| `LockWarm` | `posture-lock-warm` | none | the locker's one-pixel warm-up |
 | `SessionLock` | `session-lock` | lock | not a layer namespace: the lock surfaces' block, borrowed by `preview:lock` |
-| `MotionProbe` | `swaypplet-motion-probe` | none | used by no surface; asks sway what it parses |
+| `MotionProbe` | `posture-motion-probe` | none | used by no surface; asks sway what it parses |
 
 A new surface adds a variant, and, if it wears glass, a row in
 `sessionSurfaces` of the same class.
@@ -845,7 +845,7 @@ The lint also carries a ledger of files not yet migrated, which can only
 shrink (empty today). Contrast (§5) is checked by the tests in
 `crates/tokens/src/`.
 
-`swaypplet --preview components.<page>` (controls, inputs, lists, tiles;
+`posture --preview components.<page>` (controls, inputs, lists, tiles;
 `crates/app/src/preview/components.rs`) draws every component in every variant and
 state on one card, the pointer and keyboard states forced through GTK's
 state flags, so a change to a component is judged against its siblings;

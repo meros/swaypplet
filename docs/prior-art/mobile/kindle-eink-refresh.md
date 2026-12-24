@@ -23,7 +23,7 @@ E-ink screens hold an image with no power and redraw slowly. Kindle UIs mix **pa
 - Ghosting and flashing still bother users; menus and web browsing feel poor.
 - Colour e-ink (Kaleido) lowers contrast and resolution.
 
-## Lessons for swaypplet
+## Lessons for posture
 - **Take redraw as a budget**: the e-ink constraint is BAR_VISION P7 taken to the limit. It is a good test: "would this change be worth a refresh on e-ink?" filters decorative motion.
 
 ## Sources

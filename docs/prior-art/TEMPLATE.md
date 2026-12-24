@@ -8,7 +8,7 @@ vendor: who made it
 years: 2007–present
 status: current | discontinued | failed | niche | research
 tags: [comma, separated, keywords]
-relevance: high | medium | low   # to swaypplet
+relevance: high | medium | low   # to posture
 ---
 
 ## What it is
@@ -20,7 +20,7 @@ The idea it introduced or did best. Be concrete (interaction, numbers).
 ## What went wrong / limits
 Why it failed, was removed, or where it falls short. "Nothing notable" is allowed.
 
-## Lessons for swaypplet
+## Lessons for posture
 One to three bullets: take, adapt or avoid, and why.
 
 ## Sources

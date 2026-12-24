@@ -11,9 +11,9 @@
 //! drag keeps it that way as it goes (`settle`), so Apply meets a gap or an
 //! overlap only when the outputs came from the compositor like that.
 
-use swaypplet_base_core::naming::display as naming;
-use swaypplet_displays::{HeadPlan, HeadState, Mode, ModeChoice};
-use swaypplet_model::store::OutputTransform;
+use posture_base_core::naming::display as naming;
+use posture_displays::{HeadPlan, HeadState, Mode, ModeChoice};
+use posture_model::store::OutputTransform;
 
 /// One output as the tab edits it.
 #[derive(Debug, Clone, PartialEq)]
@@ -45,8 +45,8 @@ impl Draft {
     /// What the person reads: the name they gave this screen, else the
     /// automatic one. Main thread only.
     pub fn shown_name(&self) -> String {
-        swaypplet_devices::display_name(
-            Some(&swaypplet_devices::DeviceKey::Display(self.key.clone())),
+        posture_devices::display_name(
+            Some(&posture_devices::DeviceKey::Display(self.key.clone())),
             &self.label,
         )
     }
@@ -70,7 +70,7 @@ impl Draft {
             scale: h.scale,
             transform: h.transform,
             adaptive_sync: h.adaptive_sync,
-            suggested: swaypplet_displays::dpi_scale(h),
+            suggested: posture_displays::dpi_scale(h),
             extra: naming::is_virtual(&h.name),
         }
     }

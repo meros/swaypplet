@@ -20,7 +20,7 @@ Nothing useful; revenue through the launcher.
 ## What went wrong / limits
 A local, private action (searching your own files) became a network request without consent. It poisoned trust in the Dash for years and fed the "Ubuntu spyware" reputation.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Avoid: any network call from the launcher or a shell search without an explicit, per-provider opt-in.
 - Take: say in the UI when a result comes from the network.
 

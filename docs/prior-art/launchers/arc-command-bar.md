@@ -21,8 +21,8 @@ Arc's Cmd+T opened one bar that searched open tabs, history, bookmarks, browser 
 ## What went wrong / limits
 - The Browser Company stopped feature work on Arc in 2025 to build Dia, an AI-first browser, and was acquired by Atlassian that year; Arc went into maintenance.
 
-## Lessons for swaypplet
-- Take "switch to existing before launching new": when an app row has an open window, offer focus as the first action and launch-new as the second; swaypplet's Tab already lists windows, the default action could prefer them.
+## Lessons for posture
+- Take "switch to existing before launching new": when an app row has an open window, offer focus as the first action and launch-new as the second; posture's Tab already lists windows, the default action could prefer them.
 
 ## Sources
 - https://arc.net/ — command bar [memory]

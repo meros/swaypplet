@@ -67,11 +67,11 @@ enum Rank {
 
 /// Caps Lock, as a card should report it.
 ///
-/// `SWAYPPLET_PREVIEW_CAPS=1` (or `0`) stands in for the key: the headless
+/// `POSTURE_PREVIEW_CAPS=1` (or `0`) stands in for the key: the headless
 /// render harness has no keyboard to latch, and the Caps Lock line is one of
 /// the states whose arrival has to be shown not to move the card.
 pub fn caps_lock_on() -> bool {
-    if let Ok(v) = std::env::var("SWAYPPLET_PREVIEW_CAPS") {
+    if let Ok(v) = std::env::var("POSTURE_PREVIEW_CAPS") {
         return v == "1";
     }
     keyboard().is_some_and(|kb| kb.is_caps_locked())

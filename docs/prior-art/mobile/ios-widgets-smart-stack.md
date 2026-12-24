@@ -24,7 +24,7 @@ iOS 14 (2020) moved widgets from the Today view onto the home screen in fixed si
 - Timeline snapshots go stale; widgets are often minutes out of date.
 - Interactivity was late (iOS 17) and limited to intents.
 
-## Lessons for swaypplet
+## Lessons for posture
 - **Take timeline rendering as a cadence rule**: a source hands over future states with timestamps (the clock, a countdown), and the shell swaps them on a boundary-aimed timer. That is P7 made into an API.
 - **Avoid content that moves on its own**: rotating stacks break "slots never move" (P4). Relevance may raise *prominence* inside a fixed slot, never swap what the slot is.
 

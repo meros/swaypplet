@@ -24,9 +24,9 @@ A dynamic tiling compositor built for looks: bezier-curve animations for windows
 - Compositor-specific features pull shells into Hyprland lock-in; most riced shells had to add niri/sway backends later.
 - Single-maintainer-led governance has drawn community friction over the years [memory].
 
-## Lessons for swaypplet
+## Lessons for posture
 - Adapt the `ignorealpha` idea: blur where alpha exceeds a threshold, which is the fix for swayfx's binary frost on fading surfaces.
-- Avoid config churn: keep swaypplet's settings schema versioned and migrated, never renamed silently.
+- Avoid config churn: keep posture's settings schema versioned and migrated, never renamed silently.
 
 ## Sources
 - https://wiki.hypr.land/ — animations, layer rules, IPC [memory]

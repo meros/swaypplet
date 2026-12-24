@@ -22,7 +22,7 @@ Glass that bends and highlights what is behind it rather than only blurring it, 
 - The 26.1 "Tinted" option made little visible difference in light mode according to reviewers.
 - Apple walked parts back in 27: less rounded window corners, edge-to-edge sidebars, sidebar icons coloured again, a transparency slider. The clearest setting no longer matches the WWDC 2025 demo.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take: glass on the chrome layer only, one layer per surface (already design-system principle 1).
 - Avoid: a user-facing clear/tinted switch as the legibility fix. Hold a contrast floor in the material itself (APCA tests, the adaptive frost term in research/adaptive-glass.md).
 - Note: even Apple retreated toward more body and frost within one year; tune for text first.

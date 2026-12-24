@@ -25,7 +25,7 @@ The system-wide search of macOS, opened with Cmd+Space since Mac OS X 10.4 Tiger
 - No third-party result providers beyond importers and App Intents; power users stayed on Alfred and Raycast for a decade.
 - Index corruption and `mds` CPU spikes are a recurring support topic.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take the Top Hit: one best row across providers, visually set apart, Enter-bound.
 - Adapt quick keys: learn the short string a user types for an item (see [adaptive-input-history](adaptive-input-history.md)).
 - Adapt scoped sections as keyboard chips (Ctrl+1..n) on top of the existing prefixes, so scope is visible, not memorised.

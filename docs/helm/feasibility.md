@@ -37,7 +37,7 @@ Read these first. Several decisions rest on them.
 
 **Search-entry key capture.** `SearchEntry::set_key_capture_widget(&window)` is the cheap first try:
 - GTK's capture controller is bubble phase and skips keynav keys (arrows, Tab, Ctrl/Alt chords), so a focused password field or Rename entry keeps its letters.
-- Verify two behaviours in a render with `SWPP_KEYS`: that a forwarded first character also moves focus to the field, and what Esc does when forwarded.
+- Verify two behaviours in a render with `PSTR_KEYS`: that a forwarded first character also moves focus to the field, and what Esc does when forwarded.
 - If either misbehaves, write the 15-line equivalent in the window's bubble controller: `keyval.to_unicode()` is printable, no Ctrl/Alt, and focus is not an `Editable`. Then `entry.grab_focus_without_selecting()` and `controller.forward(entry)`.
 - Typing then changes the text, and the existing `search-changed` routing (`panel/src/lib.rs:415-437`) already sends `Route::Query` back to the launcher page (H-N13).
 
@@ -70,7 +70,7 @@ Read these first. Several decisions rest on them.
 - Add a capture controller on the two band sliders: ↑/↓ call `root.child_focus(DirectionType::Up/Down)` and stop, while ←/→ keep changing the value. Do this in `ui::slider::adopt` behind a flag (S).
 - The design does not cover this case.
 
-**Risk: medium.** The launcher is shared (H-P4). Re-render `--mode launcher` with `SWPP_KEYS` arrows, Enter and Tab as a regression check. GTK focus traversal into `GtkStack` pages that are not visible is safe (they are `child_visible=false`).
+**Risk: medium.** The launcher is shared (H-P4). Re-render `--mode launcher` with `PSTR_KEYS` arrows, Enter and Tab as a regression check. GTK focus traversal into `GtkStack` pages that are not visible is safe (they are `child_visible=false`).
 
 ### 1.2 Doors: one-Esc close, ghost prefix (R2-13, amends H-N6/H-N7)
 
@@ -92,7 +92,7 @@ Read these first. Several decisions rest on them.
 - Use the entry's **placeholder**: `set_placeholder_text(Some(":power"))` while on a pointer-opened page with empty text, restored on return.
 - The mono, faint look needs CSS on the `GtkText > placeholder` node. That is a type and colour rule, so the `surface-look` lint forbids it in `09-helm.css`. It goes in `components/field.css` as a component variant (`.ui-entry.ghost`, added to the `owns:` line) behind a `ui::entry::set_ghost(&e, bool)` call. The `rust-ui-class` lint forbids writing `"ui-…"` outside the component.
 
-**Risk: low.** The harness types prefixes with `SWAYPPLET_PANEL_QUERY` (a typed door). Add `SWAYPPLET_PANEL_DOOR=outside::disp` to render the other two.
+**Risk: low.** The harness types prefixes with `POSTURE_PANEL_QUERY` (a typed door). Add `POSTURE_PANEL_DOOR=outside::disp` to render the other two.
 
 ### 1.3 Fixed stage and its height formula (R1-2, R2-5, R2-15, R1-22) vs `shell/fit.rs`
 
@@ -122,7 +122,7 @@ Read these first. Several decisions rest on them.
    - `elastic_lists` (`panel/src/lib.rs:655-678`) and `COMPACT_LIST_HEIGHT` go away.
    - **Risk:** any page whose minimum height is above `stage − field` (a big Sound page in compact) makes GTK grow the card past its `height_request`, because a request is a floor. Every page body must scroll from a small minimum. Audit `expand_for_page` in audio, network, bluetooth, display, power and notifications.
 
-**Effort: M. Risk: medium** (the shell code is shared, and the layout-loop history is recorded in its comments). Acceptance: renders at 2560×1440, 1920×1080, `SWPP_SCALE=2 --res 2880x1800` and 1200×480, plus the fit unit tests.
+**Effort: M. Risk: medium** (the shell code is shared, and the layout-loop history is recorded in its comments). Acceptance: renders at 2560×1440, 1920×1080, `PSTR_SCALE=2 --res 2880x1800` and 1200×480, plus the fit unit tests.
 
 ### 1.4 A page takes the whole stage; page motion (Owner Q4, R2-14) vs GtkStack and the fill-key rule
 
@@ -331,7 +331,7 @@ The interplay to define: an outside-door page where the user Tabs into a Rename 
 Every slice is one reviewable PR. Common acceptance for every slice:
 - `cargo test` (the design lint and contrast tests included);
 - `dev/frame-bench.sh --gate` before the push;
-- named renders through `dev/render.sh` (`SWAYPPLET_PANEL_QUERY`, `SWPP_KEYS`, `SWAYPPLET_NET_FIXTURE`, `SWPP_THEME=light`);
+- named renders through `dev/render.sh` (`POSTURE_PANEL_QUERY`, `PSTR_KEYS`, `POSTURE_NET_FIXTURE`, `PSTR_THEME=light`);
 - `dev/render-all.sh compare BEFORE AFTER` for slices that should move no pixel.
 
 ### Phase A — defects, independent of the layout (ship first)
@@ -345,17 +345,17 @@ Every slice is one reviewable PR. Common acceptance for every slice:
   - Slider ↑/↓ pass-through.
 - **Files:** `crates/launcher/src/lib.rs` (320-358, 468-472), `crates/panel/src/lib.rs` (442-451, 471-484), `crates/ui/src/ui/slider.rs`.
 - **Accept:**
-  - `SWAYPPLET_NET_FIXTURE=<secured> SWPP_KEYS=":wifi -k Tab -k Tab …"` shows the ring moving.
+  - `POSTURE_NET_FIXTURE=<secured> PSTR_KEYS=":wifi -k Tab -k Tab …"` shows the ring moving.
   - The password field submits on Return.
-  - `SWPP_KEYS=":bt …"` Rename commits on Return.
+  - `PSTR_KEYS=":bt …"` Rename commits on Return.
   - Esc in Rename closes Rename, not the page.
-  - `--mode launcher` with `SWPP_KEYS="fire -k Down -k Return"` behaves as before.
+  - `--mode launcher` with `PSTR_KEYS="fire -k Down -k Return"` behaves as before.
   - Unit tests for `escape_step`.
 - **Depends on:** nothing.
 
 **A2. Clipboard: a restore no longer blanks the page; "Unavailable" is visible.**
 - **Scope:** `build_entry_row` calls `w.section.set_open(false)` (`crates/widgets/src/clipboard.rs:135`) and `render(None)` does too (:97). In page mode (`show_as_page` hides the header, `crates/ui/src/ui/expander.rs:115-122`) that collapses the only content. Skip `set_open(false)` when the section is shown as a page (a `Section::is_page()`).
-- **Accept:** `SWPP_SEED_CLIPBOARD=1 SWAYPPLET_PANEL_QUERY=:clip`, click restore (or `SWPP_KEYS` after A1), and the rows stay.
+- **Accept:** `PSTR_SEED_CLIPBOARD=1 POSTURE_PANEL_QUERY=:clip`, click restore (or `PSTR_KEYS` after A1), and the rows stay.
 - **Depends on:** nothing. S.
 
 **A3. One confirm: Log out asks; one 3 s arm everywhere.**
@@ -366,9 +366,9 @@ Every slice is one reviewable PR. Common acceptance for every slice:
   - Bluetooth Forget through `ui::arm`.
   - Update `CONFIRM_FOR` docs and the H-D3 test strings.
 - **Accept:**
-  - `SWPP_KEYS="'log out' -k Return"` renders the armed row text.
+  - `PSTR_KEYS="'log out' -k Return"` renders the armed row text.
   - A second render with `-s 3500 -k Return` shows the arm lapsed.
-  - Settings' `ui::arm` users are re-checked in `swaypplet --preview components.controls`.
+  - Settings' `ui::arm` users are re-checked in `posture --preview components.controls`.
 - **Depends on:** nothing. S.
 
 **A4. Media: no ticking while hidden; "Nothing playing".**
@@ -376,7 +376,7 @@ Every slice is one reviewable PR. Common acceptance for every slice:
   - The progress timer lives only between the media root's `map` and `unmap` (`crates/widgets/src/media.rs:279-300`).
   - The empty state replaces `root.set_visible(false)` (:259-262).
 - **Accept:**
-  - `SWAYPPLET_PANEL_QUERY=:media` with no player shows the empty text.
+  - `POSTURE_PANEL_QUERY=:media` with no player shows the empty text.
   - A log line or counter shows no tick after close.
 - **Depends on:** nothing. S.
 
@@ -387,8 +387,8 @@ Every slice is one reviewable PR. Common acceptance for every slice:
   - No-results rows (web, command, settings).
   - A quiet "backend down" row until the foot exists.
 - **Accept:**
-  - The `SWAYPPLET_LAUNCHER_QUERY=ghostty` render has no `/nix/store`.
-  - A `SWAYPPLET_PANEL_QUERY=zzzz` render shows the ways forward.
+  - The `POSTURE_LAUNCHER_QUERY=ghostty` render has no `/nix/store`.
+  - A `POSTURE_PANEL_QUERY=zzzz` render shows the ways forward.
   - Unit tests in `sources.rs`.
   - The frame gate (a per-key local pass is now unthrottled).
 - **Depends on:** nothing. S–M.
@@ -399,14 +399,14 @@ Every slice is one reviewable PR. Common acceptance for every slice:
   - Wi-Fi: NetworkManager missing, and a hard-blocked radio where readable.
   - Notifications: Clear all insensitive when empty.
   - Tile "unavailable" stays focusable with a reason (`tiles.rs:505-521`), and `loading` stops fading opacity.
-- **Accept:** fixture renders (`SWAYPPLET_NET_FIXTURE`, a BT fixture env if one exists, else the preview `BluetoothService::fixture`).
+- **Accept:** fixture renders (`POSTURE_NET_FIXTURE`, a BT fixture env if one exists, else the preview `BluetoothService::fixture`).
 - **Depends on:** nothing. M; it can split per page.
 
 **A7. Routing: `:quiet` and `:dnd` open Notifications.**
 - **Scope:** `ROUTES` notifications row; drop `:quiet` from `crates/settings/src/lib.rs:121` (keep `:shot` and `:capture` unless the owner says otherwise); tests in `panel/src/lib.rs` and `launcher/src/route.rs`.
 - **Accept:**
-  - `cargo test -p swaypplet-panel -p swaypplet-launcher -p swaypplet-settings`.
-  - `SWAYPPLET_PANEL_QUERY=:quiet` renders the Notifications page.
+  - `cargo test -p posture-panel -p posture-launcher -p posture-settings`.
+  - `POSTURE_PANEL_QUERY=:quiet` renders the Notifications page.
 - **Depends on:** nothing. S. (It can land together with the Quiet rename in C2.)
 
 **A8. Names for glyph buttons and correct chevron tooltips (H-K5, H-K7).**
@@ -433,7 +433,7 @@ Every slice is one reviewable PR. Common acceptance for every slice:
   - Helm scrollers vexpand from small minima, with `elastic_lists` removed;
   - the launcher untouched.
 - **Accept:**
-  - Renders at 2560×1440, 1920×1080, `SWPP_SCALE=2 --res 2880x1800` and 1200×480: the card's height is equal on the search page and every page (`SWAYPPLET_PANEL_QUERY=:wifi`, `:notif`, `:media`).
+  - Renders at 2560×1440, 1920×1080, `PSTR_SCALE=2 --res 2880x1800` and 1200×480: the card's height is equal on the search page and every page (`POSTURE_PANEL_QUERY=:wifi`, `:notif`, `:media`).
   - No "layout continuously requested" in the log.
   - The frame gate.
 - **Depends on:** B0. M.
@@ -462,9 +462,9 @@ Every slice is one reviewable PR. Common acceptance for every slice:
   - The Esc ladder reads `door`.
   - Power default with its fallback.
 - **Accept:**
-  - `SWAYPPLET_PANEL_QUERY=:power` render: the field ring plus the fill on the mode.
-  - A new `SWAYPPLET_PANEL_DOOR=outside::disp` hook: the ghost `:disp`, and one Esc closes (`SWPP_KEYS="-k Escape"`, then a render shows nothing).
-  - `SWPP_KEYS=":wifi -k Return"` does **not** turn Wi-Fi off (fixture).
+  - `POSTURE_PANEL_QUERY=:power` render: the field ring plus the fill on the mode.
+  - A new `POSTURE_PANEL_DOOR=outside::disp` hook: the ghost `:disp`, and one Esc closes (`PSTR_KEYS="-k Escape"`, then a render shows nothing).
+  - `PSTR_KEYS=":wifi -k Return"` does **not** turn Wi-Fi off (fixture).
 - **Depends on:** A1, B2. M.
 
 ### Phase C — the resting card (each one keeps the frame gate green)
@@ -482,7 +482,7 @@ Every slice is one reviewable PR. Common acceptance for every slice:
   - Night Light status grammar fixed (§0).
   - Status ellipsizes to the allocation.
 - **Accept:**
-  - `SWAYPPLET_NET_FIXTURE` renders showing the "Home-5G" and "Off · on Ethernet" statuses.
+  - `POSTURE_NET_FIXTURE` renders showing the "Home-5G" and "Off · on Ethernet" statuses.
   - A Bluetooth fixture shows a connected device.
   - The narrow render (`--res 700x900`) keeps the names whole.
 - **Depends on:** B2, A6 (tile states). M.
@@ -494,7 +494,7 @@ Every slice is one reviewable PR. Common acceptance for every slice:
 
 **C4. Fold over the band.**
 - **Scope:** `DurationFold` moves into a band|fold `Stack` (`OverDown`/`UnderUp`, EXPAND); the anchor chevron at fill-3; Esc closes it; it closes when the band collapses.
-- **Accept:** `SWAYPPLET_PANEL_FOLD=no-sleep` render: the tiles do not move and the band is covered; the card's height is unchanged.
+- **Accept:** `POSTURE_PANEL_FOLD=no-sleep` render: the tiles do not move and the band is covered; the card's height is unchanged.
 - **Depends on:** C1, C2. S.
 
 **C5. Actions line; session enders to Power.**
@@ -505,8 +505,8 @@ Every slice is one reviewable PR. Common acceptance for every slice:
   - Two-line reflow under 720.
 - **Accept:**
   - A resting render.
-  - `SWAYPPLET_PANEL_QUERY=:power` shows the enders.
-  - `SWPP_KEYS="'restart' -k Return"` shows the armed row.
+  - `POSTURE_PANEL_QUERY=:power` shows the enders.
+  - `PSTR_KEYS="'restart' -k Return"` shows the armed row.
   - The narrow render shows two lines.
 - **Depends on:** A3, B3 (Power default), C1. M.
 
@@ -518,14 +518,14 @@ Every slice is one reviewable PR. Common acceptance for every slice:
 **C7. Foot line.**
 - **Scope:** two resting hints; per-focus and per-selection hints with a pooled caps model; armed status; backend down (needs the elephant error plumbed); the "Tab Windows (N)" hint from the per-open window count cache; hidden in compact.
 - **Accept:**
-  - Renders: rest; a selected app with windows (`SWPP_KEYS` arrows); `'restart' -k Return` shows "armed".
+  - Renders: rest; a selected app with windows (`PSTR_KEYS` arrows); `'restart' -k Return` shows "armed".
   - Elephant stopped shows "backend down".
   - The theme-fade bench.
 - **Depends on:** B3, C5. M.
 
 **C8. Compact behaviour.**
 - **Scope:** the band collapses while the query is non-empty (only on empty↔non-empty transitions); the foot and the Now-playing line are dropped in compact; compact pads.
-- **Accept:** a 1200×480 render at rest (everything on screen) and with `SWAYPPLET_PANEL_QUERY=fire` (list ≈ +96).
+- **Accept:** a 1200×480 render at rest (everything on screen) and with `POSTURE_PANEL_QUERY=fire` (list ≈ +96).
 - **Depends on:** B1, C1–C7. S.
 
 ### Phase D — search and page content (parallel once B2 lands)

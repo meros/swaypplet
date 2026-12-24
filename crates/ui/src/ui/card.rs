@@ -79,7 +79,7 @@ pub fn glass_radius(w: &impl IsA<gtk4::Widget>) -> Option<[f64; 4]> {
 }
 
 fn radius(name: &str) -> Option<f64> {
-    swaypplet_tokens::RADIUS
+    posture_tokens::RADIUS
         .iter()
         .find(|(n, _)| *n == name)
         .map(|&(_, px)| f64::from(px))
@@ -126,7 +126,7 @@ pub fn set_success(w: &impl IsA<gtk4::Widget>, success: bool) {
 
 /// The first class in `w`'s tree, depth first, that names a surface's own
 /// card (`helm-card`, `settings-card`) rather than the component: what
-/// `swaypplet census windows` calls a window by.
+/// `posture census windows` calls a window by.
 pub fn own_class(w: &gtk4::Widget) -> Option<String> {
     if let Some(c) = w
         .css_classes()
@@ -213,19 +213,19 @@ mod tests {
         );
         assert_eq!(
             radius("card"),
-            Some(f64::from(swaypplet_tokens::radius("card")))
+            Some(f64::from(posture_tokens::radius("card")))
         );
         assert_eq!(
             radius("thin"),
-            Some(f64::from(swaypplet_tokens::BAR_HEIGHT) / 2.0)
+            Some(f64::from(posture_tokens::BAR_HEIGHT) / 2.0)
         );
     }
 
     #[test]
     fn glass_radius_returns_per_corner_radii_for_each_variant() {
         crate::gtk_test::run("card glass_radius per-corner variants", || {
-            let card_r = f64::from(swaypplet_tokens::radius("card"));
-            let thin_r = f64::from(swaypplet_tokens::BAR_HEIGHT) / 2.0;
+            let card_r = f64::from(posture_tokens::radius("card"));
+            let thin_r = f64::from(posture_tokens::BAR_HEIGHT) / 2.0;
 
             let plain = vbox(0);
             assert_eq!(glass_radius(&plain), None);

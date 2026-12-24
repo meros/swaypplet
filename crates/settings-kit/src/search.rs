@@ -24,11 +24,11 @@
 /// Where an inline control reads and writes its value.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ControlTarget {
-    /// A dotted key in `swaypplet_model::store::Settings` (e.g. `"look.mode"`,
+    /// A dotted key in `posture_model::store::Settings` (e.g. `"look.mode"`,
     /// `"night_light.night_k"`).
     Store(&'static str),
-    /// A numeric field in `~/.config/swaypplet/glass.json` (`glass::Tuning`).
-    Glass(swaypplet_ui::glass::TuningField),
+    /// A numeric field in `~/.config/posture/glass.json` (`glass::Tuning`).
+    Glass(posture_ui::glass::TuningField),
 }
 
 /// One labelled option of a [`ControlKind::Segmented`] inline control.
@@ -110,7 +110,7 @@ impl InlineControl {
         }
     }
 
-    pub const fn glass(field: swaypplet_ui::glass::TuningField) -> Self {
+    pub const fn glass(field: posture_ui::glass::TuningField) -> Self {
         let (min, max, step) = field.range();
         Self {
             target: ControlTarget::Glass(field),
@@ -209,8 +209,8 @@ impl Entry {
         self.control(InlineControl::segmented(key, choices))
     }
 
-    /// Shorthand for a `glass.json` [`swaypplet_ui::glass::TuningField`] slider.
-    pub const fn glass_slider(self, field: swaypplet_ui::glass::TuningField) -> Entry {
+    /// Shorthand for a `glass.json` [`posture_ui::glass::TuningField`] slider.
+    pub const fn glass_slider(self, field: posture_ui::glass::TuningField) -> Entry {
         self.control(InlineControl::glass(field))
     }
 }
@@ -712,7 +712,7 @@ pub mod anchors {
         assert!(!entries.is_empty(), "the {tab} tab has no search table");
         let src: String = sources.iter().map(|s| code(s)).collect();
         let src = src.as_str();
-        let defaults = swaypplet_model::store::Settings::default();
+        let defaults = posture_model::store::Settings::default();
         for e in entries {
             if !loose_groups.contains(&e.group) {
                 assert!(
@@ -777,7 +777,7 @@ pub mod anchors {
         tab: &str,
         e: &Entry,
         ctrl: super::InlineControl,
-        defaults: &swaypplet_model::store::Settings,
+        defaults: &posture_model::store::Settings,
     ) {
         let name = format!("{tab} › {} › {}", e.group, e.title);
         match ctrl.kind {
@@ -935,7 +935,7 @@ mod tests {
 
     #[test]
     fn grading_controls_resolve_matched_then_group_then_tab_siblings() {
-        use swaypplet_ui::glass::TuningField;
+        use posture_ui::glass::TuningField;
         const MODES: &[Choice] = &[Choice::new("Dark", "dark"), Choice::new("Light", "light")];
         const TABS: &[Tab] = &[Tab {
             name: "glass",

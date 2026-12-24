@@ -23,7 +23,7 @@ Hyprland's window and layer blur is Kawase-based with `size` and `passes`, plus 
 ## What went wrong / limits
 xray's output is visibly wrong when a window overlaps another; users accept it for speed. Cache invalidation on any change under the blur means a video behind a blurred bar still re-blurs every frame.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take: an xray-like mode for static namespaces (bar, dock): blur only the wallpaper plus a cached frost, rebuilt on wallpaper change. Worth an experiment on battery.
 - Take: an idle gate. With VFR, an idle shell should produce zero compositor frames; frame-bench can assert that nothing redraws when nothing moves.
 

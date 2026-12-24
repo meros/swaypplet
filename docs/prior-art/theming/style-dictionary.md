@@ -24,8 +24,8 @@ A build system that takes token JSON and emits platform files (CSS variables, SC
 - Configuration grows complex; theming (modes, brands) needs multiple builds or plugins.
 - Pre-v4, CTI naming conventions leaked into token names.
 
-## Lessons for swaypplet
-- swaypplet already has the pattern in Rust (`tokens::css`, `paint.rs`, `sway.rs`). The idea to borrow is the explicit platform list: add emitters (GTK4 libadwaita overrides, Kvantum, foot/kitty, Neovim) as formats of one generator rather than as separate scripts.
+## Lessons for posture
+- posture already has the pattern in Rust (`tokens::css`, `paint.rs`, `sway.rs`). The idea to borrow is the explicit platform list: add emitters (GTK4 libadwaita overrides, Kvantum, foot/kitty, Neovim) as formats of one generator rather than as separate scripts.
 
 ## Sources
 - https://styledictionary.com/ — project [verified via search summary]

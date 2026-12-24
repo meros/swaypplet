@@ -1,5 +1,5 @@
 //! The protocol between the idle supervisor (`idle::locker`) and the locker
-//! it runs (`swaypplet lock`): a few lines each way, a handful of environment
+//! it runs (`posture lock`): a few lines each way, a handful of environment
 //! variables and three exit codes. Both ends read them from here, so neither
 //! can drift from the other.
 //!
@@ -17,11 +17,11 @@
 //! decides, so the machine cannot sleep on a lock that is on its way out.
 
 /// Set on a pre-warmed locker: warm up, then wait for a [`LockCmd`] on stdin.
-pub const ENV_WAIT: &str = "SWAYPPLET_LOCK_WAIT";
+pub const ENV_WAIT: &str = "POSTURE_LOCK_WAIT";
 /// Why a cold-spawned locker is locking: `idle`, `manual`, `sleep`, ...
-pub const ENV_REASON: &str = "SWAYPPLET_LOCK_REASON";
+pub const ENV_REASON: &str = "POSTURE_LOCK_REASON";
 /// `0` suppresses a cold-spawned locker's cross-fade; anything else keeps it.
-pub const ENV_FADE: &str = "SWAYPPLET_LOCK_FADE";
+pub const ENV_FADE: &str = "POSTURE_LOCK_FADE";
 
 /// The pre-warmed locker has paid for its first window.
 pub const READY: &str = "READY";

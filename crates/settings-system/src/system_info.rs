@@ -1,6 +1,6 @@
 //! What the System tab shows: which nixos-config commit this host runs
 //! against origin/main, whether a newer generation is staged, which
-//! swaypplet each of them carries, and the machine's plain facts.
+//! posture each of them carries, and the machine's plain facts.
 //!
 //! The same facts `nx status` prints (`users/modules/nx/nx` in the nixos
 //! repo), read directly rather than parsed from its text:
@@ -12,12 +12,12 @@
 //!   `/run/current-system` resolve to different store paths (`nx pending`);
 //! - origin/main is `git ls-remote`, as `nx status` asks, and the local
 //!   `origin/main` ref as of the last fetch when the network does not answer;
-//! - the swaypplet a nixos-config commit ships is that commit's `flake.lock`
+//! - the posture a nixos-config commit ships is that commit's `flake.lock`
 //!   entry, so no binary is ever run to ask it.
 //!
 //! Every read here blocks (files, `git`, one network round trip) and runs on
 //! a worker thread (`system_pane.rs`). The parsing is pure and tested.
-//! `SWAYPPLET_SYSTEM_FIXTURE=behind|staged|in-sync|applying` replaces the
+//! `POSTURE_SYSTEM_FIXTURE=behind|staged|in-sync|applying` replaces the
 //! whole read with a canned [`Snapshot`], so the tab renders without this
 //! host's state and without anything being run.
 
@@ -55,7 +55,7 @@ pub enum OriginSource {
     Unknown,
 }
 
-/// The swaypplet commit in each place it can be.
+/// The posture commit in each place it can be.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Shells {
     /// This process, as built.
@@ -131,7 +131,7 @@ pub struct Actions {
     pub reason: Option<&'static str>,
 }
 
-pub const LOCKED_REASON: &str = "The screen is locked. A switch restarts swaypplet-idle, whose locker dies without unlocking; nx waits for the unlock.";
+pub const LOCKED_REASON: &str = "The screen is locked. A switch restarts posture-idle, whose locker dies without unlocking; nx waits for the unlock.";
 
 pub fn actions(v: Verdict, locked: bool, job_running: bool) -> Actions {
     let none = |reason| Actions {
@@ -256,7 +256,7 @@ pub fn short(rev: &str) -> &str {
 // ── Reading ─────────────────────────────────────────────────────────────
 
 fn home() -> PathBuf {
-    swaypplet_base_core::paths::home().unwrap_or_else(|| PathBuf::from("/"))
+    posture_base_core::paths::home().unwrap_or_else(|| PathBuf::from("/"))
 }
 
 /// The nixos-config clone nx works in (`NX_FLAKE`).
@@ -264,9 +264,9 @@ pub fn flake_dir() -> PathBuf {
     home().join("nixos")
 }
 
-/// The swaypplet clone (`NX_PERSONAL/swaypplet`).
+/// The posture clone, under `NX_PERSONAL`.
 fn shell_dir() -> PathBuf {
-    home().join("git/personal/swaypplet")
+    posture_base_core::paths::clone_dir(&home())
 }
 
 const CURRENT: &str = "/run/current-system";
@@ -338,10 +338,9 @@ fn log_between(dir: &Path, from: &str, to: &str) -> Vec<Commit> {
 }
 
 fn shell_at(flake: &Path, rev: &str) -> Option<String> {
-    locked_rev(
-        &git(flake, &["show", &format!("{rev}:flake.lock")])?,
-        "swaypplet",
-    )
+    let lock = git(flake, &["show", &format!("{rev}:flake.lock")])?;
+    // The input's name before the rename, for a lock from that time.
+    locked_rev(&lock, "posture").or_else(|| locked_rev(&lock, "swaypplet"))
 }
 
 fn origin(flake: &Path) -> (Option<String>, OriginSource) {
@@ -385,7 +384,7 @@ fn disk(mount: &'static str) -> Option<Disk> {
 fn switching() -> Option<&'static str> {
     ["nx-apply.service", "nx-converge.service"]
         .into_iter()
-        .find(|unit| swaypplet_system::systemd::Unit::system(*unit).is_active())
+        .find(|unit| posture_system::systemd::Unit::system(*unit).is_active())
 }
 
 fn locked() -> bool {
@@ -434,7 +433,7 @@ pub fn read_snapshot() -> Snapshot {
     };
 
     let shells = Shells {
-        running: swaypplet_base_core::build::rev().and_then(full_rev),
+        running: posture_base_core::build::rev().and_then(full_rev),
         staged: staged.clone().flatten().and_then(|r| shell_at(&flake, &r)),
         origin: origin.as_deref().and_then(|o| shell_at(&flake, o)),
     };
@@ -468,7 +467,7 @@ pub fn read_snapshot() -> Snapshot {
 // ── Fixtures ────────────────────────────────────────────────────────────
 
 pub fn fixture_name() -> Option<String> {
-    std::env::var("SWAYPPLET_SYSTEM_FIXTURE")
+    std::env::var("POSTURE_SYSTEM_FIXTURE")
         .ok()
         .filter(|s| !s.is_empty())
 }
@@ -511,7 +510,7 @@ pub fn fixture(name: &str) -> Snapshot {
         new_commits: vec![
             commit(
                 "1a5231a",
-                "chore(flake): bump swaypplet to 7374675, its rewritten history",
+                "chore(flake): bump posture to 7374675, its rewritten history",
             ),
             commit(
                 "34f8e3c",
@@ -519,7 +518,7 @@ pub fn fixture(name: &str) -> Snapshot {
             ),
             commit(
                 "2a3f471",
-                "feat: swaypplet owns display profiles; kanshi retires",
+                "feat: posture owns display profiles; kanshi retires",
             ),
         ],
         shells: Shells {
@@ -593,11 +592,11 @@ esac
     #[test]
     fn the_lock_names_the_shell_commit() {
         let lock = format!(
-            r#"{{"nodes":{{"swaypplet":{{"locked":{{"rev":"{SHELL_B}","type":"github"}}}},"root":{{}}}}}}"#
+            r#"{{"nodes":{{"posture":{{"locked":{{"rev":"{SHELL_B}","type":"github"}}}},"root":{{}}}}}}"#
         );
-        assert_eq!(locked_rev(&lock, "swaypplet").as_deref(), Some(SHELL_B));
+        assert_eq!(locked_rev(&lock, "posture").as_deref(), Some(SHELL_B));
         assert_eq!(locked_rev(&lock, "leaves"), None);
-        assert_eq!(locked_rev("not json", "swaypplet"), None);
+        assert_eq!(locked_rev("not json", "posture"), None);
     }
 
     #[test]

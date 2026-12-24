@@ -23,9 +23,9 @@ A Wayland-native app launcher and dmenu replacement from the author of the foot 
 - Launch counts never decay: last year's app stays on top.
 - Apps and dmenu only; no plugins or async sources by design.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take typo tolerance as a last-resort tier: when no row matches, retry with one edit allowed rather than show nothing.
-- swaypplet's decaying score is already better than raw counts; keep it.
+- posture's decaying score is already better than raw counts; keep it.
 
 ## Sources
 - https://codeberg.org/dnkl/fuzzel — features, cache [memory]

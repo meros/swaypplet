@@ -24,7 +24,7 @@ Windows 8 onward and GNOME Shell (the "shield", 3.6+) show a curtain first: a la
 - Lock-screen content is a privacy surface; showing notification text leaks it to anyone passing by.
 - Windows 11's lock-screen weather and news widgets drew the same criticism as the Widgets board.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take: typing on the curtain goes into the password field; fingerprint or face works without lifting it (AUTH_CARD already shares the card).
 - Take: ROADMAP item 3's summary row on the lock screen as counts per app, no content by default.
 - Avoid: feeds or weather on the lock screen.

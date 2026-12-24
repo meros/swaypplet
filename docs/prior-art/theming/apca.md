@@ -22,9 +22,9 @@ A contrast model reporting lightness contrast Lc (roughly −108 to 106) between
 - Removed from the WCAG 3 working draft in July 2023 for lack of working-group consensus; the WCAG 3 contrast method is undecided as of 2026. It is not a legal standard, and abandoning WCAG 2 for it carries compliance risk.
 - Licensing and governance of the reference implementation were contested.
 
-## Lessons for swaypplet
-- swaypplet is not bound by web compliance, so APCA is the right model for a dark-mode shell. Keep it, but also compute WCAG 2 ratios in the test report so a claim of "accessible" can be stated in both terms.
-- The size tables justify swaypplet's `--accent` "15 px bold and up" rule; encode the size in the test rather than in prose.
+## Lessons for posture
+- posture is not bound by web compliance, so APCA is the right model for a dark-mode shell. Keep it, but also compute WCAG 2 ratios in the test report so a claim of "accessible" can be stated in both terms.
+- The size tables justify posture's `--accent` "15 px bold and up" rule; encode the size in the test rather than in prose.
 
 ## Sources
 - http://adrianroselli.com/2026/04/wcag3-contrast-as-of-april-2026.html — status as of April 2026 [verified via search summary]

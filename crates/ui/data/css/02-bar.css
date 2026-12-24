@@ -1,6 +1,6 @@
 /* ── Bar: bottom thin card, one per output (crates/bar/src/) ──
    A thin glass card (ui::card::adopt Thin; the compositor frosts the wallpaper
-   behind the "swaypplet-bar" namespace). Colour, type and shape come from
+   behind the "posture-bar" namespace). Colour, type and shape come from
    the components (crates/ui/data/css/components/): segments, marks, bays, the popover
    chassis. This file places them.
 

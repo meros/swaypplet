@@ -20,7 +20,7 @@ It named the problem that average fps hides: 30 fps on a 60 Hz panel can present
 ## What went wrong / limits
 Games only; UI toolkits pace through the platform instead.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take: frame-bench should report interval *variance* (or the count of intervals not equal to one refresh), since an even 30 fps looks better than an uneven 50.
 - Take: when glass cannot hold full rate on a low-end GPU, a steady half rate is the lesser failure.
 

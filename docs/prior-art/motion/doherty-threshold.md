@@ -20,7 +20,7 @@ It tied response time to throughput, not comfort: below the threshold users stop
 ## What went wrong / limits
 Mainframe-era data on transaction systems; the "addicting" framing is popularisation, not the paper. The 400 ms figure is a system response, not an animation duration, and is often misapplied as one.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take: the shell's ceiling for "the thing I asked for is on screen and usable" is 400 ms including animation. The `dwell` tier (500 ms) must never gate interaction; input should be accepted from the first frame of any entrance.
 
 ## Sources

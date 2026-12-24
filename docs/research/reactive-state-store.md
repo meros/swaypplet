@@ -7,9 +7,9 @@
 ## How the parts talk today
 
 - **In-process cells.** `service::Observed<T>` (`crates/base/src/service.rs:11-56`) is already a small store: a value, `connect_change`, and `set_if_changed` that drops no-op writes. It appears in 18 files. Each service wraps it in its own `thread_local!` and its own `observe(cb)` function (`crates/system/src/battery.rs:35-49`, `crates/system/src/inhibit.rs:243-258`, `crates/displays/src/lib.rs:54-66`). Sway is the same shape with its own type (`SwayService::connect_change`, `crates/base/src/sway/ipc.rs:195`).
-- **Settings.** One file, followed by inotify in the panel (`crates/model/src/store.rs:181-187`) and again in the idle process (`crates/idle/src/lib.rs:194-197`). Nix writes `/etc/swaypplet/{settings,glass,switch-user}.json` as read-only defaults (`store.rs:51`, `settings/glass.rs:43`, `switch_user/host.rs:54`).
+- **Settings.** One file, followed by inotify in the panel (`crates/model/src/store.rs:181-187`) and again in the idle process (`crates/idle/src/lib.rs:194-197`). Nix writes `/etc/posture/{settings,glass,switch-user}.json` as read-only defaults (`store.rs:51`, `settings/glass.rs:43`, `switch_user/host.rs:54`).
 - **Files as a bus.** Claude task state is a directory of files written by hooks and watched with a GFileMonitor (`crates/system/src/task_state.rs:1-12`).
-- **D-Bus.** The idle process owns the presence sensor and publishes `dev.swaypplet.Presence` (`crates/system/src/presence.rs:338-398`). The bar and the lock screen subscribe. This is the cross-process store pattern, already working, for one key.
+- **D-Bus.** The idle process owns the presence sensor and publishes `dev.posture.Presence` (`crates/system/src/presence.rs:338-398`). The bar and the lock screen subscribe. This is the cross-process store pattern, already working, for one key.
 - **systemd and subprocesses.** Inhibitors are user units; their state is read by spawning `systemctl` (`crates/system/src/inhibit.rs:134-142`).
 - **Across repos.** Eight tables are written twice by hand and checked at eval by nixos `users/modules/cross-repo-guard.nix`.
 
@@ -34,14 +34,14 @@ Prior art, briefly: Redux and Elm (single store, pure updates); D-Bus properties
 
 - **The lock path.** The idle process and the locker are the safety-critical pair. A store daemon on that path is a new way to strand a locked session. Rule: the store may inform the locker (presence, battery on the lock screen), it may never decide lock, unlock, blank or suspend. An unreachable store must read as "unknown", and policy must fall back to the safe side, as `inhibit.rs` already documents for No Sleep and No Lock.
 - **Ordering.** Today each process sees its own sources in their native order. A relay adds a second ordering. Per-key last-writer-wins is enough; cross-key transactions are not worth having.
-- **Schema across Nix generations.** The panel, the idle process and a store can run from different generations after a switch until they restart. Keys need versioned names (`dev.swaypplet.Power1`) and readers that tolerate missing keys.
-- **One more thing to restart.** `nx-converge` already stages instead of switching when swaypplet changes under a locked session. A daemon adds a unit to that dance.
+- **Schema across Nix generations.** The panel, the idle process and a store can run from different generations after a switch until they restart. Keys need versioned names (`dev.posture.Power1`) and readers that tolerate missing keys.
+- **One more thing to restart.** `nx-converge` already stages instead of switching when posture changes under a locked session. A daemon adds a unit to that dance.
 
 ## Where to start, if ever
 
 1. **In-process first.** Give `Observed` a key registry and a `Send` snapshot handle; move the settings cell to per-section change events. No new process, no protocol.
 2. **One cross-process slice: power.** The idle process already runs a session-bus server for presence. Have the power service publish `OnAc` and battery state there from UPower, and have `idle::on_ac` read that, falling back to sysfs when the bus is down. One source, pushed, with the sysfs read kept as the failsafe.
 3. **Inhibitors next.** Follow the units' `ActiveState` through systemd's own `PropertiesChanged` instead of `systemctl` subprocesses. That is subscribing to an existing store, not building one.
-4. **Nix tables last, and differently.** The cross-repo tables are build-time data, not live state. Keep the generated `/etc/swaypplet/*.json` pattern for them; a runtime bus would not help.
+4. **Nix tables last, and differently.** The cross-repo tables are build-time data, not live state. Keep the generated `/etc/posture/*.json` pattern for them; a runtime bus would not help.
 
 Stop after step 2 if the in-process registry and the power slice do not remove code. If they only move it, the ad-hoc cells were already the right size.

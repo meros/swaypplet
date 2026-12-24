@@ -20,7 +20,7 @@ Proactive help inferred from behaviour, grounded in Microsoft Research's Bayesia
 ## What went wrong / limits
 It interrupted on weak inference, repeatedly, with no memory that the user had declined. It sat on top of the work and animated while idle. Research's cautious model was shipped with far more eagerness than it justified.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Avoid: unsolicited suggestions from the shell. Every proactive surface needs a very high confidence bar and a permanent "no".
 - Take: idle animation of a helper is itself an interruption (BAR_VISION P2).
 

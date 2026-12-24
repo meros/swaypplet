@@ -1,6 +1,6 @@
 //! Per-frame timing for every window, for `dev/frame-bench.sh`.
 //!
-//! Off unless `SWAYPPLET_FRAME_STATS` names a file. Then every toplevel's
+//! Off unless `POSTURE_FRAME_STATS` names a file. Then every toplevel's
 //! frame clock is followed, and each painted frame appends one line:
 //!
 //! ```text
@@ -26,7 +26,7 @@ use gtk4::prelude::*;
 
 /// Start following, if asked to. Call once, after GTK is initialised.
 pub fn init() {
-    let Some(path) = std::env::var_os("SWAYPPLET_FRAME_STATS") else {
+    let Some(path) = std::env::var_os("POSTURE_FRAME_STATS") else {
         return;
     };
     let Ok(file) = std::fs::OpenOptions::new()

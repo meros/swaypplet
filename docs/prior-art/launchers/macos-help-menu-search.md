@@ -21,7 +21,7 @@ Since Mac OS X 10.5 Leopard (2007), the Help menu has a search field (Cmd+Shift+
 ## What went wrong / limits
 - Nothing notable; limited to menu items, not settings or content.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take "teach the shortcut": when a launcher row has a keybinding (a panel page, a sway binding from the config), show it on the row.
 
 ## Sources

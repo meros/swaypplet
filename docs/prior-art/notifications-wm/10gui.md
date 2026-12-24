@@ -20,8 +20,8 @@ The linear, scrolling window strip: windows never overlap, new ones append, the 
 ## What went wrong / limits
 A concept only; the hardware never existed. Finger-count modes are hard to learn.
 
-## Lessons for swaypplet
-- Note: the strip idea is alive in niri; for swaypplet, the transferable piece is that a Super+Tab strip of workspaces reads as a continuous row, and the chosen one can grow from its tile (roadmap item 1's tile-to-workspace motion).
+## Lessons for posture
+- Note: the strip idea is alive in niri; for posture, the transferable piece is that a Super+Tab strip of workspaces reads as a continuous row, and the chosen one can grow from its tile (roadmap item 1's tile-to-workspace motion).
 
 ## Sources
 - https://www.engadget.com/2009-10-15-10-gui-interface-looks-to-redefine-the-touch-enabled-desktop.html — concept, touch pad, Con10uum. [verified via search summary]

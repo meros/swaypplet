@@ -1,15 +1,15 @@
 [package]
-name = "swaypplet-settings-quality"
+name = "posture-settings-quality"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 
 [dependencies]
-swaypplet-base-core.workspace = true
-swaypplet-ui.workspace = true
-swaypplet-system.workspace = true
-swaypplet-screenshot.workspace = true
-swaypplet-settings-kit.workspace = true
+posture-base-core.workspace = true
+posture-ui.workspace = true
+posture-system.workspace = true
+posture-screenshot.workspace = true
+posture-settings-kit.workspace = true
 gtk4.workspace = true
 glib.workspace = true
 serde_json.workspace = true

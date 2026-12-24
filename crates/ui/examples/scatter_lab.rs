@@ -1,9 +1,9 @@
-//! The lab for `swaypplet_ui::scatter`: a stand-in Helm card over a
+//! The lab for `posture_ui::scatter`: a stand-in Helm card over a
 //! backdrop, a scrubber, play buttons and a slider for every knob.
 //!
 //! Interactive, in any Wayland session:
 //!
-//!     cargo run -p swaypplet-ui --example scatter_lab
+//!     cargo run -p posture-ui --example scatter_lab
 //!
 //! Keys: space plays the exit or the entrance (whichever is next), `l` loops,
 //! `c` prints the current params as a Rust literal.
@@ -19,10 +19,10 @@
 
 use gtk4::prelude::*;
 use gtk4::{gdk, glib, graphene};
+use posture_ui::scatter::{Params, ScatterBin};
+use posture_ui::ui;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
-use swaypplet_ui::scatter::{Params, ScatterBin};
-use swaypplet_ui::ui;
 
 /// One knob: its label, its range, and how it reads and writes Params.
 struct Knob {
@@ -380,7 +380,7 @@ impl Lab {
         let on = self.show_frost.get();
         self.bin.set_compensate(on);
         self.bin.set_opacity(if on {
-            swaypplet_ui::scatter::surface_alpha(p)
+            posture_ui::scatter::surface_alpha(p)
         } else {
             1.0
         });
@@ -596,11 +596,11 @@ fn main() -> glib::ExitCode {
     let show_frost = Rc::new(Cell::new(args.iter().any(|a| a == "--frost")));
 
     let app = gtk4::Application::builder()
-        .application_id("dev.swaypplet.ScatterLab")
+        .application_id("dev.posture.ScatterLab")
         .flags(gtk4::gio::ApplicationFlags::NON_UNIQUE)
         .build();
     app.connect_activate(move |app| {
-        swaypplet_ui::theme::load_css();
+        posture_ui::theme::load_css();
         let window = gtk4::ApplicationWindow::new(app);
         window.set_title(Some("scatter lab"));
         window.set_default_size(if dump_dir.is_some() { 760 } else { 1200 }, 760);
@@ -629,7 +629,7 @@ fn main() -> glib::ExitCode {
                 let Some(r) = bin.compute_bounds(&stage) else {
                     return;
                 };
-                let a = swaypplet_ui::scatter::surface_alpha(bin.progress());
+                let a = posture_ui::scatter::surface_alpha(bin.progress());
                 if a <= 0.0 {
                     return;
                 }
@@ -685,8 +685,8 @@ fn main() -> glib::ExitCode {
             scrub: scrub.clone(),
             readout: readout.clone(),
             timing: Timing {
-                enter: Cell::new(swaypplet_ui::anim::ms(swaypplet_tokens::motion::ENTER)),
-                exit: Cell::new(swaypplet_ui::anim::ms(swaypplet_tokens::motion::EXIT)),
+                enter: Cell::new(posture_ui::anim::ms(posture_tokens::motion::ENTER)),
+                exit: Cell::new(posture_ui::anim::ms(posture_tokens::motion::EXIT)),
                 stretch: Cell::new(1.0),
             },
             tick: RefCell::new(None),

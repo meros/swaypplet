@@ -1,5 +1,5 @@
 //! Where the sun is, for the two things that follow it: the automatic mode
-//! (docs/design-system.md §2.1) and the night light (`swaypplet_ambient::gamma`).
+//! (docs/design-system.md §2.1) and the night light (`posture_ambient::gamma`).
 //! One calculation and one location, so the screen warms and the theme
 //! darkens against the same horizon.
 //!
@@ -14,21 +14,21 @@
 //! degree for this century, which is far below the 6° band the mode switch
 //! uses. No network, no daemon, no ephemeris file.
 
-use swaypplet_model::schema::Daylight;
-use swaypplet_tokens::Mode;
+use posture_model::schema::Daylight;
+use posture_tokens::Mode;
 
 /// Where the sun is computed for: the place picked on the Day and night
 /// group's map, or `None` until one is. Never guessed from the time zone:
 /// a zone is politics (one clock across China, Spain on Berlin's), and a
 /// sunrise follows from where you are.
 pub fn location() -> Option<(f64, f64)> {
-    swaypplet_model::store::with(|s| s.daylight()).place()
+    posture_model::store::with(|s| s.daylight()).place()
 }
 
 /// How far into the day it is now, as a sun elevation in degrees, or `None`
 /// where the sun decides and no location is known.
 pub fn daylight_now() -> Option<f64> {
-    let d = swaypplet_model::store::with(|s| s.daylight());
+    let d = posture_model::store::with(|s| s.daylight());
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs_f64())

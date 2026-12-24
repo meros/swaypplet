@@ -20,7 +20,7 @@ A showcase for the new composited desktop (DWM).
 ## What went wrong / limits
 The perspective stack hid most of each window behind the one in front, so it was slower for recognition than the flat Alt-Tab grid that shipped beside it. It showed off the compositor rather than helping the user; its removal went largely unmourned.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Avoid: 3D or perspective arrangements in Super+Tab or the overview; flat, non-overlapping thumbnails at the largest readable size win.
 - Take: every motion in a switcher must explain where something is or goes (MOTION.md's meaning per duration).
 

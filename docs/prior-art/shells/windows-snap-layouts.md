@@ -23,7 +23,7 @@ In Windows 11, hovering the maximize button (or Win+Z) shows a small palette of 
 - Groups break when a member is moved or closed and are forgotten after restart.
 - Zones are fixed presets; FancyZones (PowerToys) is needed for custom grids.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take: visual layout picker for keyboard-less moments on a tiling WM, e.g. a panel tile that sets sway's split/tabbed/stacked for the focused container.
 - Avoid: hover-to-open palettes (BAR_VISION P8).
 

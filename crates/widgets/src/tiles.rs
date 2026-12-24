@@ -9,7 +9,7 @@
 //! A spec is presentation plus two function pointers, and that is the whole
 //! contract: this module knows how to *draw* a toggle and nothing about what
 //! any of them switch. The inhibitor tiles (No Sleep / No Lock) are generated
-//! from [`swaypplet_system::inhibit`], which owns their wording, their actions and their
+//! from [`posture_system::inhibit`], which owns their wording, their actions and their
 //! state; Wi-Fi and Bluetooth delegate the same way to their own modules.
 
 use std::cell::{Cell, RefCell};
@@ -18,9 +18,9 @@ use std::sync::Arc;
 
 use gtk4::prelude::*;
 
-use swaypplet_base_core::spawn;
-use swaypplet_notifyd::store::NotificationStore;
-use swaypplet_system::{inhibit, inhibit::Inhibitor};
+use posture_base_core::spawn;
+use posture_notifyd::store::NotificationStore;
+use posture_system::{inhibit, inhibit::Inhibitor};
 
 /// Result of reading an external tool's state. `Unavailable` means the tool
 /// wasn't found or failed — the tile is shown disabled.
@@ -106,8 +106,8 @@ pub fn wifi_spec() -> TileSpec {
         tooltip_off: "Wi-Fi: disabled",
         action: Arc::new(|on| {
             matches!(
-                swaypplet_devices::network::set_wifi_radio(on),
-                swaypplet_devices::network::NmResult::Success
+                posture_devices::network::set_wifi_radio(on),
+                posture_devices::network::NmResult::Success
             )
         }),
         read_state: Arc::new(read_wifi_state),
@@ -124,7 +124,7 @@ pub fn bluetooth_spec() -> TileSpec {
         label: "Bluetooth",
         tooltip_on: "Bluetooth: powered on",
         tooltip_off: "Bluetooth: powered off",
-        action: Arc::new(|on| swaypplet_devices::bluetooth::blocking::set_powered(on).is_ok()),
+        action: Arc::new(|on| posture_devices::bluetooth::blocking::set_powered(on).is_ok()),
         read_state: Arc::new(read_bluetooth_state),
         on_state: None,
         status: None,
@@ -138,10 +138,10 @@ fn night_light_spec() -> TileSpec {
         tooltip_on: "Night Light: active",
         tooltip_off: "Night Light: off",
         action: Arc::new(|on| {
-            if !swaypplet_ambient::gamma::available() {
+            if !posture_ambient::gamma::available() {
                 return false;
             }
-            swaypplet_ambient::gamma::set_enabled(on);
+            posture_ambient::gamma::set_enabled(on);
             true
         }),
         read_state: Arc::new(read_night_state),
@@ -151,7 +151,7 @@ fn night_light_spec() -> TileSpec {
 }
 
 /// One tile per session inhibitor, all of it delegated: wording, action and
-/// reading come from [`swaypplet_system::inhibit`], and the established state goes back
+/// reading come from [`posture_system::inhibit`], and the established state goes back
 /// there for the bar's hazard lane to observe. Adding a third inhibitor is a
 /// change in that module alone.
 fn inhibitor_spec(which: Inhibitor) -> TileSpec {
@@ -180,8 +180,8 @@ pub fn build_tile(spec: &TileSpec) -> gtk4::ToggleButton {
 pub fn build_split(
     spec: &TileSpec,
     on_detail: impl Fn(&gtk4::Button) + 'static,
-) -> swaypplet_ui::ui::SplitTile {
-    let tile = swaypplet_ui::ui::tile_split(spec.icon, spec.label);
+) -> posture_ui::ui::SplitTile {
+    let tile = posture_ui::ui::tile_split(spec.icon, spec.label);
     tile.root.set_hexpand(true);
     wire(&tile.toggle, spec);
     tile.detail.connect_clicked(on_detail);
@@ -192,7 +192,7 @@ pub fn build_split(
 pub fn refresh_status(label: &gtk4::Label, spec: &TileSpec) {
     let show = |label: &gtk4::Label, text: String| {
         // An unavailable tile's line is its reason, not its source's.
-        if swaypplet_ui::ui::in_unavailable_tile(label) {
+        if posture_ui::ui::in_unavailable_tile(label) {
             return;
         }
         label.set_visible(!text.is_empty());
@@ -258,17 +258,17 @@ pub struct DurationFold {
 
 impl DurationFold {
     pub fn new() -> Rc<DurationFold> {
-        let root = swaypplet_ui::ui::page_stack(
+        let root = posture_ui::ui::page_stack(
             gtk4::StackTransitionType::OverDown,
-            swaypplet_tokens::motion::EXPAND,
+            posture_tokens::motion::EXPAND,
         );
         root.set_vhomogeneous(true);
-        let body = swaypplet_ui::ui::vbox(2);
+        let body = posture_ui::ui::vbox(2);
         body.add_css_class("deck-fold");
         body.set_valign(gtk4::Align::Center);
-        let title = swaypplet_ui::ui::heading("");
+        let title = posture_ui::ui::heading("");
         title.set_halign(gtk4::Align::Start);
-        let row = swaypplet_ui::ui::hbox(2);
+        let row = posture_ui::ui::hbox(2);
         body.append(&title);
         body.append(&row);
         root.add_named(&body, Some("fold"));
@@ -281,10 +281,10 @@ impl DurationFold {
             busy: Cell::new(false),
         });
         for (label, minutes) in DURATIONS {
-            let b = swaypplet_ui::ui::button_with(
-                swaypplet_ui::ui::Face::Label(label),
-                swaypplet_ui::ui::Kind::Secondary,
-                swaypplet_ui::ui::Size::Small,
+            let b = posture_ui::ui::button_with(
+                posture_ui::ui::Face::Label(label),
+                posture_ui::ui::Kind::Secondary,
+                posture_ui::ui::Size::Small,
             );
             let weak = Rc::downgrade(&fold);
             b.connect_clicked(move |_| {
@@ -411,7 +411,7 @@ fn wire(btn: &gtk4::ToggleButton, spec: &TileSpec) {
         }
         let target = btn_h.is_active();
         // The line says what is happening, and comes back after.
-        let status = swaypplet_ui::ui::tile_status_of(&btn_h);
+        let status = posture_ui::ui::tile_status_of(&btn_h);
         let was = status
             .as_ref()
             .map(|l| (l.label().to_string(), l.is_visible()));
@@ -427,14 +427,14 @@ fn wire(btn: &gtk4::ToggleButton, spec: &TileSpec) {
         set_tooltip(&btn_h, target, tooltip_on, tooltip_off);
         log::info!("tile[{label}]: toggle requested — target {target}");
 
-        swaypplet_ui::ui::set_loading(&btn_h, true);
+        posture_ui::ui::set_loading(&btn_h, true);
         let btn_done = btn_h.clone();
         let action = spec.action.clone();
         let on_state = spec.on_state.clone();
         spawn::spawn_work(
             move || action(target),
             move |success| {
-                swaypplet_ui::ui::set_loading(&btn_done, false);
+                posture_ui::ui::set_loading(&btn_done, false);
                 let restore = {
                     let (status, was) = (status.clone(), was.clone());
                     move || {
@@ -456,7 +456,7 @@ fn wire(btn: &gtk4::ToggleButton, spec: &TileSpec) {
                     log::warn!("tile[{label}]: toggle failed — reverting in 2s");
                     // Failed: the ring and the words, for 2 s, then the
                     // tile goes back to what it was (spec §9.1, §9.2).
-                    swaypplet_ui::ui::set_failed(&btn_done, true);
+                    posture_ui::ui::set_failed(&btn_done, true);
                     if let Some(l) = &status {
                         l.set_label(if target {
                             "Couldn't turn on"
@@ -467,7 +467,7 @@ fn wire(btn: &gtk4::ToggleButton, spec: &TileSpec) {
                     }
                     let b = btn_done.clone();
                     glib::timeout_add_local_once(std::time::Duration::from_secs(2), move || {
-                        swaypplet_ui::ui::set_failed(&b, false);
+                        posture_ui::ui::set_failed(&b, false);
                         b.set_active(!target);
                         set_tooltip(&b, !target, tooltip_on, tooltip_off);
                         restore();
@@ -534,12 +534,12 @@ pub fn init_tile_state(btn: &gtk4::ToggleButton, spec: &TileSpec) {
 pub fn build_dnd_split(
     store: Rc<RefCell<NotificationStore>>,
     on_detail: impl Fn(&gtk4::Button) + 'static,
-) -> swaypplet_ui::ui::SplitTile {
-    let tile = swaypplet_ui::ui::tile_split("󰍷", "Quiet");
+) -> posture_ui::ui::SplitTile {
+    let tile = posture_ui::ui::tile_split("󰍷", "Quiet");
     tile.root.set_hexpand(true);
     let (active, text) = dnd_view(&store.borrow());
     tile.toggle.set_active(active);
-    swaypplet_ui::ui::set_tile_status(&tile, &text);
+    posture_ui::ui::set_tile_status(&tile, &text);
     let status = tile.status.clone();
     tile.toggle.connect_clicked(move |b| {
         let on = b.is_active();
@@ -549,7 +549,7 @@ pub fn build_dnd_split(
         };
         if on {
             if context {
-                swaypplet_notifyd::context::set_override(&store, false);
+                posture_notifyd::context::set_override(&store, false);
             } else {
                 store.borrow_mut().set_dnd(true);
             }
@@ -558,7 +558,7 @@ pub fn build_dnd_split(
                 store.borrow_mut().set_dnd(false);
             }
             if context {
-                swaypplet_notifyd::context::set_override(&store, true);
+                posture_notifyd::context::set_override(&store, true);
             }
         }
         let (active, text) = dnd_view(&store.borrow());
@@ -590,7 +590,7 @@ pub fn dnd_view(store: &NotificationStore) -> (bool, String) {
 /// The tile component (`ui::tile_toggle`): glyph and name on one button,
 /// the accent fill when on.
 fn make_toggle(icon: &str, label_text: &str) -> gtk4::ToggleButton {
-    let btn = swaypplet_ui::ui::tile_toggle(icon, label_text);
+    let btn = posture_ui::ui::tile_toggle(icon, label_text);
     btn.set_hexpand(true);
     btn
 }
@@ -614,16 +614,16 @@ pub fn unavailable_reason(label: &str) -> &'static str {
 fn apply_tile_state(btn: &gtk4::ToggleButton, state: TileState, reason: &str) {
     btn.set_sensitive(true);
     btn.set_active(state == TileState::Active);
-    swaypplet_ui::ui::set_unavailable(btn, (state == TileState::Unavailable).then_some(reason));
+    posture_ui::ui::set_unavailable(btn, (state == TileState::Unavailable).then_some(reason));
 }
 
 // ── State readers (blocking — always called from a background thread) ─────────
 
 fn read_wifi_state() -> TileState {
-    if !swaypplet_devices::network::network_manager_available() {
+    if !posture_devices::network::network_manager_available() {
         return TileState::Unavailable;
     }
-    if swaypplet_devices::network::wifi_radio_enabled() {
+    if posture_devices::network::wifi_radio_enabled() {
         TileState::Active
     } else {
         TileState::Inactive
@@ -631,7 +631,7 @@ fn read_wifi_state() -> TileState {
 }
 
 fn read_bluetooth_state() -> TileState {
-    let snapshot = swaypplet_devices::bluetooth::blocking::snapshot();
+    let snapshot = posture_devices::bluetooth::blocking::snapshot();
     if !snapshot.available {
         return TileState::Unavailable;
     }
@@ -642,10 +642,10 @@ fn read_bluetooth_state() -> TileState {
     }
 }
 
-/// The night light is in this process (`swaypplet_ambient::gamma`): available when
+/// The night light is in this process (`posture_ambient::gamma`): available when
 /// the compositor gave it the gamma tables, on when the setting says so.
 fn read_night_state() -> TileState {
-    use swaypplet_ambient::gamma;
+    use posture_ambient::gamma;
     if !gamma::available() {
         TileState::Unavailable
     } else if gamma::enabled() {
@@ -672,7 +672,7 @@ fn inhibitor_status(which: Inhibitor) -> String {
 /// "Sun · 3500 K" or "All day · 3500 K": short enough for a tile. Main
 /// thread.
 fn night_status() -> String {
-    use swaypplet_model::{store, store::NightSchedule};
+    use posture_model::{store, store::NightSchedule};
     let n = store::current().night_light();
     // The tile means enabled: off, nothing happens at sunset, so it never
     // reads a schedule while off (R3-9).
@@ -689,7 +689,7 @@ fn night_status() -> String {
 /// Why Do Not Disturb is what it is: the quiet hours' end when they armed
 /// it, their start when they will, and "Until turned off" otherwise.
 pub fn dnd_status(on: bool) -> String {
-    let alerts = swaypplet_model::store::current().alerts();
+    let alerts = posture_model::store::current().alerts();
     let hour = gtk4::glib::DateTime::now_local()
         .map(|t| t.hour() as u8)
         .unwrap_or(12);

@@ -21,7 +21,7 @@ The expensive material has a defined cheap twin (Acrylic's `FallbackColor`, Mica
 - The switch is abrupt and global; users notice a panel going flat at 20 % battery.
 - iOS users report 60 Hz Low Power Mode as laggier than 60 Hz on a non-ProMotion phone, likely because animations tuned for 120 Hz lose more.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take: define a solid-fill twin for each glass namespace whose text passes the same APCA tests, then let the compositor switch to it on battery or a power-profile change (power-profiles-daemon `power-saver`).
 - Take: on battery, freeze ambient loops and lower their frame rate first; transitions are short and matter more.
 - Avoid: an abrupt swap; cross-fade the material over a `state` (150 ms) step.

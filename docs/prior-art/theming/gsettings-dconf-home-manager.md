@@ -24,10 +24,10 @@ GSettings is GNOME's typed settings API: XML schemas declare keys, types, ranges
 - GVariant typing (`mkUint32`) is a frequent source of silent errors.
 - Schema changes need recompiling schemas, a common NixOS gotcha.
 
-## Lessons for swaypplet
-- swaypplet's model (binary defaults < Nix system file < user file; absent section = default; reset removes the section) is exactly dconf's layering without Home Manager's overwrite problem. Keep it.
+## Lessons for posture
+- posture's model (binary defaults < Nix system file < user file; absent section = default; reset removes the section) is exactly dconf's layering without Home Manager's overwrite problem. Keep it.
 - Borrow locks: a Nix-side `locked = [ "elevate" ]` that makes the pane show a section read-only, for policy (e.g. a shared machine that must lock).
-- The cross-repo guard that fails `nx-check` on a misspelled key is swaypplet's schema check; keep it at eval time.
+- The cross-repo guard that fails `nx-check` on a misspelled key is posture's schema check; keep it at eval time.
 
 ## Sources
 - https://github.com/nix-community/home-manager/blob/master/modules/misc/dconf.nix — module [verified via search summary]

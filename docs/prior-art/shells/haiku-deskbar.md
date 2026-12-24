@@ -22,7 +22,7 @@ The Deskbar is BeOS's (and Haiku's) combined start menu, tray and window list, d
 - BeOS failed commercially (Be Inc. sold to Palm in 2001); the ideas survived only in Haiku, which reached R1 beta status only in 2018.
 - Replicants ran in the host's process space via archived objects, so a bad replicant could crash the Deskbar.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take: a shell surface sized by its content (the corner block) rather than claiming a full edge is an option for secondary outputs.
 - Avoid: hosting other programs' code in the shell's process (the replicant crash mode).
 

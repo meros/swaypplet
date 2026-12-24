@@ -1,6 +1,6 @@
 //! Pins: a workspace kept in sight, live, in a corner of the screen.
 //!
-//! `swaypplet pin` pins the workspace you are on, or unpins it; `p` in the
+//! `posture pin` pins the workspace you are on, or unpins it; `p` in the
 //! Super+Tab card does the same for the one selected. Then you go elsewhere,
 //! and the pin keeps showing it: a build scrolling, a Claude session
 //! thinking, a video.
@@ -32,7 +32,7 @@
 //! previews setting, on the settings' Bar tab. It applies live, down the
 //! same rebuild ([`Pins::follow_setting`]).
 //!
-//! The bar is where pins live when they are not floating (`swaypplet_bar::pins`): a
+//! The bar is where pins live when they are not floating (`posture_bar::pins`): a
 //! mark while any exist, a popover with every pin live, and a tuck that takes
 //! the floating cards away without unpinning anything.
 
@@ -48,22 +48,22 @@ use super::live;
 use super::scene::{self, Scene};
 use super::spot::{self, Spot};
 use super::view::{self, PIN_GLYPH, UNPIN_GLYPH, View};
-use swaypplet_base_core::service::Changes;
-use swaypplet_base_core::sway::ipc::SwayService;
-use swaypplet_model::{store, store::Corner};
-use swaypplet_ui::shell::{Namespace, Surface, layer};
+use posture_base_core::service::Changes;
+use posture_base_core::sway::ipc::SwayService;
+use posture_model::{store, store::Corner};
+use posture_ui::shell::{Namespace, Surface, layer};
 
 /// From the screen's side, left or right.
-const MARGIN_SIDE: i32 = swaypplet_tokens::space(5);
+const MARGIN_SIDE: i32 = posture_tokens::space(5);
 /// From the bottom edge, clear of the bar, which is there.
-const MARGIN_BOTTOM: i32 = 2 * swaypplet_tokens::space(7);
+const MARGIN_BOTTOM: i32 = 2 * posture_tokens::space(7);
 /// From the top edge. Nothing of the shell's is up there, so the same gap as
 /// from the side.
 const MARGIN_TOP: i32 = MARGIN_SIDE;
 /// The pin's move button: arrows four ways.
 const MOVE_GLYPH: &str = "\u{f01be}";
 /// Between stacked pins.
-const GAP: i32 = swaypplet_tokens::space(4);
+const GAP: i32 = posture_tokens::space(4);
 /// How long a new pin shows itself before its workspace's own screen hides
 /// it: long enough to see where it lives.
 const INTRODUCE: Duration = Duration::from_millis(1600);
@@ -198,7 +198,7 @@ fn publish(names: Vec<String>) {
 
 /// Go to `workspace`: what a click on its picture does, pinned or peeked.
 pub fn go(workspace: &str) {
-    swaypplet_base_core::sway::ipc::run_command(&format!(
+    posture_base_core::sway::ipc::run_command(&format!(
         "workspace \"{}\"",
         workspace.replace('\\', "\\\\").replace('"', "\\\"")
     ));
@@ -309,7 +309,7 @@ impl Pins {
     fn follow_setting(&self) {
         let now = store::with(|s| s.pins());
         let was = std::mem::replace(&mut self.inner.borrow_mut().setting, now);
-        let extra = swaypplet_ui::shell::extra::Kind::Pins.allowed();
+        let extra = posture_ui::shell::extra::Kind::Pins.allowed();
         let extra_was = std::mem::replace(&mut self.inner.borrow_mut().on_extra, extra);
         if was == now {
             // The extra-screen switch moves pins off a TV, or lets them
@@ -401,9 +401,9 @@ impl Pins {
     /// Pin the focused workspace, or unpin it when it already is.
     pub fn toggle_focused(&self) {
         let this = self.clone();
-        swaypplet_base_core::spawn::spawn_work(
+        posture_base_core::spawn::spawn_work(
             || {
-                let mut conn = swaypplet_base_core::sway::ipc::connect().ok()?;
+                let mut conn = posture_base_core::sway::ipc::connect().ok()?;
                 let ws = conn
                     .get_workspaces()
                     .ok()?
@@ -423,7 +423,7 @@ impl Pins {
     /// it is pinned afterwards.
     pub fn toggle(&self, workspace: String) -> bool {
         let sway = self.inner.borrow().sway.clone();
-        let output = self.placed(swaypplet_base_core::sway::ipc::focused_output_from(
+        let output = self.placed(posture_base_core::sway::ipc::focused_output_from(
             sway.as_deref(),
         ));
         self.toggle_on(workspace, output)
@@ -432,15 +432,15 @@ impl Pins {
     /// Where a pin for the focused output `focused` goes: there, unless it
     /// is an extra screen pins may not stand on (`shell::extra::place`).
     fn placed(&self, focused: Option<String>) -> Option<String> {
-        let output = swaypplet_ui::shell::extra::place(
+        let output = posture_ui::shell::extra::place(
             focused.as_deref(),
             &layer::connectors(),
-            swaypplet_ui::shell::extra::Kind::Pins.allowed(),
+            posture_ui::shell::extra::Kind::Pins.allowed(),
             self.inner.borrow().last_screen.as_deref(),
         );
         if let Some(o) = output
             .as_deref()
-            .filter(|o| !swaypplet_base_core::naming::display::is_virtual(o))
+            .filter(|o| !posture_base_core::naming::display::is_virtual(o))
         {
             self.inner.borrow_mut().last_screen = Some(o.to_string());
         }
@@ -484,7 +484,7 @@ impl Pins {
             return;
         };
         let monitor = output.as_deref().and_then(layer::monitor_by_connector);
-        let label = swaypplet_base_core::sway::workspace::label_for_name(&workspace);
+        let label = posture_base_core::sway::workspace::label_for_name(&workspace);
         let at = placement(self.inner.borrow().setting.corner);
         let parts = build_window(&app, monitor.as_ref(), &label, &at);
 
@@ -598,7 +598,7 @@ impl Pins {
             .map(|p| (p.workspace.clone(), p.region.as_ref().map(|r| r.con_id)));
         match target {
             Some((_, Some(con_id))) => {
-                swaypplet_base_core::sway::ipc::run_command(&format!("[con_id={con_id}] focus"));
+                posture_base_core::sway::ipc::run_command(&format!("[con_id={con_id}] focus"));
             }
             Some((workspace, None)) => self.go(&workspace),
             None => {}
@@ -686,7 +686,7 @@ impl Pins {
             Some(spot) => Some(spot.output.clone()),
             None => {
                 let sway = self.inner.borrow().sway.clone();
-                self.placed(swaypplet_base_core::sway::ipc::focused_output_from(
+                self.placed(posture_base_core::sway::ipc::focused_output_from(
                     sway.as_deref(),
                 ))
             }
@@ -812,9 +812,9 @@ impl Pins {
             .collect();
         let this = self.clone();
         let read = self.inner.borrow_mut().reads.ask();
-        swaypplet_base_core::spawn::spawn_work(
+        posture_base_core::spawn::spawn_work(
             move || {
-                let tree = swaypplet_base_core::sway::ipc::connect()
+                let tree = posture_base_core::sway::ipc::connect()
                     .ok()?
                     .get_tree()
                     .ok()?;
@@ -938,7 +938,7 @@ fn card_size(pin: &Pin, picture: (i32, i32)) -> (i32, i32) {
         return (w, h);
     }
     (
-        picture.0 + 2 * swaypplet_tokens::space(3),
+        picture.0 + 2 * posture_tokens::space(3),
         pin_step(picture.1) - GAP,
     )
 }
@@ -996,7 +996,7 @@ fn update(pin: &mut Pin, scene: Option<Scene>, show: bool) {
 fn region_label(app: &str, workspace: &str) -> String {
     format!(
         "{app} \u{00b7} {}",
-        swaypplet_base_core::sway::workspace::label_for_name(workspace)
+        posture_base_core::sway::workspace::label_for_name(workspace)
     )
 }
 
@@ -1026,7 +1026,7 @@ fn build_window(
         // instead, and its glass stood still.
         .margin(at.stack, at.margin)
         .margin(at.side, at.side_margin)
-        .card(swaypplet_ui::ui::Card::Floating)
+        .card(posture_ui::ui::Card::Floating)
         // Slides in from the side's edge and fades up, and leaves the same
         // way (anim::Reveal, the shell's one entrance).
         .slide(gtk4::Orientation::Horizontal, at.slide);
@@ -1060,8 +1060,8 @@ fn build_window(
 mod tests {
     use super::{MARGIN_BOTTOM, MARGIN_TOP, Reads, SLIDE_PX, pin_step, placement, with_arrival};
     use gtk4_layer_shell::Edge;
+    use posture_model::store::{Corner, PinSize};
     use std::time::{Duration, Instant};
-    use swaypplet_model::store::{Corner, PinSize};
 
     #[test]
     fn pins_stand_in_their_corner_and_slide_in_from_its_side() {

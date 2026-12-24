@@ -19,11 +19,11 @@ use std::cell::RefCell;
 use std::rc::{Rc, Weak};
 
 use gtk4::prelude::*;
-use swaypplet_jump::jump::card::{self, Live, LivePicture};
-use swaypplet_jump::jump::feed::{self, Feed};
-use swaypplet_jump::jump::live::Want;
-use swaypplet_launcher::{LauncherView, WindowEntry};
-use swaypplet_ui::ui::{self, Pose, SpatialStage};
+use posture_jump::jump::card::{self, Live, LivePicture};
+use posture_jump::jump::feed::{self, Feed};
+use posture_jump::jump::live::Want;
+use posture_launcher::{LauncherView, WindowEntry};
+use posture_ui::ui::{self, Pose, SpatialStage};
 
 use crate::phase::{Phase, PhaseController, StageGeometry};
 use crate::search_sheet::CinemaTrigger;
@@ -219,7 +219,7 @@ impl CinemaScope {
     }
 
     /// Open CinemaScope directly showing all open Sway windows (used by the
-    /// render harness `SWAYPPLET_PANEL_CINEMASCOPE=1` and global deck).
+    /// render harness `POSTURE_PANEL_CINEMASCOPE=1` and global deck).
     pub fn open_all(&self, query: String) {
         let Some(launcher) = self.inner.launcher.upgrade() else {
             return;
@@ -304,7 +304,7 @@ impl CinemaScope {
 
         if let Some(stage) = self.inner.stage.upgrade() {
             if !was_shown && animate {
-                let gutter = f64::from(swaypplet_tokens::space(4));
+                let gutter = f64::from(posture_tokens::space(4));
                 // Keep the rail strictly separated from `#viewfinder` at t=0
                 // along the same axis they separate at t=1 (right on wide
                 // layouts, below on narrow stacked layouts). Because both run
@@ -563,7 +563,7 @@ fn zoom_to_window(inner: &Rc<CinemaInner>, entry: WindowEntry, slot_idx: usize) 
     };
 
     // 1. Focus the target window (switching to its workspace first).
-    swaypplet_base_core::sway::ipc::run_commands(vec![focus_command(
+    posture_base_core::sway::ipc::run_commands(vec![focus_command(
         entry.con_id,
         Some(&entry.workspace),
     )]);
@@ -591,7 +591,7 @@ fn zoom_to_window(inner: &Rc<CinemaInner>, entry: WindowEntry, slot_idx: usize) 
         stage.fly_to_rect(
             &inner.slots[slot_idx].card.root,
             target_rect,
-            swaypplet_tokens::motion::EXIT,
+            posture_tokens::motion::EXIT,
         );
     }
 
@@ -602,7 +602,7 @@ fn zoom_to_window(inner: &Rc<CinemaInner>, entry: WindowEntry, slot_idx: usize) 
 
 /// Build a safe Sway focus command for `con_id`, switching to `workspace`
 /// first when it contains no quote or escape characters (matching
-/// `swaypplet_base_core::sway::tree::focus_command`).
+/// `posture_base_core::sway::tree::focus_command`).
 fn focus_command(con_id: i64, workspace: Option<&str>) -> String {
     match workspace {
         Some(ws) if !ws.is_empty() && !ws.contains(['"', '\\']) => {
@@ -870,7 +870,7 @@ fn sync_cards_and_feed(inner: &Rc<CinemaInner>, animate: bool, entering: bool) {
             s.feed = None;
             s.feed_wants = wants.clone();
             if !wants.is_empty() {
-                let fps = swaypplet_jump::jump::view::fps();
+                let fps = posture_jump::jump::view::fps();
                 s.feed = feed::subscribe(wants, fps, &inner.live);
             }
         }

@@ -1,6 +1,6 @@
 # Roadmap
 
-**The one list of what swaypplet builds next, ranked.** Each item says what
+**The one list of what posture builds next, ranked.** Each item says what
 it is, why it is worth doing now, and where its detail lives. What shipped
 is in the code and the git log; what was decided against is under
 [Rejected](#rejected), with the reason, so it is not proposed again.
@@ -77,7 +77,7 @@ the items above. Each names the entries it comes from.
 | Export the tokens (base16, libadwaita `gtk.css`, Qt palette, ANSI) so terminals and apps follow | M | follows "tell the apps" | [matugen](prior-art/theming/matugen.md), [stylix](prior-art/theming/stylix.md) |
 | Velocity kept when an animation is interrupted (`Reveal` keeps position only) | M | interruptions read as a jolt | [swiftui-spring-animations](prior-art/motion/swiftui-spring-animations.md) |
 | `ext-background-effect-v1` in the swayfx patch: per-card blur regions | L | fixes frost on transparent gaps; KWin, niri, Mutter have it | [ext-background-effect](prior-art/wayland/ext-background-effect.md) |
-| `xdg-activation-v1` tokens from the launcher, pins and notification actions | S | correct focus for what swaypplet raises | [xdg-activation](prior-art/wayland/xdg-activation.md) |
+| `xdg-activation-v1` tokens from the launcher, pins and notification actions | S | correct focus for what posture raises | [xdg-activation](prior-art/wayland/xdg-activation.md) |
 
 ## Research
 

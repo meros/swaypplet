@@ -18,7 +18,7 @@
 //! own.
 //!
 //! Persistence follows the edit rather than a Save button: the compositor gets
-//! it after 40 ms, `~/.config/swaypplet/glass.json` after 800 ms, and
+//! it after 40 ms, `~/.config/posture/glass.json` after 800 ms, and
 //! `glass::apply_saved` replays that file when the panel next starts. Reset
 //! deletes it and puts the system material back, so there is always one way
 //! out of a material that turned out to be unreadable.
@@ -28,13 +28,13 @@ use std::rc::Rc;
 
 use gtk4::prelude::*;
 
-use swaypplet_base_core::spawn::Timeout;
-use swaypplet_settings_kit::{
+use posture_base_core::spawn::Timeout;
+use posture_settings_kit::{
     form,
     form::{kind_row, pretty_path, section_box},
 };
-use swaypplet_ui::preset;
-use swaypplet_ui::{
+use posture_ui::preset;
+use posture_ui::{
     glass,
     glass::{SurfaceKind, System, Tuning},
 };
@@ -262,7 +262,7 @@ impl State {
                 // Through the mode, like every other path to the
                 // compositor: the raw tuning carries the dark material.
                 let tuning =
-                    glass::for_mode(this.tuning.borrow().clone(), swaypplet_ui::theme::shown());
+                    glass::for_mode(this.tuning.borrow().clone(), posture_ui::theme::shown());
                 this.system.apply(&tuning);
             },
         );
@@ -385,23 +385,23 @@ impl GlassPane {
 
 /// What the pane says on a host that does not configure glass.
 fn unconfigured_note() -> gtk4::Box {
-    let note = swaypplet_ui::ui::group(2);
+    let note = posture_ui::ui::group(2);
     note.add_css_class("settings-empty");
 
-    let title = swaypplet_ui::ui::text(
+    let title = posture_ui::ui::text(
         "No glass configuration on this host",
-        swaypplet_ui::ui::Text::Body,
-        swaypplet_ui::ui::Tone::Fg,
+        posture_ui::ui::Text::Body,
+        posture_ui::ui::Tone::Fg,
     );
-    swaypplet_ui::ui::set_weight(&title, swaypplet_ui::ui::Weight::Strong);
+    posture_ui::ui::set_weight(&title, posture_ui::ui::Weight::Strong);
 
-    let body = swaypplet_ui::ui::text(
+    let body = posture_ui::ui::text(
         "The material and the surfaces it applies to come from \
-         /etc/swaypplet/glass.json, written by the NixOS side \
+         /etc/posture/glass.json, written by the NixOS side \
          (users/modules/theme/glass-config.nix). Without it there is no \
          baseline to edit against.",
-        swaypplet_ui::ui::Text::Caption,
-        swaypplet_ui::ui::Tone::Muted,
+        posture_ui::ui::Text::Caption,
+        posture_ui::ui::Tone::Muted,
     );
     body.set_wrap(true);
     body.set_max_width_chars(form::HINT_CHARS);
@@ -424,8 +424,8 @@ fn build_presets(state: &Rc<State>) -> gtk4::Box {
     // took the 898 and the whole tab hung off the right of the card. The
     // number of presets is known and small, so nothing here needs to reflow.
     let row = gtk4::Grid::builder()
-        .row_spacing(swaypplet_tokens::space(2))
-        .column_spacing(swaypplet_tokens::space(2))
+        .row_spacing(posture_tokens::space(2))
+        .column_spacing(posture_tokens::space(2))
         .column_homogeneous(true)
         .build();
     row.add_css_class("settings-presets");
@@ -440,7 +440,7 @@ fn build_presets(state: &Rc<State>) -> gtk4::Box {
         // The preset the glass is now, marked; none after a slider moved.
         let (system_btn, tuning) = (system_btn.clone(), Tuning::system(&state.system));
         state.sync.borrow_mut().push(Box::new(move |t| {
-            swaypplet_ui::ui::set_selected(&system_btn, *t == tuning);
+            posture_ui::ui::set_selected(&system_btn, *t == tuning);
         }));
     }
     system_btn.set_tooltip_text(Some(
@@ -463,7 +463,7 @@ fn build_presets(state: &Rc<State>) -> gtk4::Box {
             // marked: two presets lit at once read as two choices.
             let (btn, tuning, system) = (btn.clone(), p.tuning(), Tuning::system(&state.system));
             state.sync.borrow_mut().push(Box::new(move |t| {
-                swaypplet_ui::ui::set_selected(&btn, *t == tuning && *t != system);
+                posture_ui::ui::set_selected(&btn, *t == tuning && *t != system);
             }));
         }
         let state = state.clone();
@@ -582,7 +582,7 @@ fn build_knob(state: &Rc<State>, knob: &'static Knob) -> gtk4::Box {
 /// The glass footer keeps its own status label (the pane's `State` holds
 /// it), so the shared footer's is swapped for it.
 fn build_footer(state: &Rc<State>, status: &gtk4::Label, undo_btn: &gtk4::Button) -> gtk4::Box {
-    let reset = swaypplet_settings_kit::form::action_button(
+    let reset = posture_settings_kit::form::action_button(
         "Reset to system",
         "Put the shipped material back and delete the override file.",
     );
@@ -593,7 +593,7 @@ fn build_footer(state: &Rc<State>, status: &gtk4::Label, undo_btn: &gtk4::Button
             state.replace(tuning, false);
         });
     }
-    let copy = swaypplet_settings_kit::form::copy_button(
+    let copy = posture_settings_kit::form::copy_button(
         status,
         "The material as a glass.nix attrset body, for promoting a keeper into the Nix side by hand.",
         "Copied — paste into material = { … } in theme/glass.nix",
@@ -603,7 +603,7 @@ fn build_footer(state: &Rc<State>, status: &gtk4::Label, undo_btn: &gtk4::Button
         },
     );
 
-    let (footer, shared_status) = swaypplet_settings_kit::form::footer(&[undo_btn, &reset, &copy]);
+    let (footer, shared_status) = posture_settings_kit::form::footer(&[undo_btn, &reset, &copy]);
     footer.remove(&shared_status);
     footer.append(status);
     footer
@@ -611,8 +611,8 @@ fn build_footer(state: &Rc<State>, status: &gtk4::Label, undo_btn: &gtk4::Button
 
 // ── Search ──────────────────────────────────────────────────────────────
 
-use swaypplet_settings_kit::search::{Entry, row};
-use swaypplet_ui::glass::TuningField;
+use posture_settings_kit::search::{Entry, row};
+use posture_ui::glass::TuningField;
 
 /// This tab's rows as the launcher finds them (`search.rs`). A row added
 /// to the tab gets a line here; the test there fails until it does.
@@ -755,7 +755,7 @@ mod search_anchors {
     /// it builds has an entry.
     #[test]
     fn the_search_table_matches_the_rows() {
-        swaypplet_settings_kit::search::anchors::check(
+        posture_settings_kit::search::anchors::check(
             "glass",
             super::SEARCH,
             &[include_str!("lib.rs")],

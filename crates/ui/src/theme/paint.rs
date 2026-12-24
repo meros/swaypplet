@@ -1,7 +1,7 @@
 //! The token colours for Cairo drawing.
 
-use swaypplet_tokens as tokens;
-use swaypplet_tokens::{Rgb, Status};
+use posture_tokens as tokens;
+use posture_tokens::{Rgb, Status};
 
 /// The token colours for code that paints with Cairo, from the same
 /// generator and the same inputs as the stylesheet on screen

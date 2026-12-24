@@ -24,7 +24,7 @@ The library behind Material You. It quantizes an image (Wu, then weighted-k-mean
 - Area-weighted ranking favours sky and background over the subject, so a small red boat rarely wins.
 - Downsampling choices differ per platform, so the "same" wallpaper gives different seeds on Android and in third-party tools like matugen.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Already taken: Score for the primary, and harmonize-style bounded rotation (12° for status, 15° for categorical) in §2.2.
 - Keep the explicit "tint off" for a colourless wallpaper rather than MCU's silent default blue.
 - Document the sampler's downscale size so a cache-miss re-sample is reproducible.

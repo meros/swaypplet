@@ -22,7 +22,7 @@ Consolidation by intent, not by radio: Google's reasoning was that most users tu
 - Google's data described the average user; the power users who toggle radios deliberately lost the most.
 - By 2025 reporting said Android 16 builds were testing one-tap Wi-Fi and Bluetooth tiles again, about four years later.
 
-## Lessons for swaypplet
+## Lessons for posture
 - **Avoid merging controls to steer a behaviour**: a toggle's click should do what its label says. Put the detail on the secondary action, not in front of the primary one.
 - A shell for one power user should weight frequency of use over average-user safety.
 

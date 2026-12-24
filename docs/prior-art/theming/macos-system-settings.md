@@ -23,8 +23,8 @@ macOS Ventura (2022) replaced System Preferences' icon grid with System Settings
 - The old grid let experts find panes by spatial memory; the sidebar broke that for all users at once.
 - Settings deep inside "Info (i)" buttons are hard to discover.
 
-## Lessons for swaypplet
-- Avoid long undifferentiated lists; swaypplet's six tabs with sections is the right scale. Keep each tab short enough to fit without scrolling where possible.
+## Lessons for posture
+- Avoid long undifferentiated lists; posture's six tabs with sections is the right scale. Keep each tab short enough to fit without scrolling where possible.
 - Avoid moving settings between tabs once people have learned them; if you do, make `:set` search find the old names.
 
 ## Sources

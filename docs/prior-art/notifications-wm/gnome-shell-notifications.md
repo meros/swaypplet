@@ -20,7 +20,7 @@ Tying notification history to the clock: time and "what happened" in one place. 
 ## What went wrong / limits
 The 3.0 hidden tray was undiscoverable. It took until 2025 to group by app, long after mobile. Without headers (pre-46) users could not tell which app sent what, which the Shell developers named as a security and usability problem.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take: always show the sending app's name and icon; spoofable summaries without attribution are a phishing vector.
 - Take: one popup at a time in a fixed place, not a growing column.
 - Avoid: surfaces revealed only by pointer-to-edge (BAR_VISION P8).

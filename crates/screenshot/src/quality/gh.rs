@@ -5,7 +5,7 @@
 //! shell runs on, and it keeps a TLS stack and a token store out of this
 //! binary. Every call blocks, so every caller is on a worker thread.
 //!
-//! Writes go through [`write`], which is where `SWAYPPLET_DRY_RUN` is
+//! Writes go through [`write`], which is where `POSTURE_DRY_RUN` is
 //! honoured: a dry run prints the command and its input to stderr and
 //! returns a stand-in answer, so the rest of the flow runs as it would.
 //!
@@ -36,7 +36,7 @@ use super::status::{Issue, Pr};
 /// it. The panel runs as a systemd user unit, whose `PATH` need not include
 /// the user's profile.
 pub fn which(name: &str) -> Option<PathBuf> {
-    let user = swaypplet_base_core::user::current().unwrap_or_default();
+    let user = posture_base_core::user::current().unwrap_or_default();
     let home = super::home();
     let mut dirs: Vec<PathBuf> = std::env::var_os("PATH")
         .map(|p| std::env::split_paths(&p).collect())
@@ -48,7 +48,7 @@ pub fn which(name: &str) -> Option<PathBuf> {
 }
 
 fn gh_path() -> PathBuf {
-    std::env::var_os("SWAYPPLET_GH")
+    std::env::var_os("POSTURE_GH")
         .map(PathBuf::from)
         .or_else(|| which("gh"))
         .unwrap_or_else(|| PathBuf::from("gh"))
@@ -293,7 +293,7 @@ fn ensure_asset_branch(repo: &str) -> Result<(), String> {
         );
         return Ok(());
     }
-    let readme = "Pictures for swaypplet's reports and auto-fix PRs \
+    let readme = "Pictures for posture's reports and auto-fix PRs \
                   (crates/screenshot/src/quality/gh.rs). Nothing here is built.\n";
     let tree = json_post(
         &format!("repos/{repo}/git/trees"),
@@ -331,8 +331,8 @@ mod tests {
     #[test]
     fn a_raw_url_names_the_commit() {
         assert_eq!(
-            raw_url("meros/swaypplet", "abc", "reports/x.png"),
-            "https://raw.githubusercontent.com/meros/swaypplet/abc/reports/x.png"
+            raw_url("meros/posture", "abc", "reports/x.png"),
+            "https://raw.githubusercontent.com/meros/posture/abc/reports/x.png"
         );
     }
 

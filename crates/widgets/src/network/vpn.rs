@@ -8,8 +8,8 @@ use std::rc::Rc;
 use gtk4::prelude::*;
 use gtk4::{ListBox, ListBoxRow, Switch};
 
-use swaypplet_devices::network::{ICON_VPN, VpnConnection};
-use swaypplet_ui::ui;
+use posture_devices::network::{ICON_VPN, VpnConnection};
+use posture_ui::ui;
 
 use super::set_signal_glyph;
 
@@ -114,15 +114,15 @@ mod tests {
     /// of, and the list itself, must be freed.
     #[test]
     fn vpn_rows_the_list_drops_are_freed() {
-        swaypplet_ui::gtk_test::run("vpn rows freed", || {
+        posture_ui::gtk_test::run("vpn rows freed", || {
             let vpns = VpnList::new(Rc::new(|_, _| {}));
             vpns.update(&[vpn("work"), vpn("home")]);
-            let first = swaypplet_ui::gtk_test::watch(&vpns.list.first_child().expect("a row"));
+            let first = posture_ui::gtk_test::watch(&vpns.list.first_child().expect("a row"));
             vpns.update(&[vpn("home"), vpn("lab")]);
             first.assert_gone("the rows the update let go of");
             let list = vpns.list.clone();
             drop(vpns);
-            swaypplet_ui::gtk_test::assert_freed("vpn list", list);
+            posture_ui::gtk_test::assert_freed("vpn list", list);
         });
     }
 }

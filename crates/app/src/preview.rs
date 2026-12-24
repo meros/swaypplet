@@ -1,6 +1,6 @@
 //! Dev-only component preview harness.
 //!
-//! `swaypplet --preview <component>` renders one piece of UI (or the whole
+//! `posture --preview <component>` renders one piece of UI (or the whole
 //! panel) in a plain toplevel window — no layer-shell, no SIGUSR1 toggle, no
 //! single-instance handoff to a running session copy. Paired with the headless
 //! render script (`dev/render.sh --mode preview:<component>`) this gives a
@@ -19,29 +19,29 @@ use std::rc::Rc;
 use gtk4::prelude::*;
 use gtk4::{Application, ApplicationWindow, glib};
 
-use swaypplet_notifyd::store::NotificationStore;
-use swaypplet_panel::Panel;
-use swaypplet_ui::theme;
-use swaypplet_widgets::{
+use posture_notifyd::store::NotificationStore;
+use posture_panel::Panel;
+use posture_ui::theme;
+use posture_widgets::{
     audio::AudioSection, bluetooth::BluetoothSection, brightness::BrightnessSection,
     clipboard::ClipboardSection, display::DisplaySection, media::MediaSection,
     network::NetworkSection, notifications::NotificationsSection, power::PowerSection, tiles,
 };
 
 pub fn run(component: &str) {
-    swaypplet_settings::install_search();
+    posture_settings::install_search();
     let component = component.to_string();
     let app = Application::builder()
-        .application_id("dev.swaypplet.preview")
+        .application_id("dev.posture.preview")
         .build();
 
     app.connect_activate(move |app| {
-        // SWAYPPLET_PREVIEW_SETTINGS=1 reads the settings file first (the
-        // render harness's SWPP_SETTINGS=1, with an XDG_CONFIG_HOME of its
+        // POSTURE_PREVIEW_SETTINGS=1 reads the settings file first (the
+        // render harness's PSTR_SETTINGS=1, with an XDG_CONFIG_HOME of its
         // own), so a preview shows the Look inputs it names (a tint, an
         // accent) rather than the binary's defaults.
-        if std::env::var_os("SWAYPPLET_PREVIEW_SETTINGS").is_some() {
-            swaypplet_model::store::init();
+        if std::env::var_os("POSTURE_PREVIEW_SETTINGS").is_some() {
+            posture_model::store::init();
         }
         theme::load_css();
         let store = Rc::new(RefCell::new(NotificationStore::new()));
@@ -52,7 +52,7 @@ pub fn run(component: &str) {
             let panel = Panel::new(
                 crate::panel_surface(app),
                 store.clone(),
-                &swaypplet_panel::HelmServices::start(swaypplet_audio::AudioService::start()),
+                &posture_panel::HelmServices::start(posture_audio::AudioService::start()),
                 // The harness shows the Helm alone; settings has its own
                 // component (`settings`).
                 Rc::new(|_| {}),
@@ -63,23 +63,23 @@ pub fn run(component: &str) {
         }
 
         // The report card (crates/screenshot/src/quality/report.rs), on its own glass.
-        // `SWAYPPLET_PREVIEW_IMAGE=<png>` stands in for the capture; without
+        // `POSTURE_PREVIEW_IMAGE=<png>` stands in for the capture; without
         // one the card opens as it does after Escape. Send prints the draft,
-        // and with `SWAYPPLET_DRY_RUN=1` goes on to print the issue.
+        // and with `POSTURE_DRY_RUN=1` goes on to print the issue.
         if component == "report" {
-            let image = std::env::var("SWAYPPLET_PREVIEW_IMAGE")
+            let image = std::env::var("POSTURE_PREVIEW_IMAGE")
                 .ok()
-                .and_then(|p| swaypplet_screenshot::screenshot::deliver::load_png(std::path::Path::new(&p)).ok());
+                .and_then(|p| posture_screenshot::screenshot::deliver::load_png(std::path::Path::new(&p)).ok());
             let store = store.clone();
-            let surface = swaypplet_screenshot::quality::report::card(app, image, move |draft| {
+            let surface = posture_screenshot::quality::report::card(app, image, move |draft| {
                 eprintln!(
                     "report preview: send {} chars, picture {}, log {}",
                     draft.description.len(),
                     draft.image.is_some(),
                     draft.attach_log
                 );
-                if swaypplet_screenshot::quality::dry_run() {
-                    swaypplet_screenshot::quality::report::send(&store, draft);
+                if posture_screenshot::quality::dry_run() {
+                    posture_screenshot::quality::report::send(&store, draft);
                 }
             });
             std::mem::forget(surface);
@@ -95,13 +95,13 @@ pub fn run(component: &str) {
         // its card are the compositor's, from `layer_effects "session-lock"`,
         // and no plain toplevel gets either.
         if component == "lock" {
-            swaypplet_ui::theme::reload();
-            // SWAYPPLET_PREVIEW_LAYER=1 hosts the lock content on a layer
+            posture_ui::theme::reload();
+            // POSTURE_PREVIEW_LAYER=1 hosts the lock content on a layer
             // surface named like the session lock, so the harness's real
             // `layer_effects "session-lock"` material draws behind it.
-            let layer_surface = std::env::var_os("SWAYPPLET_PREVIEW_LAYER").map(|_| {
-                swaypplet_ui::glass::apply_saved();
-                swaypplet_ui::shell::Surface::builder(app, swaypplet_ui::shell::Namespace::SessionLock)
+            let layer_surface = std::env::var_os("POSTURE_PREVIEW_LAYER").map(|_| {
+                posture_ui::glass::apply_saved();
+                posture_ui::shell::Surface::builder(app, posture_ui::shell::Namespace::SessionLock)
                     .fill()
                     .no_card()
                     .build()
@@ -115,10 +115,10 @@ pub fn run(component: &str) {
                     .build()
                     .upcast(),
             };
-            let set = swaypplet_auth_card::SurfaceSet::new();
-            // Greeter-mode preview: SWAYPPLET_GREET_USERS=meros,melvin adds
+            let set = posture_auth_card::SurfaceSet::new();
+            // Greeter-mode preview: POSTURE_GREET_USERS=meros,melvin adds
             // the user row under the lock card.
-            let users: Vec<String> = std::env::var("SWAYPPLET_GREET_USERS")
+            let users: Vec<String> = std::env::var("POSTURE_GREET_USERS")
                 .unwrap_or_default()
                 .split(',')
                 .map(str::trim)
@@ -129,13 +129,13 @@ pub fn run(component: &str) {
                 set.enable_greeter(first);
                 // Mock avatar data so the preview exercises the new chips:
                 // the first user shows a logged-in presence dot, and
-                // SWAYPPLET_PREVIEW_AVATAR=<image> gives it a real picture
+                // POSTURE_PREVIEW_AVATAR=<image> gives it a real picture
                 // (the others keep the monogram fallback).
-                let icon = std::env::var("SWAYPPLET_PREVIEW_AVATAR").ok();
-                let chips: Vec<swaypplet_auth_card::UserChip> = users
+                let icon = std::env::var("POSTURE_PREVIEW_AVATAR").ok();
+                let chips: Vec<posture_auth_card::UserChip> = users
                     .iter()
                     .enumerate()
-                    .map(|(i, u)| swaypplet_auth_card::UserChip {
+                    .map(|(i, u)| posture_auth_card::UserChip {
                         user: u.clone(),
                         logged_in: i == 0,
                         icon: if i == 0 { icon.clone() } else { None },
@@ -151,7 +151,7 @@ pub fn run(component: &str) {
                     if password == "ok" {
                         feedback.flash_success();
                     } else {
-                        feedback.set_status("Wrong password", swaypplet_ui::auth_field::Tone::Error);
+                        feedback.set_status("Wrong password", posture_ui::auth_field::Tone::Error);
                         feedback.shake();
                     }
                 }),
@@ -168,7 +168,7 @@ pub fn run(component: &str) {
             // The preview process lives as long as its one window.
             std::mem::forget(layer_surface);
             window.present();
-            // SWAYPPLET_PREVIEW_LOCK_STATE drives the card into one of the
+            // POSTURE_PREVIEW_LOCK_STATE drives the card into one of the
             // states that used to arrive after it was on screen. The point of
             // rendering them separately is that the card's geometry is
             // identical in every shot: diff two captures and only the
@@ -178,7 +178,7 @@ pub fn run(component: &str) {
             // rejection. The real surfaces follow the key from the start.
             set.tick();
             set.follow_caps_lock();
-            for state in std::env::var("SWAYPPLET_PREVIEW_LOCK_STATE")
+            for state in std::env::var("POSTURE_PREVIEW_LOCK_STATE")
                 .unwrap_or_default()
                 .split(',')
                 .map(str::trim)
@@ -189,51 +189,51 @@ pub fn run(component: &str) {
                         set.set_fp_armed(true);
                         set.fp_hint("Remove and try again");
                     }
-                    "face" => set.show_face(Some(swaypplet_ui::ui::FaceState::Looking), "Looking for you"),
-                    "face-found" => set.show_face(Some(swaypplet_ui::ui::FaceState::Found), "Hold still"),
-                    "face-dark" => set.show_face(Some(swaypplet_ui::ui::FaceState::Dark), "Too dark to see you"),
-                    "face-ok" => set.show_face(Some(swaypplet_ui::ui::FaceState::Ok), "Recognised you"),
+                    "face" => set.show_face(Some(posture_ui::ui::FaceState::Looking), "Looking for you"),
+                    "face-found" => set.show_face(Some(posture_ui::ui::FaceState::Found), "Hold still"),
+                    "face-dark" => set.show_face(Some(posture_ui::ui::FaceState::Dark), "Too dark to see you"),
+                    "face-ok" => set.show_face(Some(posture_ui::ui::FaceState::Ok), "Recognised you"),
                     "face-fail" => {
-                        set.show_face(Some(swaypplet_ui::ui::FaceState::Fail), "Didn't recognise you")
+                        set.show_face(Some(posture_ui::ui::FaceState::Fail), "Didn't recognise you")
                     }
                     "error" => set.set_status(
                         "Wrong password (3 attempts)",
-                        swaypplet_ui::auth_field::Tone::Error,
+                        posture_ui::auth_field::Tone::Error,
                     ),
                     "typed" => set.set_entry_text("hunter2"),
                     "layout" => set.set_layout(Some("SE")),
-                    "battery" => set.set_battery(Some(swaypplet_auth_card::BatteryReadout {
+                    "battery" => set.set_battery(Some(posture_auth_card::BatteryReadout {
                         capacity: 84,
-                        charge: swaypplet_system::power::ChargeState::Discharging,
+                        charge: posture_system::power::ChargeState::Discharging,
                     })),
-                    "battery-low" => set.set_battery(Some(swaypplet_auth_card::BatteryReadout {
+                    "battery-low" => set.set_battery(Some(posture_auth_card::BatteryReadout {
                         capacity: 14,
-                        charge: swaypplet_system::power::ChargeState::Discharging,
+                        charge: posture_system::power::ChargeState::Discharging,
                     })),
                     "sessions" => set.set_sessions(&[
-                        swaypplet_system::status::StatusItem {
+                        posture_system::status::StatusItem {
                             source: "claude",
                             id: "1".into(),
-                            severity: swaypplet_system::status::Severity::Attention,
+                            severity: posture_system::status::Severity::Attention,
                             title: "preview".into(),
                             detail: None,
                             since: None,
                         },
-                        swaypplet_system::status::StatusItem {
+                        posture_system::status::StatusItem {
                             source: "claude",
                             id: "2".into(),
-                            severity: swaypplet_system::status::Severity::Active,
+                            severity: posture_system::status::Severity::Active,
                             title: "preview".into(),
                             detail: None,
                             since: None,
                         },
                     ]),
-                    "info" => set.set_status("Switching\u{2026}", swaypplet_ui::auth_field::Tone::Info),
+                    "info" => set.set_status("Switching\u{2026}", posture_ui::auth_field::Tone::Info),
                     // The case the reserved second line exists for, and the
                     // one a stray `line-height` in the stylesheet breaks.
                     "long" => set.set_status(
                         "Your account has expired; please contact your system administrator",
-                        swaypplet_ui::auth_field::Tone::Error,
+                        posture_ui::auth_field::Tone::Error,
                     ),
                     _ => {}
                 }
@@ -247,13 +247,13 @@ pub fn run(component: &str) {
         // shown so one screenshot covers fingerprint pill + password entry.
         // Password "ok" flashes success; anything else shakes.
         if component == "polkit" {
-            use swaypplet_polkit::dialog::{Callbacks, Card, Methods, PolkitDialog};
-            use swaypplet_ui::auth_field::Tone;
-            if std::env::var_os("SWAYPPLET_PREVIEW_LAYER").is_some() {
-                swaypplet_ui::glass::apply_saved();
+            use posture_polkit::dialog::{Callbacks, Card, Methods, PolkitDialog};
+            use posture_ui::auth_field::Tone;
+            if std::env::var_os("POSTURE_PREVIEW_LAYER").is_some() {
+                posture_ui::glass::apply_saved();
             }
             let dialog = PolkitDialog::new(app);
-            let request = swaypplet_polkit::agent::AuthRequest {
+            let request = posture_polkit::agent::AuthRequest {
                 action_id: "org.freedesktop.policykit.exec".into(),
                 message: "Authentication is required to run a program as another user".into(),
                 icon_name: String::new(),
@@ -270,12 +270,12 @@ pub fn run(component: &str) {
                 message: request.message.as_str(),
                 icon_name: "",
                 action_id: request.action_id.as_str(),
-                command: std::env::var("SWAYPPLET_PREVIEW_POLKIT_STATE")
+                command: std::env::var("POSTURE_PREVIEW_POLKIT_STATE")
                     .unwrap_or_default()
                     .contains("command")
                     .then_some("sudo nixos-rebuild switch --flake .#laptop"),
                 identities: &request.identities,
-                details: swaypplet_polkit::dialog::format_details(&request),
+                details: posture_polkit::dialog::format_details(&request),
                 password: true,
             };
             dialog.present(
@@ -293,14 +293,14 @@ pub fn run(component: &str) {
                     ..Callbacks::default()
                 },
             );
-            // SWAYPPLET_PREVIEW_POLKIT_STATE picks which of the late
+            // POSTURE_PREVIEW_POLKIT_STATE picks which of the late
             // arrivals to draw. The card's geometry must be the same in every
             // one of them: that is the property the shots are taken to check.
             let mut methods = Methods {
                 password: true,
                 ..Methods::default()
             };
-            for state in std::env::var("SWAYPPLET_PREVIEW_POLKIT_STATE")
+            for state in std::env::var("POSTURE_PREVIEW_POLKIT_STATE")
                 .unwrap_or_else(|_| "fp,prompt".into())
                 .split(',')
                 .map(str::trim)
@@ -322,7 +322,7 @@ pub fn run(component: &str) {
         // sway harness) pre-filled with sample items, so the card, the prompt
         // header and the row rhythm can be screenshotted without a pipe.
         if component == "dmenu" {
-            let items: Vec<String> = std::env::var("SWAYPPLET_PREVIEW_ITEMS")
+            let items: Vec<String> = std::env::var("POSTURE_PREVIEW_ITEMS")
                 .ok()
                 .filter(|v| !v.is_empty())
                 .map(|v| v.split(',').map(|s| s.trim().to_string()).collect())
@@ -333,9 +333,9 @@ pub fn run(component: &str) {
                         .collect()
                 });
             let prompt =
-                std::env::var("SWAYPPLET_PREVIEW_PROMPT").unwrap_or_else(|_| "Chrome Profile".into());
-            let picker = swaypplet_dmenu::present_picker(app, &prompt, items, |_| std::process::exit(0));
-            if let Ok(query) = std::env::var("SWAYPPLET_PREVIEW_QUERY") {
+                std::env::var("POSTURE_PREVIEW_PROMPT").unwrap_or_else(|_| "Chrome Profile".into());
+            let picker = posture_dmenu::present_picker(app, &prompt, items, |_| std::process::exit(0));
+            if let Ok(query) = std::env::var("POSTURE_PREVIEW_QUERY") {
                 picker.set_query(&query);
             }
             std::mem::forget(picker);
@@ -357,15 +357,15 @@ pub fn run(component: &str) {
         } else {
             440
         };
-        // SWAYPPLET_PREVIEW_LAYER=1 (the render harness's default) puts the
+        // POSTURE_PREVIEW_LAYER=1 (the render harness's default) puts the
         // component in a panel card on a layer surface, the way the Helm shows
         // it, so the compositor's glass and the mode's material are behind it.
         // A plain toplevel has neither, and in light mode its dark text then
         // sits on nothing.
-        let surface = std::env::var_os("SWAYPPLET_PREVIEW_LAYER").map(|_| {
-            swaypplet_ui::glass::apply_saved();
-            swaypplet_ui::shell::Surface::builder(app, swaypplet_ui::shell::Namespace::Panel)
-                .card(swaypplet_ui::ui::Card::Floating)
+        let surface = std::env::var_os("POSTURE_PREVIEW_LAYER").map(|_| {
+            posture_ui::glass::apply_saved();
+            posture_ui::shell::Surface::builder(app, posture_ui::shell::Namespace::Panel)
+                .card(posture_ui::ui::Card::Floating)
                 .width(width)
                 .build()
         });
@@ -381,22 +381,22 @@ pub fn run(component: &str) {
 
         let host = gtk4::Box::builder()
             .orientation(gtk4::Orientation::Vertical)
-            .spacing(swaypplet_tokens::space(4))
+            .spacing(posture_tokens::space(4))
             .build();
-        swaypplet_ui::ui::surface::adopt(&host);
+        posture_ui::ui::surface::adopt(&host);
 
         match component.as_str() {
             "tiles" => {
                 let grid = gtk4::Grid::builder()
-                    .row_spacing(swaypplet_tokens::space(3))
-                    .column_spacing(swaypplet_tokens::space(3))
+                    .row_spacing(posture_tokens::space(3))
+                    .column_spacing(posture_tokens::space(3))
                     .column_homogeneous(true)
                     .build();
-                // `SWAYPPLET_PREVIEW_TILES=on` draws every tile on with a
+                // `POSTURE_PREVIEW_TILES=on` draws every tile on with a
                 // status line, from made-up words: no reading, and no
                 // action (`set_active` emits `toggled`; the actions are on
                 // `clicked`).
-                let fixture = std::env::var_os("SWAYPPLET_PREVIEW_TILES").is_some();
+                let fixture = std::env::var_os("POSTURE_PREVIEW_TILES").is_some();
                 let fixture_status = |label: &str| match label {
                     "Night Light" => "Sun · 3500 K",
                     "No Sleep" => "Until 14:30",
@@ -419,7 +419,7 @@ pub fn run(component: &str) {
                         let tile = tiles::build_split(spec, |_| {});
                         if fixture {
                             tile.toggle.set_active(true);
-                            swaypplet_ui::ui::set_tile_status(&tile, fixture_status(spec.label));
+                            posture_ui::ui::set_tile_status(&tile, fixture_status(spec.label));
                         } else {
                             tiles::init_tile_state(&tile.toggle, spec);
                             tiles::refresh_status(&tile.status, spec);
@@ -438,20 +438,20 @@ pub fn run(component: &str) {
                 let dnd = tiles::build_dnd_split(store.clone(), |_| {});
                 if fixture {
                     dnd.toggle.set_active(true);
-                    swaypplet_ui::ui::set_tile_status(&dnd, "Until 07:00");
+                    posture_ui::ui::set_tile_status(&dnd, "Until 07:00");
                 }
                 place(dnd.root.upcast_ref());
                 host.append(&grid);
-                // `SWAYPPLET_PREVIEW_TILES=states`: the five states of a tile
+                // `POSTURE_PREVIEW_TILES=states`: the five states of a tile
                 // side by side (spec §9.2): off, on, working, failed,
                 // unavailable.
-                if std::env::var("SWAYPPLET_PREVIEW_TILES").as_deref() == Ok("states") {
+                if std::env::var("POSTURE_PREVIEW_TILES").as_deref() == Ok("states") {
                     let states = gtk4::Grid::builder()
-                        .row_spacing(swaypplet_tokens::space(3))
-                        .column_spacing(swaypplet_tokens::space(3))
+                        .row_spacing(posture_tokens::space(3))
+                        .column_spacing(posture_tokens::space(3))
                         .column_homogeneous(true)
                         .build();
-                    states.set_margin_top(swaypplet_tokens::space(5));
+                    states.set_margin_top(posture_tokens::space(5));
                     let cases: [(&str, &str); 5] = [
                         ("Off", "Off"),
                         ("On", "Home-5G"),
@@ -460,14 +460,14 @@ pub fn run(component: &str) {
                         ("Unavailable", ""),
                     ];
                     for (i, (name, status)) in cases.iter().enumerate() {
-                        let t = swaypplet_ui::ui::tile_split("󰤨", name);
-                        swaypplet_ui::ui::set_tile_status(&t, status);
+                        let t = posture_ui::ui::tile_split("󰤨", name);
+                        posture_ui::ui::set_tile_status(&t, status);
                         match *name {
                             "On" => t.toggle.set_active(true),
-                            "Working" => swaypplet_ui::ui::set_loading(&t.toggle, true),
-                            "Failed" => swaypplet_ui::ui::set_failed(&t.toggle, true),
+                            "Working" => posture_ui::ui::set_loading(&t.toggle, true),
+                            "Failed" => posture_ui::ui::set_failed(&t.toggle, true),
                             "Unavailable" => {
-                                swaypplet_ui::ui::set_unavailable(&t.toggle, Some("No Wi-Fi hardware"))
+                                posture_ui::ui::set_unavailable(&t.toggle, Some("No Wi-Fi hardware"))
                             }
                             _ => {}
                         }
@@ -478,13 +478,13 @@ pub fn run(component: &str) {
             }
             // Audio and Bluetooth draw fixtures: every state worth a look at
             // once, and nothing a click in the preview could change on the
-            // real sound server or adapter. SWAYPPLET_PREVIEW_LIVE=1 reads
+            // real sound server or adapter. POSTURE_PREVIEW_LIVE=1 reads
             // the real ones instead.
             "audio" => {
                 let service = if live() {
-                    swaypplet_audio::AudioService::start()
+                    posture_audio::AudioService::start()
                 } else {
-                    let s = swaypplet_audio::AudioService::fixture(fixtures::audio());
+                    let s = posture_audio::AudioService::fixture(fixtures::audio());
                     s.set_fixture_level(0.42);
                     s
                 };
@@ -496,9 +496,9 @@ pub fn run(component: &str) {
                 let s = Box::leak(Box::new(BrightnessSection::new()));
                 host.append(s.widget());
             }
-            // The settings pane. `SWAYPPLET_GLASS_CONFIG` points it at a
+            // The settings pane. `POSTURE_GLASS_CONFIG` points it at a
             // system config, so the glass group can be rendered without
-            // /etc/swaypplet/glass.json existing on the build host; without
+            // /etc/posture/glass.json existing on the build host; without
             // one it draws the "no glass configuration" note, which is the
             // other state worth a screenshot.
             // `settings` or `settings.<tab>` (look, idle, bar, input, alerts,
@@ -506,18 +506,18 @@ pub fn run(component: &str) {
             // compositor the preview runs in, as `display` does.
             c if c == "settings" || c.starts_with("settings.") => {
                 if c == "settings.displays" {
-                    swaypplet_displays::start(crate::displays_notify(&store));
+                    posture_displays::start(crate::displays_notify(&store));
                 }
                 if c == "settings.input" {
-                    swaypplet_devices::input::follow();
+                    posture_devices::input::follow();
                 }
-                let s = Box::leak(Box::new(swaypplet_settings::SettingsSection::new()));
+                let s = Box::leak(Box::new(posture_settings::SettingsSection::new()));
                 if let Some(tab) = c.strip_prefix("settings.") {
                     s.show(tab);
                 }
-                // SWAYPPLET_PREVIEW_REVEAL=<tab>\t<group>\t<title>: open on that
+                // POSTURE_PREVIEW_REVEAL=<tab>\t<group>\t<title>: open on that
                 // row, scrolled into view, as a search hit does.
-                if let Some(id) = std::env::var_os("SWAYPPLET_PREVIEW_REVEAL") {
+                if let Some(id) = std::env::var_os("POSTURE_PREVIEW_REVEAL") {
                     let id = id.to_string_lossy().replace("\\t", "\t");
                     s.reveal(&id);
                 }
@@ -525,23 +525,23 @@ pub fn run(component: &str) {
                 // does when it opens.
                 if c == "settings.input" {
                     s.refresh();
-                    // SWAYPPLET_PREVIEW_LAYOUT_QUERY=dvorak: the layout
+                    // POSTURE_PREVIEW_LAYOUT_QUERY=dvorak: the layout
                     // picker open on that search.
-                    if let Some(q) = std::env::var_os("SWAYPPLET_PREVIEW_LAYOUT_QUERY")
+                    if let Some(q) = std::env::var_os("POSTURE_PREVIEW_LAYOUT_QUERY")
                         .filter(|q| !q.is_empty())
                     {
                         s.demo_layout_pick(&q.to_string_lossy());
                     }
                 }
-                // SWAYPPLET_PREVIEW_DISPLAYS_APPLY=1: after two seconds the
+                // POSTURE_PREVIEW_DISPLAYS_APPLY=1: after two seconds the
                 // Displays tab moves an output and applies it, so the keep
                 // question and its revert can be shot (docs/SETTINGS.md).
                 // `=leave` also hides the page three seconds later, as
                 // closing the panel does, which must revert at once.
                 if c == "settings.displays"
-                    && let Some(how) = std::env::var_os("SWAYPPLET_PREVIEW_DISPLAYS_APPLY")
+                    && let Some(how) = std::env::var_os("POSTURE_PREVIEW_DISPLAYS_APPLY")
                 {
-                    let s: &'static swaypplet_settings::SettingsSection = s;
+                    let s: &'static posture_settings::SettingsSection = s;
                     glib::timeout_add_local_once(std::time::Duration::from_secs(2), move || {
                         s.demo_displays();
                     });
@@ -552,9 +552,9 @@ pub fn run(component: &str) {
                     }
                 }
                 if c == "settings.displays"
-                    && std::env::var_os("SWAYPPLET_PREVIEW_DISPLAYS_CYCLE").is_some()
+                    && std::env::var_os("POSTURE_PREVIEW_DISPLAYS_CYCLE").is_some()
                 {
-                    let s: &'static swaypplet_settings::SettingsSection = s;
+                    let s: &'static posture_settings::SettingsSection = s;
                     glib::timeout_add_local_once(std::time::Duration::from_secs(2), move || {
                         s.demo_displays_cycle();
                     });
@@ -569,7 +569,7 @@ pub fn run(component: &str) {
             }
             "network" => {
                 let s = Box::leak(Box::new(NetworkSection::new()));
-                // The panel opens this as a subsheet page (`swaypplet_panel`), which
+                // The panel opens this as a subsheet page (`posture_panel`), which
                 // is the only state it is ever seen in. Without this the
                 // harness rendered the collapsed summary row on an empty
                 // canvas and every screenshot of the section was of nothing.
@@ -578,17 +578,17 @@ pub fn run(component: &str) {
             }
             "bluetooth" => {
                 let service = if live() {
-                    swaypplet_devices::bluetooth::BluetoothService::start()
+                    posture_devices::bluetooth::BluetoothService::start()
                 } else {
-                    swaypplet_devices::bluetooth::BluetoothService::fixture(fixtures::bluetooth())
+                    posture_devices::bluetooth::BluetoothService::fixture(fixtures::bluetooth())
                 };
                 let s = BluetoothSection::new(service);
                 s.expand_for_page();
                 host.append(s.widget());
-                // `SWAYPPLET_BT_FOLD=1`: the first row's fold out and its
+                // `POSTURE_BT_FOLD=1`: the first row's fold out and its
                 // Forget armed, for a shot of both (the preview has no
                 // pointer to press them with).
-                if std::env::var_os("SWAYPPLET_BT_FOLD").is_some() {
+                if std::env::var_os("POSTURE_BT_FOLD").is_some() {
                     fn find(
                         w: &gtk4::Widget,
                         f: &dyn Fn(&gtk4::Button) -> bool,
@@ -633,20 +633,20 @@ pub fn run(component: &str) {
             "display" => {
                 // The profiles come from the service, as in the panel; here
                 // it drives the nested compositor the preview runs in.
-                swaypplet_displays::start(crate::displays_notify(&store));
+                posture_displays::start(crate::displays_notify(&store));
                 let s = Box::leak(Box::new(DisplaySection::new()));
                 s.expand_for_page();
                 host.append(s.widget());
             }
             "media" => {
                 let s = Box::leak(Box::new(MediaSection::new(
-                    swaypplet_system::mpris::MprisService::start(),
+                    posture_system::mpris::MprisService::start(),
                 )));
                 host.append(s.widget());
             }
             "notifications" => {
                 // A sender with a burst and two single ones, so the centre's
-                // grouping (`swaypplet_notifyd::group`) is on screen.
+                // grouping (`posture_notifyd::group`) is on screen.
                 for (app, summary, body) in [
                     ("CI", "Pipeline #411 failed", "test: 2 of 418 failed on main."),
                     ("Kalender", "Möte nu — Åsa, Öresund", "Startade 10:45."),
@@ -654,9 +654,9 @@ pub fn run(component: &str) {
                     ("Chat", "Ada Lovelace", "Short one."),
                     ("CI", "Pipeline #413 passed", "All 418 tests passed."),
                 ] {
-                    swaypplet_notifyd::store::store_add(
+                    posture_notifyd::store::store_add(
                         &store,
-                        swaypplet_notifyd::Notification {
+                        posture_notifyd::Notification {
                             app_name: app.into(),
                             summary: summary.into(),
                             body: body.into(),
@@ -675,7 +675,7 @@ pub fn run(component: &str) {
                 host.append(s.widget());
             }
             "users" => {
-                let s = Box::leak(Box::new(swaypplet_widgets::users::UserSection::new()));
+                let s = Box::leak(Box::new(posture_widgets::users::UserSection::new()));
                 s.refresh();
                 host.append(s.widget());
             }
@@ -690,7 +690,7 @@ pub fn run(component: &str) {
                 // The window is filled first and left on screen: a dimmed
                 // capture of an empty desktop is a black rectangle, which is
                 // also what a selector that never mapped looks like.
-                let card = swaypplet_ui::ui::overline("Behind the selector", swaypplet_ui::ui::Tone::Fg);
+                let card = posture_ui::ui::overline("Behind the selector", posture_ui::ui::Tone::Fg);
                 card.set_xalign(0.5);
                 card.set_vexpand(true);
                 card.set_hexpand(true);
@@ -703,10 +703,10 @@ pub fn run(component: &str) {
                     glib::timeout_add_local_once(
                         std::time::Duration::from_millis(1500),
                         move || {
-                            swaypplet_screenshot::screenshot::take(
+                            posture_screenshot::screenshot::take(
                                 &app,
                                 &store,
-                                swaypplet_screenshot::screenshot::Shot::Region,
+                                posture_screenshot::screenshot::Shot::Region,
                             );
                         },
                     );
@@ -729,13 +729,13 @@ pub fn run(component: &str) {
                         ]);
                     }
                 }
-                let image = swaypplet_screenshot::screenshot::capture::Image {
+                let image = posture_screenshot::screenshot::capture::Image {
                     width: w,
                     height: h,
                     pixels,
                 };
                 if let Some(app) = window.application() {
-                    swaypplet_screenshot::screenshot::annotate::open(&app, image, |_| {});
+                    posture_screenshot::screenshot::annotate::open(&app, image, |_| {});
                 }
                 return;
             }
@@ -752,7 +752,7 @@ pub fn run(component: &str) {
             Some(surface) => {
                 // The card gutter, as every card has it, so what the
                 // preview puts in a corner is concentric with the card.
-                swaypplet_ui::ui::pad(&host, 4);
+                posture_ui::ui::pad(&host, 4);
                 surface.card().append(&host);
                 surface.set_content(&host);
                 surface.show();
@@ -767,19 +767,19 @@ pub fn run(component: &str) {
 
     // Run without forwarding our own argv (which contains `--preview <name>`)
     // so GApplication doesn't try to parse it as GTK options.
-    app.run_with_args(&["swaypplet"]);
+    app.run_with_args(&["posture"]);
 }
 
 /// Whether a preview reads the real services rather than fixtures.
 fn live() -> bool {
-    std::env::var_os("SWAYPPLET_PREVIEW_LIVE").is_some()
+    std::env::var_os("POSTURE_PREVIEW_LIVE").is_some()
 }
 
 /// Made-up states for the previews: every row state at once.
 mod fixtures {
-    use swaypplet_audio::{AudioState, Card, Device, DeviceKind, Profile, Stream, VolumeState};
-    use swaypplet_devices::bluetooth::{BtState, Op};
-    use swaypplet_devices::bluetooth::{blocking as bluez, blocking::Snapshot};
+    use posture_audio::{AudioState, Card, Device, DeviceKind, Profile, Stream, VolumeState};
+    use posture_devices::bluetooth::{BtState, Op};
+    use posture_devices::bluetooth::{blocking as bluez, blocking::Snapshot};
 
     fn vol(volume: f64, muted: bool) -> VolumeState {
         VolumeState { volume, muted }
@@ -899,9 +899,9 @@ mod fixtures {
             },
             ops,
         };
-        // `SWAYPPLET_BT_FIXTURE=unavailable` (no adapter or no bluetoothd)
+        // `POSTURE_BT_FIXTURE=unavailable` (no adapter or no bluetoothd)
         // or `=nothing` (a finished look that found no one new).
-        match std::env::var("SWAYPPLET_BT_FIXTURE").as_deref() {
+        match std::env::var("POSTURE_BT_FIXTURE").as_deref() {
             Ok("unavailable") => {
                 state.snapshot = Snapshot::default();
                 state.ops.clear();

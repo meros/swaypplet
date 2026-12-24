@@ -89,7 +89,7 @@ impl LocationMap {
         area.set_tooltip_text(Some(
             "Click where you are. Within a degree or two is plenty.",
         ));
-        let caption = swaypplet_settings_kit::form::words_label();
+        let caption = posture_settings_kit::form::words_label();
         caption.set_xalign(0.0);
 
         let map = Rc::new(LocationMap {
@@ -104,7 +104,7 @@ impl LocationMap {
             let here = map.here.clone();
             area.set_draw_func(move |_, cr, w, h| {
                 let (w, h) = (f64::from(w), f64::from(h));
-                let paint = swaypplet_ui::theme::paint();
+                let paint = posture_ui::theme::paint();
                 let fg = paint.fg;
                 // The equator and the tropics, barely there.
                 cr.set_source_rgba(fg.0, fg.1, fg.2, 0.10);

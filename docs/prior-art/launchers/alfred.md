@@ -25,7 +25,7 @@ A paid-upgrade (Powerpack) launcher for macOS. The free core launches apps, sear
 - Workflows are unsandboxed scripts with the user's full rights; the Gallery is curated, but side-loaded `.alfredworkflow` files are trusted blindly.
 - The graph editor is powerful and opaque; many users never build one. Raycast's store-first model overtook it for discovery.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take the Script Filter contract: a provider is a process that emits rows as structured data; elephant's menus already approximate it.
 - Take fallback searches for the no-results state (see [fallback-searches](fallback-searches.md)).
 - Adapt the file buffer as multi-select for clipboard and file rows, only if a concrete action on N items exists.

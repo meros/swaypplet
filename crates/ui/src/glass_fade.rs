@@ -22,7 +22,7 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::time::{Duration, Instant};
 
 use super::glass::{System, Tuning};
-use swaypplet_tokens::{Rgb, tint};
+use posture_tokens::{Rgb, tint};
 
 /// Between pushes: 20 a second. Each push re-arranges every glass
 /// namespace's layer surfaces in sway, and the material moves slowly.
@@ -85,7 +85,7 @@ fn run(system: &System, tuning: &Tuning) {
     if cmd.is_empty() {
         return;
     }
-    if let Err(e) = swaypplet_base_core::sway::ipc::run_command_blocking(&cmd) {
+    if let Err(e) = posture_base_core::sway::ipc::run_command_blocking(&cmd) {
         log::warn!("{e}");
     }
 }
@@ -146,7 +146,7 @@ pub fn send(system: &System, to: Tuning) {
         .with(|w| w.borrow_mut().take())
         .map(|w| w.at(now))
         .or_else(|| LAST.with(|l| l.borrow().clone()));
-    let ms = crate::anim::ms(swaypplet_tokens::motion::PAGE);
+    let ms = crate::anim::ms(posture_tokens::motion::PAGE);
     LAST.with(|l| *l.borrow_mut() = Some(to.clone()));
     match from.filter(|f| *f != to && ms > 1.0) {
         Some(from) => {
@@ -170,7 +170,7 @@ pub fn send(system: &System, to: Tuning) {
 /// alpha mean the card's own paint, and every glass card paints the fill
 /// key (`tokens::SURFACE_KEY`), so that is what "its own" is.
 fn fill(m: &super::glass::Material) -> (Rgb, f64) {
-    let key = swaypplet_tokens::SURFACE_KEY;
+    let key = posture_tokens::SURFACE_KEY;
     let colour = m.fill_rgb().map_or(key.0, |(r, g, b)| Rgb(r, g, b));
     let alpha = if m.fill_alpha < 0.0 {
         key.1
@@ -302,7 +302,7 @@ mod tests {
         assert!((mid.material.frost - 0.39).abs() < 1e-9);
         let l = |t: &Tuning| {
             let (r, g, b) = t.material.fill_rgb().unwrap();
-            swaypplet_tokens::Oklch::from(Rgb(r, g, b)).0
+            posture_tokens::Oklch::from(Rgb(r, g, b)).0
         };
         assert!(l(&a) < l(&mid) && l(&mid) < l(&b));
     }
@@ -314,7 +314,7 @@ mod tests {
         let (a, b) = (tuning("none", -1.0, 0.3), tuning("#ebe9e4", 0.5, 0.3));
         let early = between(&a, &b, 0.05);
         let (r, g, bl) = early.material.fill_rgb().unwrap();
-        let key = swaypplet_tokens::SURFACE_KEY;
+        let key = posture_tokens::SURFACE_KEY;
         assert!((Rgb(r, g, bl).css() == key.0.css()) || (r - key.0.0).abs() < 0.05);
         assert!((early.material.fill_alpha - 0.5).abs() < 1e-9);
         assert_eq!(between(&a, &b, 0.0), a);
@@ -340,21 +340,21 @@ mod tests {
     /// step, over a black, a grey and a white backdrop. No dip on the way.
     #[test]
     fn dark_to_light_brightens_the_body_at_every_step() {
-        use swaypplet_tokens::{Contrast, Inputs, Mode};
+        use posture_tokens::{Contrast, Inputs, Mode};
         let body = |t: &Tuning, behind: Rgb| {
             let m = &t.material;
             let (fill_color, fill_alpha) = fill(m);
-            let model = swaypplet_tokens::material::Material {
+            let model = posture_tokens::material::Material {
                 fill_color,
                 fill_alpha,
                 absorb: m.absorb,
                 photochromic: m.photochromic,
                 frost: m.frost,
             };
-            swaypplet_tokens::Oklch::from(swaypplet_tokens::material::glass_body(behind, &model)).0
+            posture_tokens::Oklch::from(posture_tokens::material::glass_body(behind, &model)).0
         };
         let with = |mode: Mode| {
-            let tm = swaypplet_tokens::material(Inputs {
+            let tm = posture_tokens::material(Inputs {
                 mode,
                 contrast: Contrast::Standard,
                 ..Inputs::default()

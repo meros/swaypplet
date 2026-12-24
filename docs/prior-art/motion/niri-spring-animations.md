@@ -23,8 +23,8 @@ niri is a scrollable-tiling Wayland compositor built on Smithay (Rust). Every an
 ## What went wrong / limits
 Overdamped springs (above 1.0) have numerical stability issues and are not recommended. Shaders carry no compatibility guarantee.
 
-## Lessons for swaypplet
-- Take: the role split. Springs for things that move under a finger or get retargeted; curves for open/close. This is the smallest adoption of springs that swaypplet could make.
+## Lessons for posture
+- Take: the role split. Springs for things that move under a finger or get retargeted; curves for open/close. This is the smallest adoption of springs that posture could make.
 - Take: the settle `epsilon` bug class. Any spring in `anim.rs` needs a settle test: last frame's jump below a pixel.
 - Take: `slowdown` as a debug knob.
 

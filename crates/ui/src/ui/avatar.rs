@@ -29,7 +29,7 @@ mod imp {
 
     #[glib::object_subclass]
     impl ObjectSubclass for AvatarImage {
-        const NAME: &'static str = "SwayppletAvatarImage";
+        const NAME: &'static str = "PostureAvatarImage";
         type Type = super::AvatarImage;
         type ParentType = gtk4::Widget;
     }

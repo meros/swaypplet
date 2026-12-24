@@ -31,7 +31,7 @@ use super::scene::{self, Scene};
 /// Read once, when a view is made. A pin takes a new size by having its
 /// surface rebuilt (`pin.rs`), a peek on its next open.
 pub fn picture_box() -> (i32, i32) {
-    swaypplet_model::store::with(|s| s.pins().size.picture())
+    posture_model::store::with(|s| s.pins().size.picture())
 }
 
 /// Frames a second per window, for a pin and a peek alike: the setting's,
@@ -47,7 +47,7 @@ pub fn picture_box() -> (i32, i32) {
 /// restarting it faster. 60 follows a video frame for frame; 15 is for a
 /// pin that only needs to show that something moves.
 pub fn fps() -> u32 {
-    swaypplet_model::store::with(|s| s.pins().fps)
+    posture_model::store::with(|s| s.pins().fps)
 }
 
 /// The pin mark, filled and struck through.
@@ -80,42 +80,42 @@ pub struct View {
 impl View {
     /// An empty view named `label`, with `hint` for what a click does.
     pub fn new(label: &str, hint: &str) -> View {
-        let root = swaypplet_ui::ui::vbox(2);
+        let root = posture_ui::ui::vbox(2);
         root.add_css_class("jump-view");
 
         // The picture: a click on it is the caller's.
-        let holder = swaypplet_ui::ui::vbox(0);
+        let holder = posture_ui::ui::vbox(0);
         holder.set_cursor_from_name(Some("pointer"));
         root.append(&holder);
 
         // The footer: what this is, what a click does, and the actions. The
         // hint and the actions are quiet until the pointer is on the card.
-        let footer = swaypplet_ui::ui::hbox(3);
+        let footer = posture_ui::ui::hbox(3);
         footer.add_css_class("jump-view-footer");
         let mark = gtk4::Label::new(Some(PIN_GLYPH));
-        swaypplet_ui::ui::glyph::adopt(
+        posture_ui::ui::glyph::adopt(
             &mark,
-            swaypplet_ui::ui::Text::Label,
-            swaypplet_ui::ui::Tone::Muted,
+            posture_ui::ui::Text::Label,
+            posture_ui::ui::Tone::Muted,
         );
         footer.append(&mark);
-        let name = swaypplet_ui::ui::text(
+        let name = posture_ui::ui::text(
             label,
-            swaypplet_ui::ui::Text::Label,
-            swaypplet_ui::ui::Tone::Muted,
+            posture_ui::ui::Text::Label,
+            posture_ui::ui::Tone::Muted,
         );
-        swaypplet_ui::ui::set_weight(&name, swaypplet_ui::ui::Weight::Strong);
+        posture_ui::ui::set_weight(&name, posture_ui::ui::Weight::Strong);
         footer.append(&name);
-        let hint = swaypplet_ui::ui::text(
+        let hint = posture_ui::ui::text(
             hint,
-            swaypplet_ui::ui::Text::Caption,
-            swaypplet_ui::ui::Tone::Faint,
+            posture_ui::ui::Text::Caption,
+            posture_ui::ui::Tone::Faint,
         );
         hint.set_xalign(1.0);
         hint.set_hexpand(true);
         hint.add_css_class("jump-view-hint");
         footer.append(&hint);
-        let actions = swaypplet_ui::ui::hbox(1);
+        let actions = posture_ui::ui::hbox(1);
         footer.append(&actions);
         root.append(&footer);
 
@@ -154,10 +154,10 @@ impl View {
 
     /// A small quiet button at the footer's end, `glyph` with `tooltip`.
     pub fn action(&self, glyph: &'static str, tooltip: &'static str) -> gtk4::Button {
-        let button = swaypplet_ui::ui::button_with(
-            swaypplet_ui::ui::Face::Glyph { glyph, tooltip },
-            swaypplet_ui::ui::Kind::Flat,
-            swaypplet_ui::ui::Size::Normal,
+        let button = posture_ui::ui::button_with(
+            posture_ui::ui::Face::Glyph { glyph, tooltip },
+            posture_ui::ui::Kind::Flat,
+            posture_ui::ui::Size::Normal,
         );
         button.add_css_class("small");
         button.add_css_class("jump-view-action");
@@ -218,7 +218,7 @@ impl View {
         );
         picture.set_halign(gtk4::Align::Center);
         // One window, so the whole picture is on the card's corners.
-        picture.set_corners([swaypplet_tokens::radius("tile") as f32; 4]);
+        picture.set_corners([posture_tokens::radius("tile") as f32; 4]);
         self.holder.append(&picture);
         self.live.borrow_mut().add(id.to_string(), picture);
         let wants = self.live.borrow().wants(Some(crop), self.scale);
@@ -234,7 +234,7 @@ impl View {
 
     fn clear(&mut self) {
         self.feed = None;
-        swaypplet_ui::ui::clear_children(&self.holder);
+        posture_ui::ui::clear_children(&self.holder);
         *self.live.borrow_mut() = Live::default();
         self.shown = Shown::Nothing;
     }
@@ -248,14 +248,14 @@ mod tests {
     /// picture and footer must be freed.
     #[test]
     fn a_dropped_view_is_freed() {
-        swaypplet_ui::gtk_test::run("workspace view freed", || {
+        posture_ui::gtk_test::run("workspace view freed", || {
             let root = {
                 let mut view = View::new("3", "click to go");
                 let _ = view.action(PIN_GLYPH, "Pin");
                 view.show_scene(None, 0);
                 view.widget().clone()
             };
-            swaypplet_ui::gtk_test::assert_freed("workspace view", root);
+            posture_ui::gtk_test::assert_freed("workspace view", root);
         });
     }
 }

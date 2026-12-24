@@ -22,7 +22,7 @@ A Rust fuzzy-matching library written for the Helix editor's pickers, split into
 ## What went wrong / limits
 - API still pre-1.0; `nucleo` (the parallel layer) is heavier than a launcher needs.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take `nucleo-matcher` for the local narrowing pass and window search: a pure-Rust, allocation-light scorer, same scoring users know from fzf. Normalisation matters for Swedish app and file names (å, ä, ö).
 
 ## Sources

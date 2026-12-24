@@ -46,7 +46,7 @@ use std::rc::Rc;
 use gtk4::{glib, graphene, prelude::*, subclass::prelude::*};
 use gtk4_layer_shell::LayerShell;
 
-// Anything that moves plays the tokens of `swaypplet_tokens::motion`
+// Anything that moves plays the tokens of `posture_tokens::motion`
 // through [`ms`] (docs/design-system.md §3.8).
 // The scale's other three tiers — micro (150ms), emphasis (400ms) and dwell
 // (500ms) — have no Rust consumer. Micro is below the threshold where a
@@ -124,31 +124,31 @@ fn cubic_bezier(x1: f64, y1: f64, x2: f64, y2: f64, t: f64) -> f64 {
 
 /// Between two on-screen states: reflow, colour, a value settling.
 pub fn standard(t: f64) -> f64 {
-    let c = swaypplet_tokens::motion::STANDARD;
+    let c = posture_tokens::motion::STANDARD;
     cubic_bezier(c.0, c.1, c.2, c.3, t)
 }
 
 /// Arriving. Starts at speed and settles.
 pub fn decelerate(t: f64) -> f64 {
-    let c = swaypplet_tokens::motion::DECELERATE;
+    let c = posture_tokens::motion::DECELERATE;
     cubic_bezier(c.0, c.1, c.2, c.3, t)
 }
 
 /// Leaving. Gathers speed and goes.
 pub fn accelerate(t: f64) -> f64 {
-    let c = swaypplet_tokens::motion::ACCELERATE;
+    let c = posture_tokens::motion::ACCELERATE;
     cubic_bezier(c.0, c.1, c.2, c.3, t)
 }
 
 /// The session's animation duration multiplier: `0.0` when reduced motion or
 /// Look → Motion = Off is active, `1.0` at full speed, `0.5` at half length,
-/// or stretched by `SWAYPPLET_ANIM_SCALE`. Read per call so a Look → Motion
+/// or stretched by `POSTURE_ANIM_SCALE`. Read per call so a Look → Motion
 /// change lands on the next animation.
 pub fn scale() -> f64 {
     if !animations_enabled() {
         return 0.0;
     }
-    let motion = swaypplet_model::store::with(|s| s.look().motion.scale());
+    let motion = posture_model::store::with(|s| s.look().motion.scale());
     if motion <= 0.0 {
         return 0.0;
     }
@@ -174,24 +174,24 @@ pub fn duration(ms: f64) -> f64 {
 /// token, so Look → Motion and reduced motion reach it. Rust never reads a
 /// token's `.ms` for anything that moves or waits on motion; this is the
 /// one door (design lint `motion-bypass`).
-pub fn ms(m: swaypplet_tokens::motion::Motion) -> f64 {
+pub fn ms(m: posture_tokens::motion::Motion) -> f64 {
     duration(m.ms)
 }
 
 /// [`ms`] as a timer length, for a wait that has to end with a CSS
 /// animation of the same token (which the generator scales the same way).
-pub fn span(m: swaypplet_tokens::motion::Motion) -> std::time::Duration {
+pub fn span(m: posture_tokens::motion::Motion) -> std::time::Duration {
     std::time::Duration::from_millis(ms(m).round() as u64)
 }
 
-/// `SWAYPPLET_ANIM_SCALE` stretches every animation by this factor. A fade
+/// `POSTURE_ANIM_SCALE` stretches every animation by this factor. A fade
 /// that is right at 200 ms is very hard to judge and nearly impossible to
 /// capture; at 20x it is four seconds and every frame can be looked at. Read
 /// once, because it is a debugging switch and not a live setting.
 fn debug_scale() -> f64 {
     static SCALE: std::sync::OnceLock<f64> = std::sync::OnceLock::new();
     *SCALE.get_or_init(|| {
-        std::env::var("SWAYPPLET_ANIM_SCALE")
+        std::env::var("POSTURE_ANIM_SCALE")
             .ok()
             .and_then(|v| v.parse::<f64>().ok())
             .filter(|v| v.is_finite() && *v > 0.0)
@@ -219,7 +219,7 @@ pub fn animations_enabled() -> bool {
 /// liquid_glass_enabled` (`arrange_surface` and
 /// `configure_layer_shell_surface` in the nixos repo's
 /// patches/swayfx-liquid-glass.patch), and the sway config gives every
-/// swaypplet namespace `liquid_glass enable` and no `blur enable` at all.
+/// posture namespace `liquid_glass enable` and no `blur enable` at all.
 /// `blur disable` on its own therefore turns nothing off, the node survives
 /// the unmap, and the black transition frame is back.
 ///
@@ -297,7 +297,7 @@ fn motion_support() -> Motion {
         return known;
     }
     MOTION.with(|m| m.set(Some(Motion::Asked)));
-    swaypplet_base_core::sway::ipc::run_command_result(
+    posture_base_core::sway::ipc::run_command_result(
         &format!("layer_effects \"{PROBE_NAMESPACE}\" \"motion probe\""),
         |accepted| {
             let motion = if accepted {
@@ -341,7 +341,7 @@ fn request_motion(namespace: &str, bin: &SlideBin, px: f64) {
 
 /// One `motion slide` for `namespace`, sent the way it always was.
 fn send_motion(namespace: &str, edge: &str, px: f64) {
-    swaypplet_base_core::sway::ipc::run_command_then(
+    posture_base_core::sway::ipc::run_command_then(
         &format!(
             "layer_effects \"{namespace}\" \"motion slide {edge} {}\"",
             px.abs().round()
@@ -357,8 +357,8 @@ pub fn set_layer_blur(namespace: Option<glib::GString>, on: bool, then: impl FnO
     };
     // Counted, because `layer_effects` addresses a namespace and this call
     // addresses a surface. A notification stack is several cards, each with
-    // its own surface, all named `swaypplet-notification`; the bar is one
-    // surface per output under `swaypplet-bar`. Sending the disable when one
+    // its own surface, all named `posture-notification`; the bar is one
+    // surface per output under `posture-bar`. Sending the disable when one
     // of them goes away turned the effect off for every other one still on
     // screen, and for every surface that mapped afterwards - a card that had
     // simply followed another arrived as flat alpha with no glass at all,
@@ -411,7 +411,7 @@ fn send_layer_blur(ns: &str, on: bool, then: impl FnOnce() + 'static) {
     } else {
         "blur disable; liquid_glass disable"
     };
-    swaypplet_base_core::sway::ipc::run_command_then(
+    posture_base_core::sway::ipc::run_command_then(
         &format!("layer_effects \"{ns}\" \"{effects}\""),
         then,
     );
@@ -453,7 +453,7 @@ pub fn glass_channel(from: f64, to: f64, t: f64) -> f64 {
 
 struct FramesInner {
     tick: RefCell<Option<gtk4::TickCallbackId>>,
-    guard: swaypplet_base_core::spawn::Timeout,
+    guard: posture_base_core::spawn::Timeout,
     done: RefCell<Option<Box<dyn FnOnce()>>>,
 }
 
@@ -482,7 +482,7 @@ impl Frames {
             .find(|w| w.is_mapped())?;
         let this = Frames(Rc::new(FramesInner {
             tick: RefCell::new(None),
-            guard: swaypplet_base_core::spawn::Timeout::new(),
+            guard: posture_base_core::spawn::Timeout::new(),
             done: RefCell::new(Some(Box::new(done))),
         }));
         let span_us = (ms * 1000.0).max(1.0);
@@ -551,7 +551,7 @@ impl Tween {
 
     /// Ease toward `target` over `m`, calling `draw` on every frame of the
     /// way and once at the end.
-    pub fn to(&self, target: f64, m: swaypplet_tokens::motion::Motion, draw: impl Fn() + 'static) {
+    pub fn to(&self, target: f64, m: posture_tokens::motion::Motion, draw: impl Fn() + 'static) {
         if let Some(run) = self.run.borrow_mut().take() {
             run.cancel();
         }
@@ -613,7 +613,7 @@ struct RevealInner {
     tick: RefCell<Option<gtk4::TickCallbackId>>,
     /// The compositor's own alpha for this surface, when it offers one. Bound
     /// on the first show, because the surface does not exist before that.
-    alpha: RefCell<Option<swaypplet_base_gtk::alpha::SurfaceAlpha>>,
+    alpha: RefCell<Option<posture_base_gtk::alpha::SurfaceAlpha>>,
     /// Whether this surface is counted among its namespace's glass
     /// ([`set_layer_blur`]). Counted once per showing, however many times
     /// `show` is called while it is up, and given back exactly once: by the
@@ -791,7 +791,7 @@ impl Reveal {
             .is_none_or(|alpha| !alpha.is_valid());
         if rebind {
             *inner.alpha.borrow_mut() =
-                swaypplet_base_gtk::alpha::SurfaceAlpha::attach(&inner.window);
+                posture_base_gtk::alpha::SurfaceAlpha::attach(&inner.window);
         }
         if inner.window.is_layer_window() {
             if !inner.counted.replace(true) {
@@ -1024,7 +1024,7 @@ impl Reveal {
             f();
         }
         // What the surface held is free now; give it back.
-        swaypplet_base_core::process_tune::trim_soon();
+        posture_base_core::process_tune::trim_soon();
     }
 
     /// Drive pane, content and settle from their *current* values toward the
@@ -1058,9 +1058,9 @@ impl Reveal {
             });
         let target = if entering { 1.0 } else { 0.0 };
         let total = ms(if entering {
-            swaypplet_tokens::motion::ENTER
+            posture_tokens::motion::ENTER
         } else {
-            swaypplet_tokens::motion::EXIT
+            posture_tokens::motion::EXIT
         });
         // Arriving decelerates into place; leaving gathers speed and goes.
         // One curve for both directions made every surface hesitate on its
@@ -1126,9 +1126,9 @@ impl Reveal {
         let from = bin.progress();
         let to = if entering { 0.0 } else { 1.0 };
         let total = ms(if entering {
-            swaypplet_tokens::motion::ENTER
+            posture_tokens::motion::ENTER
         } else {
-            swaypplet_tokens::motion::EXIT
+            posture_tokens::motion::EXIT
         }) * (from - to).abs();
         let asked = glib::monotonic_time();
         let this = self.clone();
@@ -1194,7 +1194,7 @@ mod imp {
 
     #[glib::object_subclass]
     impl ObjectSubclass for SlideBin {
-        const NAME: &'static str = "SwayppletSlideBin";
+        const NAME: &'static str = "PostureSlideBin";
         type Type = super::SlideBin;
         type ParentType = gtk4::Widget;
         // No layout manager: GTK hands allocation to a widget's layout
@@ -1351,7 +1351,7 @@ impl SlideBin {
     pub fn slide_to_with(
         &self,
         target: f64,
-        motion: swaypplet_tokens::motion::Motion,
+        motion: posture_tokens::motion::Motion,
         curve: fn(f64) -> f64,
     ) {
         self.slide_over(target, ms(motion), curve);
@@ -1395,7 +1395,7 @@ impl Default for SlideBin {
 /// Solved in closed form for every step, so it is unconditionally stable at any
 /// frame rate (60 Hz, 120 Hz, or a stalled frame) and never explodes like
 /// explicit Euler integration. [`Self::step`] obeys [`scale`] (Look → Motion,
-/// `SWAYPPLET_ANIM_SCALE`, and `gtk-enable-animations`), snapping straight to
+/// `POSTURE_ANIM_SCALE`, and `gtk-enable-animations`), snapping straight to
 /// `target` in one tick under reduced motion.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Spring {
@@ -1580,7 +1580,7 @@ pub fn nudge(slide: &SlideBin) {
     slide.slide_to(NUDGE_PX, onset);
     let slide = slide.clone();
     glib::timeout_add_local_once(std::time::Duration::from_millis(onset as u64), move || {
-        slide.slide_to(0.0, ms(swaypplet_tokens::motion::EXIT));
+        slide.slide_to(0.0, ms(posture_tokens::motion::EXIT));
     });
 }
 
@@ -1600,7 +1600,7 @@ mod tests {
                 return;
             }
             let app = gtk4::Application::builder()
-                .application_id("dev.swaypplet.test.entrance")
+                .application_id("dev.posture.test.entrance")
                 .flags(gtk4::gio::ApplicationFlags::NON_UNIQUE)
                 .build();
             let _ = app.register(gtk4::gio::Cancellable::NONE);
@@ -1708,7 +1708,7 @@ mod tests {
     /// A slid child is hit where it is drawn, not where layout put it: a
     /// notification slotted down its column took no clicks while the bin
     /// only moved the pixels. Needs a display; without one it is skipped
-    /// (a failure under SWAYPPLET_REQUIRE_DISPLAY).
+    /// (a failure under POSTURE_REQUIRE_DISPLAY).
     #[test]
     fn a_slid_child_is_picked_where_it_is_drawn() {
         crate::gtk_test::run("SlideBin picking", a_slid_child_is_picked);

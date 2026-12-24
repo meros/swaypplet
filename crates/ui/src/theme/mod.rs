@@ -38,7 +38,7 @@ use std::cell::{Cell, RefCell};
 use gdk4::Display;
 use glib::prelude::IsA;
 use gtk4::CssProvider;
-use swaypplet_base_core::service::Changes;
+use posture_base_core::service::Changes;
 
 thread_local! {
     /// The provider this process installed, so an input change can reparse
@@ -46,7 +46,7 @@ thread_local! {
     static PROVIDER: RefCell<Option<CssProvider>> = const { RefCell::new(None) };
     /// The inputs last parsed, so the watch can tell a real change from a
     /// tick where nothing moved.
-    static LOADED: RefCell<Option<swaypplet_tokens::Inputs>> = const { RefCell::new(None) };
+    static LOADED: RefCell<Option<posture_tokens::Inputs>> = const { RefCell::new(None) };
     /// Called after every reload that changed the stylesheet.
     static WATCHERS: Changes = Changes::new();
     /// Instant preview mode (`PreviewGuard` / Grading Rail): skips the 500 ms
@@ -210,19 +210,19 @@ pub fn joined_rules() -> String {
         .join("\n")
 }
 
-/// The rules. Dev override: SWAYPPLET_CSS=<dir> loads the same files from
+/// The rules. Dev override: POSTURE_CSS=<dir> loads the same files from
 /// that directory at runtime instead of the baked-in copies, so the render
 /// harness can iterate on them without recompiling. Production runs leave
 /// it unset.
 fn rules() -> String {
-    match std::env::var_os("SWAYPPLET_CSS") {
+    match std::env::var_os("POSTURE_CSS") {
         Some(dir) => {
             let dir = std::path::PathBuf::from(dir);
             RULES
                 .iter()
                 .map(|(name, baked)| {
                     std::fs::read_to_string(dir.join(name)).unwrap_or_else(|e| {
-                        log::warn!("theme: cannot read {name} in SWAYPPLET_CSS: {e}");
+                        log::warn!("theme: cannot read {name} in POSTURE_CSS: {e}");
                         (*baked).to_string()
                     })
                 })
@@ -262,13 +262,13 @@ pub use paint::{Paint, paint};
 /// than resolved again. For Cairo drawing, which has to match the CSS beside
 /// it, and which must neither move the sun's pending switch nor read the
 /// wallpaper cache on every draw.
-pub fn shown() -> swaypplet_tokens::Inputs {
+pub fn shown() -> posture_tokens::Inputs {
     inputs::shown()
 }
 
 /// The whole document: tokens, then rules.
-fn document(inputs: swaypplet_tokens::Inputs) -> String {
-    let tokens = swaypplet_tokens::css(inputs);
+fn document(inputs: posture_tokens::Inputs) -> String {
+    let tokens = posture_tokens::css(inputs);
     format!("{tokens}\n{}", rules())
 }
 
@@ -311,9 +311,9 @@ pub fn preview_instant(on: bool) {
     if on {
         fade::finish();
         crossfade::finish();
-        swaypplet_model::store::set_defer_save(true);
+        posture_model::store::set_defer_save(true);
     } else {
-        swaypplet_model::store::set_defer_save(false);
+        posture_model::store::set_defer_save(false);
         if DEFERRED_APPS.with(|d| d.replace(false)) {
             let now = LOADED.with(|l| *l.borrow()).unwrap_or_else(shown);
             apps::publish(now);
@@ -341,14 +341,14 @@ pub fn reload() -> bool {
     PROVIDER.with(|p| {
         if let Some(provider) = p.borrow().as_ref() {
             let clock = std::time::Instant::now();
-            let tokens = swaypplet_tokens::css(inputs);
+            let tokens = posture_tokens::css(inputs);
             let text = format!("{tokens}\n{}", rules());
             let built = clock.elapsed();
             if is_preview_instant() {
                 fade::finish();
                 crossfade::finish();
             } else if let Some(before) = before {
-                fade::start(&swaypplet_tokens::css(before), &tokens);
+                fade::start(&posture_tokens::css(before), &tokens);
             }
             let clock = std::time::Instant::now();
             provider.load_from_string(&text);
@@ -396,7 +396,7 @@ pub fn reload_slot_count() -> usize {
 /// for), and the sun, checked once a minute and only while the mode is
 /// automatic: the switch band is ±3° of elevation, which the sun takes
 /// about half an hour to cross.
-pub fn watch(on_material: impl Fn(swaypplet_tokens::Inputs) + 'static) {
+pub fn watch(on_material: impl Fn(posture_tokens::Inputs) + 'static) {
     locked::follow();
     // The borders are the compositor's and outlive this process, so they are
     // put up at start as well as on every change: a fresh session has the
@@ -404,7 +404,7 @@ pub fn watch(on_material: impl Fn(swaypplet_tokens::Inputs) + 'static) {
     sway::apply_borders(LOADED.with(|l| *l.borrow()).unwrap_or_else(inputs));
     ON_MATERIAL.with(|m| *m.borrow_mut() = Some(Box::new(on_material)));
     locked::on_change(changed);
-    swaypplet_model::store::observe_forever(changed);
+    posture_model::store::observe_forever(changed);
     follow_the_sun(changed);
     // The stylesheet was loaded before the settings were (`app::run`), so
     // it shows the defaults until the first event: catch up now, so the
@@ -419,7 +419,7 @@ pub fn reapply_borders() {
 }
 
 /// A sender of the glass material, as [`watch`] takes it.
-type OnMaterial = Box<dyn Fn(swaypplet_tokens::Inputs)>;
+type OnMaterial = Box<dyn Fn(posture_tokens::Inputs)>;
 
 thread_local! {
     /// What [`watch`] was given to send the glass material with.
@@ -437,7 +437,7 @@ pub fn changed() {
         return;
     }
     let now = LOADED.with(|l| *l.borrow()).unwrap_or_default();
-    if before.map(swaypplet_tokens::material) != Some(swaypplet_tokens::material(now)) {
+    if before.map(posture_tokens::material) != Some(posture_tokens::material(now)) {
         ON_MATERIAL.with(|m| {
             if let Some(send) = m.borrow().as_ref() {
                 send(now);
@@ -466,7 +466,7 @@ pub fn publish_to_apps() {
     apps::start();
     let on_screen = || LOADED.with(|l| *l.borrow()).unwrap_or_else(shown);
     apps::publish(on_screen());
-    swaypplet_model::store::observe_forever(move || {
+    posture_model::store::observe_forever(move || {
         if is_preview_instant() {
             DEFERRED_APPS.with(|d| d.set(true));
         } else {
@@ -479,9 +479,9 @@ pub fn publish_to_apps() {
 /// all otherwise. The timer is re-armed from the settings, so choosing Dark
 /// or Light stops it.
 fn follow_the_sun(check: fn()) {
-    use swaypplet_model::store::ThemeMode;
-    let auto = || swaypplet_model::store::with(|s| s.look().mode) == ThemeMode::Auto;
-    let timer: std::rc::Rc<swaypplet_base_core::spawn::Timeout> = std::rc::Rc::default();
+    use posture_model::store::ThemeMode;
+    let auto = || posture_model::store::with(|s| s.look().mode) == ThemeMode::Auto;
+    let timer: std::rc::Rc<posture_base_core::spawn::Timeout> = std::rc::Rc::default();
     let arm = {
         let timer = timer.clone();
         move || match (auto(), timer.is_armed()) {
@@ -494,7 +494,7 @@ fn follow_the_sun(check: fn()) {
         }
     };
     arm();
-    swaypplet_model::store::observe_forever(arm);
+    posture_model::store::observe_forever(arm);
 }
 
 /// Follow the owner's theme, for every process that does not own it (the
@@ -510,14 +510,14 @@ fn follow_the_sun(check: fn()) {
 /// lock screen is started ahead of time) or started before the owner.
 pub fn follow() {
     reload();
-    std::mem::forget(swaypplet_base_core::watch::files(&[theme_file()], || {
+    std::mem::forget(posture_base_core::watch::files(&[theme_file()], || {
         reload();
     }));
 }
 
 #[cfg(test)]
 mod tests {
-    use swaypplet_tokens::{Inputs, Mode};
+    use posture_tokens::{Inputs, Mode};
 
     /// The scrim follows the mode: none in light mode, black 0.20 in dark.
     #[test]
@@ -562,7 +562,7 @@ mod tests {
         // What GTK actually parses: all of them, joined. A file that is
         // whole on its own and breaks the next one at the seam is the
         // failure a split introduces.
-        let tokens = swaypplet_tokens::css(swaypplet_tokens::Inputs::default());
+        let tokens = posture_tokens::css(posture_tokens::Inputs::default());
         structurally_whole(
             "the joined stylesheet",
             &format!("{tokens}\n{}", super::joined_rules()),
@@ -696,11 +696,11 @@ mod tests {
     #[test]
     fn preview_instant_toggles_flag_and_store_deferral_idempotently() {
         assert!(!super::is_preview_instant());
-        assert!(!swaypplet_model::store::is_save_deferred());
+        assert!(!posture_model::store::is_save_deferred());
 
         super::preview_instant(true);
         assert!(super::is_preview_instant());
-        assert!(swaypplet_model::store::is_save_deferred());
+        assert!(posture_model::store::is_save_deferred());
 
         // Idempotent second enable.
         super::preview_instant(true);
@@ -708,7 +708,7 @@ mod tests {
 
         super::preview_instant(false);
         assert!(!super::is_preview_instant());
-        assert!(!swaypplet_model::store::is_save_deferred());
+        assert!(!posture_model::store::is_save_deferred());
 
         // Idempotent second disable.
         super::preview_instant(false);

@@ -317,7 +317,7 @@ impl Encoder {
         let reader = {
             let hub = hub.clone();
             std::thread::Builder::new()
-                .name("swaypplet-cast-mp4".into())
+                .name("posture-cast-mp4".into())
                 .spawn(move || {
                     if let Some(out) = out {
                         read(out, &hub);

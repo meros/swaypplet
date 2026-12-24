@@ -24,7 +24,7 @@ A right-edge sheet (Mountain Lion, 2012) holding notification history and, since
 - Notification banners stack at the top-right over app toolbars, a frequent complaint on small screens.
 - Focus configuration is spread across Settings and hard to predict.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take: Focus triggered by context (ROADMAP item 3) with a summary after; macOS proves auto-triggers, but its trigger set is time and app, not "screen shared".
 - Take: group by app and thread in the centre; one card per group.
 - Avoid: mixing widgets into the notification list.

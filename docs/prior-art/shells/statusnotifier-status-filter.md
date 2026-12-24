@@ -22,7 +22,7 @@ The host, not the app, decides placement, and the app declares importance. Icons
 - Not a freedesktop standard in practice (the spec stayed a draft); GNOME never adopted it.
 - Menus over D-Bus (`com.canonical.dbusmenu`) are a separate, bug-prone protocol.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take: BAR_VISION already filters the bar to `NeedsAttention`; this is the right cut given apps inflate `Active`.
 - Adapt: allow a per-item override (always show, always hide) in the panel, as Plasma does, for apps that misuse the status.
 

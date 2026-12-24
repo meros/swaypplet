@@ -1,6 +1,6 @@
 # Theming, colour, materials and settings: prior art
 
-**swaypplet's generator is ahead of every shipping desktop on contrast guarantees. Its gap is reach: nothing outside the shell learns its mode, accent or palette.** 50 entries, researched 2026-09-26. Each file marks its sources [verified] or [memory].
+**posture's generator is ahead of every shipping desktop on contrast guarantees. Its gap is reach: nothing outside the shell learns its mode, accent or palette.** 50 entries, researched 2026-09-26. Each file marks its sources [verified] or [memory].
 
 ## Landscape
 
@@ -13,7 +13,7 @@ Four currents meet here.
 
 ## 10 best ideas
 
-1. **Hue from the image, tone from the role.** Material, KDE and swaypplet all do this ([material-you-dynamic-color](material-you-dynamic-color.md)).
+1. **Hue from the image, tone from the role.** Material, KDE and posture all do this ([material-you-dynamic-color](material-you-dynamic-color.md)).
 2. **Contrast as the input, colour as the output.** Leonardo and M3 contrast levels solve for tones ([adobe-leonardo](adobe-leonardo.md), [m3-contrast-levels](m3-contrast-levels.md)).
 3. **Steps with jobs that hold in both modes** ([radix-colors](radix-colors.md)).
 4. **A cross-desktop preference bus** for scheme, accent, contrast and motion ([xdg-portal-appearance](xdg-portal-appearance.md)).
@@ -35,7 +35,7 @@ Four currents meet here.
 7. Polaris deferred dark mode until components assumed a light surface ([shopify-polaris](shopify-polaris.md)).
 8. Home Manager's dconf overwrites what the user changed at runtime ([gsettings-dconf-home-manager](gsettings-dconf-home-manager.md)).
 
-## Ideas for swaypplet, ranked
+## Ideas for posture, ranked
 
 | # | Idea | Size | Source |
 |---|---|---|---|
@@ -62,8 +62,8 @@ Four currents meet here.
 
 **Behind**
 
-- **Reach.** Every major desktop exports its preference (portal, gsettings, KDE colour schemes); swaypplet exports only sway borders.
+- **Reach.** Every major desktop exports its preference (portal, gsettings, KDE colour schemes); posture exports only sway borders.
 - **Findability.** Android, ChromeOS, GNOME and KDE all search individual settings.
-- **Accessibility breadth.** swaypplet lacks forced colours ([windows-contrast-themes](windows-contrast-themes.md)), colour-vision modes and a user-facing transparency switch.
+- **Accessibility breadth.** posture lacks forced colours ([windows-contrast-themes](windows-contrast-themes.md)), colour-vision modes and a user-facing transparency switch.
 - **Contrast is two tables, not a function.** Material and Leonardo solve for it.
 - **No interchange format** ([dtcg-design-tokens](dtcg-design-tokens.md)): the palette cannot leave Rust except as CSS.

@@ -24,7 +24,7 @@ In Ubuntu 12.04 (2012), tapping Alt opened a search over the focused application
 - Tied to Unity 7; Unity 8 and the convergence plan were cancelled in 2017 and Ubuntu moved to GNOME.
 - Replacing menus entirely lost the discovery that browsing a menu gives.
 
-## Lessons for swaypplet
+## Lessons for posture
 - An idea worth adapting only where a command source exists: GTK4 apps expose `GActionGroup` on D-Bus (`org.gtk.Actions`), and KDE apps have KCommandBar. A "commands of the focused app" source is feasible for those, not universally.
 - Avoid making it the only path to a feature.
 

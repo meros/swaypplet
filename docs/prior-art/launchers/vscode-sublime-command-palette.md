@@ -23,10 +23,10 @@ Sublime Text 2 (2011) introduced Goto Anything (Ctrl+P) and the Command Palette 
 ## What went wrong / limits
 - Long command lists with vendor-prefixed titles ("GitLens: ...") get noisy; users rely on recency more than search.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take `?` to list the prefixes (`=`, `>`, `:`) with an example each.
 - Take keybinding hints on rows (see [macos-help-menu-search](macos-help-menu-search.md)).
-- swaypplet's `>` for commands matches the VS Code convention; keep it.
+- posture's `>` for commands matches the VS Code convention; keep it.
 
 ## Sources
 - https://code.visualstudio.com/docs/getstarted/userinterface#_command-palette — prefixes, palette [memory]

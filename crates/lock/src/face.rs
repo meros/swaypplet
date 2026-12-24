@@ -1,6 +1,6 @@
 //! Face verification for the lock screen, triggered by presence.
 //!
-//! Reports through the same [`swaypplet_fp::EngineEvent`] channel as the
+//! Reports through the same [`posture_fp::EngineEvent`] channel as the
 //! fingerprint worker, so a face match unlocks by the same path a finger does.
 //!
 //! Presence-triggered rather than continuously polled, because every attempt
@@ -32,7 +32,7 @@
 //! A lid *opening* arms an attempt too, and for once that is not the same
 //! argument again. Two cases close the lid without a suspend behind it, and
 //! in both the resume edge above never comes: logind's 30 s holdoff after a
-//! resume, and No Sleep mode (`swaypplet_system::inhibit`), where inhibiting the lid
+//! resume, and No Sleep mode (`posture_system::inhibit`), where inhibiting the lid
 //! switch is half the point. sway's `bindswitch lid:on` still locks and
 //! blanks in both, so without this the machine sits locked with the lid open
 //! and the one signal that should unlock it never fires. The lid edge is the
@@ -67,8 +67,8 @@
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
-use swaypplet_fp::EngineEvent;
-use swaypplet_system::{
+use posture_fp::EngineEvent;
+use posture_system::{
     presence,
     presence::{Event as PresenceEvent, Presence},
 };
@@ -82,7 +82,7 @@ use swaypplet_system::{
 /// mistake presence made.
 fn watch_resume() -> mpsc::Receiver<()> {
     let (tx, rx) = mpsc::channel();
-    swaypplet_base_core::spawn::spawn_tokio("lock-resume", async move {
+    posture_base_core::spawn::spawn_tokio("lock-resume", async move {
         let conn = match zbus::Connection::system().await {
             Ok(c) => c,
             Err(e) => {
@@ -91,7 +91,7 @@ fn watch_resume() -> mpsc::Receiver<()> {
             }
         };
         let (sleep_tx, mut sleep_rx) = tokio::sync::watch::channel(false);
-        tokio::spawn(swaypplet_base_core::logind::watch_sleep(conn, sleep_tx));
+        tokio::spawn(posture_base_core::logind::watch_sleep(conn, sleep_tx));
         let mut asleep = *sleep_rx.borrow_and_update();
         while sleep_rx.changed().await.is_ok() {
             let now = *sleep_rx.borrow_and_update();
@@ -152,7 +152,7 @@ fn wakes() -> mpsc::Receiver<Wake> {
     // about three reads a second, and every reader queued behind the others.
     let events = presence::subscribe();
     let resumes = watch_resume();
-    let lid = swaypplet_system::lid::watch();
+    let lid = posture_system::lid::watch();
     {
         let tx = tx.clone();
         std::thread::spawn(move || {
@@ -337,7 +337,7 @@ fn run(user: &str, tx: &async_channel::Sender<EngineEvent>) {
 
         if !lock_agent
             .as_ref()
-            .is_some_and(swaypplet_base_core::face::still_registered)
+            .is_some_and(posture_base_core::face::still_registered)
         {
             log::info!("face: lock agent registration lost — registering again");
             lock_agent = register_lock_agent();
@@ -385,7 +385,7 @@ fn run(user: &str, tx: &async_channel::Sender<EngineEvent>) {
 /// enforces the registration when configured to, and face unlock working
 /// without the extra guard is better than not working at all.
 fn register_lock_agent() -> Option<std::os::unix::net::UnixStream> {
-    swaypplet_base_core::face::register_lock()
+    posture_base_core::face::register_lock()
         .map_err(|e| log::warn!("face: could not register as lock agent: {e}"))
         .ok()
 }
@@ -395,7 +395,7 @@ fn register_lock_agent() -> Option<std::os::unix::net::UnixStream> {
 /// Holds a socket for the length of the burst rather than forking a process,
 /// so progress and hints arrive while the burst runs.
 fn attempt(tx: &async_channel::Sender<EngineEvent>, transient: &mut u32) -> Attempt {
-    let verdict = swaypplet_base_core::face::verify(|state| {
+    let verdict = posture_base_core::face::verify(|state| {
         let _ = tx.send_blocking(EngineEvent::Progress(state));
     });
 

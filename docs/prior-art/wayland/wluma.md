@@ -22,7 +22,7 @@ A daemon that sets backlight brightness from the ambient light sensor and the lu
 - Needs several manual corrections in varied conditions before it acts; early behaviour looks random.
 - Continuous screen capture has a GPU cost; shipped configs are hardware-specific (a distro issue notes one shipped config defeats auto-detection).
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take "every manual change is a training point" for auto-brightness and for night-light strength: the OSD brightness keys already give the signal.
 - Sample luminance at low rate from the existing capture path rather than a second capture client.
 

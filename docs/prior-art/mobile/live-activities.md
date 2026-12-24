@@ -25,7 +25,7 @@ Since iOS 16.1, an ActivityKit API that puts a live, updating card for one ongoi
 - The budget and the 4 KB payload limit make frequent real-time data (sports) laggy.
 - Some apps misuse it for promotion, and the user cannot filter by kind.
 
-## Lessons for swaypplet
+## Lessons for posture
 - **Take the lifetime rule**: every ongoing indicator gets a hard maximum and a defined end. This is BAR_VISION P10 ("every signal ships with its stand-down") written into an API. The Claude task board's "waiting" state could carry the same kind of cap.
 - **Take the update budget**: a producer that exceeds N updates per minute gets coalesced. That is P7's cadence budget, applied to input.
 - **Adapt the lock-screen row**: roadmap item 3's lock summary could show one ongoing activity (a timer, a running build) as well.

@@ -22,9 +22,9 @@ use gtk4::glib;
 use gtk4::prelude::*;
 
 use super::popover;
-use swaypplet_base_core::spawn::Timeout;
-use swaypplet_jump::jump::pin;
-use swaypplet_jump::jump::{
+use posture_base_core::spawn::Timeout;
+use posture_jump::jump::pin;
+use posture_jump::jump::{
     view,
     view::{PIN_GLYPH, UNPIN_GLYPH, View},
 };
@@ -90,9 +90,9 @@ pub fn attach(button: &gtk4::Button, workspace: String, on_screen: Rc<dyn Fn(&st
     button.add_controller(motion);
 
     // Harness hook: the nested session in dev/render.sh has no pointer, so
-    // `SWAYPPLET_PEEK_OPEN=<workspace>` opens that button's peek on its own,
+    // `POSTURE_PEEK_OPEN=<workspace>` opens that button's peek on its own,
     // down the same path a hover takes after its delay.
-    if std::env::var("SWAYPPLET_PEEK_OPEN").is_ok_and(|w| w == workspace) {
+    if std::env::var("POSTURE_PEEK_OPEN").is_ok_and(|w| w == workspace) {
         let state = state.clone();
         let button_w = button.downgrade();
         let workspace = workspace.clone();
@@ -115,13 +115,13 @@ fn open(state: &State, button: &gtk4::Button, workspace: String) {
     let state = state.clone();
     let button = button.clone();
     let name = workspace.clone();
-    swaypplet_base_core::spawn::spawn_work(
+    posture_base_core::spawn::spawn_work(
         move || {
-            let tree = swaypplet_base_core::sway::ipc::connect()
+            let tree = posture_base_core::sway::ipc::connect()
                 .ok()?
                 .get_tree()
                 .ok()?;
-            swaypplet_jump::jump::scene::scene(&tree, &name)
+            posture_jump::jump::scene::scene(&tree, &name)
         },
         move |scene| {
             if state.borrow().generation != generation || button.parent().is_none() {
@@ -137,11 +137,11 @@ fn show(
     state: &State,
     button: &gtk4::Button,
     workspace: String,
-    scene: swaypplet_jump::jump::scene::Scene,
+    scene: posture_jump::jump::scene::Scene,
 ) {
-    let label = swaypplet_base_core::sway::workspace::label_for_name(&workspace);
+    let label = posture_base_core::sway::workspace::label_for_name(&workspace);
     let mut view = View::new(&label, "click to go");
-    view.set_scale(swaypplet_jump::jump::card::device_scale(button));
+    view.set_scale(posture_jump::jump::card::device_scale(button));
     view.show_scene(Some(scene), view::fps());
 
     // The pin button: pin what you are looking at, or unpin it.

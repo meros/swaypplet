@@ -1,12 +1,12 @@
 [package]
-name = "swaypplet-switch-user"
+name = "posture-switch-user"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 
 [dependencies]
-swaypplet-base-core.workspace = true
-swaypplet-fp.workspace = true
+posture-base-core.workspace = true
+posture-fp.workspace = true
 zbus.workspace = true
 tokio.workspace = true
 serde.workspace = true

@@ -60,7 +60,7 @@ weakly.
    Its restart blinks the bar, loses notification history (memory only) and
    drops the bus name for about two seconds. Lock, greet, idle, polkit and
    the fingerprint agents are already their own processes, and well.
-8. **Layering is written down, not enforced.** README's rule (a crate uses
+8. **Layering is written down, not enforced.** docs/DEVELOPMENT.md's rule (a crate uses
    only earlier rows) has no check. GTK reaches the bottom: `base` (handoff,
    watch, alpha, frame stats), `system` (mpris, inhibit), `model`
    (`glib::DateTime`). So `idle`, "no GTK" in `main.rs`, links GTK, and no
@@ -68,7 +68,7 @@ weakly.
 9. **Lopsided crates.** `ui` is 16.7k lines and every view crate rebuilds
    when it changes; the crash reporter lives in `screenshot`.
 10. **The config contract is half migrated.** Three files come from Nix
-    (`/etc/swaypplet/{switch-user,glass,settings}.json`), unversioned and
+    (`/etc/posture/{switch-user,glass,settings}.json`), unversioned and
     unschema'd; nine tables are still held by hand in both repos and policed
     by `cross-repo-guard.nix`, which scrapes Rust source with regexes and
     breaks on refactors.
@@ -158,7 +158,7 @@ order (alpha handle first) keeps holding.
 | When | What |
 |---|---|
 | Per commit | fmt and clippy on the touched crates, next to the Cargo.nix hook |
-| Per push and PR (CI on a self-hosted runner, on the PR head and the merge ref) | `cargo test` inside a headless sway with `SWAYPPLET_REQUIRE_DISPLAY=1`, so widget tests fail rather than skip; clippy `-D warnings` with `unsafe_op_in_unsafe_fn` and `undocumented_unsafe_blocks`; cargo-deny; the leak soak; frame-bench `--gate`; the hidden-panel wakeup budget |
+| Per push and PR (CI on a self-hosted runner, on the PR head and the merge ref) | `cargo test` inside a headless sway with `POSTURE_REQUIRE_DISPLAY=1`, so widget tests fail rather than skip; clippy `-D warnings` with `unsafe_op_in_unsafe_fn` and `undocumented_unsafe_blocks`; cargo-deny; the leak soak; frame-bench `--gate`; the hidden-panel wakeup budget |
 | Nightly (a timer on the laptop, results through the existing issue path) | cargo-fuzz on markup, bodies and IPC parsers; miri on the pure-Rust `unsafe`, ASan plus the soak for the FFI; a two-hour soak whose widget census and RSS slope must stay flat |
 | In production | one structured journal line a minute (RSS, anonymous memory, census top deltas, wakeups, late frames, idle CPU) as journald fields, so `journalctl -o json` is the time series; the census check at error level; a memcheck restart filed as a crash-class event with the census attached, so a leak lands in the Quality tab instead of blinking the bar; full-size cores; 30 days of journal |
 
@@ -180,14 +180,14 @@ Each step is shippable alone and makes the next cheaper.
 1. **Done in the leak branch:** the cycles fixed (Bluetooth rows, rename,
    section and disclosure headers, notification card menu and reply field,
    and what the audits of every rebuild site found), the census
-   (`swaypplet census`, the hourly check), `gtk_test::assert_freed` and
+   (`posture census`, the hourly check), `gtk_test::assert_freed` and
    `watch`, drop tests for every rebuilt row, `dev/leak-soak.sh`,
-   `SWAYPPLET_REQUIRE_DISPLAY`, docs/LEAKS.md.
+   `POSTURE_REQUIRE_DISPLAY`, docs/LEAKS.md.
 2. **Make leaks loud** (S): the memcheck restart files a crash-class issue
    with the census; the per-minute metric line; full cores; longer journal.
 3. **Make tests real** (S–M). *Done:* the anim test (a real bug, finding
    12); `checks.tests` runs `cargo test` in a headless sway inside the
-   sandbox with `SWAYPPLET_REQUIRE_DISPLAY=1`; `checks.soak` runs
+   sandbox with `POSTURE_REQUIRE_DISPLAY=1`; `checks.soak` runs
    `dev/leak-soak.sh --reps 10` against the package; `checks.clippy`
    (`-D warnings`, with `[workspace.lints]`) and `checks.fmt`; the pre-push
    hook requires the display when there is one and runs the soak before
@@ -205,7 +205,7 @@ Each step is shippable alone and makes the next cheaper.
    **settings on demand** (M).
 7. **Layering test and cargo-deny bans** (S), allow-listing today's
    violations; then split `base`, move `quality` out of `screenshot`, split
-   `ui` (L). *Done:* `crates/swaypplet/tests/layering.rs` reads README's
+   `ui` (L). *Done:* `crates/posture/tests/layering.rs` reads docs/DEVELOPMENT.md's
    code layout table and every manifest, and fails on an upward edge, on
    gtk4/gdk4/layer shell below the view layer (the Foundation crates
    before `base-gtk` and the Services row), and on glib/gio in the crates
@@ -216,8 +216,8 @@ Each step is shippable alone and makes the next cheaper.
    live on its main loop) and `base-gtk`; `system` takes no GTK; `idle`,
    `notifyd` and `fp` reach none through any of our crates, which the test
    follows. A process loads what its executable links, not what its crate
-   uses, so the idle manager is a binary of its own, `swaypplet-idle`, which
-   `swaypplet idle` execs (in a nested headless sway, three runs each: PSS
+   uses, so the idle manager is a binary of its own, `posture-idle`, which
+   `posture idle` execs (in a nested headless sway, three runs each: PSS
    18.3 MB before, 6.5 MB after; anonymous memory 4.7 MB and 1.1 MB). The
    logger and the panic hook moved to
    `base-core` for it. `ambient` keeps GTK: its curtain is a layer surface

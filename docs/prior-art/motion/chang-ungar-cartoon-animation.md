@@ -20,7 +20,7 @@ It framed UI motion around three goals: *solidity* (objects persist and never ju
 ## What went wrong / limits
 Early-90s hardware limited it to a research system; exaggeration taken literally produces the showy motion later criticised in Compiz-era desktops.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take: "solidity" as a gate property: across an interruption (open during close) no surface should jump more than a few pixels between consecutive frames. That is measurable and catches restart-from-zero bugs.
 
 ## Sources

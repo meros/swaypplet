@@ -23,7 +23,7 @@ Android's Settings search (SettingsIntelligence, Android 8+) indexes every prefe
 - Keyword quality varies; synonyms ("dark mode" vs "dark theme") are missed unless added by hand.
 - Dynamic settings (per-device) need custom providers and are often missing.
 
-## Lessons for swaypplet
+## Lessons for posture
 - High value: have each settings row register a key, title and keywords; the omnibox then returns rows ("warmth", "dark mode", "lock after") and opens the pane scrolled to the row with a `--motion-state` highlight.
 - Let `settings-defaults.json` keys double as the index keys, so the CLI path and the search path agree.
 

@@ -20,8 +20,8 @@ Adaptive shell that changes layout with the attached display and input.
 ## What went wrong / limits
 Years late, with its own display server splitting the Linux graphics effort; no app ecosystem for phones; the desktop languished while resources went to the phone.
 
-## Lessons for swaypplet
-- Avoid: building for a second form factor; swaypplet targets one owner's desktop and laptop outputs.
+## Lessons for posture
+- Avoid: building for a second form factor; posture targets one owner's desktop and laptop outputs.
 - Note: per-output layout (docked vs laptop panel) is the useful slice of convergence, and display profiles (roadmap item 2) cover it.
 
 ## Sources

@@ -3,7 +3,7 @@
 //! The render harness talks to the machine's real NetworkManager, and the
 //! states worth a picture ("connecting", "wrong password", "sign-in
 //! required", airplane mode) are ones nobody should cause on a real
-//! machine to take one. `SWAYPPLET_NET_FIXTURE=<name>` makes the section
+//! machine to take one. `POSTURE_NET_FIXTURE=<name>` makes the section
 //! draw one of these instead, with every action turned into a no-op.
 
 use super::model::{Activation, Details, Metered, SavedNetwork, Snapshot};
@@ -12,7 +12,7 @@ use super::{ActiveConnection, ConnectivityState, NetworkInterface, VpnConnection
 
 /// The fixture the environment asks for, if any.
 pub fn requested() -> Option<String> {
-    std::env::var("SWAYPPLET_NET_FIXTURE")
+    std::env::var("POSTURE_NET_FIXTURE")
         .ok()
         .filter(|s| !s.is_empty())
 }

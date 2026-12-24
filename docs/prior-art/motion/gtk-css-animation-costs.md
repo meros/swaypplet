@@ -22,10 +22,10 @@ libadwaita's `AdwSpringAnimation` brought critically damped, velocity-aware spri
 - Cost depends on the property: animated `box-shadow` re-rasterises a differently sized blur every frame; `filter: blur()` renders offscreen; transitions on `min-width`, padding or margin force layout of the whole subtree. Opacity and `transform` are cheapest because they only change the node at the top.
 - The CSS engine has no `linear()` easing and no springs, so a Rust spring and a CSS transition cannot share a curve beyond cubic-bezier.
 
-## Lessons for swaypplet
-- Take (in place): swaypplet's box-shadow keyframes were already moved to border and fill. Make that a census rule.
-- Take: libadwaita's `AdwSpringAnimation` is the reference for a GTK-native spring with an initial velocity, even if swaypplet keeps its own `anim.rs`.
-- Take: honour `gtk-enable-animations` as well as swaypplet's own reduced-motion setting.
+## Lessons for posture
+- Take (in place): posture's box-shadow keyframes were already moved to border and fill. Make that a census rule.
+- Take: libadwaita's `AdwSpringAnimation` is the reference for a GTK-native spring with an initial velocity, even if posture keeps its own `anim.rs`.
+- Take: honour `gtk-enable-animations` as well as posture's own reduced-motion setting.
 
 ## Sources
 - https://gnome.pages.gitlab.gnome.org/libadwaita/doc/main/class.SpringAnimation.html — spring animation API, damping ratio, initial velocity [memory]

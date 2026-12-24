@@ -3,7 +3,7 @@
 //!
 //! **In the bar.** A workspace with a name shows it in its segment while a
 //! screen is on it, and a right-click on any segment opens the editor
-//! (`swaypplet-bar`, `name_editor.rs`). Nothing here opens by itself under
+//! (`posture-bar`, `name_editor.rs`). Nothing here opens by itself under
 //! the pointer.
 //!
 //! **The toast.** When you settle on a workspace that has a name, a card at
@@ -16,12 +16,12 @@
 //! - It takes no input at all. The pointer and the keyboard go through it to
 //!   the window behind, so it cannot catch a click or hold a key.
 //! - It never shows over a fullscreen window, and the mode `hidden` turns it
-//!   off for good (`swaypplet label mode hidden`, or the toggle in the
+//!   off for good (`posture label mode hidden`, or the toggle in the
 //!   editor).
 //!
-//! The CLI is a request to this process: `swaypplet label` opens the editor
-//! for the focused workspace, `swaypplet label mode <hidden|auto|next>`,
-//! `swaypplet label clear`.
+//! The CLI is a request to this process: `posture label` opens the editor
+//! for the focused workspace, `posture label mode <hidden|auto|next>`,
+//! `posture label clear`.
 
 mod store;
 
@@ -34,11 +34,11 @@ use gtk4::gdk;
 use gtk4::prelude::*;
 use gtk4_layer_shell::Edge;
 
-use swaypplet_base_core::spawn::Timeout;
-use swaypplet_base_core::sway::ipc::SwayService;
-use swaypplet_base_core::sway::workspace::label_for_name;
-use swaypplet_ui::shell::{Namespace, PerMonitor, Surface};
-use swaypplet_ui::ui;
+use posture_base_core::spawn::Timeout;
+use posture_base_core::sway::ipc::SwayService;
+use posture_base_core::sway::workspace::label_for_name;
+use posture_ui::shell::{Namespace, PerMonitor, Surface};
+use posture_ui::ui;
 
 pub use store::{
     Mode, connect_edit, mode, name_of, observe_forever, set_mode, set_name, slot_count, watch,
@@ -145,9 +145,9 @@ impl Labels {
         });
         let labels = Labels { inner };
         // Not on an extra screen unless switched on (`shell::extra`).
-        swaypplet_ui::shell::extra::follow(
+        posture_ui::shell::extra::follow(
             &labels.inner.toasts,
-            swaypplet_ui::shell::extra::Kind::WorkspaceNames,
+            posture_ui::shell::extra::Kind::WorkspaceNames,
         );
         {
             let app = app.clone();

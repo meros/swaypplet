@@ -20,10 +20,10 @@ Toasts with adaptive templates (buttons, inputs, progress bars) and a clear life
 ## What went wrong / limits
 Windows 10 merged settings and history in one pane, then Windows 11 unmerged them, a sign that the combination never settled. Toast floods from Store and system nags trained users to disable notifications; Microsoft's own promotional tips arrived through the same channel.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take: the explicit popup-then-history lifecycle; a popup that times out should visibly go somewhere.
 - Avoid: using the notification channel for the shell's own promotions or tips; one nag poisons the channel.
-- Note: swaypplet's panel already mixes controls and notifications; keep them as clearly separate sections so neither crowds the other.
+- Note: posture's panel already mixes controls and notifications; keep them as clearly separate sections so neither crowds the other.
 
 ## Sources
 - https://learn.microsoft.com/en-us/archive/blogs/tiles_and_toasts/toast-notification-and-action-center-overview-for-windows-10 — toast and Action Center model, per-app grouping. [verified via search summary]

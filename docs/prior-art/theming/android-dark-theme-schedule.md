@@ -22,8 +22,8 @@ Android 10 (2019) added a system dark theme; Android 11 added a schedule (sunset
 - Force dark produced odd results on images and brand colours; developers opted out.
 - Schedules are opaque about thresholds; there is no deferral, so the flip happens mid-use.
 
-## Lessons for swaypplet
-- A third auto source, "follow the night window" (swaypplet already has an idle night window), is a small addition that matches routine rather than sun.
+## Lessons for posture
+- A third auto source, "follow the night window" (posture already has an idle night window), is a small addition that matches routine rather than sun.
 - Avoid force-dark style transforms of other apps' content.
 
 ## Sources

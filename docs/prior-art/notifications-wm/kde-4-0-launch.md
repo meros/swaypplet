@@ -20,8 +20,8 @@ Plasma's widget-based shell and the architecture that Plasma 5 and 6 still use.
 ## What went wrong / limits
 Version number and messaging did not match the state: "4.0" read as ready. Feature parity with 3.5 was not a release criterion. Distributions had no way to know it was not meant for users.
 
-## Lessons for swaypplet
-- Take: never ship a rewrite of a surface the owner uses daily until it has parity with what it replaces; run the new one on a branch (as swaypplet does with `theme-anim`, `launcher`).
+## Lessons for posture
+- Take: never ship a rewrite of a surface the owner uses daily until it has parity with what it replaces; run the new one on a branch (as posture does with `theme-anim`, `launcher`).
 - Take: label unfinished work where people meet it.
 
 ## Sources

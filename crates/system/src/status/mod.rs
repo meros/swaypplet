@@ -25,7 +25,7 @@ use std::time::SystemTime;
 
 use gio::prelude::*;
 
-use swaypplet_base_core::service::{Changes, Observed};
+use posture_base_core::service::{Changes, Observed};
 
 /// How much an item asks of the owner. The same three steps as the lid
 /// dot's patterns (nixos users/modules/lid-dot.py), in rising order so

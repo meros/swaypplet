@@ -25,7 +25,7 @@ pub struct Watch {
 /// adapter signal.
 pub fn start(tx: async_channel::Sender<()>) -> Watch {
     let (stop_tx, stop_rx) = async_channel::bounded::<()>(1);
-    swaypplet_base_core::spawn::spawn_tokio("network-watch", async move {
+    posture_base_core::spawn::spawn_tokio("network-watch", async move {
         if let Err(e) = follow(&tx, &stop_rx).await {
             log::debug!("network: not following NetworkManager: {e}");
         }
@@ -77,7 +77,7 @@ async fn follow(
 /// subscribing to the device's property chatter. Lives as long as the
 /// receiving end of `tx`.
 pub fn devices(tx: async_channel::Sender<()>) {
-    swaypplet_base_core::spawn::spawn_tokio("network-devices", async move {
+    posture_base_core::spawn::spawn_tokio("network-devices", async move {
         if let Err(e) = follow_devices(&tx).await {
             log::debug!("network: not following NetworkManager's devices: {e}");
         }

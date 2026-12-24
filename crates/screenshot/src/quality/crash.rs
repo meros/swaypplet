@@ -1,11 +1,11 @@
-//! Crashes: `swaypplet crash-report`, which systemd runs when
-//! swaypplet.service fails (`OnFailure=`).
+//! Crashes: `posture crash-report`, which systemd runs when
+//! posture.service fails (`OnFailure=`).
 //!
 //! A panic inside a GTK callback cannot unwind, so it aborts, and the core
 //! dump's stack starts in `abort`: the message and the Rust location are
 //! gone by then. The panic hook
 //! (crates/base-core/src/panics.rs) writes them to a file first
-//! (`$XDG_STATE_HOME/swaypplet/panics/`), and the reporter prefers that
+//! (`$XDG_STATE_HOME/posture/panics/`), and the reporter prefers that
 //! file over the dump. A signal with no panic (a segfault in a C library)
 //! has only the dump, which `coredumpctl` symbolizes as long as the binary
 //! keeps its symbols (Cargo.toml's release profile, and `dontStrip` in the
@@ -19,7 +19,7 @@
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
 
-use swaypplet_base_core::panics;
+use posture_base_core::panics;
 
 use super::body::{self, Crash};
 
@@ -62,7 +62,7 @@ pub fn from_panic(note: &str) -> Option<Signature> {
 }
 
 /// From coredumpctl's `info`: the signal and the first three frames of the
-/// crashing thread that are in swaypplet itself (or, when none are, the
+/// crashing thread that are in posture itself (or, when none are, the
 /// first three frames), by function name. Addresses and symbol hashes
 /// differ between builds and are left out.
 pub fn from_coredump(info: &str) -> Option<Signature> {
@@ -83,7 +83,7 @@ pub fn from_coredump(info: &str) -> Option<Signature> {
     if frames.iter().all(|f| f.function == "?") {
         return None;
     }
-    let ours: Vec<&Frame> = frames.iter().filter(|f| f.module == "swaypplet").collect();
+    let ours: Vec<&Frame> = frames.iter().filter(|f| f.module == "posture").collect();
     let chosen: Vec<String> = if ours.is_empty() {
         frames.iter().take(3).map(|f| f.function.clone()).collect()
     } else {
@@ -103,7 +103,7 @@ pub struct Frame {
 }
 
 /// The first thread's frames from coredumpctl's stack trace: lines like
-/// `#3  0x000055d1c0e8b3a4 _ZN9swaypplet3bar5clock4tick17h0123456789abcdefE (swaypplet + 0x2a93a4)`.
+/// `#3  0x000055d1c0e8b3a4 _ZN7posture3bar5clock4tick17h0123456789abcdefE (posture + 0x2a93a4)`.
 pub fn stack_frames(info: &str) -> Vec<Frame> {
     let mut frames = Vec::new();
     let mut in_stack = false;
@@ -235,13 +235,13 @@ pub fn duplicate(issues: &[(super::status::Issue, String)], hash: u64, owner: &s
 
 // ── The reporter ────────────────────────────────────────────────────────
 
-/// `swaypplet crash-report [--unit NAME] [--leak MB] [--dry-run]`.
+/// `posture crash-report [--unit NAME] [--leak MB] [--dry-run]`.
 ///
 /// `--leak MB`: not a crash but the memcheck about to restart a panel that
 /// grew past its limit. The report carries the running panel's census, and
 /// two leaks are the same leak when the same widget type grew most.
 pub fn run(mut args: impl Iterator<Item = String>) {
-    let mut unit = "swaypplet.service".to_string();
+    let mut unit = "posture.service".to_string();
     let mut leak: Option<String> = None;
     while let Some(a) = args.next() {
         match a.as_str() {
@@ -249,7 +249,7 @@ pub fn run(mut args: impl Iterator<Item = String>) {
             "--leak" => leak = Some(args.next().unwrap_or_default()),
             // SAFETY: the process is single-threaded here; nothing else
             // reads or writes the environment yet.
-            "--dry-run" => unsafe { std::env::set_var("SWAYPPLET_DRY_RUN", "1") },
+            "--dry-run" => unsafe { std::env::set_var("POSTURE_DRY_RUN", "1") },
             other => {
                 eprintln!("crash-report: unknown argument {other}");
                 std::process::exit(2);
@@ -330,12 +330,12 @@ fn report_leak(unit: &str, mb: &str) -> Result<String, String> {
     file(&signature, crash)
 }
 
-/// A leak's signature from `swaypplet census` output: keyed by the type
+/// A leak's signature from `posture census` output: keyed by the type
 /// that grew most (docs/LEAKS.md), so each leak gets its own issue and a
 /// leak that comes back is "seen again".
 pub fn leak_signature(census: &str, mb: &str) -> Signature {
     let grown = census.lines().find(|l| l.starts_with("grown since start:"));
-    let top = grown.and_then(swaypplet_base_gtk::census::top_grower);
+    let top = grown.and_then(posture_base_gtk::census::top_grower);
     Signature {
         key: format!("leak {}", top.unwrap_or("unknown")),
         summary: match (top, grown) {
@@ -413,7 +413,7 @@ fn newest_panic() -> Option<(PathBuf, String)> {
 
 /// `coredumpctl info` for the newest dump of `unit`'s process in the last
 /// ten minutes. By unit, not by name: the wrapped binary's comm is
-/// `.swaypplet-wrap`, and a harness build's is `swaypplet`. systemd-coredump
+/// `.posture-wrappe`, and a harness build's is `posture`. systemd-coredump
 /// writes the entry a moment after the unit fails, so this waits up to 30 s.
 fn coredump(unit: &str) -> Option<String> {
     let matching = format!("COREDUMP_USER_UNIT={unit}");
@@ -509,19 +509,19 @@ mod tests {
     use super::*;
     use crate::quality::status::{Author, Issue, Label};
 
-    const DUMP: &str = "           PID: 4242 (swaypplet)
+    const DUMP: &str = "           PID: 4242 (posture)
         Signal: 11 (SEGV)
      Timestamp: Sat 2026-09-27 10:00:00 CEST
-  Command Line: /nix/store/abc-swaypplet/bin/swaypplet
-       Message: Process 4242 (swaypplet) of user 1000 dumped core.
+  Command Line: /nix/store/abc-posture/bin/posture
+       Message: Process 4242 (posture) of user 1000 dumped core.
 
                 Stack trace of thread 4242:
                 #0  0x00007f1c2a28e9cc __pthread_kill_implementation (libc.so.6 + 0x8e9cc)
                 #1  0x00007f1c2a3a0000 n/a (libgtk-4.so.1 + 0x3a0000)
-                #2  0x000055d1c0e8b3a4 _ZN9swaypplet3bar5clock4tick17h0123456789abcdefE (swaypplet + 0x2a93a4)
-                #3  0x000055d1c0e8b400 _ZN9swaypplet3bar3run28_$u7b$$u7b$closure$u7d$$u7d$17hfedcba9876543210E (swaypplet + 0x2a9400)
-                #4  0x000055d1c0e8b500 swaypplet::app::run::h00112233aabbccdd (swaypplet + 0x2a9500)
-                #5  0x000055d1c0e8b600 main (swaypplet + 0x2a9600)
+                #2  0x000055d1c0e8b3a4 _ZN7posture3bar5clock4tick17h0123456789abcdefE (posture + 0x2a93a4)
+                #3  0x000055d1c0e8b400 _ZN7posture3bar3run28_$u7b$$u7b$closure$u7d$$u7d$17hfedcba9876543210E (posture + 0x2a9400)
+                #4  0x000055d1c0e8b500 posture::app::run::h00112233aabbccdd (posture + 0x2a9500)
+                #5  0x000055d1c0e8b600 main (posture + 0x2a9600)
 
                 Stack trace of thread 4243:
                 #0  0x00007f1c2a28e9cc poll (libc.so.6 + 0x8e9cc)
@@ -532,9 +532,9 @@ mod tests {
         let sig = from_coredump(DUMP).unwrap();
         assert_eq!(
             sig.key,
-            "SIGSEGV swaypplet::bar::clock::tick < swaypplet::bar::run::{{closure}} < swaypplet::app::run"
+            "SIGSEGV posture::bar::clock::tick < posture::bar::run::{{closure}} < posture::app::run"
         );
-        assert_eq!(sig.summary, "SIGSEGV in swaypplet::bar::clock::tick");
+        assert_eq!(sig.summary, "SIGSEGV in posture::bar::clock::tick");
     }
 
     #[test]
@@ -552,9 +552,9 @@ mod tests {
     #[test]
     fn a_dump_with_no_function_names_signs_nothing() {
         let wild = "        Signal: 11 (SEGV) si_code: SI_KERNEL
-       Message: Process 1276808 (.swaypplet-wrap) of user 1000 dumped core.
+       Message: Process 1276808 (.posture-wrappe) of user 1000 dumped core.
 
-                Module /nix/store/x-swaypplet-0.1.0/bin/.swaypplet-wrapped without build-id.
+                Module /nix/store/x-posture-0.1.0/bin/.posture-wrapped without build-id.
                 Stack trace of thread 1276808:
                 #0  0x00007eed0847a214 n/a (n/a + 0x0)
                 ELF object binary architecture: AMD x86-64
@@ -596,7 +596,7 @@ mod tests {
             "called `Option::unwrap()` on a `None` value",
             "crates/jump/src/jump/pin.rs:212:40",
             "main",
-            "swaypplet",
+            "posture",
             "   0: std::backtrace::Backtrace::force_capture\n",
         );
         let sig = from_panic(&note).unwrap();
@@ -610,8 +610,8 @@ mod tests {
     #[test]
     fn systemds_exit_line_is_the_last_resort() {
         let lines = vec![
-            "x swaypplet[1]: something".to_string(),
-            "x systemd[1]: swaypplet.service: Main process exited, code=dumped, status=6/ABRT"
+            "x posture[1]: something".to_string(),
+            "x systemd[1]: posture.service: Main process exited, code=dumped, status=6/ABRT"
                 .to_string(),
         ];
         assert_eq!(from_journal(&lines).unwrap().key, "exit 6/ABRT");
@@ -625,8 +625,8 @@ mod tests {
             "core::panicking::panic"
         );
         assert_eq!(
-            demangle("swaypplet::x::y::h0123456789abcdef"),
-            "swaypplet::x::y"
+            demangle("posture::x::y::h0123456789abcdef"),
+            "posture::x::y"
         );
         assert_eq!(demangle("g_main_loop_run"), "g_main_loop_run");
         assert_eq!(demangle("_ZN3bad99E"), "_ZN3bad99E");

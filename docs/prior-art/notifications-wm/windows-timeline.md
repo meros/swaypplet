@@ -20,7 +20,7 @@ Resuming by time rather than by file location; cross-device continuity.
 ## What went wrong / limits
 Depended on apps publishing User Activities, which few did beyond Microsoft's own; the history was patchy. Sending activity to the cloud raised privacy concerns. Recall is the same idea done by screenshots, with worse privacy.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Avoid: activity history features that need app cooperation or collect a log of the owner's work.
 
 ## Sources

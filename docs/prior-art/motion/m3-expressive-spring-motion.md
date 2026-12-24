@@ -28,8 +28,8 @@ Effects springs are always critically damped, because an opacity or colour that 
 - Stiffness numbers do not map to milliseconds, so designers lose the direct "300 ms" handle; tooling has to show settle times.
 - Overshoot in the expressive scheme (damping 0.6) is visible and polarising; Google restricts it to small, playful components.
 
-## Lessons for swaypplet
-- Take: split any spring adoption into spatial (may bounce, rarely) and effects (never bounce, damping 1.0). This matches swaypplet's rule that fade and slide share a clock only if both are non-overshooting.
+## Lessons for posture
+- Take: split any spring adoption into spatial (may bounce, rarely) and effects (never bounce, damping 1.0). This matches posture's rule that fade and slide share a clock only if both are non-overshooting.
 - Take: one scheme switch for the whole shell, not per-surface tuning.
 
 ## Sources

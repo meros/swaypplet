@@ -4,16 +4,16 @@
 tab lists every open issue with an Auto-fix button that has an agent on
 this machine prepare a PR, and Merge & apply for the result.** Nothing
 runs until someone presses the button. Everything goes through `gh` to
-the public repository `meros/swaypplet`; `SWAYPPLET_DRY_RUN=1` (and
+the public repository `meros/posture`; `POSTURE_DRY_RUN=1` (and
 `dev/autofix/run.sh --dry-run`) prints every write instead of sending it.
 
 ```
-swaypplet report ─→ card ─→ issue [report]
-OnFailure= ─→ swaypplet crash-report ─→ issue [crash], or "seen again"
+posture report ─→ card ─→ issue [report]
+OnFailure= ─→ posture crash-report ─→ issue [crash], or "seen again"
 Settings → Quality: every open issue
-    Auto-fix ─→ systemd-run swaypplet-autofix-<n>: dev/autofix/run.sh --issue n
+    Auto-fix ─→ systemd-run posture-autofix-<n>: dev/autofix/run.sh --issue n
                queued → base build → claude -p → checks → PR "Fixes #n"
-    Stop ─→ systemctl --user stop swaypplet-autofix-<n>
+    Stop ─→ systemctl --user stop posture-autofix-<n>
     Merge & apply ─→ gh pr merge --squash ─→ nx      Close ─→ gh pr close
 ```
 
@@ -30,7 +30,7 @@ Settings → Quality: every open issue
 
 ## Reports
 
-`swaypplet report [region|window|screen|none]` asks the running panel for a
+`posture report [region|window|screen|none]` asks the running panel for a
 capture through the screenshot flow (Escape there means no picture), then
 opens a card on `Namespace::Report`: a description, "Attach screenshot"
 (on when there is one), "Attach recent log" (the last 80 lines this process
@@ -40,7 +40,7 @@ encodes the PNG, uploads it, files the issue, and a notification carries
 the link.
 
 The issue body has the description, the picture, the revision
-(`SWAYPPLET_REV`, from the flake; a cargo build says so), the mode and every output with its mode
+(`POSTURE_REV`, from the flake; a cargo build says so), the mode and every output with its mode
 and scale, and the log in a fence that no log line can close.
 
 ### Why pictures go to an orphan branch
@@ -57,15 +57,15 @@ force-push of that branch.
 ## Crashes
 
 - **The panic hook** (every process) writes the message, the location and
-  a forced backtrace to `$XDG_STATE_HOME/swaypplet/panics/<unix>-<pid>.txt`
+  a forced backtrace to `$XDG_STATE_HOME/posture/panics/<unix>-<pid>.txt`
   before the abort, keeping ten.
-- **`swaypplet crash-report [--unit U] [--dry-run]`** reads the newest
+- **`posture crash-report [--unit U] [--dry-run]`** reads the newest
   panic note of the last ten minutes, else `coredumpctl info` for the
-  newest `swaypplet` dump (waiting up to 30 s for systemd-coredump), else
+  newest `posture` dump (waiting up to 30 s for systemd-coredump), else
   systemd's "Main process exited" line, and the unit's last 80 journal
   lines.
 - **The signature** is the panic's file and line plus its message with the
-  numbers taken out, or the signal plus the first three swaypplet frames
+  numbers taken out, or the signal plus the first three posture frames
   of the crashing thread by name (demangled, hash dropped). Its FNV-1a hash
   goes into the body as `<!-- crash-signature: … -->`. An open `crash`
   issue by the owner with that marker gets "Seen again at …, revision …"
@@ -75,10 +75,10 @@ force-push of that branch.
   frame has its function's name; a panic's file and line come from the
   panic itself. The binary gets a build ID (mold writes none by default),
   so systemd-coredump can tie a core to it. The installed binary is 27.7 MB
-  (27.0 MB before this work). Line tables were measured and left out: 27.0 MB grows to 70.1 MB with swaypplet's own, 121.4 MB with
+  (27.0 MB before this work). Line tables were measured and left out: 27.0 MB grows to 70.1 MB with posture's own, 121.4 MB with
   every crate's.
 - **Core dumps on this machine are truncated** (`coredumpctl list` says
-  so for every swaypplet dump of 2026-09-27), so systemd-coredump unwinds
+  so for every posture dump of 2026-09-27), so systemd-coredump unwinds
   one frame and names none. Such a dump is skipped for the signature and
   the journal's exit line is used. Raising `ProcessSizeMax` and
   `ExternalSizeMax` in coredump.conf is what makes a segfault's stack
@@ -87,16 +87,16 @@ force-push of that branch.
 ## Auto-fix
 
 The button starts `dev/autofix/run.sh --issue <n>` (from
-`~/git/personal/swaypplet`, or `SWAYPPLET_AUTOFIX_RUNNER`) as the transient
-user unit `swaypplet-autofix-<n>`, so it survives the panel restarting.
+`~/git/personal/posture`, or `POSTURE_AUTOFIX_RUNNER`) as the transient
+user unit `posture-autofix-<n>`, so it survives the panel restarting.
 Jobs queue on the runner's lock, one at a time. The runner keeps its state
-in `~/.local/state/swaypplet-autofix/jobs/<n>/` (`phase`, `result`, `log`,
+in `~/.local/state/posture-autofix/jobs/<n>/` (`phase`, `result`, `log`,
 `check.txt`, `out/shots/`), which the tab reads every two seconds while it
 is open: the phase, the last two log lines, Stop. The header of `run.sh`
 lists the phases. Nothing is written to GitHub before the last one, so a
 failed or stopped job leaves no trace there. Tunables: `AUTOFIX_STATE`,
 `AUTOFIX_MINUTES` (75), `AUTOFIX_BUDGET_USD` (20), `AUTOFIX_MODEL` (opus),
-`SWAYPPLET_SWAY` for the harness.
+`POSTURE_SWAY` for the harness.
 
 The agent renders a before/after pair (`dev/autofix/shot.sh`) only for a
 visual change; the PR carries the pairs, uploaded to `report-assets`, and
@@ -144,27 +144,27 @@ closed), the author, the labels, the age and the PR. It asks GitHub only
 while it is on screen: once when it maps, then every 60 s.
 
 For a ready fix it shows the first before/after pair (from the job's
-folder, or downloaded once into `$XDG_CACHE_HOME/swaypplet/quality/`),
+folder, or downloaded once into `$XDG_CACHE_HOME/posture/quality/`),
 the checks line, View PR, Close and Merge & apply. Close and Merge & apply
 arm on the first press and act on a second. Merge & apply refuses, and
 says which files, while the nixos checkout nx commits from (`NX_FLAKE`,
 default `~/nixos`) has uncommitted changes: nx would commit them along
 with the merge. Otherwise it runs
 `gh pr merge --squash --delete-branch`, then the deploy as the transient
-unit `swaypplet-nx` with its output in `$XDG_RUNTIME_DIR/swaypplet/nx.log`,
+unit `posture-nx` with its output in `$XDG_RUNTIME_DIR/posture/nx.log`,
 the same unit and log as the System tab's Apply now and Update: a unit and
 not a child, because nx switches home-manager, which restarts the panel; a
 reopened tab reads the log and shows how it ended, and while either tab's
-run is going the other cannot start one. `SWAYPPLET_DEPLOY` replaces `nx`.
+run is going the other cannot start one. `POSTURE_DEPLOY` replaces `nx`.
 
-There is no "Try locally": `nx dev swaypplet` rebuilds the system with
+There is no "Try locally": `nx dev posture` rebuilds the system with
 sudo, which asks for a password nothing in the panel can answer.
 
 ## Trying it without GitHub
 
 ```sh
-SWAYPPLET_DRY_RUN=1 swaypplet crash-report
+POSTURE_DRY_RUN=1 posture crash-report
 dev/autofix/run.sh --issue 42 --fixture issue.json     # to the prompt, printed
-SWAYPPLET_QUALITY_FIXTURE=dir dev/render.sh --mode preview:settings.quality
-SWPP_REPORT_TEXT='…' dev/render.sh --mode report       # the card, over a capture
+POSTURE_QUALITY_FIXTURE=dir dev/render.sh --mode preview:settings.quality
+PSTR_REPORT_TEXT='…' dev/render.sh --mode report       # the card, over a capture
 ```

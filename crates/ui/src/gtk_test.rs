@@ -37,8 +37,8 @@ pub fn run(what: &str, body: impl FnOnce() + Send + 'static) {
         // `cargo test`) says so, and a missing display is then a failure:
         // skipped, every widget test passes without running, which is how a
         // red test stayed green in `nix flake check`.
-        if std::env::var_os("SWAYPPLET_REQUIRE_DISPLAY").is_some() {
-            panic!("no display, and SWAYPPLET_REQUIRE_DISPLAY is set: {what} cannot run");
+        if std::env::var_os("POSTURE_REQUIRE_DISPLAY").is_some() {
+            panic!("no display, and POSTURE_REQUIRE_DISPLAY is set: {what} cannot run");
         }
         eprintln!("no display: {what} not exercised");
         return;

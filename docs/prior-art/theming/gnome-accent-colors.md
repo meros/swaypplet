@@ -22,8 +22,8 @@ GNOME 47 added a system accent colour chosen from nine fixed options (blue, teal
 - Nine colours only, no custom colour and no wallpaper-derived option; extensions add those.
 - Apps that are not libadwaita (GTK3, Qt, Electron) mostly ignore it.
 
-## Lessons for swaypplet
-- swaypplet's six curated accent pairs follow the same philosophy; publish the chosen accent through `gsettings accent-color` (nearest enum) and the portal RGB so GTK4/libadwaita apps match the shell.
+## Lessons for posture
+- posture's six curated accent pairs follow the same philosophy; publish the chosen accent through `gsettings accent-color` (nearest enum) and the portal RGB so GTK4/libadwaita apps match the shell.
 - Curated plus a wallpaper tint is already more than GNOME ships; no need for a free picker.
 
 ## Sources

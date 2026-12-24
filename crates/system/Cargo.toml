@@ -1,12 +1,12 @@
 [package]
-name = "swaypplet-system"
+name = "posture-system"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 
 [dependencies]
-swaypplet-base-core.workspace = true
-swaypplet-model.workspace = true
+posture-base-core.workspace = true
+posture-model.workspace = true
 glib.workspace = true
 gio.workspace = true
 zbus.workspace = true

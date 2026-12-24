@@ -4,7 +4,7 @@
 //! `get_tree` carries a `focus` array, and for an output that array is its
 //! workspaces in most-recently-focused order; the root's is its outputs in the
 //! same order. So the whole recency model this surface needs is two fields
-//! that are already on the wire, and swaypplet keeps no ring, no event feed
+//! that are already on the wire, and posture keeps no ring, no event feed
 //! and no state file.
 //!
 //! That is only safe because stepping never switches anything. A switcher that
@@ -92,7 +92,7 @@ fn outputs_in_focus_order(tree: &Node) -> Vec<&Node> {
 pub(crate) mod fixture {
     //! Trees for tests, from JSON, because `swayipc::Node` is
     //! `#[non_exhaustive]` and serde is the only way to build one. Same trick
-    //! `swaypplet_base_core::sway::ipc`'s tests use.
+    //! `posture_base_core::sway::ipc`'s tests use.
 
     use serde_json::{Value, json};
     use swayipc::Node;

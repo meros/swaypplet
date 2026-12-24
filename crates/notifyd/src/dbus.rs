@@ -332,8 +332,8 @@ impl NotificationServer {
     #[zbus(out_args("name", "vendor", "version", "spec_version"))]
     async fn get_server_information(&self) -> zbus::fdo::Result<(String, String, String, String)> {
         Ok((
-            "swaypplet".into(),
-            "swaypplet".into(),
+            "posture".into(),
+            "posture".into(),
             env!("CARGO_PKG_VERSION").into(),
             "1.2".into(),
         ))
@@ -439,7 +439,7 @@ pub fn start_server(store: Rc<RefCell<NotificationStore>>) {
 
     let server = NotificationServer { events: tx };
 
-    swaypplet_base_core::spawn::spawn_tokio("notify-dbus", async move {
+    posture_base_core::spawn::spawn_tokio("notify-dbus", async move {
         // Headroom over zbus's 64-message default: this connection is the
         // session bus's notification daemon, so it sees bursts (a batch of
         // notify calls, name churn) that a busy GTK main thread can briefly

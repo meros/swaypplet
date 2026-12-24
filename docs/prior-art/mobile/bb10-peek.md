@@ -24,7 +24,7 @@ BB10 had no home button. A short swipe up from the bottom bezel shrank the app a
 - The platform failed for ecosystem reasons (see [bb10-hub](bb10-hub.md)), so Peek went with it.
 - Invisible gestures have no affordance; users who skip the tutorial never find them.
 
-## Lessons for swaypplet
+## Lessons for posture
 - **Take peek-while-held**: holding a key shows the notification centre or task board over the current window, and releasing closes it with no change to focus. That is a keyboard version of Peek, and it respects P8 (no hover).
 - **Avoid gesture-only affordances**: every peek needs a visible, clickable equivalent.
 

@@ -24,7 +24,7 @@ Also in iOS 15: every notification carries one of four interruption levels, *pas
 - The summary is used by few people; many never find it.
 - iOS 18.1's AI-written summaries of notifications produced wrong headlines (the BBC complaint, December 2024), and Apple paused news summaries in iOS 18.3.
 
-## Lessons for swaypplet
+## Lessons for posture
 - **Take the four levels**: map the freedesktop urgency (low, normal, critical) plus one "time-sensitive" tier onto popup, list-only and breakthrough, and let the user demote per app.
 - **Take the digest for item 3**: "7 while you were presenting" is a summary triggered by an event instead of a clock, which is the better trigger.
 - **Avoid rewriting content**: a summary should count and group, never paraphrase.

@@ -1,7 +1,7 @@
 //! Audio section: output and input, their devices, and every application's
 //! volume.
 //!
-//! All state comes from [`swaypplet_audio`], which follows the sound
+//! All state comes from [`posture_audio`], which follows the sound
 //! server's events. This file draws it, and draws it in place: device rows
 //! and application rows are kept per id and updated, and a list is rebuilt
 //! only when its members change. It used to rebuild every row on every
@@ -20,13 +20,13 @@ use std::rc::Rc;
 
 use gtk4::prelude::*;
 
-use swaypplet_audio::{
+use posture_audio::{
     AudioService, AudioState, Card, Command, Device, DeviceKind, Stream, VolumeState,
 };
-use swaypplet_devices as devices;
-use swaypplet_devices::DeviceKey;
-use swaypplet_ui::ui;
-use swaypplet_ui::ui::icons;
+use posture_devices as devices;
+use posture_devices::DeviceKey;
+use posture_ui::ui;
+use posture_ui::ui::icons;
 
 /// How long one microphone test records.
 const METER_SECONDS: u32 = 20;
@@ -394,7 +394,7 @@ struct Widgets {
     meter_btn: gtk4::Button,
     meter: gtk4::ProgressBar,
     metering: Cell<bool>,
-    meter_timer: swaypplet_base_core::spawn::Timeout,
+    meter_timer: posture_base_core::spawn::Timeout,
 }
 
 pub struct AudioSection {
@@ -507,7 +507,7 @@ impl AudioSection {
             meter_btn,
             meter,
             metering: Cell::new(false),
-            meter_timer: swaypplet_base_core::spawn::Timeout::new(),
+            meter_timer: posture_base_core::spawn::Timeout::new(),
         });
 
         let section = AudioSection {
@@ -730,7 +730,7 @@ impl AudioSection {
     /// Redraw from the service's current snapshot.
     pub fn refresh(&self) {
         // The Keys group's boost switch: the rail ends where the keys do.
-        let ceiling = swaypplet_model::store::current().keys().volume_ceiling() * 100.0;
+        let ceiling = posture_model::store::current().keys().volume_ceiling() * 100.0;
         let scale = self.output_volume_scale();
         if scale.adjustment().upper() != ceiling {
             scale.set_range(0.0, ceiling);
@@ -839,7 +839,7 @@ mod tests {
             bluetooth: false,
             is_default: false,
             channels: 2,
-            volume: swaypplet_audio::VolumeState {
+            volume: posture_audio::VolumeState {
                 volume: 0.5,
                 muted: false,
             },
@@ -855,14 +855,14 @@ mod tests {
     /// itself, must be freed. Its Rename once kept every row alive.
     #[test]
     fn the_picker_and_its_rows_are_freed() {
-        swaypplet_ui::gtk_test::run("audio picker freed", || {
+        posture_ui::gtk_test::run("audio picker freed", || {
             let picker = DevicePicker::new(|_| {});
             picker.update(&[sink("a", "Speakers"), sink("b", "Dock")]);
-            let first = swaypplet_ui::gtk_test::watch(&picker.container);
+            let first = posture_ui::gtk_test::watch(&picker.container);
             picker.update(&[sink("b", "Dock"), sink("c", "Headset")]);
             let container = picker.container.clone();
             drop(picker);
-            swaypplet_ui::gtk_test::assert_freed("audio picker", container);
+            posture_ui::gtk_test::assert_freed("audio picker", container);
             first.assert_gone("the rows the update let go of");
         });
     }
@@ -872,7 +872,7 @@ mod tests {
             index,
             name: name.into(),
             channels: 2,
-            volume: swaypplet_audio::VolumeState {
+            volume: posture_audio::VolumeState {
                 volume: 0.5,
                 muted: false,
             },
@@ -881,8 +881,8 @@ mod tests {
         }
     }
 
-    fn profile(name: &str) -> swaypplet_audio::Profile {
-        swaypplet_audio::Profile {
+    fn profile(name: &str) -> posture_audio::Profile {
+        posture_audio::Profile {
             name: name.into(),
             description: name.into(),
             available: true,
@@ -894,7 +894,7 @@ mod tests {
     /// of must be freed.
     #[test]
     fn mixer_rows_and_profile_chips_the_section_drops_are_freed() {
-        swaypplet_ui::gtk_test::run("mixer rows freed", || {
+        posture_ui::gtk_test::run("mixer rows freed", || {
             let mut headset = sink("bt", "Headset");
             headset.is_default = true;
             headset.card = Some(7);
@@ -912,8 +912,8 @@ mod tests {
             let audio = AudioService::fixture(state.clone());
             let section = AudioSection::new(audio.clone());
             let w = section.widgets.clone();
-            let row = swaypplet_ui::gtk_test::watch(&w.app_rows.borrow()[&1].root);
-            let chip = swaypplet_ui::gtk_test::watch(&w.profile_box.first_child().expect("a chip"));
+            let row = posture_ui::gtk_test::watch(&w.app_rows.borrow()[&1].root);
+            let chip = posture_ui::gtk_test::watch(&w.profile_box.first_child().expect("a chip"));
             state.streams = vec![stream(2, "mpv"), stream(3, "Spotify")];
             state.cards[0].profiles = vec![profile("a2dp-sink"), profile("off-ish")];
             AudioSection::apply(&w, &section.updating, &audio, &state);
@@ -927,17 +927,17 @@ mod tests {
     /// while the sound service lives on.
     #[test]
     fn the_output_picker_is_freed() {
-        swaypplet_ui::gtk_test::run("output picker freed", || {
+        posture_ui::gtk_test::run("output picker freed", || {
             let audio = AudioService::fixture(AudioState {
                 connected: true,
                 sinks: vec![sink("a", "Speakers"), sink("b", "Dock")],
                 ..AudioState::default()
             });
-            let (sound, names) = (audio.changes().len(), swaypplet_model::store::slot_count());
-            swaypplet_ui::gtk_test::assert_freed("output picker", output_picker(&audio));
+            let (sound, names) = (audio.changes().len(), posture_model::store::slot_count());
+            posture_ui::gtk_test::assert_freed("output picker", output_picker(&audio));
             assert_eq!(audio.changes().len(), sound, "the sound service's slot");
             assert_eq!(
-                swaypplet_model::store::slot_count(),
+                posture_model::store::slot_count(),
                 names,
                 "the device names' slot (on the settings)"
             );

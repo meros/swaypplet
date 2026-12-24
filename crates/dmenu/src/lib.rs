@@ -1,4 +1,4 @@
-//! `swaypplet dmenu` — dmenu-style picker on the launcher's glass card.
+//! `posture dmenu` — dmenu-style picker on the launcher's glass card.
 //!
 //! Reads newline-separated items on stdin, shows a filterable list in a
 //! layer-shell window, prints the chosen item to stdout and exits 0. The
@@ -22,8 +22,8 @@ use std::rc::Rc;
 use gtk4::prelude::*;
 use serde::{Deserialize, Serialize};
 
-use swaypplet_ui::shell::{Namespace, Surface};
-use swaypplet_ui::theme;
+use posture_ui::shell::{Namespace, Surface};
+use posture_ui::theme;
 
 /// Cap on rendered rows — stdin can be arbitrarily long, the screen isn't.
 const MAX_ROWS: usize = 30;
@@ -49,7 +49,7 @@ struct Response {
 /// the same path would unlink the live panel's socket and answer its
 /// clients. One panel per compositor, one socket per panel.
 fn socket_path() -> PathBuf {
-    swaypplet_base_core::paths::per_display_file("swaypplet-dmenu", "sock", "default")
+    posture_base_core::paths::per_display_file("posture-dmenu", "sock", "default")
 }
 
 pub fn run(mut args: impl Iterator<Item = String>) {
@@ -62,7 +62,7 @@ pub fn run(mut args: impl Iterator<Item = String>) {
                 }
             }
             other => {
-                eprintln!("swaypplet dmenu: unknown option: {other}");
+                eprintln!("posture dmenu: unknown option: {other}");
                 std::process::exit(2);
             }
         }
@@ -89,7 +89,7 @@ pub fn run(mut args: impl Iterator<Item = String>) {
 
     // No panel listening — cold-start our own GTK instance.
     let app = gtk4::Application::builder()
-        .application_id("dev.swaypplet.dmenu")
+        .application_id("dev.posture.dmenu")
         .flags(gtk4::gio::ApplicationFlags::NON_UNIQUE)
         .build();
 
@@ -104,7 +104,7 @@ pub fn run(mut args: impl Iterator<Item = String>) {
         });
     });
     // Don't let GApplication parse our argv (it contains dmenu options).
-    app.run_with_args(&["swaypplet"]);
+    app.run_with_args(&["posture"]);
 
     // Main loop ended without a selection (window closed externally).
     std::process::exit(1);
@@ -129,7 +129,7 @@ fn remote_pick(prompt: &str, items: &[String]) -> Option<Option<String>> {
 }
 
 /// Panel-side picker server: presents dmenu requests from the warm process,
-/// making `swaypplet dmenu` effectively instant. One picker at a time; a
+/// making `posture dmenu` effectively instant. One picker at a time; a
 /// newer request supersedes the current one (the latest hotkey press wins)
 /// and the superseded client gets a cancel reply.
 pub fn start_server(app: &gtk4::Application) {
@@ -266,7 +266,7 @@ pub fn present_picker(
         .fill()
         .keyboard(gtk4_layer_shell::KeyboardMode::Exclusive)
         // Same chassis as the launcher and the polkit dialog: the glass card.
-        .card(swaypplet_ui::ui::Card::Floating)
+        .card(posture_ui::ui::Card::Floating)
         .build();
     let window = surface.window().clone();
     surface.root().set_hexpand(true);
@@ -345,10 +345,10 @@ fn card(
     // The prompt is the card's title rather than entry placeholder text: a
     // placeholder vanishes on the first keystroke, exactly when a caller like
     // `settask` still needs to say what is being typed.
-    let header = swaypplet_ui::ui::text(
+    let header = posture_ui::ui::text(
         placeholder.trim().trim_end_matches(':'),
-        swaypplet_ui::ui::Text::TitleSm,
-        swaypplet_ui::ui::Tone::Fg,
+        posture_ui::ui::Text::TitleSm,
+        posture_ui::ui::Tone::Fg,
     );
     header.set_halign(gtk4::Align::Start);
     header.set_ellipsize(gtk4::pango::EllipsizeMode::End);
@@ -362,10 +362,10 @@ fn card(
         .build();
     // One step down from the launcher's search field: the card is a short
     // dialog, so the filter sits at row scale.
-    swaypplet_ui::ui::entry::adopt(&entry, swaypplet_ui::ui::FieldSize::Normal);
+    posture_ui::ui::entry::adopt(&entry, posture_ui::ui::FieldSize::Normal);
     entry.add_css_class("launcher-entry");
 
-    let results_box = swaypplet_ui::ui::vbox(0);
+    let results_box = posture_ui::ui::vbox(0);
 
     let scroller = gtk4::ScrolledWindow::builder()
         .hscrollbar_policy(gtk4::PolicyType::Never)
@@ -445,19 +445,19 @@ impl Picker {
         let mut s = self.state.borrow_mut();
         s.filter(query);
 
-        swaypplet_ui::ui::clear_children(&self.results_box);
+        posture_ui::ui::clear_children(&self.results_box);
         // Nothing matched: say so, and name what Enter will do — the raw
         // query is the reply in that case, which the empty list alone hides.
         if s.visible.is_empty() {
             // Same box as a row, faint, never selectable.
-            let note = swaypplet_ui::ui::text(
+            let note = posture_ui::ui::text(
                 if query.is_empty() {
                     "No items"
                 } else {
                     "No matches · Enter keeps what you typed"
                 },
-                swaypplet_ui::ui::Text::Body,
-                swaypplet_ui::ui::Tone::Faint,
+                posture_ui::ui::Text::Body,
+                posture_ui::ui::Tone::Faint,
             );
             note.set_ellipsize(gtk4::pango::EllipsizeMode::End);
             note.add_css_class("dmenu-empty");
@@ -488,10 +488,10 @@ impl Picker {
         let mut pos = 0usize;
         while let Some(widget) = child {
             if pos == old {
-                swaypplet_ui::ui::set_selected(&widget, false);
+                posture_ui::ui::set_selected(&widget, false);
             }
             if pos == new {
-                swaypplet_ui::ui::set_selected(&widget, true);
+                posture_ui::ui::set_selected(&widget, true);
             }
             child = widget.next_sibling();
             pos += 1;
@@ -511,9 +511,9 @@ fn matches(item: &str, query: &str) -> bool {
 /// The launcher's row: the row component, its selection moving in one frame
 /// for the same keyed-card reason (`ui::set_instant`).
 fn build_row(text: &str, selected: bool) -> gtk4::Box {
-    let r = swaypplet_ui::ui::row("", text, "");
-    swaypplet_ui::ui::set_instant(&r.root, true);
-    swaypplet_ui::ui::set_selected(&r.root, selected);
+    let r = posture_ui::ui::row("", text, "");
+    posture_ui::ui::set_instant(&r.root, true);
+    posture_ui::ui::set_selected(&r.root, selected);
     r.root
 }
 
@@ -525,19 +525,19 @@ mod tests {
     /// its window is gone, the card, the field and the rows must be freed.
     #[test]
     fn an_answered_picker_frees_its_card() {
-        swaypplet_ui::gtk_test::run("dmenu card freed", || {
+        posture_ui::gtk_test::run("dmenu card freed", || {
             let (view, rows_before) = {
                 let (view, picker) = card(
                     "Pick:",
                     vec!["alpha".into(), "beta".into(), "gamma".into()],
                     |_| {},
                 );
-                let rows = swaypplet_ui::gtk_test::watch(&picker.results_box);
+                let rows = posture_ui::gtk_test::watch(&picker.results_box);
                 picker.set_query("a");
                 picker.finish(Some("alpha".into()));
                 (view, rows)
             };
-            swaypplet_ui::gtk_test::assert_freed("dmenu card", view);
+            posture_ui::gtk_test::assert_freed("dmenu card", view);
             rows_before.assert_gone("dmenu rows");
         });
     }

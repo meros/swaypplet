@@ -20,9 +20,9 @@ Registered notification types per app, years before Android channels: the user c
 ## What went wrong / limits
 Apple shipped Notification Center in 2012 and developers moved to it. The move to a paid App Store app in 2011 annoyed users. The lead cited Apple Silicon and having no obvious way to improve it.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take: per-type registration and control is an old, proven idea; freedesktop `category` is the nearest equivalent.
-- Note: a platform feature beats a third-party hub the day the platform ships one; swaypplet is the platform on this desktop, so it can do what Growl could not (context awareness).
+- Note: a platform feature beats a third-party hub the day the platform ships one; posture is the platform on this desktop, so it can do what Growl could not (context awareness).
 
 ## Sources
 - https://take.surf/2020/11/30/chris-forsythe-growl-in-retirement — retirement and reasons. [verified via search summary]

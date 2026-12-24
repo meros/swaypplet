@@ -32,7 +32,7 @@ impl Expander {
         let body = vbox(1);
         let revealer = revealer(
             gtk4::RevealerTransitionType::SlideDown,
-            swaypplet_tokens::motion::EXPAND,
+            posture_tokens::motion::EXPAND,
         );
         revealer.set_child(Some(&body));
         root.append(&header);

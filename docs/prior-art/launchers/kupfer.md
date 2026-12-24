@@ -21,7 +21,7 @@ A Quicksilver-inspired launcher for Linux in Python/GTK with a three-pane object
 ## What went wrong / limits
 - Niche: the grammar asks for learning; the project passed between maintainers and stayed small.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take proxy objects: "selected text", "focused window", "last result" as rows the action list can act on.
 
 ## Sources

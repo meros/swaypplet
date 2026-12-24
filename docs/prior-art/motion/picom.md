@@ -22,7 +22,7 @@ A standalone X11 compositor, forked from xcompmgr via compton, used with tiling 
 ## What went wrong / limits
 Step-and-timer fading is not vsync-aligned, so fades stutter at non-60 Hz. Unredirect toggling flickers. Long periods of experimental backends with different bugs.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Avoid: timer-driven animation. Every step must come from the frame clock with a timestamp, never a `timeout_add`.
 
 ## Sources

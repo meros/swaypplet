@@ -67,7 +67,7 @@ fn every_block_is_freed_with_its_last_handle() {
             "revealer",
             revealer(
                 gtk4::RevealerTransitionType::SlideDown,
-                swaypplet_tokens::motion::EXPAND,
+                posture_tokens::motion::EXPAND,
             ),
         );
         assert_freed("dropdown", dropdown(&["a", "b"]));
@@ -256,7 +256,7 @@ fn the_other_blocks_are_freed_too() {
         assert_freed("monolith_card", root);
         let root = {
             let q = quake_curtain();
-            let card_r = f64::from(swaypplet_tokens::radius("card"));
+            let card_r = f64::from(posture_tokens::radius("card"));
             assert_eq!(
                 card::glass_radius(&q.root),
                 Some([0.0, 0.0, card_r, card_r])

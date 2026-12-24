@@ -6,9 +6,9 @@ use std::rc::Rc;
 use gtk4::prelude::*;
 use gtk4::{DropDown, ListBox, ListBoxRow, Switch};
 
-use swaypplet_devices::network::model::SavedNetwork;
-use swaypplet_devices::network::tailscale::Status;
-use swaypplet_ui::ui;
+use posture_devices::network::model::SavedNetwork;
+use posture_devices::network::tailscale::Status;
+use posture_ui::ui;
 
 /// Tailscale: up or down, where it is, and which exit node carries the
 /// traffic. Hidden on a machine without the CLI.
@@ -237,21 +237,21 @@ mod tests {
     /// go of, and the group, must be freed.
     #[test]
     fn saved_rows_the_list_drops_are_freed() {
-        swaypplet_ui::gtk_test::run("saved rows freed", || {
+        posture_ui::gtk_test::run("saved rows freed", || {
             let s = Saved::new(Rc::new(|_| {}));
             s.update(&[saved("Home"), saved("Office")]);
-            let first = swaypplet_ui::gtk_test::watch(&s.list.first_child().expect("a row"));
+            let first = posture_ui::gtk_test::watch(&s.list.first_child().expect("a row"));
             s.update(&[saved("Office")]);
             first.assert_gone("the rows the update let go of");
             let root = s.disclosure.root.clone();
             drop(s);
-            swaypplet_ui::gtk_test::assert_freed("saved networks", root);
+            posture_ui::gtk_test::assert_freed("saved networks", root);
         });
     }
 
     #[test]
     fn the_tailscale_group_is_freed() {
-        swaypplet_ui::gtk_test::run("tailscale group freed", || {
+        posture_ui::gtk_test::run("tailscale group freed", || {
             let t = Tailscale::new(Rc::new(|_| {}));
             t.update(Some(&Status {
                 state: "Running".into(),
@@ -265,7 +265,7 @@ mod tests {
             }));
             let root = t.root.clone();
             drop(t);
-            swaypplet_ui::gtk_test::assert_freed("tailscale group", root);
+            posture_ui::gtk_test::assert_freed("tailscale group", root);
         });
     }
 }

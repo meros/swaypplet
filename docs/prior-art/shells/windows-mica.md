@@ -23,9 +23,9 @@ Fluent Design's Acrylic (2017) is a live blur with noise and tint for transient 
 - Mica only shows wallpaper, never other windows, so it reads as a coloured background; the effect is subtle and many users do not notice it.
 - Win32 apps got it late and inconsistently (22H2 onward).
 
-## Lessons for swaypplet
-- Take: the tier rule (transient surfaces vs long-lived) as a material choice; swaypplet's bar (always there) and popovers (transient) could differ in cost.
-- Take: sample the wallpaper once and derive the tint from it; this is what swaypplet's wallpaper tint already does for colour.
+## Lessons for posture
+- Take: the tier rule (transient surfaces vs long-lived) as a material choice; posture's bar (always there) and popovers (transient) could differ in cost.
+- Take: sample the wallpaper once and derive the tint from it; this is what posture's wallpaper tint already does for colour.
 - Adapt: focus cue by material, e.g. slightly more body on unfocused outputs' bars.
 
 ## Sources

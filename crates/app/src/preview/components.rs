@@ -3,7 +3,7 @@
 //! against its siblings rather than on the one surface that happened to be
 //! open.
 //!
-//! `swaypplet --preview components.<page>` with a page of [`PAGES`]; the
+//! `posture --preview components.<page>` with a page of [`PAGES`]; the
 //! harness renders it with `dev/render.sh --mode preview:components.controls`.
 //! States that need a pointer or a keyboard (hover, pressed, focus) are
 //! forced through GTK's state flags, so each is drawn without input and the
@@ -12,7 +12,7 @@
 use gtk4::prelude::*;
 use gtk4::{Align, StateFlags};
 
-use swaypplet_ui::{
+use posture_ui::{
     ui,
     ui::{Face, Kind, Size, Text, Tone},
 };
@@ -84,7 +84,7 @@ fn line(name: &str, specimens: impl IntoIterator<Item = gtk4::Box>) -> gtk4::Box
     let label = ui::overline(name, Tone::Muted);
     label.set_size_request(120, -1);
     label.set_valign(Align::Start);
-    label.set_margin_top(swaypplet_tokens::space(3));
+    label.set_margin_top(posture_tokens::space(3));
     row.append(&label);
     for s in specimens {
         row.append(&s);

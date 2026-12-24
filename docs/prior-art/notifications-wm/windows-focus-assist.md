@@ -20,7 +20,7 @@ Context rules that switch quiet on and off by themselves, including a fullscreen
 ## What went wrong / limits
 Focus Assist itself announced that it had turned on, via a notification, which How-To Geek called annoying: the stand-down message was louder than the thing it suppressed. Fullscreen detection misfires on borderless-windowed games and video players.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take: the rule set is almost exactly roadmap item 3; the "summary of what you missed" is direct precedent for the "7 while you were presenting" card.
 - Avoid: announcing that quiet mode turned on; announce only the end, and only if something was held.
 - Take: an explicit priority breakthrough list, kept short.

@@ -24,9 +24,9 @@ The shell UI is JavaScript (GJS) running inside the compositor process on Mutter
 - Refusing layer-shell fragments the ecosystem: Ignis, AGS, Quickshell and Waybar explicitly do not support GNOME.
 - Mutter gained `ext-background-effect-v1` support in 2026, its first opening to client-requested blur.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take the overview entrance (windows fly from real positions), which the roadmap already plans from a frame capture.
-- Avoid the in-process shell: a GTK stall in swaypplet only freezes swaypplet.
+- Avoid the in-process shell: a GTK stall in posture only freezes posture.
 
 ## Sources
 - https://gitlab.gnome.org/GNOME/mutter/-/merge_requests/5071 — ext-background-effect in Mutter [verified via search summary]

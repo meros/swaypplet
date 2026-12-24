@@ -8,7 +8,7 @@
 //! and [`Params::dust`] (crisp dots that fly apart).
 //!
 //! EXPERIMENT. The shell uses it only for the Helm, and only with
-//! `SWAYPPLET_SCATTER=1` (`shell::Builder::scatter`, `anim::Reveal::scatter`);
+//! `POSTURE_SCATTER=1` (`shell::Builder::scatter`, `anim::Reveal::scatter`);
 //! `examples/scatter_lab.rs` is where it is tuned. See
 //! `docs/research/scatter-reveal.md`.
 //!
@@ -33,11 +33,11 @@ use gtk4::{gdk, glib, graphene, gsk};
 use std::cell::{Cell, RefCell};
 
 /// Whether the experiment is switched on for this process:
-/// `SWAYPPLET_SCATTER=1` (read once). Off, nothing in the shell builds a
+/// `POSTURE_SCATTER=1` (read once). Off, nothing in the shell builds a
 /// [`ScatterBin`].
 pub fn enabled() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var("SWAYPPLET_SCATTER").is_ok_and(|v| v == "1"))
+    *ON.get_or_init(|| std::env::var("POSTURE_SCATTER").is_ok_and(|v| v == "1"))
 }
 
 /// The surface alpha (compositor alpha modifier) to pair with mist progress
@@ -600,7 +600,7 @@ mod imp {
 
     #[glib::object_subclass]
     impl ObjectSubclass for ScatterBin {
-        const NAME: &'static str = "SwayppletScatterBin";
+        const NAME: &'static str = "PostureScatterBin";
         type Type = super::ScatterBin;
         type ParentType = gtk4::Widget;
 

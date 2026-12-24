@@ -25,7 +25,7 @@ A window switcher, launcher and dmenu replacement for X11, forked from simpleswi
 - A new process per script step; stateful scripts are awkward.
 - X11-first for a decade; Wayland users moved to wofi, fuzzel, tofi and walker meanwhile.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take `meta` (hidden search terms) and `display` vs match text: an app row should match on keywords and GenericName without showing them.
 - Take the script-mode contract as the dmenu chassis's extended protocol (see [dmenu-protocol](dmenu-protocol.md)).
 

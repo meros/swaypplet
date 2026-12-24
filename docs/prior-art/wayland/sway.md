@@ -24,7 +24,7 @@ A drop-in i3 replacement for Wayland built on wlroots. It reads i3's config form
 - No animations at all, so any shell motion that depends on the compositor (window fly-in, workspace slide) is impossible upstream.
 - The first `ext-image-copy-capture` PR shipped without per-toplevel capture.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Keep sway IPC for what only sway knows (tree, workspaces, marks), and prefer an `ext-*` protocol wherever one exists so the code survives a compositor change.
 - `ext-workspace-v1` is now in sway 1.12: the bar's workspace list could move off IPC once swayfx rebases.
 

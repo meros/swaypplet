@@ -21,7 +21,7 @@ A file search and launcher for Windows that also attaches to Explorer and to eve
 ## What went wrong / limits
 - Relies on hooking other apps' windows, which breaks with OS updates and is impossible on Wayland without the toolkit's cooperation.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Adapt Quick Switch: the xdg-desktop-portal file chooser could be offered "the folder of the focused file manager window"; a launcher row can do the same ("Open recent folder in…").
 
 ## Sources

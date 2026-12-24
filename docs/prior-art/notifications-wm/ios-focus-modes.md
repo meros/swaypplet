@@ -20,7 +20,7 @@ Quiet is a context with a scope, not a switch. A Focus changes what the device s
 ## What went wrong / limits
 Configuration is deep and spread across screens; sync across devices surprises people (a Mac Focus silencing the phone, reported again in macOS Tahoe with screen mirroring). Many users keep only DND and Sleep.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take: automatic triggers are the part that pays; roadmap item 3's fullscreen and screen-share triggers are the right first two.
 - Avoid: multiple named Focuses with per-app allow-lists as a first version; one quiet mode with context triggers and a breakthrough rule (critical, and optionally named apps) covers a single-user desktop.
 - Take: show that quiet is on in the one place it matters (panel), never as a constant bar mark (BAR_VISION P1).

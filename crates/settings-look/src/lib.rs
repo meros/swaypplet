@@ -22,18 +22,18 @@ use gtk4::gdk;
 use gtk4::gdk_pixbuf::Pixbuf;
 use gtk4::prelude::*;
 
-use swaypplet_model::schema::{OnBattery, ThemeMode};
-use swaypplet_model::{
+use posture_model::schema::{OnBattery, ThemeMode};
+use posture_model::{
     store,
     store::{Daylight, Look, Motion, NightLight, NightSchedule, Tint, Wallpaper, WallpaperMode},
 };
-use swaypplet_settings_kit::{
+use posture_settings_kit::{
     form,
     form::{dropdown_row, section_box},
 };
-use swaypplet_system::wallpaper::{apply, candidates, candidates_dir, system_default, video_for};
-use swaypplet_tokens::{Accent, Contrast, Neutral, Palette, Tint as Reach};
-use swaypplet_ui::theme::wallpaper::Sample;
+use posture_system::wallpaper::{apply, candidates, candidates_dir, system_default, video_for};
+use posture_tokens::{Accent, Contrast, Neutral, Palette, Tint as Reach};
+use posture_ui::theme::wallpaper::Sample;
 
 /// Thumbnail size, in logical pixels. 16:9, four to a row in the card.
 const THUMB_W: i32 = 132;
@@ -81,9 +81,9 @@ fn decode_thumb(path: &Path) -> Option<Thumb> {
 
 /// Chip height; the strip is two rows of chips.
 const STRIP_H: i32 = 22;
-const STRIP_GAP: f64 = swaypplet_tokens::space(2) as f64;
+const STRIP_GAP: f64 = posture_tokens::space(2) as f64;
 /// `--radius-mark`: a swatch's corners.
-const STRIP_RADIUS: f64 = swaypplet_tokens::radius("mark") as f64;
+const STRIP_RADIUS: f64 = posture_tokens::radius("mark") as f64;
 
 /// The two scales the tokens are built from, as the stylesheet on screen
 /// has them (`theme::shown`): neutral 1–12 above, accent 1–12 below. Mode,
@@ -95,7 +95,7 @@ fn swatch_strip() -> gtk4::DrawingArea {
         .hexpand(true)
         .build();
     area.set_draw_func(|_, cr, w, _| {
-        let s = swaypplet_tokens::scales(swaypplet_ui::theme::shown());
+        let s = posture_tokens::scales(posture_ui::theme::shown());
         let count = s.neutral.len() as f64;
         let width = (f64::from(w) - STRIP_GAP * (count - 1.0)) / count;
         if width <= 0.0 {
@@ -107,7 +107,7 @@ fn swatch_strip() -> gtk4::DrawingArea {
             for (i, color) in scale.iter().enumerate() {
                 let x = (width + STRIP_GAP) * i as f64;
                 rounded_rect(cr, x, y, width, h, STRIP_RADIUS);
-                swaypplet_ui::ui::set_source(cr, *color, 1.0);
+                posture_ui::ui::set_source(cr, *color, 1.0);
                 let _ = cr.fill();
             }
         }
@@ -188,17 +188,17 @@ fn accent_swatch(accent: Accent) -> (gtk4::ToggleButton, gtk4::DrawingArea) {
         .content_height(16)
         .build();
     dot.set_draw_func(move |_, cr, w, h| {
-        let tone = swaypplet_tokens::scales(swaypplet_tokens::Inputs {
+        let tone = posture_tokens::scales(posture_tokens::Inputs {
             accent,
-            ..swaypplet_ui::theme::shown()
+            ..posture_ui::theme::shown()
         })
         .accent_bg;
         let (w, h) = (f64::from(w), f64::from(h));
-        swaypplet_ui::ui::set_source(cr, tone, 1.0);
+        posture_ui::ui::set_source(cr, tone, 1.0);
         cr.arc(w / 2.0, h / 2.0, w.min(h) / 2.0, 0.0, std::f64::consts::TAU);
         let _ = cr.fill();
     });
-    let button = swaypplet_ui::ui::swatch(&dot);
+    let button = posture_ui::ui::swatch(&dot);
     button.set_tooltip_text(Some(accent_name(accent)));
     (button, dot)
 }
@@ -213,20 +213,20 @@ fn wallpaper_swatch(palette: Palette, rank: usize) -> (gtk4::ToggleButton, gtk4:
         .content_height(16)
         .build();
     dot.set_draw_func(move |_, cr, w, h| {
-        let shown = swaypplet_ui::theme::shown();
+        let shown = posture_ui::theme::shown();
         // The reach on screen, so a `full` tint's dot is the `full` accent;
         // with the tint off the row is hidden and this is never drawn.
         let tint = match shown.tint {
             Reach::Full(_) => Reach::Full(palette),
             _ => Reach::Accents(palette),
         };
-        let tone = swaypplet_tokens::scales(swaypplet_tokens::Inputs { tint, ..shown }).accent_bg;
+        let tone = posture_tokens::scales(posture_tokens::Inputs { tint, ..shown }).accent_bg;
         let (w, h) = (f64::from(w), f64::from(h));
-        swaypplet_ui::ui::set_source(cr, tone, 1.0);
+        posture_ui::ui::set_source(cr, tone, 1.0);
         cr.arc(w / 2.0, h / 2.0, w.min(h) / 2.0, 0.0, std::f64::consts::TAU);
         let _ = cr.fill();
     });
-    let button = swaypplet_ui::ui::swatch(&dot);
+    let button = posture_ui::ui::swatch(&dot);
     button.set_tooltip_text(Some(&if rank == 0 {
         format!("The wallpaper's main colour (hue {}°)", palette.primary)
     } else {
@@ -451,7 +451,7 @@ impl State {
             .position(|t| shown.as_ref().is_some_and(|w| w.path == t.path));
         for (i, thumb) in thumbs.iter().enumerate() {
             let selected = picked == Some(i);
-            swaypplet_ui::ui::set_selected(&thumb.button, selected);
+            posture_ui::ui::set_selected(&thumb.button, selected);
             // The first row, the picked one in its last place when it is
             // further down, or all of them.
             let shown_here = self.show_all.get()
@@ -537,13 +537,13 @@ impl State {
     fn sync_colours(self: &Rc<Self>) {
         let was = self.updating.replace(true);
         let look = store::with(|s| s.look());
-        let sample: Option<Sample> = swaypplet_ui::theme::wallpaper::read().and_then(|(s, _)| s);
+        let sample: Option<Sample> = posture_ui::theme::wallpaper::read().and_then(|(s, _)| s);
         let hues = sample.as_ref().map(Sample::hues).unwrap_or_default();
         self.colour_row
             .set_visible(look.tint != Tint::Off && !hues.is_empty());
         let mut colours = self.colours.borrow_mut();
         if colours.0 != hues {
-            swaypplet_ui::ui::clear_children(&self.colour_box);
+            posture_ui::ui::clear_children(&self.colour_box);
             colours.1.clear();
             if let Some(sample) = &sample {
                 let mut first: Option<gtk4::ToggleButton> = None;
@@ -613,7 +613,7 @@ impl State {
         // the main thread, and on every rescan so a video put beside a
         // still since is found.
         let state = self.clone();
-        swaypplet_base_core::spawn::spawn_work(
+        posture_base_core::spawn::spawn_work(
             move || {
                 wanted
                     .into_iter()
@@ -660,11 +660,10 @@ impl State {
             .build();
         let face = gtk4::Overlay::new();
         face.set_child(Some(&picture));
-        let mark =
-            swaypplet_ui::ui::thumb_mark(swaypplet_ui::ui::icons::MEDIA_PLAY, "Video wallpaper");
+        let mark = posture_ui::ui::thumb_mark(posture_ui::ui::icons::MEDIA_PLAY, "Video wallpaper");
         mark.set_visible(false);
         face.add_overlay(&mark);
-        let button = swaypplet_ui::ui::pick_thumb(&face);
+        let button = posture_ui::ui::pick_thumb(&face);
         button.set_tooltip_text(
             path.file_name()
                 .map(|n| n.to_string_lossy().to_string())
@@ -697,7 +696,7 @@ impl State {
         // Weak: settings may be closed and dropped before the decode is
         // done, and the thumbnail is not worth keeping for it.
         let picture = picture.downgrade();
-        swaypplet_base_core::spawn::spawn_work(
+        posture_base_core::spawn::spawn_work(
             move || decode_thumb(&path),
             move |thumb| {
                 if let (Some(thumb), Some(picture)) = (thumb, picture.upgrade()) {
@@ -730,8 +729,8 @@ impl LookPane {
             // width would otherwise wrap the third onto a line of its own).
             .min_children_per_line(4)
             .max_children_per_line(4)
-            .row_spacing(swaypplet_tokens::space(2) as u32)
-            .column_spacing(swaypplet_tokens::space(2) as u32)
+            .row_spacing(posture_tokens::space(2) as u32)
+            .column_spacing(posture_tokens::space(2) as u32)
             .homogeneous(true)
             .build();
         grid.add_css_class("settings-presets");
@@ -770,7 +769,7 @@ impl LookPane {
             &mode_labels,
         );
         appearance.append(&theme_mode_row);
-        let swatches = swaypplet_ui::ui::hbox(2);
+        let swatches = posture_ui::ui::hbox(2);
         swatches.set_halign(gtk4::Align::Start);
         let mut accents = Vec::new();
         let mut first: Option<gtk4::ToggleButton> = None;
@@ -828,7 +827,7 @@ impl LookPane {
         );
         form::subtitle(&tint_row, "Colours from the wallpaper");
         theme.append(&tint_row);
-        let colour_box = swaypplet_ui::ui::hbox(2);
+        let colour_box = posture_ui::ui::hbox(2);
         colour_box.set_halign(gtk4::Align::Start);
         let colour_row = form::kind_row("Accent from", &colour_box);
         colour_row.set_tooltip_text(Some(
@@ -875,7 +874,7 @@ impl LookPane {
             "No place is set in Day and night below, so night never comes and the night light stays off. Pick your place on the map, or use fixed times.",
         );
         night_warning.set_xalign(0.0);
-        swaypplet_ui::ui::set_tone(&night_warning, swaypplet_ui::ui::Tone::Warning);
+        posture_ui::ui::set_tone(&night_warning, posture_ui::ui::Tone::Warning);
         night_warning.set_visible(false);
         night_box.append(&night_warning);
         let (night_k_row, night_k) = form::scale_row(
@@ -905,7 +904,7 @@ impl LookPane {
             "Show all",
             "Every picture in the folder, not only the first row.",
         );
-        let more = swaypplet_ui::ui::hbox(2);
+        let more = posture_ui::ui::hbox(2);
         more.append(&show_all_button);
         more.append(&browse);
         let browse_row = form::kind_row("More pictures", &more);
@@ -1179,7 +1178,7 @@ impl LookPane {
                     return;
                 };
                 // The panel's battery service gives the playing video the
-                // new speed (`swaypplet_ambient::wallpaper_battery`).
+                // new speed (`posture_ambient::wallpaper_battery`).
                 store::edit::<Look>(|l| l.video_speed = speed);
                 state.sync();
             });
@@ -1208,7 +1207,7 @@ impl LookPane {
                 };
                 // The panel is watching the store and samples the wallpaper
                 // (`theme::wallpaper::follow_settings`); this only records
-                // the choice. In `swaypplet settings`, which has no panel,
+                // the choice. In `posture settings`, which has no panel,
                 // the strip stays on the scales the pane started with and
                 // the running panel repaints its own.
                 store::edit::<Look>(|l| l.tint = tint);
@@ -1217,7 +1216,7 @@ impl LookPane {
         }
         {
             let state = state.clone();
-            swaypplet_ui::theme::watch_reloads(&root, move |_| {
+            posture_ui::theme::watch_reloads(&root, move |_| {
                 state.strip.queue_draw();
                 state.sync_colours();
             });
@@ -1239,9 +1238,9 @@ impl LookPane {
         // and whether there is a battery for On battery to be about.
         {
             let state = state.clone();
-            swaypplet_base_core::spawn::spawn_work(
+            posture_base_core::spawn::spawn_work(
                 || {
-                    let battery = swaypplet_system::power::find_battery_path().is_some();
+                    let battery = posture_system::power::find_battery_path().is_some();
                     (system_default(), battery)
                 },
                 move |(system, battery)| {
@@ -1268,7 +1267,7 @@ impl LookPane {
 
 // ── Search ──────────────────────────────────────────────────────────────
 
-use swaypplet_settings_kit::search::{Choice, Entry, row};
+use posture_settings_kit::search::{Choice, Entry, row};
 
 /// This tab's rows as the launcher finds them (`search.rs`). A row added
 /// to the tab gets a line here; the test there fails until it does.
@@ -1345,7 +1344,7 @@ mod search_anchors {
     /// it builds has an entry.
     #[test]
     fn the_search_table_matches_the_rows() {
-        swaypplet_settings_kit::search::anchors::check(
+        posture_settings_kit::search::anchors::check(
             "look",
             super::SEARCH,
             &[include_str!("lib.rs"), include_str!("daylight_group.rs")],

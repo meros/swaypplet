@@ -21,8 +21,8 @@ Workspaces as a by-product of use rather than a setting: the number is always "a
 - Positions shift: closing the last window on workspace 2 renumbers every later one, which breaks "workspace 3 is mail" habits and keybindings.
 - Users who think in fixed slots turn it off (a static count option exists).
 
-## Lessons for swaypplet
-- Avoid for named workspaces: swaypplet's workspaces are bound to keys and tasks (BAR_VISION keeps labels "the keybindings in print"); renumbering would break that.
+## Lessons for posture
+- Avoid for named workspaces: posture's workspaces are bound to keys and tasks (BAR_VISION keeps labels "the keybindings in print"); renumbering would break that.
 - Adapt: "one free workspace always available" only for the generic set, if ever.
 
 ## Sources

@@ -143,7 +143,7 @@ mod tests {
     impl Dir {
         fn new(name: &str) -> Self {
             let dir = std::env::temp_dir().join(format!(
-                "swaypplet-status-claude-{name}-{}",
+                "posture-status-claude-{name}-{}",
                 std::process::id()
             ));
             let _ = fs::remove_dir_all(&dir);

@@ -14,7 +14,7 @@ summary) or [memory].
   Apple then spent a year making it more opaque (Clear/Tinted in 26.1, a
   slider in iOS 27).
 - **Palette from the wallpaper (2021 onward).** Material You takes hue and
-  chroma from the image and fixes tone per role. swaypplet's tint already
+  chroma from the image and fixes tone per role. posture's tint already
   follows it.
 - **Ongoing activities (2022–2025).** The Dynamic Island, Live Activities and
   Android 16 Live Updates turned "something is in progress" into a system
@@ -79,7 +79,7 @@ summary) or [memory].
 8. **BB10 gestures.** Brilliant, but invisible: a mandatory tutorial, and
    still hard to learn ([bb10-peek](bb10-peek.md)).
 
-## Ideas for swaypplet (ranked)
+## Ideas for posture (ranked)
 
 | # | Idea | Size | Source |
 |---|---|---|---|

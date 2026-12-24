@@ -22,8 +22,8 @@ A Vala/GTK launcher that ranked results with Zeitgeist, a desktop-wide activity 
 - Zeitgeist needed every app to log events; few did beyond GNOME core and Unity. Its SQLite log grew, and privacy-minded users disabled it.
 - When Unity ended (2017) the main consumer vanished; Synapse stopped around its 0.2.99 series.
 
-## Lessons for swaypplet
-- Avoid a desktop-wide activity database; swaypplet's own launch log plus `recently-used.xbel` is enough.
+## Lessons for posture
+- Avoid a desktop-wide activity database; posture's own launch log plus `recently-used.xbel` is enough.
 - Adapt the insight: rank files by recency of use, not by match alone; `recently-used.xbel` is already written by GTK apps.
 
 ## Sources

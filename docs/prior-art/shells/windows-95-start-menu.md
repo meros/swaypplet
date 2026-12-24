@@ -23,8 +23,8 @@ Windows 95 introduced a bottom taskbar with one button per window, a Start butto
 - The notification area became a dumping ground for background apps; Windows XP added auto-hide of inactive icons.
 - Shutting down by clicking "Start" was a famous inconsistency.
 
-## Lessons for swaypplet
-- Take: one always-present start target at a screen corner is proven; swaypplet has it.
+## Lessons for posture
+- Take: one always-present start target at a screen corner is proven; posture has it.
 - Avoid: cascading menus.
 - Note: the tray-clutter problem took Windows six years to begin addressing; filter by status from the start (BAR_VISION tray rule).
 

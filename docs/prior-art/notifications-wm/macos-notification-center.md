@@ -20,9 +20,9 @@ Presentation owned by the user, per app, not by the sender. Big Sur added per-ap
 ## What went wrong / limits
 Banners pile up in the top-right corner during bursts. The combined panel of widgets plus notifications was widely called cluttered after Big Sur, and "Clear All" on groups is hover-revealed. Until Sonoma, widgets lived only in the panel, a surface opened rarely.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take: the per-app presentation choice (popup, list only, off) belongs to the user and should be reachable from the notification itself.
-- Take: per-app groups that expand in place; swaypplet already groups, so match the expand-in-place affordance.
+- Take: per-app groups that expand in place; posture already groups, so match the expand-in-place affordance.
 - Avoid: hover-only controls such as clear buttons (BAR_VISION P8).
 
 ## Sources

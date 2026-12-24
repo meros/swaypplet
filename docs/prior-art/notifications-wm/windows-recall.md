@@ -20,7 +20,7 @@ Total recall of screen history by semantic search.
 ## What went wrong / limits
 Designed on by default and without threat modelling: a complete record of passwords, messages and banking on screen, in an unencrypted file. The feature's value is proportional to its danger. Trust lost at announcement shaped every later news story even after the fixes.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Avoid: persisting screen captures. Super+Tab's workspace pictures and the overview's first frame must stay in memory, never on disk (the same stance as the rejected clipboard persistence).
 - Take: capture-based features start opt-in and say where data lives.
 

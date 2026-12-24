@@ -22,8 +22,8 @@ Atlassian introduced semantic tokens (`color.text.subtle`, `elevation.surface.ra
 - Codemods only suggest tokens; manual review was needed at scale, and dark mode took years to cover the products.
 - Developer-community reports of the published dark tokens CSS drifting from Jira's.
 
-## Lessons for swaypplet
-- swaypplet's lint (`rust-ui-class`, semantic tier only) is the same idea and is what makes a system hold; extend it to Cairo drawing code (no literal RGB in `paint.rs` callers).
+## Lessons for posture
+- posture's lint (`rust-ui-class`, semantic tier only) is the same idea and is what makes a system hold; extend it to Cairo drawing code (no literal RGB in `paint.rs` callers).
 
 ## Sources
 - https://atlassian.design/tokens/migrate-to-tokens/ — lint plugins, codemods [verified via search summary]

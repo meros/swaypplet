@@ -8,16 +8,16 @@
 //!
 //! One glyph, no text: the numbers belong in the tooltip, which is where
 //! the question the glyph provokes gets answered, and in the Helm's power
-//! sheet (`swaypplet_widgets::backup`) for the full readout. State comes from
-//! `swaypplet_system::backup`, which watches the status directory, so this segment
+//! sheet (`posture_widgets::backup`) for the full readout. State comes from
+//! `posture_system::backup`, which watches the status directory, so this segment
 //! owns no timer and reads no files.
 
 use std::rc::Rc;
 
 use gtk4::prelude::*;
 
-use swaypplet_system::backup::{BackupStatusService, Tier};
-use swaypplet_ui::ui;
+use posture_system::backup::{BackupStatusService, Tier};
+use posture_ui::ui;
 
 /// The glyph's tone per tier. This breaks the battery's rest-is-faint rule
 /// on purpose: the glance this instrument exists for is "the nightly jobs
@@ -78,10 +78,10 @@ mod tests {
     /// service is the real one, which only reads and watches a directory.
     #[test]
     fn a_dropped_backup_segment_is_freed() {
-        swaypplet_ui::gtk_test::run("backup segment freed", || {
-            let service = swaypplet_system::backup::BackupStatusService::start();
+        posture_ui::gtk_test::run("backup segment freed", || {
+            let service = posture_system::backup::BackupStatusService::start();
             let before = service.changes().len();
-            swaypplet_ui::gtk_test::assert_freed("backup segment", super::build(&service));
+            posture_ui::gtk_test::assert_freed("backup segment", super::build(&service));
             assert_eq!(service.changes().len(), before);
         });
     }

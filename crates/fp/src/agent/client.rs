@@ -1,4 +1,4 @@
-//! Greeter-side client for the root `swaypplet fp-agent` daemon, kept next to
+//! Greeter-side client for the root `posture fp-agent` daemon, kept next to
 //! the server so the two ends of the protocol live in one file pair.
 //!
 //! Worker model mirrors `lock::fprint`: a std::thread runs a current-thread
@@ -26,7 +26,7 @@ pub fn start() -> (
 ) {
     let (cmd_tx, cmd_rx) = tokio::sync::mpsc::unbounded_channel();
     let (ev_tx, ev_rx) = async_channel::unbounded();
-    swaypplet_base_core::spawn::spawn_tokio("fp-agent-client", run(cmd_rx, ev_tx));
+    posture_base_core::spawn::spawn_tokio("fp-agent-client", run(cmd_rx, ev_tx));
     (cmd_tx, ev_rx)
 }
 

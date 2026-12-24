@@ -1,25 +1,25 @@
-//! `swaypplet greet` — greetd greeter reusing the lock-screen UI.
+//! `posture greet` — greetd greeter reusing the lock-screen UI.
 //!
 //! Runs as the greeter user inside a minimal cage/sway session; the wrapper
-//! config execs `swaypplet greet` and tears the compositor down when it
+//! config execs `posture greet` and tears the compositor down when it
 //! returns. All password auth flows through greetd's PAM conversation —
 //! only greetd can start the session, and only its own PAM success lets it.
 //!
-//! Fingerprint is out-of-band (see `swaypplet_fp::agent`): greetd's PAM stack is
+//! Fingerprint is out-of-band (see `posture_fp::agent`): greetd's PAM stack is
 //! password-only, because the greetd protocol is strictly synchronous and an
 //! armed pam_fprintd parks the whole conversation — cancels and user
 //! switches would hang for the length of a fingerprint wait. Instead the
-//! root `swaypplet fp-agent` claims the reader as the selected user and
+//! root `posture fp-agent` claims the reader as the selected user and
 //! verifies directly against fprintd; on a match it hands us a single-use
 //! token which we submit as the password answer, and a pam_exec rule
-//! (`swaypplet fp-check`) in greetd's stack accepts it. The conversation
+//! (`posture fp-check`) in greetd's stack accepts it. The conversation
 //! therefore always rests at an answerable password prompt: typing works in
 //! parallel with the armed reader, and switching users retargets the reader
 //! and cancels/recreates the conversation instantly.
 //!
 //! Every user authenticates here, signed in or not, once. For a user who
 //! already has a graphical session, greetd then runs the session command as
-//! that user, and the dispatcher's `swaypplet switch-user --resume` asks
+//! that user, and the dispatcher's `posture switch-user --resume` asks
 //! logind to activate and unlock the running session instead of starting a
 //! second one: the pattern GDM, LightDM and SDDM share. The greeter only
 //! says which of the two is about to happen ("Resuming…"); it needs no
@@ -27,24 +27,24 @@
 //! asking anything, which landed on that session's lock screen and asked
 //! for the password a second time.
 //!
-//! Env: SWAYPPLET_GREET_USER (prefilled username), SWAYPPLET_GREET_USERS
+//! Env: POSTURE_GREET_USER (prefilled username), POSTURE_GREET_USERS
 //! (comma-separated users shown as clickable chips; first one is the
-//! default unless SWAYPPLET_GREET_USER says otherwise), SWAYPPLET_GREET_CMD
+//! default unless POSTURE_GREET_USER says otherwise), POSTURE_GREET_CMD
 //! (session command, default "sway" — runs as whichever user authenticated,
-//! so a dispatcher script can pick a per-user session), SWAYPPLET_GREET_ENV
+//! so a dispatcher script can pick a per-user session), POSTURE_GREET_ENV
 //! (whitespace-separated KEY=VALUE pairs put into the session's PAM
 //! environment via greetd — e.g. XDG_SESSION_TYPE=wayland so logind
 //! registers a graphical session, which GNOME requires; values cannot
-//! contain whitespace), SWAYPPLET_FP_SOCK (fp-agent socket override).
+//! contain whitespace), POSTURE_FP_SOCK (fp-agent socket override).
 //!
 //! No wallpaper variable: the greeter's own sway draws it (`output * bg`),
 //! the same way the compositor draws the lock's, and this process paints a
-//! transparent surface over it. It used to read SWAYPPLET_LOCK_WALLPAPER and
+//! transparent surface over it. It used to read POSTURE_LOCK_WALLPAPER and
 //! blit the image itself, which is what forced its card to fake its glass.
 //!
 //! The richer chip data (avatars, presence, fingerprint enrollment) and the
-//! jump-to-a-running-session path both come from [`swaypplet_switch_user`],
-//! which is configured by /etc/swaypplet/switch-user.json rather than the
+//! jump-to-a-running-session path both come from [`posture_switch_user`],
+//! which is configured by /etc/posture/switch-user.json rather than the
 //! environment.
 
 mod conversation;
@@ -57,9 +57,9 @@ use std::sync::mpsc;
 use gtk4::glib;
 use gtk4::prelude::*;
 
-use swaypplet_auth_card::{SurfaceSet, UserChip};
-use swaypplet_fp::agent::Cmd as FpCmd;
-use swaypplet_switch_user as switch_user;
+use posture_auth_card::{SurfaceSet, UserChip};
+use posture_fp::agent::Cmd as FpCmd;
+use posture_switch_user as switch_user;
 
 use conversation::{Conversation, Effect, Input};
 
@@ -108,7 +108,7 @@ impl Greeter {
                 self.main_loop.quit();
             }
             Effect::Fatal(text) => {
-                eprintln!("swaypplet greet: {text}");
+                eprintln!("posture greet: {text}");
                 self.exit_code.set(EXIT_ERROR);
                 self.main_loop.quit();
             }
@@ -118,10 +118,10 @@ impl Greeter {
 
 pub fn run() -> ! {
     if let Err(e) = gtk4::init() {
-        eprintln!("swaypplet greet: GTK init failed: {e}");
+        eprintln!("posture greet: GTK init failed: {e}");
         std::process::exit(EXIT_ERROR);
     }
-    // The system's Look, as Nix writes it (/etc/swaypplet/settings.json;
+    // The system's Look, as Nix writes it (/etc/posture/settings.json;
     // the greeter user has no settings of its own), resolved here: `auto`
     // follows the sun at the time zone's city. The machine's owner
     // decides it in the flake, which is the only place a system-wide
@@ -129,24 +129,24 @@ pub fn run() -> ! {
     // compositor, whose config ships the dark material.
     // The greeter is alone on its compositor, so it owns the theme there,
     // as the panel does in a session (`theme::own_mode`).
-    swaypplet_model::store::init();
-    swaypplet_ui::theme::own_mode();
-    swaypplet_ui::theme::load_css();
-    swaypplet_ui::glass::apply_greeter(swaypplet_ui::theme::shown());
-    swaypplet_ui::theme::watch(swaypplet_ui::glass::apply_greeter);
-    swaypplet_ui::theme::wallpaper::follow_settings();
-    swaypplet_ui::effect_shape::preload();
-    // Apply the system display profiles (/etc/swaypplet/settings.json) and
+    posture_model::store::init();
+    posture_ui::theme::own_mode();
+    posture_ui::theme::load_css();
+    posture_ui::glass::apply_greeter(posture_ui::theme::shown());
+    posture_ui::theme::watch(posture_ui::glass::apply_greeter);
+    posture_ui::theme::wallpaper::follow_settings();
+    posture_ui::effect_shape::preload();
+    // Apply the system display profiles (/etc/posture/settings.json) and
     // DPI-based fallback scaling so HiDPI screens don't render the login
     // screen at scale 1.0.
-    swaypplet_displays::start(|_, _| {});
+    posture_displays::start(|_, _| {});
 
-    // Start from the cheap SWAYPPLET_GREET_USERS name list so the window can
+    // Start from the cheap POSTURE_GREET_USERS name list so the window can
     // present without blocking on the session query (a logind round trip per
     // user, plus fprintd, which may be cold at boot). The richer data —
     // avatars, presence, fingerprint enrollment — is fetched off-thread below
     // and upgrades the chips once it lands.
-    let users: Vec<String> = std::env::var("SWAYPPLET_GREET_USERS")
+    let users: Vec<String> = std::env::var("POSTURE_GREET_USERS")
         .unwrap_or_default()
         .split(',')
         .map(str::trim)
@@ -154,13 +154,13 @@ pub fn run() -> ! {
         .map(str::to_string)
         .collect();
     let chips = users.iter().map(|u| UserChip::plain(u)).collect::<Vec<_>>();
-    let default_user = std::env::var("SWAYPPLET_GREET_USER")
+    let default_user = std::env::var("POSTURE_GREET_USER")
         .ok()
         .filter(|u| !u.is_empty())
         .or_else(|| users.first().cloned())
         .unwrap_or_default();
-    let session_cmd = std::env::var("SWAYPPLET_GREET_CMD").unwrap_or_else(|_| "sway".to_string());
-    let session_env: Vec<String> = std::env::var("SWAYPPLET_GREET_ENV")
+    let session_cmd = std::env::var("POSTURE_GREET_CMD").unwrap_or_else(|_| "sway".to_string());
+    let session_env: Vec<String> = std::env::var("POSTURE_GREET_ENV")
         .unwrap_or_default()
         .split_whitespace()
         .filter(|e| e.contains('='))
@@ -168,7 +168,7 @@ pub fn run() -> ! {
         .collect();
 
     let (greetd, greetd_rx) = ipc::start();
-    let (fp, fp_rx) = swaypplet_fp::agent::client::start();
+    let (fp, fp_rx) = posture_fp::agent::client::start();
     let main_loop = glib::MainLoop::new(None, false);
 
     let surfaces = SurfaceSet::new();
@@ -205,7 +205,7 @@ pub fn run() -> ! {
     //
     // Held until the main loop returns: the set watches the monitors
     // weakly, and dropping it destroys every card.
-    let windows = swaypplet_ui::shell::PerMonitor::new();
+    let windows = posture_ui::shell::PerMonitor::new();
     {
         let surfaces = surfaces.clone();
         windows.after_change(move || surfaces.focus_entry());
@@ -215,7 +215,7 @@ pub fn run() -> ! {
         windows.watch(move |monitor| {
             let window = surfaces.build_surface(on_submit.clone(), Some(monitor));
             // Before `present`, which is where GTK asks for the surface.
-            swaypplet_ui::shell::layer::make_layer_window(&window, &CONFIG, Some(monitor));
+            posture_ui::shell::layer::make_layer_window(&window, &CONFIG, Some(monitor));
             window.present();
             GreeterWindow(window)
         });
@@ -245,7 +245,7 @@ pub fn run() -> ! {
     {
         let greeter = greeter.clone();
         let surfaces = surfaces.clone();
-        swaypplet_base_core::spawn::spawn_work(switch_user::list, move |list| {
+        posture_base_core::spawn::spawn_work(switch_user::list, move |list| {
             let Some(list) = list.filter(|l| !l.is_empty()) else {
                 return;
             };
@@ -318,9 +318,9 @@ pub fn run() -> ! {
 /// and it must own the keyboard from the moment it maps, with no pointer
 /// anywhere near it. With one card per output sway gives the keyboard to one
 /// of them; a click on another moves it there, as on the lock screen.
-static CONFIG: swaypplet_ui::shell::layer::LayerShellConfig =
-    swaypplet_ui::shell::layer::LayerShellConfig {
-        namespace: swaypplet_ui::shell::Namespace::Greeter,
+static CONFIG: posture_ui::shell::layer::LayerShellConfig =
+    posture_ui::shell::layer::LayerShellConfig {
+        namespace: posture_ui::shell::Namespace::Greeter,
         layer: gtk4_layer_shell::Layer::Overlay,
         default_width: None,
         default_height: None,

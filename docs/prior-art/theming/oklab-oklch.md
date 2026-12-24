@@ -23,8 +23,8 @@ A perceptual colour space published in December 2020 as a blog post, fitted to p
 - Lightness L is not exactly L* or APCA lightness, so equal L steps do not give equal contrast.
 - Gamut cusp is irregular: max chroma at a given L varies strongly by hue (yellow vs blue), so a fixed-chroma scale clips.
 
-## Lessons for swaypplet
-- swaypplet's generator is in OKLCH and chroma yields to gamut; this is Ottosson's recommended mapping. Keep it.
+## Lessons for posture
+- posture's generator is in OKLCH and chroma yields to gamut; this is Ottosson's recommended mapping. Keep it.
 - Consider Okhsl for any future colour picker in settings, since it keeps lightness perceptual in a familiar HSL shape.
 
 ## Sources

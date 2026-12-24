@@ -3,7 +3,7 @@
 //!
 //! Nix owns the shipped material (nixos `users/modules/theme/glass.nix`) and
 //! writes it, the four geometries and the namespace table to
-//! `/etc/swaypplet/glass.json`. That file is the *system default*: the state a
+//! `/etc/posture/glass.json`. That file is the *system default*: the state a
 //! Reset returns to, and the baseline an override is an override of. Its
 //! absence means this host does not configure glass, and the pane hides the
 //! group rather than editing numbers it had to invent — the same feature-flag
@@ -11,7 +11,7 @@
 //!
 //! An edit goes two places. It goes at the compositor immediately, over IPC,
 //! because a material you cannot see while you drag the slider is not being
-//! tuned; and it goes to `~/.config/swaypplet/glass.json` as a [`Tuning`], which `apply_saved`
+//! tuned; and it goes to `~/.config/posture/glass.json` as a [`Tuning`], which `apply_saved`
 //! replays when the panel starts so a session restart does not silently undo
 //! it. Nothing here writes to the Nix side — `Material::as_nix` renders the
 //! attrset for a keeper to be promoted into `glass.nix` by hand.
@@ -39,9 +39,9 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
-/// Where Nix leaves the shipped material. `SWAYPPLET_GLASS_CONFIG` overrides
+/// Where Nix leaves the shipped material. `POSTURE_GLASS_CONFIG` overrides
 /// it, for the render harness and for trying a material without a rebuild.
-const SYSTEM_CONFIG: &str = "/etc/swaypplet/glass.json";
+const SYSTEM_CONFIG: &str = "/etc/posture/glass.json";
 
 // ── The material ────────────────────────────────────────────────────────
 
@@ -121,7 +121,7 @@ pub struct Material {
     pub tail: f64,
     #[serde(default = "shipped_tail_length")]
     pub tail_length: f64,
-    /// The fill the compositor paints under swaypplet's own content, as
+    /// The fill the compositor paints under posture's own content, as
     /// `#rrggbb`, or the literal `none` for the card's own colour.
     ///
     /// A `String` rather than an `Option`, because the sway config's spelling
@@ -138,7 +138,7 @@ pub struct Material {
     /// at all: the card's alpha is also the mask, so the stylesheet cannot
     /// turn the fill down without the compositor losing the card. This turns
     /// it down on the far side of the mask instead, so 0 is clear glass under
-    /// a card swaypplet is still painting at 0.50. See `glass.nix`.
+    /// a card posture is still painting at 0.50. See `glass.nix`.
     #[serde(default = "unset")]
     pub fill_alpha: f64,
 }
@@ -185,7 +185,7 @@ impl Material {
         if hex.len() != 6 {
             return None;
         }
-        let swaypplet_tokens::Rgb(r, g, b) = swaypplet_tokens::Rgb::parse_css(&format!("#{hex}"))?;
+        let posture_tokens::Rgb(r, g, b) = posture_tokens::Rgb::parse_css(&format!("#{hex}"))?;
         Some((r, g, b))
     }
 
@@ -391,7 +391,7 @@ pub fn set_preview_tuning(tuning: Option<Tuning>) {
 }
 
 /// The tuning currently active on screen: the in-memory live preview if
-/// grading, else `~/.config/swaypplet/glass.json`, else `system`'s shipped
+/// grading, else `~/.config/posture/glass.json`, else `system`'s shipped
 /// material.
 pub fn active_tuning(system: &System) -> Tuning {
     LIVE_PREVIEW
@@ -413,7 +413,7 @@ pub struct Geometry {
 /// How opaque the tab strip's own fill is at least (glass-config.nix).
 const TAB_STRIP_FILL: f64 = 0.55;
 
-/// `/etc/swaypplet/glass.json`, whole.
+/// `/etc/posture/glass.json`, whole.
 #[derive(Debug, Clone, Deserialize)]
 pub struct System {
     /// What the sway config ships. Reset goes back to exactly this.
@@ -434,7 +434,7 @@ impl System {
     /// not configure glass.
     pub fn load() -> Option<System> {
         let path =
-            std::env::var("SWAYPPLET_GLASS_CONFIG").unwrap_or_else(|_| SYSTEM_CONFIG.to_string());
+            std::env::var("POSTURE_GLASS_CONFIG").unwrap_or_else(|_| SYSTEM_CONFIG.to_string());
         let raw = std::fs::read(&path).ok()?;
         match serde_json::from_slice::<System>(&raw) {
             Ok(system) => {
@@ -468,7 +468,7 @@ impl System {
         let mut out = Vec::new();
         for (name, class) in &self.surfaces {
             match Namespace::parse(name) {
-                None => out.push(format!("`{name}` is no swaypplet namespace")),
+                None => out.push(format!("`{name}` is no posture namespace")),
                 Some(ns) => match ns.glass() {
                     None => out.push(format!("`{name}` is not meant to have glass")),
                     Some(want) if want != class => out.push(format!(
@@ -577,7 +577,7 @@ impl System {
         let m = &tuning.material;
         let fill = match m.fill_rgb() {
             Some(_) => m.fill_color.clone(),
-            None => swaypplet_tokens::SURFACE_KEY.0.css(),
+            None => posture_tokens::SURFACE_KEY.0.css(),
         };
         Some(format!(
             "layer_effects \"tab-strip\" \"liquid_glass_fill_color {fill}; \
@@ -602,11 +602,11 @@ impl System {
 
 // ── The user's override ─────────────────────────────────────────────────
 
-/// `~/.config/swaypplet/glass.json`, absent until something is changed.
+/// `~/.config/posture/glass.json`, absent until something is changed.
 pub fn override_path() -> PathBuf {
-    swaypplet_base_core::paths::config_dir()
+    posture_base_core::paths::config_dir()
         .unwrap_or_else(|| PathBuf::from("."))
-        .join("swaypplet")
+        .join("posture")
         .join("glass.json")
 }
 
@@ -686,7 +686,7 @@ pub fn apply_saved() {
 /// Always sends. The compositor holds whatever the last switch sent, not the
 /// config's material, so a switch back to the default look has to send it:
 /// skipping it here is what left light glass under a dark stylesheet.
-pub fn apply_saved_for(inputs: swaypplet_tokens::Inputs) {
+pub fn apply_saved_for(inputs: posture_tokens::Inputs) {
     replay(inputs, false);
 }
 
@@ -694,19 +694,15 @@ pub fn apply_saved_for(inputs: swaypplet_tokens::Inputs) {
 /// it holds the sway config's material (`on_config`), nothing overrides it,
 /// and the look is the one the config ships (dark, standard contrast, no
 /// neutral cast).
-fn config_already_shows(
-    on_config: bool,
-    overridden: bool,
-    inputs: swaypplet_tokens::Inputs,
-) -> bool {
+fn config_already_shows(on_config: bool, overridden: bool, inputs: posture_tokens::Inputs) -> bool {
     on_config
         && !overridden
-        && inputs.mode == swaypplet_tokens::Mode::Dark
-        && inputs.contrast == swaypplet_tokens::Contrast::Standard
+        && inputs.mode == posture_tokens::Mode::Dark
+        && inputs.contrast == posture_tokens::Contrast::Standard
         && !inputs.tint.casts_neutral()
 }
 
-fn replay(inputs: swaypplet_tokens::Inputs, on_config: bool) {
+fn replay(inputs: posture_tokens::Inputs, on_config: bool) {
     let Some(system) = System::load() else {
         return;
     };
@@ -733,11 +729,11 @@ fn replay(inputs: swaypplet_tokens::Inputs, on_config: bool) {
 /// Put the mode's glass on the greeter's own compositor.
 ///
 /// The greeter's sway config ships the lock's dark material on
-/// `swaypplet-greeter`, and nothing else sends to that compositor, so the
+/// `posture-greeter`, and nothing else sends to that compositor, so the
 /// greeter sends it itself when its mode is light or changes. The system
 /// material, never an override: the greeter user has none, and a login
 /// screen is the machine's, not a person's.
-pub fn apply_greeter(inputs: swaypplet_tokens::Inputs) {
+pub fn apply_greeter(inputs: posture_tokens::Inputs) {
     let Some(mut system) = System::load() else {
         return;
     };
@@ -760,14 +756,14 @@ pub fn apply_greeter(inputs: swaypplet_tokens::Inputs) {
 /// tuned.
 ///
 /// The lock's glass follows the mode like every other namespace.
-pub fn for_mode(mut tuning: Tuning, inputs: swaypplet_tokens::Inputs) -> Tuning {
+pub fn for_mode(mut tuning: Tuning, inputs: posture_tokens::Inputs) -> Tuning {
     tuning.material = mode_material(&tuning, inputs);
     tuning
 }
 
 /// `tuning`'s material with the five values `inputs`' mode owns.
-fn mode_material(tuning: &Tuning, inputs: swaypplet_tokens::Inputs) -> Material {
-    let m = swaypplet_tokens::material_at(inputs, tuning.clarity);
+fn mode_material(tuning: &Tuning, inputs: posture_tokens::Inputs) -> Material {
+    let m = posture_tokens::material_at(inputs, tuning.clarity);
     Material {
         fill_color: m.fill_color.css(),
         fill_alpha: m.fill_alpha,
@@ -790,7 +786,7 @@ impl Material {
     /// where they are.
     pub fn as_nix(&self) -> String {
         let mut out = String::from(
-            "# swaypplet settings pane, live values.\n# Into material = { \u{2026} }:\n",
+            "# posture settings pane, live values.\n# Into material = { \u{2026} }:\n",
         );
         for (name, value) in self.numbers() {
             let _ = writeln!(out, "{name} = {};", trim_float(value));
@@ -892,11 +888,11 @@ mod tests {
     /// compositor fresh from its config may skip it.
     #[test]
     fn a_switch_to_dark_sends_the_glass() {
-        let dark = swaypplet_tokens::Inputs::default();
-        assert_eq!(dark.mode, swaypplet_tokens::Mode::Dark);
+        let dark = posture_tokens::Inputs::default();
+        assert_eq!(dark.mode, posture_tokens::Mode::Dark);
         assert!(!config_already_shows(false, false, dark));
-        let light = swaypplet_tokens::Inputs {
-            mode: swaypplet_tokens::Mode::Light,
+        let light = posture_tokens::Inputs {
+            mode: posture_tokens::Mode::Light,
             ..dark
         };
         assert!(!config_already_shows(true, false, light));
@@ -931,7 +927,7 @@ mod tests {
         }
     }
 
-    /// The table as the code describes it: what `/etc/swaypplet/glass.json`
+    /// The table as the code describes it: what `/etc/posture/glass.json`
     /// holds on a host whose Nix side agrees with this repository.
     fn every_glass_surface() -> System {
         let mut sys = system();
@@ -973,7 +969,7 @@ mod tests {
     fn drift_names_a_stale_row_a_missing_one_and_a_wrong_class() {
         let mut sys = every_glass_surface();
         sys.surfaces
-            .insert("swaypplet-switcher".into(), "panel".into());
+            .insert("posture-switcher".into(), "panel".into());
         sys.surfaces.remove(Namespace::Keybinds.as_str());
         sys.surfaces
             .insert(Namespace::Osd.as_str().into(), "panel".into());
@@ -981,10 +977,10 @@ mod tests {
             .insert(Namespace::Screenshot.as_str().into(), "panel".into());
         let drift = sys.drift();
         assert_eq!(drift.len(), 4, "{drift:#?}");
-        assert!(drift.iter().any(|l| l.contains("swaypplet-switcher")));
-        assert!(drift.iter().any(|l| l.contains("swaypplet-keybinds")));
-        assert!(drift.iter().any(|l| l.contains("swaypplet-osd")));
-        assert!(drift.iter().any(|l| l.contains("swaypplet-screenshot")));
+        assert!(drift.iter().any(|l| l.contains("posture-switcher")));
+        assert!(drift.iter().any(|l| l.contains("posture-keybinds")));
+        assert!(drift.iter().any(|l| l.contains("posture-osd")));
+        assert!(drift.iter().any(|l| l.contains("posture-screenshot")));
     }
 
     #[test]
@@ -1001,8 +997,8 @@ mod tests {
     #[test]
     fn geometry_reaches_the_namespace_that_asked_for_it() {
         let sys = system();
-        let bar = sys.effects("swaypplet-bar", &Tuning::system(&sys)).unwrap();
-        let panel = sys.effects("swaypplet", &Tuning::system(&sys)).unwrap();
+        let bar = sys.effects("posture-bar", &Tuning::system(&sys)).unwrap();
+        let panel = sys.effects("posture", &Tuning::system(&sys)).unwrap();
         assert!(bar.contains("liquid_glass_bezel 10.000000;"));
         assert!(bar.contains("liquid_glass_thickness 39.000000;"));
         assert!(panel.contains("liquid_glass_bezel 18.000000;"));
@@ -1028,10 +1024,10 @@ mod tests {
     fn a_namespace_with_no_geometry_is_skipped_not_sent_flat() {
         let mut sys = system();
         sys.surfaces
-            .insert("swaypplet-osd".into(), "nonexistent".into());
+            .insert("posture-osd".into(), "nonexistent".into());
         let cmd = sys.command(&Tuning::system(&sys));
-        assert!(!cmd.contains("swaypplet-osd"));
-        assert!(cmd.contains("swaypplet-bar"));
+        assert!(!cmd.contains("posture-osd"));
+        assert!(cmd.contains("posture-bar"));
     }
 
     #[test]
@@ -1126,12 +1122,12 @@ mod tests {
     #[test]
     fn the_lock_card_follows_the_mode() {
         let system = every_glass_surface();
-        let light = swaypplet_tokens::Inputs {
-            mode: swaypplet_tokens::Mode::Light,
-            ..swaypplet_tokens::Inputs::default()
+        let light = posture_tokens::Inputs {
+            mode: posture_tokens::Mode::Light,
+            ..posture_tokens::Inputs::default()
         };
-        let dark = swaypplet_tokens::Inputs {
-            mode: swaypplet_tokens::Mode::Dark,
+        let dark = posture_tokens::Inputs {
+            mode: posture_tokens::Mode::Dark,
             ..light
         };
         let light_cmd = system.command(&for_mode(Tuning::system(&system), light));
@@ -1145,7 +1141,7 @@ mod tests {
                 .map_or(cmd.len(), |i| start + 1 + i);
             cmd[start..end].to_string()
         };
-        for ns in ["session-lock", "swaypplet-bar", "tab-strip"] {
+        for ns in ["session-lock", "posture-bar", "tab-strip"] {
             assert_ne!(block(&light_cmd, ns), block(&dark_cmd, ns), "{ns}");
         }
     }
@@ -1156,20 +1152,20 @@ mod tests {
     fn the_tab_strip_takes_the_modes_glass() {
         let system = every_glass_surface();
         let strip = |mode| {
-            let inputs = swaypplet_tokens::Inputs {
+            let inputs = posture_tokens::Inputs {
                 mode,
-                ..swaypplet_tokens::Inputs::default()
+                ..posture_tokens::Inputs::default()
             };
             let tuning = for_mode(Tuning::system(&system), inputs);
             system.tab_strip(&tuning).unwrap()
         };
-        let dark = strip(swaypplet_tokens::Mode::Dark);
+        let dark = strip(posture_tokens::Mode::Dark);
         assert!(dark.contains("fill_color #32302f; liquid_glass_fill_alpha 0.550000;"));
         assert!(
             dark.contains("liquid_glass_photochromic 0.890000;"),
             "{dark}"
         );
-        let light = strip(swaypplet_tokens::Mode::Light);
+        let light = strip(posture_tokens::Mode::Light);
         assert!(light.contains("fill_color #ffffff;"), "{light}");
         assert!(light.contains("liquid_glass_photochromic -"), "{light}");
         // The greeter's compositor has no windows.

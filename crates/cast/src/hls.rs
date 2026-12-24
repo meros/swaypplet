@@ -239,12 +239,12 @@ mod tests {
 
     #[test]
     fn segments_are_one_second_whole_files_in_the_directory() {
-        let a = segmenter_args(Path::new("/run/user/1000/swaypplet/cast-hls"));
+        let a = segmenter_args(Path::new("/run/user/1000/posture/cast-hls"));
         let s = a.join(" ");
         assert!(s.contains("-c copy"));
         assert!(s.contains("-hls_time 1 "));
         assert!(s.contains("temp_file"));
-        assert!(s.ends_with("/run/user/1000/swaypplet/cast-hls/stream.m3u8"));
+        assert!(s.ends_with("/run/user/1000/posture/cast-hls/stream.m3u8"));
     }
 
     #[test]

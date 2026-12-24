@@ -11,9 +11,9 @@
 
 use std::time::{Duration, Instant};
 
-use swaypplet_base_core::lock_proto::{EXIT_UNAVAILABLE, EXIT_UNLOCKED};
-use swaypplet_model::store::Idle;
-use swaypplet_system::presence::Event as PresenceEvent;
+use posture_base_core::lock_proto::{EXIT_UNAVAILABLE, EXIT_UNLOCKED};
+use posture_model::store::Idle;
+use posture_system::presence::Event as PresenceEvent;
 
 use crate::Ev;
 use crate::outputs::Power;

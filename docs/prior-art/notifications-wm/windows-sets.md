@@ -20,7 +20,7 @@ Tabs as a system-level container for mixed apps, a task-grouping unit like Rooms
 ## What went wrong / limits
 It depended on apps redrawing their title bars (UWP and Edge's EdgeHTML engine); Edge's switch to Chromium and Win32 app compatibility pulled the ground away. File Explorer tabs arrived alone in Windows 11 in 2022.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Note: sway's tabbed and stacked containers already are Sets, for every app, because the compositor owns the decorations. No shell work needed; the lesson is that WM-level grouping beats app-cooperative grouping.
 
 ## Sources

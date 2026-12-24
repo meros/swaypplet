@@ -2,8 +2,8 @@
 //! range, VPNs, Tailscale, saved networks and the wired adapters.
 //!
 //! One source of truth, [`Snapshot`], read whole from NetworkManager
-//! (`swaypplet_devices::network::snapshot`) whenever it signals a change
-//! (`swaypplet_devices::network::watch`), and only while the page is on
+//! (`posture_devices::network::snapshot`) whenever it signals a change
+//! (`posture_devices::network::watch`), and only while the page is on
 //! screen.
 //! Nothing polls. Opening the page draws what NetworkManager already knows
 //! at once, then asks for a scan; the rows are kept per network and updated
@@ -14,8 +14,8 @@
 //! address…") and ends in NetworkManager's reason when it fails ("Wrong
 //! password" opens the password field again, with the text still in it).
 //!
-//! `SWAYPPLET_NET_FIXTURE=<state>` draws a canned state instead
-//! (`swaypplet_devices::network::fixture`) and makes every action a no-op, so the
+//! `POSTURE_NET_FIXTURE=<state>` draws a canned state instead
+//! (`posture_devices::network::fixture`) and makes every action a no-op, so the
 //! render harness can show "connecting" or "sign-in required" without
 //! touching the machine's network.
 
@@ -31,17 +31,17 @@ use std::rc::Rc;
 use gtk4::prelude::*;
 use gtk4::{Button, Label, ListBox, RevealerTransitionType, Spinner, Switch};
 
-use swaypplet_base_core::spawn::spawn_work;
-use swaypplet_devices::network::{
+use posture_base_core::spawn::spawn_work;
+use posture_devices::network::{
     ActiveConnection, ConnectivityState, ICON_DISCONNECTED, ICON_ETHERNET, NmResult, display_name,
     fixture, signal_icon, snapshot, watch,
 };
-use swaypplet_devices::network::{
+use posture_devices::network::{
     model,
     model::{Failure, Snapshot},
 };
-use swaypplet_devices::network::{tailscale, tailscale::Status};
-use swaypplet_ui::ui;
+use posture_devices::network::{tailscale, tailscale::Status};
+use posture_ui::ui;
 
 use extras::{Saved, SavedAsk, Tailscale, TailscaleAsk};
 use wifi::{Ask, WifiRow};
@@ -184,7 +184,7 @@ struct Inner {
     watch: RefCell<Option<watch::Watch>>,
     reading: Cell<bool>,
     reread: Cell<bool>,
-    settle: swaypplet_base_core::spawn::Timeout,
+    settle: posture_base_core::spawn::Timeout,
 }
 
 #[derive(Clone)]
@@ -265,7 +265,7 @@ impl NetworkSection {
 
         let details = ui::revealer(
             RevealerTransitionType::SlideDown,
-            swaypplet_tokens::motion::EXPAND,
+            posture_tokens::motion::EXPAND,
         );
         let tray = ui::vbox(2);
         tray.append(&ui::separator(gtk4::Orientation::Horizontal));
@@ -396,7 +396,7 @@ impl NetworkSection {
                 watch: RefCell::default(),
                 reading: Cell::new(false),
                 reread: Cell::new(false),
-                settle: swaypplet_base_core::spawn::Timeout::new(),
+                settle: posture_base_core::spawn::Timeout::new(),
             }
         });
         let this = NetworkSection(inner);
@@ -432,7 +432,7 @@ impl NetworkSection {
         this.refresh();
         {
             let weak = Rc::downgrade(&this.0);
-            swaypplet_devices::watch(&i.section.root, move |_| {
+            posture_devices::watch(&i.section.root, move |_| {
                 if let Some(i) = weak.upgrade() {
                     NetworkSection(i).names_changed();
                 }
@@ -448,7 +448,7 @@ impl NetworkSection {
             i.wifi_switch.connect_state_set(move |_, on| {
                 if !s.0.syncing.get() {
                     s.act(
-                        move || swaypplet_devices::network::set_wifi_radio(on),
+                        move || posture_devices::network::set_wifi_radio(on),
                         |_, _| {},
                     );
                 }
@@ -773,7 +773,7 @@ impl NetworkSection {
     }
 
     fn adapter(&self, ask: interfaces::AdapterAsk) {
-        use swaypplet_devices::network;
+        use posture_devices::network;
         match ask {
             interfaces::AdapterAsk::Toggle(dev, on) => self.act(
                 move || {
@@ -793,7 +793,7 @@ impl NetworkSection {
             // Settings, not NetworkManager: stored on this thread; the
             // names redraw through `devices::observe` (`names_changed`).
             interfaces::AdapterAsk::Rename(mac, name) => {
-                swaypplet_devices::rename(&swaypplet_devices::DeviceKey::Net(mac), &name);
+                posture_devices::rename(&posture_devices::DeviceKey::Net(mac), &name);
             }
         }
     }
@@ -1198,13 +1198,12 @@ mod tests {
 
     #[test]
     fn the_tile_says_why_wifi_is_in_its_state() {
-        let st =
-            |name: &str| wifi_tile_status(&swaypplet_devices::network::fixture::snapshot(name));
+        let st = |name: &str| wifi_tile_status(&posture_devices::network::fixture::snapshot(name));
         assert_eq!(st(""), "Björkhagen 5G");
         assert_eq!(st("connecting"), "Joining Björkhagen 5G…");
         assert_eq!(st("airplane"), "Airplane mode");
         assert_eq!(st("service-down"), "");
-        let mut off = swaypplet_devices::network::fixture::snapshot("");
+        let mut off = posture_devices::network::fixture::snapshot("");
         off.wifi_enabled = false;
         off.active = ActiveConnection::Ethernet {
             device: "enp0s31f6".into(),
@@ -1216,11 +1215,10 @@ mod tests {
 
     #[test]
     fn the_page_says_why_it_shows_no_networks() {
-        let on = swaypplet_devices::network::fixture::snapshot("");
+        let on = posture_devices::network::fixture::snapshot("");
         assert_eq!(off_note(&on), None);
-        let title = |name: &str| {
-            off_note(&swaypplet_devices::network::fixture::snapshot(name)).map(|n| n.0)
-        };
+        let title =
+            |name: &str| off_note(&posture_devices::network::fixture::snapshot(name)).map(|n| n.0);
         assert_eq!(
             title("service-down"),
             Some("The network service isn't answering")

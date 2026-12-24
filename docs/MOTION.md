@@ -1,6 +1,6 @@
 # Motion
 
-Every animated surface in swaypplet moves on one scale, with one curve family,
+Every animated surface in posture moves on one scale, with one curve family,
 evaluated identically in Rust and in CSS. This is that scale. `crates/ui/src/anim.rs`
 implements it, the `--motion-*` tokens (`crates/tokens/src/`, used by `crates/ui/data/css/`)
 declare it, and both point here.
@@ -31,7 +31,7 @@ absence reads as hesitation.
 
 Material 3's standard set, because seven declarations in the stylesheet
 already used it, it is documented and defensible, and its enter/exit pairing
-is the part swaypplet was missing.
+is the part posture was missing.
 
 | role | cubic-bezier | use for |
 |---|---|---|

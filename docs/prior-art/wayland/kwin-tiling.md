@@ -21,7 +21,7 @@ Plasma 5.27 added a custom tiling editor (Meta+T): the user draws a zone layout 
 ## What went wrong / limits
 - Bismuth died with the Plasma 6 port: it relied on KWin internals that the new scripting API removed [memory]. Script-based tiling is always one API change from breakage.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Tiling added on top of a compositor via its scripting surface is fragile; policies that matter belong in the compositor or a stable protocol.
 
 ## Sources

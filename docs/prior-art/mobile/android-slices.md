@@ -22,7 +22,7 @@ Announced at Google I/O 2018: an app publishes templated, interactive fragments 
 - The main host, Google Search, never shipped it widely; developers reported that indexed slices never appeared.
 - Without a visible host, apps had no reason to build slices. Android 10's Settings panels were the one lasting use.
 
-## Lessons for swaypplet
+## Lessons for posture
 - **Avoid building a provider API before its surface**: build the surface that uses a type of content first, then generalise.
 - Host-rendered templates are still right for any plugin idea: the source sends data, and the shell draws it with its own tokens.
 

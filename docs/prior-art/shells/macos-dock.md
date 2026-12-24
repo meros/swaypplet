@@ -22,9 +22,9 @@ Merged launcher and task list into one row keyed by app, not window. Magnificati
 - The attention bounce loops until acknowledged, a known annoyance; it is one of few continuous motions in the shell.
 - Auto-hide has a reveal delay that Apple never exposed in settings (only via `defaults`).
 
-## Lessons for swaypplet
+## Lessons for posture
 - Avoid: a looping attention animation. BAR_VISION P2 (onset-only motion) already rejects the bounce.
-- Adapt: the running-indicator dot is a pre-attentive mark with a single meaning; swaypplet's board bays use the same economy.
+- Adapt: the running-indicator dot is a pre-attentive mark with a single meaning; posture's board bays use the same economy.
 - Not needed: a tiling WM with numbered workspaces makes an app dock redundant.
 
 ## Sources

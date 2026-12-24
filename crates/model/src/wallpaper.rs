@@ -1,7 +1,7 @@
 //! The wallpaper's pure parts: which files are pictures, the command sway
 //! takes, the `bg` line out of a sway config, and the video unit's
 //! environment file. Setting it, the video and the panel's startup replay
-//! are the service, `swaypplet_system::wallpaper`, whose docs say how the
+//! are the service, `posture_system::wallpaper`, whose docs say how the
 //! pieces fit.
 
 use std::path::Path;
@@ -98,7 +98,7 @@ pub fn parse_bg(config: &str) -> Option<Wallpaper> {
         if rest.first().map(String::as_str) != Some("bg") {
             continue;
         }
-        let path = swaypplet_base_core::paths::expand_home(rest.get(1)?);
+        let path = posture_base_core::paths::expand_home(rest.get(1)?);
         let mode = rest
             .get(2)
             .and_then(|m| WallpaperMode::parse(m))

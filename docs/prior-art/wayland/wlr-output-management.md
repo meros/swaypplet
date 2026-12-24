@@ -22,7 +22,7 @@ relevance: high
 - Still wlr-namespaced; KWin and Mutter use their own protocols, so display tools split by desktop.
 - Mode matching across monitors with the same model and no serial is ambiguous; shikane exists largely to fix kanshi's matching.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Roadmap item 2 already chooses this; add `test` before `apply` and show the result in the UI before committing.
 - Handle `cancelled` by re-reading heads, never by retrying the old config.
 

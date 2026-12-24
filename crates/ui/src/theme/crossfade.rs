@@ -45,7 +45,7 @@ mod imp {
 
     #[glib::object_subclass]
     impl ObjectSubclass for ThemeWindow {
-        const NAME: &'static str = "SwayppletThemeWindow";
+        const NAME: &'static str = "PostureThemeWindow";
         type Type = super::ThemeWindow;
         type ParentType = gtk4::Window;
     }

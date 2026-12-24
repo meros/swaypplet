@@ -24,7 +24,7 @@ use std::sync::mpsc;
 
 use gio::prelude::*;
 
-use swaypplet_tokens::{Contrast, Inputs, Mode, Oklch, Rgb};
+use posture_tokens::{Contrast, Inputs, Mode, Oklch, Rgb};
 
 /// What apps are told.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -77,7 +77,7 @@ pub fn appearance(inputs: Inputs) -> Appearance {
             Mode::Dark => "prefer-dark",
             Mode::Light => "prefer-light",
         },
-        accent: nearest_accent(swaypplet_tokens::scales(dark).accent[8]),
+        accent: nearest_accent(posture_tokens::scales(dark).accent[8]),
         high_contrast: inputs.contrast == Contrast::High,
         animations: inputs.motion > 0,
     }
@@ -94,7 +94,7 @@ pub fn nearest_accent(c: Rgb) -> &'static str {
         .iter()
         .map(|(name, hex)| {
             let their = Oklch::from(Rgb::hex(*hex)).2;
-            (*name, swaypplet_tokens::tint::difference(hue, their).abs())
+            (*name, posture_tokens::tint::difference(hue, their).abs())
         })
         .min_by(|a, b| a.1.total_cmp(&b.1))
         .map_or("slate", |(name, _)| name)
@@ -352,7 +352,7 @@ thread_local! {
 /// still writes the session's database, so every harness run used to set the
 /// apps to the harness's mode, and leave the session's dconf-service with a
 /// stale copy that dropped the panel's next write ([`write_appearance`]).
-/// `SWAYPPLET_APPS=on` or `off` overrides.
+/// `POSTURE_APPS=on` or `off` overrides.
 fn speaks_for_apps(
     setting: Option<&str>,
     address: Option<&str>,
@@ -377,7 +377,7 @@ fn speaks_for_apps(
 pub(super) fn start() {
     let bus = glib::user_runtime_dir().join("bus");
     let speaks = speaks_for_apps(
-        std::env::var("SWAYPPLET_APPS").ok().as_deref(),
+        std::env::var("POSTURE_APPS").ok().as_deref(),
         std::env::var("DBUS_SESSION_BUS_ADDRESS").ok().as_deref(),
         &bus.to_string_lossy(),
         bus.exists(),
@@ -408,7 +408,7 @@ pub(super) fn start() {
 /// Tell apps about `inputs`, when this process publishes and the setting
 /// is on. Returns at once; the worker does the reads and the writes.
 pub(super) fn publish(inputs: Inputs) {
-    if !swaypplet_model::store::with(|s| s.look().apps_follow) {
+    if !posture_model::store::with(|s| s.look().apps_follow) {
         return;
     }
     QUEUE.with(|q| {
@@ -421,7 +421,7 @@ pub(super) fn publish(inputs: Inputs) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use swaypplet_tokens::{Accent, Palette, Tint};
+    use posture_tokens::{Accent, Palette, Tint};
 
     #[test]
     fn the_mode_is_the_color_scheme() {

@@ -1,7 +1,7 @@
 //! Bluetooth section: power, connected devices, your devices, and nearby
 //! ones while the section is on screen.
 //!
-//! State comes from [`swaypplet_devices::bluetooth`], which follows BlueZ's
+//! State comes from [`posture_devices::bluetooth`], which follows BlueZ's
 //! signals, so a device that connects by itself appears here without a
 //! refresh, and what a device is doing (connecting, pairing, a code to
 //! confirm, why it failed) is part of that state rather than of the row's
@@ -18,10 +18,10 @@ use std::rc::Rc;
 
 use gtk4::prelude::*;
 
-use swaypplet_devices::bluetooth::blocking::Device;
-use swaypplet_devices::bluetooth::{BluetoothService, BtState, Command, Op};
-use swaypplet_ui::ui;
-use swaypplet_ui::ui::icons;
+use posture_devices::bluetooth::blocking::Device;
+use posture_devices::bluetooth::{BluetoothService, BtState, Command, Op};
+use posture_ui::ui;
+use posture_ui::ui::icons;
 
 /// The glyph for a device, from BlueZ's `Icon` hint.
 pub fn device_icon(hint: Option<&str>) -> &'static str {
@@ -176,7 +176,7 @@ impl DeviceRow {
         fold_line.append(&forget_item);
         let fold = ui::revealer(
             gtk4::RevealerTransitionType::SlideDown,
-            swaypplet_tokens::motion::EXPAND,
+            posture_tokens::motion::EXPAND,
         );
         fold.set_child(Some(&fold_line));
         let more = ui::button_with(
@@ -768,7 +768,7 @@ mod tests {
         assert_eq!(bt_tile_status(true, false, &[]), "Off");
         assert_eq!(bt_tile_status(false, false, &[]), "");
     }
-    use swaypplet_devices::bluetooth::blocking::Snapshot;
+    use posture_devices::bluetooth::blocking::Snapshot;
 
     fn dev(mac: &str, name: &str, connected: bool, paired: bool, rssi: Option<i16>) -> Device {
         Device {
@@ -791,7 +791,7 @@ mod tests {
     /// their own handlers, and the panel grew by hundreds of MB an hour.
     #[test]
     fn a_dropped_device_row_is_freed() {
-        swaypplet_ui::gtk_test::run("device row freed", || {
+        posture_ui::gtk_test::run("device row freed", || {
             let service = BluetoothService::fixture(BtState::default());
             let row = DeviceRow::new(
                 &service,
@@ -837,7 +837,7 @@ mod tests {
     /// open; rows are built only once the section is on screen.
     #[test]
     fn an_unseen_section_builds_its_rows_only_once_shown() {
-        swaypplet_ui::gtk_test::run("rows wait for the map", || {
+        posture_ui::gtk_test::run("rows wait for the map", || {
             let state = BtState {
                 snapshot: Snapshot {
                     available: true,

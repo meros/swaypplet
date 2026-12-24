@@ -227,7 +227,7 @@ pub fn refresh_quake_tag_colors(card: &QuakeCurtainCard) {
     let paint = crate::theme::paint();
     card.stderr_tag
         .set_foreground(Some(&paint.status.danger.css()));
-    let s = swaypplet_tokens::scales(inputs);
+    let s = posture_tokens::scales(inputs);
     card.meta_tag.set_foreground(Some(&s.neutral[10].css()));
 }
 

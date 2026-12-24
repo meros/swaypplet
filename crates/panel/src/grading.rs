@@ -21,13 +21,13 @@ use std::time::{Duration, Instant};
 
 use gtk4::prelude::*;
 
-use swaypplet_base_core::spawn::Timeout;
-use swaypplet_launcher::{SearchSnapshot, sources};
-use swaypplet_model::store::{self, Settings};
-use swaypplet_settings::Open;
-use swaypplet_settings_kit::search::{self, Choice, ControlKind, ControlTarget, ResolvedControl};
-use swaypplet_ui::glass::{self, System, Tuning, TuningField};
-use swaypplet_ui::ui::{self, GradingPod, GradingRailCard, SpatialStage};
+use posture_base_core::spawn::Timeout;
+use posture_launcher::{SearchSnapshot, sources};
+use posture_model::store::{self, Settings};
+use posture_settings::Open;
+use posture_settings_kit::search::{self, Choice, ControlKind, ControlTarget, ResolvedControl};
+use posture_ui::glass::{self, System, Tuning, TuningField};
+use posture_ui::ui::{self, GradingPod, GradingRailCard, SpatialStage};
 
 use crate::OnSettings;
 use crate::phase::StageGeometry;
@@ -154,7 +154,7 @@ pub struct PreviewGuard {
     after_settings: Option<Settings>,
     glass: Option<GlassBaseline>,
     glass_apply_timer: Timeout,
-    /// When `true` (unit tests), skips writing `~/.config/swaypplet/glass.json`
+    /// When `true` (unit tests), skips writing `~/.config/posture/glass.json`
     /// while still exercising the full state machine and instant-mode bypasses.
     skip_glass_disk_write: bool,
 }
@@ -202,7 +202,7 @@ impl PreviewGuard {
                 dirty: false,
             }
         });
-        swaypplet_ui::theme::preview_instant(true);
+        posture_ui::theme::preview_instant(true);
     }
 
     /// Read the current glass tuning (from the active session if entered, else
@@ -232,7 +232,7 @@ impl PreviewGuard {
                 .as_u64()
                 .or_else(|| value.as_f64().map(|f| f.round() as u64))
         {
-            swaypplet_ambient::gamma::preview_kelvin(Some(k as u32));
+            posture_ambient::gamma::preview_kelvin(Some(k as u32));
         }
         if let Err(err) = store::set_key(key, value) {
             log::warn!("grading: failed to set `{key}`: {err}");
@@ -263,7 +263,7 @@ impl PreviewGuard {
         let system = g.system.clone();
         self.glass_apply_timer
             .arm(Duration::from_millis(GLASS_APPLY_DEBOUNCE_MS), move || {
-                let resolved = glass::for_mode(tuning.clone(), swaypplet_ui::theme::shown());
+                let resolved = glass::for_mode(tuning.clone(), posture_ui::theme::shown());
                 system.apply(&resolved);
             });
     }
@@ -277,7 +277,7 @@ impl PreviewGuard {
         self.comparing = compare;
         if compare {
             self.after_settings = Some(store::current());
-            swaypplet_ambient::gamma::preview_kelvin(None);
+            posture_ambient::gamma::preview_kelvin(None);
             if let Some(before) = self.before_settings.clone() {
                 store::update(|s| *s = before);
             }
@@ -288,11 +288,11 @@ impl PreviewGuard {
                 g.after = Some(g.current.clone());
                 g.current = g.before.clone();
                 glass::set_preview_tuning(Some(g.before.clone()));
-                let resolved = glass::for_mode(g.before.clone(), swaypplet_ui::theme::shown());
+                let resolved = glass::for_mode(g.before.clone(), posture_ui::theme::shown());
                 g.system.apply(&resolved);
             }
         } else {
-            swaypplet_ambient::gamma::preview_kelvin(None);
+            posture_ambient::gamma::preview_kelvin(None);
             if let Some(after) = self.after_settings.take() {
                 store::update(|s| *s = after);
             }
@@ -302,7 +302,7 @@ impl PreviewGuard {
             {
                 g.current = after_glass.clone();
                 glass::set_preview_tuning(Some(after_glass.clone()));
-                let resolved = glass::for_mode(after_glass, swaypplet_ui::theme::shown());
+                let resolved = glass::for_mode(after_glass, posture_ui::theme::shown());
                 g.system.apply(&resolved);
             }
         }
@@ -323,15 +323,15 @@ impl PreviewGuard {
             && g.dirty
             && g.current != g.before
         {
-            let resolved = glass::for_mode(g.current.clone(), swaypplet_ui::theme::shown());
+            let resolved = glass::for_mode(g.current.clone(), posture_ui::theme::shown());
             g.system.apply(&resolved);
             if !self.skip_glass_disk_write {
                 glass::save_override(&g.current);
             }
         }
         glass::set_preview_tuning(None);
-        swaypplet_ambient::gamma::preview_kelvin(None);
-        swaypplet_ui::theme::preview_instant(false);
+        posture_ambient::gamma::preview_kelvin(None);
+        posture_ui::theme::preview_instant(false);
         self.before_settings = None;
         self.after_settings = None;
         self.comparing = false;
@@ -1025,7 +1025,7 @@ fn sync_all_pods(inner: &Rc<GradingInner>) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use swaypplet_model::store::ThemeMode;
+    use posture_model::store::ThemeMode;
 
     // Both `preview_guard_*` tests mutate process-global `store`,
     // `preview_instant` and `gamma`, and arm timers on the default main
@@ -1034,12 +1034,12 @@ mod tests {
 
     #[test]
     fn preview_guard_restores_before_on_compare_and_reapplies_on_release() {
-        swaypplet_ui::gtk_test::run("preview guard compare", || {
+        posture_ui::gtk_test::run("preview guard compare", || {
             let initial = store::current();
             let mut guard = PreviewGuard::new();
             guard.enter();
             assert!(guard.is_active());
-            assert!(swaypplet_ui::theme::is_preview_instant());
+            assert!(posture_ui::theme::is_preview_instant());
             assert!(store::is_save_deferred());
 
             // Edit mode + night warmth live inside the rail.
@@ -1051,15 +1051,12 @@ mod tests {
             guard.apply_store_value("look.mode", serde_json::json!(target_mode));
             guard.apply_store_value("night_light.night_k", serde_json::json!(2800));
             assert_eq!(store::with(|s| s.night_light().night_k), 2800);
-            assert_eq!(
-                swaypplet_ambient::gamma::active_preview_kelvin(),
-                Some(2800)
-            );
+            assert_eq!(posture_ambient::gamma::active_preview_kelvin(), Some(2800));
 
             // Compare (Before) restores the pre-rail snapshot cleanly.
             assert!(guard.set_comparing(true));
             assert_eq!(store::current(), initial);
-            assert_eq!(swaypplet_ambient::gamma::active_preview_kelvin(), None);
+            assert_eq!(posture_ambient::gamma::active_preview_kelvin(), None);
 
             // Releasing Compare re-applies the graded state.
             assert!(!guard.set_comparing(false));
@@ -1069,31 +1066,28 @@ mod tests {
             store::update(|s| *s = initial.clone());
             guard.commit_and_exit();
             assert!(!guard.is_active());
-            assert!(!swaypplet_ui::theme::is_preview_instant());
+            assert!(!posture_ui::theme::is_preview_instant());
             assert!(!store::is_save_deferred());
-            assert_eq!(swaypplet_ambient::gamma::active_preview_kelvin(), None);
+            assert_eq!(posture_ambient::gamma::active_preview_kelvin(), None);
         });
     }
 
     #[test]
     fn preview_guard_drop_always_clears_instant_mode_and_gamma_preview() {
-        swaypplet_ui::gtk_test::run("preview guard drop", || {
+        posture_ui::gtk_test::run("preview guard drop", || {
             let initial = store::current();
             {
                 let mut guard = PreviewGuard::new();
                 guard.enter();
                 guard.apply_store_value("night_light.night_k", serde_json::json!(2500));
-                assert!(swaypplet_ui::theme::is_preview_instant());
-                assert_eq!(
-                    swaypplet_ambient::gamma::active_preview_kelvin(),
-                    Some(2500)
-                );
+                assert!(posture_ui::theme::is_preview_instant());
+                assert_eq!(posture_ambient::gamma::active_preview_kelvin(), Some(2500));
                 // Put back initial before drop so store stays untouched.
                 store::update(|s| *s = initial.clone());
             }
-            assert!(!swaypplet_ui::theme::is_preview_instant());
+            assert!(!posture_ui::theme::is_preview_instant());
             assert!(!store::is_save_deferred());
-            assert_eq!(swaypplet_ambient::gamma::active_preview_kelvin(), None);
+            assert_eq!(posture_ambient::gamma::active_preview_kelvin(), None);
         });
     }
 

@@ -23,7 +23,7 @@ Instead of an app grid, Ubuntu Touch's home was a set of **scopes**: swipeable p
 - Users wanted apps; UBports replaced the scope home with a plain app drawer.
 - The Dash's online results damaged trust in the idea (the Amazon lens was later made opt-in).
 
-## Lessons for swaypplet
+## Lessons for posture
 - **Avoid online aggregation in the shell**: network sources in a local surface fail and leak (the same reason the roadmap rejects weather and agenda).
 - **Avoid replacing the app grid** with a content model the user did not ask for.
 

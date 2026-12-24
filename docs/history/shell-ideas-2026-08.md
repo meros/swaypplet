@@ -7,7 +7,7 @@
 > Research pass 2026-08-10, after the bar vision shipped end to end (BAR_VISION
 > increments 1-8 are in `crates/bar/src/`). BAR_IDEAS (removed 2026-09-26) asked what a *bar* should do.
 > This asks what the *shell* should do, and the answer came mostly from two
-> places: an audit of what the session still runs outside swaypplet, and a dump
+> places: an audit of what the session still runs outside posture, and a dump
 > of the Wayland globals swayfx actually advertises.
 >
 > Grounded in the same constraints as everything else here: one process owns
@@ -17,7 +17,7 @@
 ## What the compositor already offers
 
 `wayland-info` against the live session, filtered to the globals that unlock
-something swaypplet does not do today:
+something posture does not do today:
 
 | global | unlocks |
 |---|---|
@@ -46,7 +46,7 @@ Ordered by value per unit of work. Sizes are S/M/L on the BAR_VISION scale.
 config ever ran `wl-paste --watch cliphist store`. `~/.cache/cliphist/db` was
 last written 28 May; the panel section had been showing three-month-old entries
 since. The bug and the dependency both go away with `ext-data-control-v1`:
-swaypplet owns the selection watch, keeps its own ring, and sets the selection
+posture owns the selection watch, keeps its own ring, and sets the selection
 back through its own data source.
 
 Shipped as `crates/system/src/clipboard.rs`. Notes for later: history is in-memory only, so a
@@ -102,7 +102,7 @@ recording is a different feature with a different surface, not a flag on this
 one.
 
 Verified headlessly: `dev/render.sh --mode screenshot` (add
-`SWPP_SELECT_RECT=x,y,w,h` for the selection chrome) and
+`PSTR_SELECT_RECT=x,y,w,h` for the selection chrome) and
 `--mode preview:annotate`.
 
 ### 4. Privacy indicators (S) — microphone DONE 2026-08-11, the rest blocked
@@ -137,7 +137,7 @@ any capture source.
 
 Order is sway's own: each container's `focus` array lists its children most
 recently focused first, so a depth-first walk following it yields session MRU
-without swaypplet keeping a history.
+without posture keeping a history.
 
 Two findings from running it against the live session (11 windows):
 

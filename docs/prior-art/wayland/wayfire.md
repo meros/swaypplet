@@ -22,7 +22,7 @@ A wlroots compositor modelled on Compiz: nearly everything (wobbly windows, cube
 - Plugin API tied to internals, so third-party plugins rot across versions.
 - Slow release cadence and a small team; Raspberry Pi left it for the lighter labwc, citing performance on low-end hardware [memory].
 
-## Lessons for swaypplet
+## Lessons for posture
 - Effects that users love (expo, scale) are overviews, not wobble; spend motion budget there.
 - Avoid: an effects-first compositor lost its biggest downstream on performance.
 

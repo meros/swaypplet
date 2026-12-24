@@ -20,7 +20,7 @@ Mainstreamed voice assistants years before Alexa and Google Assistant.
 ## What went wrong / limits
 Lost its lead: narrow domains, brittle phrasing, a co-founder saying it was asked to be too many things. The 2024 promises were advertised before they worked, and the retraction damaged trust in the whole Apple Intelligence launch.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take: do not announce or wire a surface before the thing behind it works; the ROADMAP's research/next split already guards this.
 
 ## Sources

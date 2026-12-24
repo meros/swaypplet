@@ -23,7 +23,7 @@ Window sets as a first-class, visual unit, and automatic decluttering: everythin
 - No keyboard shortcuts, no AppleScript or Shortcuts support at launch.
 - Adoption stayed low; reviewers called it laborious to set up.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Avoid: a window-grouping model that is mouse-only and has no keyboard verbs. sway workspaces already are named window sets.
 - Note: the recent strip failing at five items is the same limit a Super+Tab tile strip hits; plan paging or scaling before the count grows.
 

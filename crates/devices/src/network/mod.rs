@@ -9,7 +9,7 @@
 use std::collections::HashSet;
 
 use crate::DeviceKey;
-use swaypplet_base_core::dbus;
+use posture_base_core::dbus;
 
 pub mod blocked;
 pub mod fixture;

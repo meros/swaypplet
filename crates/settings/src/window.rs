@@ -14,7 +14,7 @@ use std::rc::Rc;
 use gtk4::prelude::*;
 
 use super::{Open, SettingsSection};
-use swaypplet_ui::shell::{Namespace, Surface};
+use posture_ui::shell::{Namespace, Surface};
 
 /// The widest the card grows: the sidebar and a pane column of about 720
 /// px, the width a settings row is read across in one glance (macOS clamps
@@ -36,8 +36,8 @@ impl SettingsWindow {
         let surface = Surface::builder(app, Namespace::Panel)
             .fill()
             .keyboard(gtk4_layer_shell::KeyboardMode::Exclusive)
-            .card(swaypplet_ui::ui::Card::Floating)
-            .slide(gtk4::Orientation::Vertical, swaypplet_ui::anim::SLIDE_PX)
+            .card(posture_ui::ui::Card::Floating)
+            .slide(gtk4::Orientation::Vertical, posture_ui::anim::SLIDE_PX)
             .build();
         let section = SettingsSection::new();
 
@@ -116,7 +116,7 @@ impl SettingsWindow {
             let section = self.section.clone();
             glib::timeout_add_local_once(
                 std::time::Duration::from_millis(
-                    (swaypplet_ui::anim::ms(swaypplet_tokens::motion::ENTER) + 60.0) as u64,
+                    (posture_ui::anim::ms(posture_tokens::motion::ENTER) + 60.0) as u64,
                 ),
                 move || section.refresh(),
             );
@@ -124,9 +124,9 @@ impl SettingsWindow {
         self.section.open(&what);
         self.section.focus_search();
         // Harness hook: the nested session in dev/render.sh has no
-        // keyboard, so `SWAYPPLET_SETTINGS_QUERY` types a search on open,
+        // keyboard, so `POSTURE_SETTINGS_QUERY` types a search on open,
         // for a shot of the hits.
-        if let Ok(query) = std::env::var("SWAYPPLET_SETTINGS_QUERY")
+        if let Ok(query) = std::env::var("POSTURE_SETTINGS_QUERY")
             && !query.is_empty()
         {
             let section = self.section.clone();

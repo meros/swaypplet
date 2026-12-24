@@ -23,7 +23,7 @@ ChromeOS uses a bottom "shelf" (pinned and running apps, launcher button at the 
 - Earlier launcher (2015–2022) was a full-screen app grid with a Google search box at the top, slow for keyboard users; it was replaced.
 - Shell depends heavily on network services and Google accounts; offline the launcher is thin.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take: open the launcher on a key tap and search immediately; ChromeOS's side panel moved away from full-screen grids for the same reason Windows 11 later did.
 - Take: a small "continue" row from local recent files only, no network.
 

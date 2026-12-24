@@ -1,6 +1,6 @@
 # Motion, rendering and performance: prior art
 
-**45 entries. The field has converged on three things swaypplet only half has: springs that keep velocity when interrupted, animation evaluated off the app's main thread, and frame gates that measure jank relative to the refresh rate and attribute it to a layer of the stack.** Each entry marks its sources [verified] or [memory]; check [memory] figures before quoting them.
+**45 entries. The field has converged on three things posture only half has: springs that keep velocity when interrupted, animation evaluated off the app's main thread, and frame gates that measure jank relative to the refresh rate and attribute it to a layer of the stack.** Each entry marks its sources [verified] or [memory]; check [memory] figures before quoting them.
 
 ## Landscape
 
@@ -35,7 +35,7 @@
 7. Low Power Mode at 60 Hz feels worse than a native 60 Hz phone ([battery-aware](battery-aware-animation.md)).
 8. Animation scale 0 broke code that waited on animation-end callbacks ([Android scale](android-animator-duration-scale.md)).
 
-## Ideas for swaypplet, ranked
+## Ideas for posture, ranked
 
 | # | idea | size | source |
 |---|---|---|---|
@@ -62,7 +62,7 @@
 - **Duration fidelity.** Each transition's measured wall time equals its token ±1 frame, which catches drift and frame-counted stepping.
 - **Continuity under interruption.** Open, then close at 50 %, then reopen. No per-frame jump over a few pixels or 0.1 alpha ([Chang and Ungar](chang-ungar-cartoon-animation.md)).
 - **Cold first frame.** Measure the first open after a fresh compositor start separately, against about 100 ms ([Impeller](flutter-impeller.md), [100 ms](response-time-limits.md)).
-- **Idle is zero.** With nothing moving and ambient loops off, swaypplet commits no frames and sway renders none over 5 s ([Hyprland blur](hyprland-blur-optimizations.md)).
+- **Idle is zero.** With nothing moving and ambient loops off, posture commits no frames and sway renders none over 5 s ([Hyprland blur](hyprland-blur-optimizations.md)).
 - **Reduced motion.** Every transition finishes within one frame, or within 150 ms if it is a dissolve.
 - **Keypress to frame** for the launcher, mean and max ([Typometer](typometer.md)).
 - **Record the environment** (`GSK_RENDERER`, glass config, adaptive sync) and keep a per-commit history, so drift under the limits shows ([Chromium perf](chromium-perf-dashboard-pinpoint.md)).
