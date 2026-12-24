@@ -22,11 +22,12 @@ pub fn write_atomic(path: &Path, contents: impl AsRef<[u8]>) -> io::Result<()> {
     written
 }
 
-/// `<path>.tmp`: the whole name kept, so two files that differ only in
-/// their extension never share a temporary.
+/// `<path>.<pid>.tmp`: the whole name kept, so two files that differ only in
+/// their extension never share a temporary, and neither do two processes that
+/// write the same file.
 fn temp_path(path: &Path) -> PathBuf {
     let mut name = path.as_os_str().to_owned();
-    name.push(".tmp");
+    name.push(format!(".{}.tmp", std::process::id()));
     PathBuf::from(name)
 }
 
@@ -72,7 +73,10 @@ mod tests {
     fn the_temporary_keeps_the_whole_name() {
         assert_eq!(
             temp_path(Path::new("/r/theme-wayland-1.json")),
-            PathBuf::from("/r/theme-wayland-1.json.tmp")
+            PathBuf::from(format!(
+                "/r/theme-wayland-1.json.{}.tmp",
+                std::process::id()
+            ))
         );
     }
 }

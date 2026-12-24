@@ -90,7 +90,7 @@ fn execute(words: &[&str]) -> Result<String, String> {
                 .ok_or_else(|| format!("no such key `{key}`\n{USAGE}"))
         }
         ["set", key, value] => {
-            let mut settings = Settings::load();
+            let mut settings = Settings::load_to_edit()?;
             settings.set(key, parse_value(value))?;
             settings.save();
             // The one section with a reader that does not follow the file:
@@ -109,7 +109,7 @@ fn execute(words: &[&str]) -> Result<String, String> {
             Ok(String::new())
         }
         ["reset"] | ["reset", _] => {
-            let mut settings = Settings::load();
+            let mut settings = Settings::load_to_edit()?;
             settings.reset(words.get(1).copied())?;
             settings.save();
             if matches!(words.get(1), None | Some(&"wallpaper")) {
