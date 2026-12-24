@@ -31,7 +31,7 @@
 //! read better than one file with a footnote.
 
 use std::cell::RefCell;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 use serde_json::Value;
@@ -62,21 +62,19 @@ enum Layer {
     User,
 }
 
-/// One settings file, either layer. Missing is empty; unparseable is empty
-/// with a warning; a key the structs do not have is reported and dropped,
-/// which is what serde would have done silently; a value out of range is
-/// clamped.
-fn read(path: &std::path::Path, layer: Layer) -> Settings {
-    let Ok(raw) = std::fs::read(path) else {
-        return Settings::default();
+/// One settings file, either layer. Missing is empty; one that is there and
+/// cannot be read or parsed is an error, never the same as missing: saving
+/// what a missing file means would drop what is in it. A key the structs do
+/// not have is reported and dropped, which is what serde would have done
+/// silently; a value out of range is clamped.
+fn read(path: &Path, layer: Layer) -> Result<Settings, String> {
+    let raw = match std::fs::read(path) {
+        Ok(raw) => raw,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Settings::default()),
+        Err(e) => return Err(format!("cannot read {}: {e}", path.display())),
     };
-    let mut value: Value = match serde_json::from_slice(&raw) {
-        Ok(v) => v,
-        Err(e) => {
-            log::warn!("settings: ignoring unreadable {}: {e}", path.display());
-            return Settings::default();
-        }
-    };
+    let bad = |e: serde_json::Error| format!("{} is not valid settings: {e}", path.display());
+    let mut value: Value = serde_json::from_slice(&raw).map_err(bad)?;
     super::schema::migrate(&mut value);
     for key in unknown_keys(&value) {
         match layer {
@@ -91,50 +89,65 @@ fn read(path: &std::path::Path, layer: Layer) -> Settings {
             ),
         }
     }
-    match serde_json::from_value::<Settings>(value) {
-        Ok(settings) => settings.sanitized(),
-        Err(e) => {
-            log::warn!("settings: ignoring {}: {e}", path.display());
-            Settings::default()
-        }
+    let settings = serde_json::from_value::<Settings>(value).map_err(bad)?;
+    Ok(settings.sanitized())
+}
+
+/// [`read`] for who only wants to know what is in force.
+fn read_or_default(path: &Path, layer: Layer) -> Settings {
+    read(path, layer).unwrap_or_else(|e| {
+        log::warn!("settings: ignored: {e}");
+        Settings::default()
+    })
+}
+
+/// Write `settings` as the user's file at `path`, or remove it when nothing
+/// is overridden. A file that is there and cannot be read is moved aside
+/// first, to `<name>.unreadable`: these settings do not come from it, so it
+/// may be the only copy of what the user chose.
+fn save_to(path: &Path, settings: &Settings) -> std::io::Result<()> {
+    if let Err(e) = read(path, Layer::User) {
+        let mut aside = path.as_os_str().to_owned();
+        aside.push(".unreadable");
+        let aside = PathBuf::from(aside);
+        std::fs::rename(path, &aside)?;
+        log::warn!("settings: {e}; it is kept as {}", aside.display());
     }
+    if settings.is_default() {
+        return match std::fs::remove_file(path) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
+            _ => Ok(()),
+        };
+    }
+    // With a final newline: the file is meant to be opened in an editor as
+    // well as by this module.
+    let mut json = serde_json::to_vec_pretty(settings)?;
+    json.push(b'\n');
+    // Whole or not at all, so that no reader meets half of it.
+    swaypplet_base_core::fs::write_atomic(path, json)
 }
 
 impl Settings {
     /// The user's file, or nothing overridden when there is none or it does
     /// not parse. A stale file is logged and ignored rather than failing the
-    /// caller: the system default is always a safe answer.
+    /// caller: the system default is always a safe answer. To change the
+    /// settings and save them, [`Settings::load_to_edit`].
     pub fn load() -> Settings {
+        read_or_default(&path(), Layer::User)
+    }
+
+    /// The user's file, to change and [`save`](Self::save). An error when it
+    /// is there and cannot be read: what is saved then would replace it with
+    /// the defaults.
+    pub fn load_to_edit() -> Result<Settings, String> {
         read(&path(), Layer::User)
     }
 
     /// Write the file, or remove it when everything is back at the default.
     pub fn save(&self) {
         let path = path();
-        if self.is_default() {
-            match std::fs::remove_file(&path) {
-                Ok(()) => {}
-                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
-                Err(e) => log::warn!("settings: cannot remove {}: {e}", path.display()),
-            }
-            return;
-        }
-        if let Some(parent) = path.parent()
-            && let Err(e) = std::fs::create_dir_all(parent)
-        {
-            log::warn!("settings: cannot create {}: {e}", parent.display());
-            return;
-        }
-        match serde_json::to_vec_pretty(self) {
-            // With a final newline: the file is meant to be opened in an
-            // editor as well as by this module.
-            Ok(mut json) => {
-                json.push(b'\n');
-                if let Err(e) = std::fs::write(&path, json) {
-                    log::warn!("settings: cannot write {}: {e}", path.display());
-                }
-            }
-            Err(e) => log::warn!("settings: cannot serialise: {e}"),
+        if let Err(e) = save_to(&path, self) {
+            log::warn!("settings: cannot write {}: {e}", path.display());
         }
     }
 }
@@ -154,7 +167,7 @@ pub fn system() -> &'static Settings {
             Err(_) if cfg!(test) => return Settings::default(),
             Err(_) => PathBuf::from(SYSTEM_CONFIG),
         };
-        read(&path, Layer::System)
+        read_or_default(&path, Layer::System)
     })
 }
 
@@ -191,11 +204,17 @@ pub fn init() {
 /// Follow the file for the life of the process: a write by `swaypplet
 /// settings` (or by hand) lands in the live copy as soon as it is renamed
 /// into place (`swaypplet_base_core::watch`, inotify; nothing polls). The panel's own
-/// saves reload to what is already live, which `set_if_changed` drops.
+/// saves reload to what is already live, which `set_if_changed` drops. A
+/// file that cannot be read, such as one that is half written, changes
+/// nothing: the next edit would save the defaults over the user's choices.
 pub fn follow_file() {
-    let monitors = swaypplet_base_core::watch::files(&[path()], || {
-        LIVE.with(|live| live.set_if_changed(Settings::load()));
-    });
+    let monitors =
+        swaypplet_base_core::watch::files(&[path()], || match read(&path(), Layer::User) {
+            Ok(settings) => {
+                LIVE.with(|live| live.set_if_changed(settings));
+            }
+            Err(e) => log::warn!("settings: kept as they are: {e}"),
+        });
     // For the life of the process.
     std::mem::forget(monitors);
 }
@@ -349,14 +368,21 @@ pub fn set_key(key: &str, value: Value) -> Result<(), String> {
 
 /// Change one section of the live copy: take what is in force, let `f`
 /// change it, and store it as an override — or as no override, when it is
-/// back at the binary's default, which keeps the file honest about what
+/// back at what the system says, which keeps the file honest about what
 /// was changed.
 pub fn edit<S: Section>(f: impl FnOnce(&mut S)) {
     update(|s| {
         let mut section = S::in_force(s);
         f(&mut section);
-        *S::slot(s) = (section != S::default()).then_some(section);
+        *S::slot(s) = as_override(section, &S::in_force(&Settings::default()));
     });
+}
+
+/// `section` as the user's file holds it, where the system has `system`. The
+/// binary's own default does not count: where the system differs from it, it
+/// is a choice like any other, and dropping it would put the system's back.
+fn as_override<S: PartialEq>(section: S, system: &S) -> Option<S> {
+    (section != *system).then_some(section)
 }
 
 /// Drop one section's override from the live copy.
@@ -402,7 +428,7 @@ mod tests {
         .unwrap();
         let value: Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
         assert_eq!(unknown_keys(&value), vec!["bar.clok", "night"]);
-        let s = read(&file, Layer::User);
+        let s = read(&file, Layer::User).unwrap();
         let idle = s.idle.unwrap();
         assert_eq!(idle.dim_level, 1);
         // Zero on a timer is a valid "never" and is left alone.
@@ -412,9 +438,74 @@ mod tests {
         assert_eq!(s.alerts.unwrap().quiet_to_h, 23);
         // The unknown key is dropped; the section it sat in still loads.
         assert!(s.bar.is_some());
-        // A file that is not JSON is the same as no file.
+        // For who only reads, a file that is not JSON is the same as no file.
         std::fs::write(&file, "not json").unwrap();
-        assert!(read(&file, Layer::System).is_default());
+        assert!(read_or_default(&file, Layer::System).is_default());
+    }
+
+    fn chosen() -> Settings {
+        Settings {
+            look: Some(Look {
+                tint: Tint::Accents,
+                ..Look::default()
+            }),
+            ..Settings::default()
+        }
+    }
+
+    #[test]
+    fn a_save_is_whole_and_leaves_no_other_file() {
+        let file = scratch("whole/settings.json");
+        save_to(&file, &chosen()).unwrap();
+        // A reader that has the old file open keeps the old one, whole: the
+        // new one is another file in its place.
+        let mut old = std::fs::File::open(&file).unwrap();
+        let mut next = chosen();
+        next.bar = Some(Bar::default());
+        save_to(&file, &next).unwrap();
+        let mut text = String::new();
+        std::io::Read::read_to_string(&mut old, &mut text).unwrap();
+        assert_eq!(serde_json::from_str::<Settings>(&text).unwrap(), chosen());
+        assert_eq!(read(&file, Layer::User), Ok(next));
+        let dir = std::fs::read_dir(file.parent().unwrap()).unwrap();
+        assert_eq!(dir.count(), 1);
+        // Nothing overridden is no file.
+        save_to(&file, &Settings::default()).unwrap();
+        assert!(!file.exists());
+        assert_eq!(read(&file, Layer::User), Ok(Settings::default()));
+    }
+
+    #[test]
+    fn a_file_that_cannot_be_read_is_never_lost() {
+        let aside = scratch("damaged/settings.json.unreadable");
+        let file = scratch("damaged/settings.json");
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        for damaged in [
+            "",
+            r#"{"look": {"tint": "acc"#,
+            // A value of another build costs its whole file.
+            r#"{"look": {"tint": "rainbow"}, "bar": {"tray": false}}"#,
+        ] {
+            for settings in [chosen(), Settings::default()] {
+                std::fs::write(&file, damaged).unwrap();
+                assert!(read(&file, Layer::User).is_err(), "{damaged}");
+                save_to(&file, &settings).unwrap();
+                assert_eq!(std::fs::read_to_string(&aside).unwrap(), damaged);
+                assert_eq!(read(&file, Layer::User), Ok(settings));
+            }
+        }
+    }
+
+    #[test]
+    fn a_choice_that_the_system_does_not_have_is_kept() {
+        let ours = Look::default();
+        let system = Look {
+            tint: Tint::Full,
+            ..Look::default()
+        };
+        assert_eq!(as_override(ours, &system), Some(ours));
+        assert_eq!(as_override(system, &system), None);
+        assert_eq!(as_override(ours, &ours), None);
     }
 
     #[test]
@@ -425,7 +516,7 @@ mod tests {
         // overflow. Either way the shape of the call is what is guarded.
         let file = scratch("system.json");
         std::fs::write(&file, include_str!("../data/settings-defaults.json")).unwrap();
-        let s = read(&file, Layer::System);
+        let s = read(&file, Layer::System).unwrap();
         assert_eq!(s.idle, Some(Idle::default()));
         assert_eq!(s.alerts, Some(Alerts::default()));
         assert!(s.wallpaper.is_none());
