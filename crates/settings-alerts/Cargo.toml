@@ -1,13 +1,13 @@
 [package]
-name = "swaypplet-settings-alerts"
+name = "posture-settings-alerts"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 
 [dependencies]
-swaypplet-model.workspace = true
-swaypplet-ui.workspace = true
-swaypplet-settings-kit.workspace = true
+posture-model.workspace = true
+posture-ui.workspace = true
+posture-settings-kit.workspace = true
 gtk4.workspace = true
 
 [lints]

@@ -45,7 +45,7 @@ that does not own the row. When in doubt, hold it weakly: the cost is one
 ### Subscriptions to services
 
 The services (`Observed` and the observer lists built on
-`swaypplet_base_core::service::Slots`) live for the process, so a callback
+`posture_base_core::service::Slots`) live for the process, so a callback
 registered on one outlives any widget unless it leaves. Every way in says
 how long it stays:
 
@@ -68,7 +68,7 @@ stayed closed for 45 s (`crates/app/src/surfaces.rs`); together they were
 5 300 of the 5 700 widgets a panel kept, built at startup and never let go.
 Settings builds each pane the first time it is shown. A dropped surface is
 torn down (`Surface::teardown`): its window is destroyed and every signal
-handler and controller on its tree is cut (`swaypplet_ui::teardown::cut`),
+handler and controller on its tree is cut (`posture_ui::teardown::cut`),
 which frees a tree whose handlers hold their own widgets or a pane's
 `Rc<State>`, the shapes in the table above.
 
@@ -100,8 +100,8 @@ the rule above still holds there.
 
 ## The tests
 
-`swaypplet_ui::gtk_test` (crates/ui/src/gtk_test.rs). The tests build real
-widgets only with a display; with `SWAYPPLET_REQUIRE_DISPLAY=1` a missing
+`posture_ui::gtk_test` (crates/ui/src/gtk_test.rs). The tests build real
+widgets only with a display; with `POSTURE_REQUIRE_DISPLAY=1` a missing
 one is a failure rather than a skip. `checks.tests` runs them in a
 headless sway with it set, and the pre-push hook sets it whenever the
 session has a display.
@@ -138,7 +138,7 @@ updated, then dropped), `crates/notifications/src/card.rs`, and
 
 `dev/leak-soak.sh` boots a headless sway in a session of its own
 (`dev/private-session.sh`), starts the panel
-with a Bluetooth scan that never settles (`SWAYPPLET_FAKE_BLUETOOTH`), and
+with a Bluetooth scan that never settles (`POSTURE_FAKE_BLUETOOTH`), and
 repeats each scenario N times between censuses (with the Helm and
 settings dropped 300 ms after they close, so every open is a new build):
 the Helm, every page and every settings pane,
@@ -153,7 +153,7 @@ is a step (a list that filled or emptied once, late): both are shown but
 not counted.
 
 The panel in the soak never talks to the host's elephant
-(`SWAYPPLET_ELEPHANT_SOCKET` points at nothing), so the omnibox does not
+(`POSTURE_ELEPHANT_SOCKET` points at nothing), so the omnibox does not
 depend on the host's daemon, its index or its load. Its replies race the
 next query, and under load `pages` and `search` used to fail on one late
 burst (`GtkLabel +6, GtkBox +6`) that never grew again. Such a burst can
@@ -161,17 +161,17 @@ still come from another late fill; the halves rule is what keeps it from
 failing the gate.
 
 It runs in two places: the pre-push hook, against the debug binary the
-tests just built (`--reps 10`, skipped with `SWPP_SKIP_GATE=1` like the
+tests just built (`--reps 10`, skipped with `PSTR_SKIP_GATE=1` like the
 frame gate), and `nix flake check` as `checks.soak`, against the package,
 inside the build sandbox on software rendering (nix/headless-session.sh).
 
 ```
-dev/leak-soak.sh --bin target/debug/swaypplet            # all of them, 20 each
+dev/leak-soak.sh --bin target/debug/posture            # all of them, 20 each
 dev/leak-soak.sh --only workspaces,notify --reps 40
 dev/leak-soak.sh --list
 ```
 
-A new surface or list gets a scenario; `swaypplet page <prefix>` opens any
+A new surface or list gets a scenario; `posture page <prefix>` opens any
 Helm page, and text that is not a prefix is typed into the omnibox.
 
 ## The gauges
@@ -182,35 +182,35 @@ counted and carries a mark whose destroy notify uncounts it when it is
 finalized (not a weak reference: GObject notifies those at dispose).
 (GObject's own counts need a debug GLib, which nixpkgs does not ship.)
 
-- `swaypplet census` prints the running panel's count, most first;
-  `swaypplet census windows` counts per window instead, hidden or visible,
+- `posture census` prints the running panel's count, most first;
+  `posture census windows` counts per window instead, hidden or visible,
   which says which surface holds them.
 - The panel takes a census ten minutes after start and every hour after,
   and logs at **error** level when the widget count has grown by more than
   10 000 since: `census: 12034 more live widgets than at start …; a leak.
   Grew: GtkEntry +1530, GtkLabel +6120, …`. The journal names the type
   within the hour, long before memory would.
-- `swaypplet census` starts with `grown since start: +N (was -> is): …`,
+- `posture census` starts with `grown since start: +N (was -> is): …`,
   the types that grew since that settled census.
 - Every five minutes the panel logs `rss_mb=… anon_mb=… widgets=… grown
-  since start: …` under the `swaypplet::metrics` target
-  (`journalctl --user -t swaypplet -g rss_mb`): the slope, without a debugger.
-- The nixos repo's `swaypplet-memcheck` is the last resort: past 1 GB of
-  anonymous memory it runs `swaypplet crash-report --leak MB` first, which
+  since start: …` under the `posture::metrics` target
+  (`journalctl --user -t posture -g rss_mb`): the slope, without a debugger.
+- The nixos repo's `posture-memcheck` is the last resort: past 1 GB of
+  anonymous memory it runs `posture crash-report --leak MB` first, which
   files an issue (or comments "seen again") with the census, keyed by the
   type that grew most, so a leak lands in the Quality tab; then it restarts
   the panel and logs the restart at warning.
 
 ## Finding one
 
-1. `swaypplet census` twice, some use apart; or `dev/leak-soak.sh`.
+1. `posture census` twice, some use apart; or `dev/leak-soak.sh`.
 2. The type that grows, and what you did between, name the builder.
 3. Write the drop test for that builder; watch it fail with the type named.
 4. Find the handler that holds its own widget or an owner (the table above),
    make it weak, watch the test pass.
 
 heaptrack (`nix run nixpkgs#heaptrack`) remains useful for memory that is
-not widgets; run it on `.swaypplet-wrapped`, not the wrapper, or the preload
+not widgets; run it on `.posture-wrapped`, not the wrapper, or the preload
 does not reach the panel.
 
 ## GPU memory

@@ -47,7 +47,7 @@ What it is not, each ruled out by measurement:
 - **Not accessibility.** `GTK_A11Y=none` gives 883 ms, and the a11y bus is
   running in the real session anyway.
 - **Not the wallpaper.** The 4K JPEG decode is 41-61 ms. (An earlier bisect
-  suggested ~400 ms; that was wrong, `SWAYPPLET_LOCK_WALLPAPER` was unset in
+  suggested ~400 ms; that was wrong, `POSTURE_LOCK_WALLPAPER` was unset in
   the measuring shell and the difference was variance.)
 - **Not fontconfig.** The cache is warm and `fc-match` is fast.
 - **Not waiting on the compositor.** Sampling `/proc/PID/stat` through the gap
@@ -194,7 +194,7 @@ had to become re-entrant, no worker needed a shutdown path, `AttemptGate` and
 the `unlocking` latch are fresh by construction, and every existing exit code
 and crash-relaunch rule is untouched.
 
-- `swaypplet lock` with `SWAYPPLET_LOCK_WAIT=1` presents a 1×1 transparent
+- `posture lock` with `POSTURE_LOCK_WAIT=1` presents a 1×1 transparent
   background-layer window to absorb the first-window cost, destroys it, prints
   `READY`, and blocks reading stdin until it gets `LOCK <reason>`
   (`crates/lock/src/lib.rs`, `warm_and_wait`).
@@ -203,7 +203,7 @@ and crash-relaunch rule is untouched.
   one at startup and another after every `LockerGone`.
 - The reason moved from the spawn environment to the `LOCK` line, since the
   process now exists before anyone knows why the next lock will happen.
-  `crate::lock::reason()` reads either, so a directly-spawned `swaypplet lock`
+  `crate::lock::reason()` reads either, so a directly-spawned `posture lock`
   still behaves exactly as before.
 - stdin stays open for the life of the lock. Before a sleep the supervisor
   writes `HOLD`, and the locker answers `HELD` (it accepts no unlock until
@@ -259,7 +259,7 @@ only live in a fresh session):
 2. Unlock. The lock screen should dissolve back into the desktop, and the
    desktop should already be drawn when it becomes visible rather than
    appearing after it.
-3. `journalctl --user -t swaypplet-idle -g lock_fade` should be silent. Any
+3. `journalctl --user -t posture-idle -g lock_fade` should be silent. Any
    "compositor has no lock_fade; cutting" means the session is still running
    the old compositor.
 4. Close the lid and reopen. This path deliberately does NOT fade
@@ -267,7 +267,7 @@ only live in a fresh session):
    does today, and suspend should not be delayed.
 
 If anything misbehaves, in ascending order of blast radius: set
-`SWAYPPLET_LOCK_FADE=0` in the locker's environment to disable the client
+`POSTURE_LOCK_FADE=0` in the locker's environment to disable the client
 half; or drop `./patches/swayfx-lock-crossfade.patch` from `flake.nix` and
 rebuild, which returns the compositor to stock and makes the client cut on its
 own because `lock_fade` stops answering.
@@ -354,9 +354,9 @@ Verify with the render harness — the card's bounding box must be identical in
 every one of these:
 
     for st in "" fp fp,error fp,face; do
-      SWAYPPLET_PREVIEW_LOCK_STATE="$st" dev/render.sh --mode preview:lock --out /tmp/lock-$st.png
+      POSTURE_PREVIEW_LOCK_STATE="$st" dev/render.sh --mode preview:lock --out /tmp/lock-$st.png
     done
 
-`SWAYPPLET_PREVIEW_CAPS=1` adds the Caps Lock line (headless sway has no
-keyboard to latch), and `SWAYPPLET_PREVIEW_POLKIT_STATE` does the same job for
+`POSTURE_PREVIEW_CAPS=1` adds the Caps Lock line (headless sway has no
+keyboard to latch), and `POSTURE_PREVIEW_POLKIT_STATE` does the same job for
 `--mode preview:polkit`.

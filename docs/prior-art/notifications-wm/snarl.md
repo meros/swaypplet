@@ -20,7 +20,7 @@ Brought per-app registered notification classes and network forwarding to Window
 ## What went wrong / limits
 Like Growl, made redundant by native toasts (Windows 8) and Action Center (Windows 10); remained a niche tool for scripts and home servers.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Note: the surviving use is scripts and servers sending notifications to a desktop; `notify-send` over SSH or ntfy fills that role on Linux. No action needed beyond good handling of generic senders without a desktop entry.
 
 ## Sources

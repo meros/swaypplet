@@ -23,8 +23,8 @@ Plasma's settings app built from KCM modules, one per area, with a sidebar and K
 - Breadth creates depth: many pages and dense forms; historic inconsistency between modules.
 - Plasma 5.x rewrites (QML KCMs) moved options around between releases.
 
-## Lessons for swaypplet
-- Take "highlight changed settings": swaypplet already knows exactly which sections the user file overrides; marking those rows (and offering per-row reset) is small and directly useful.
+## Lessons for posture
+- Take "highlight changed settings": posture already knows exactly which sections the user file overrides; marking those rows (and offering per-row reset) is small and directly useful.
 - Per-module entry point (`kcmshell`) maps to deep links into a tab.
 
 ## Sources

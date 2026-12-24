@@ -22,8 +22,8 @@ GDM running GNOME Shell as the greeter makes login and lock look and behave the 
 - SDDM themes often broke on Qt major upgrades.
 - LightDM's greeters (Unity greeter, slick-greeter) aged with their desktops.
 
-## Lessons for swaypplet
-- Take: greetd with a swaypplet-drawn greeter would let login, lock and polkit share AUTH_CARD's card, the way GDM shares GNOME Shell; the gap today is the login screen.
+## Lessons for posture
+- Take: greetd with a posture-drawn greeter would let login, lock and polkit share AUTH_CARD's card, the way GDM shares GNOME Shell; the gap today is the login screen.
 - Take: design the greeter-to-session handoff as a transition (the lock cross-fade already exists) instead of accepting a black frame.
 
 ## Sources

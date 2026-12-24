@@ -41,7 +41,7 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-use swaypplet_notifyd::store::StoreRef;
+use posture_notifyd::store::StoreRef;
 
 /// What the owner asked for.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -164,7 +164,7 @@ pub fn take(app: &gtk4::Application, store: &StoreRef, shot: Shot) {
     if shot == Shot::Window {
         window::pick(app, move |image| {
             let Some(image) = image else { return };
-            if swaypplet_model::store::current().capture().annotate {
+            if posture_model::store::current().capture().annotate {
                 keep(&store, image.clone());
                 let store = store.clone();
                 annotate::open(&app_for_editor, image, move |edited| {
@@ -198,7 +198,7 @@ pub fn take(app: &gtk4::Application, store: &StoreRef, shot: Shot) {
                 // The Capture group's "annotate every shot": the editor
                 // opens on the shot just kept, and what it produces is a
                 // second shot. Kept first, so a closed editor loses nothing.
-                if swaypplet_model::store::current().capture().annotate {
+                if posture_model::store::current().capture().annotate {
                     keep(&store, selection.image.clone());
                     let store = store.clone();
                     annotate::open(&app_for_editor, selection.image, move |edited| {
@@ -236,9 +236,9 @@ fn pick(store: &StoreRef, selection: &select::Selection) {
         display.clipboard().set_text(&hex);
     }
 
-    swaypplet_notifyd::store::store_add(
+    posture_notifyd::store::store_add(
         store,
-        swaypplet_notifyd::Notification {
+        posture_notifyd::Notification {
             app_name: "Colour picker".into(),
             summary: hex.clone(),
             body: format!("rgb({r}, {g}, {b}) — copied"),

@@ -23,7 +23,7 @@ Windows 8 replaced the Start menu with a full-screen Start screen of Live Tiles 
 - Full-screen Start took the user out of their work to launch an app.
 - Microsoft restored the Start button in 8.1 (2013) and the Start menu in Windows 10 (2015); Live Tiles were dropped in Windows 11.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Avoid: commands reachable only through invisible edges or corners. BAR_VISION P8 says the same about hover.
 - Avoid: tiles that update continuously (motion and change at rest).
 - Take: keyboard users were fine (type to search at Start); keep search-first launch.

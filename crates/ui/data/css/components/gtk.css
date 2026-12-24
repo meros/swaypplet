@@ -6,7 +6,7 @@
    dropdown, a menu's section separators, scrollbars.
    ══════════════════════════════════════════════════════════════════════ */
 
-/* ── Base: every window swaypplet opens ──────────────────────────────────
+/* ── Base: every window posture opens ──────────────────────────────────
    Transparent, so the compositor alpha-blends it: a glass card is drawn by
    the compositor behind the client, and anything opaque here would cover
    it. No drop shadows on a window either: blur_ignore_transparent skips
@@ -14,7 +14,7 @@
    around a card would be frosted into a halo the size of the window.
 
    Every window also starts on the design system's type and ink, so a
-   surface that forgets ui::surface still reads as swaypplet rather than
+   surface that forgets ui::surface still reads as posture rather than
    as GTK's defaults. */
 
 window, window.background, window.csd, decoration {

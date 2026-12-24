@@ -5,10 +5,10 @@
 //! runs on a worker thread via `spawn::spawn_work`.
 
 /// PAM service name. NixOS registers it via
-/// `security.pam.services.swaypplet-lock`; other distros drop a file in
+/// `security.pam.services.posture-lock`; other distros drop a file in
 /// /etc/pam.d. A missing service falls through to PAM's `other` stack,
 /// which denies — fail-closed.
-pub const PAM_SERVICE: &str = "swaypplet-lock";
+pub const PAM_SERVICE: &str = "posture-lock";
 
 /// Serializes password attempts: one in flight at a time, empty input ignored
 /// (mirrors swaylock's `ignore-empty-password` — a stray Enter on the lock

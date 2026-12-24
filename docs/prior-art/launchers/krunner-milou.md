@@ -24,7 +24,7 @@ KDE's run-command bar (Alt+Space / Alt+F2) since KDE 4 (2008). Results come from
 - Relevance values are self-reported by each runner, so one over-eager runner can dominate; KDE has had to tune per-runner weights and add history-based boosts.
 - In-process C++ runners can still crash or stall the shell.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take InformationalMatch semantics for the `=` row: Enter copies, and also puts the result in the entry so it can be chained (`42*2`).
 - Take advertised syntax: each source shows an example in the empty or `?` state, which teaches `=`, `>`, `:`.
 - Avoid trusting provider-reported scores across providers; normalise per provider before merging.

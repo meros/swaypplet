@@ -1,9 +1,9 @@
 //! The panel's power section: the battery, its limits, and the power
-//! profile, from `swaypplet_system::battery` (UPower's change signals) and
-//! `swaypplet_system::power` (the profile, read when the section opens). Nothing
+//! profile, from `posture_system::battery` (UPower's change signals) and
+//! `posture_system::power` (the profile, read when the section opens). Nothing
 //! here runs on a timer.
 //!
-//! `SWAYPPLET_PREVIEW_POWER=charging|low|saver|degraded` draws a fixture
+//! `POSTURE_PREVIEW_POWER=charging|low|saver|degraded` draws a fixture
 //! instead of this machine, for the render harness: it reads nothing and
 //! can change nothing.
 
@@ -12,12 +12,12 @@ use std::rc::Rc;
 
 use gtk4::prelude::*;
 
-use swaypplet_system::{
+use posture_system::{
     power,
     power::{BatteryState, ChargeState, Profile, battery_icon, battery_summary_text},
     session::Session,
 };
-use swaypplet_ui::ui;
+use posture_ui::ui;
 
 /// The widgets that follow the battery.
 struct BatteryView {
@@ -86,7 +86,7 @@ enum Fixture {
 
 impl Fixture {
     fn from_env() -> Option<Fixture> {
-        match std::env::var("SWAYPPLET_PREVIEW_POWER").ok()?.as_str() {
+        match std::env::var("POSTURE_PREVIEW_POWER").ok()?.as_str() {
             "charging" => Some(Fixture::Charging),
             "low" => Some(Fixture::Low),
             "saver" => Some(Fixture::Saver),
@@ -142,10 +142,10 @@ impl Fixture {
 impl PowerSection {
     pub fn new() -> Self {
         let fixture = Fixture::from_env();
-        let has_battery = fixture.is_some() || swaypplet_system::battery::start();
+        let has_battery = fixture.is_some() || posture_system::battery::start();
         let bat = fixture
             .map(Fixture::battery)
-            .or_else(swaypplet_system::battery::current);
+            .or_else(posture_system::battery::current);
 
         let (icon, summary) = match &bat {
             Some(b) => (
@@ -206,8 +206,8 @@ impl PowerSection {
             let icon = section.icon.clone();
             let summary = section.summary.clone();
             // Tied to the section's root; holds widgets inside it only.
-            swaypplet_system::battery::watch(&section.root, move |_| {
-                if let Some(b) = swaypplet_system::battery::current() {
+            posture_system::battery::watch(&section.root, move |_| {
+                if let Some(b) = posture_system::battery::current() {
                     view.apply(&b);
                     icon.set_label(battery_icon(b.capacity, b.charging));
                     summary.set_label(&battery_summary_text(&b));
@@ -265,7 +265,7 @@ impl PowerSection {
 
 fn load_profile(view: &Rc<ProfileView>) {
     let weak = Rc::downgrade(view);
-    swaypplet_base_core::spawn::spawn_work(power::read_profile, move |p| {
+    posture_base_core::spawn::spawn_work(power::read_profile, move |p| {
         if let Some(view) = weak.upgrade() {
             show_profile(&view, &p, false);
         }
@@ -324,7 +324,7 @@ fn show_profile(view: &Rc<ProfileView>, p: &Profile, inert: bool) {
                 let weak = weak.clone();
                 let choice = choice.clone();
                 let asked = choice.clone();
-                swaypplet_base_core::spawn::spawn_work(
+                posture_base_core::spawn::spawn_work(
                     move || power::set_profile(&asked),
                     move |ok| {
                         if !ok {
@@ -417,7 +417,7 @@ pub fn build_session_enders() -> gtk4::Box {
                 w.set_visible(armed);
                 if armed {
                     let w = w.downgrade();
-                    swaypplet_base_core::spawn::spawn_work(open_apps, move |apps: Vec<String>| {
+                    posture_base_core::spawn::spawn_work(open_apps, move |apps: Vec<String>| {
                         let Some(w) = w.upgrade() else { return };
                         w.set_label(&if apps.is_empty() {
                             "No apps have windows open.".to_string()
@@ -439,18 +439,18 @@ pub fn build_session_enders() -> gtk4::Box {
 /// The apps with windows open, by name, once each: what logging out,
 /// restarting or shutting down would close.
 fn open_apps() -> Vec<String> {
-    let Ok(tree) = swaypplet_base_core::sway::ipc::connect().and_then(|mut c| c.get_tree()) else {
+    let Ok(tree) = posture_base_core::sway::ipc::connect().and_then(|mut c| c.get_tree()) else {
         return Vec::new();
     };
     let mut apps: Vec<String> = Vec::new();
-    swaypplet_base_core::sway::tree::for_each(&tree, |n, _| {
+    posture_base_core::sway::tree::for_each(&tree, |n, _| {
         let name = n
             .app_id
             .clone()
             .or_else(|| n.window_properties.as_ref().and_then(|p| p.class.clone()));
         if let Some(name) = name
             && n.pid.is_some()
-            && !name.starts_with("swaypplet")
+            && !name.starts_with("posture")
             && !apps.contains(&name)
         {
             apps.push(name);
@@ -482,27 +482,26 @@ mod tests {
     /// sits in).
     #[test]
     fn the_profile_choice_is_freed() {
-        swaypplet_ui::gtk_test::run("profile choice freed", || {
+        posture_ui::gtk_test::run("profile choice freed", || {
             let view = Rc::new(ProfileView {
                 row: ui::row("", "…", ""),
                 choices: ui::pill_group(1),
                 busy: Cell::new(false),
             });
             show_profile(&view, &daemon("balanced"), false);
-            let first =
-                swaypplet_ui::gtk_test::watch(&view.choices.first_child().expect("a button"));
+            let first = posture_ui::gtk_test::watch(&view.choices.first_child().expect("a button"));
             show_profile(&view, &daemon("performance"), false);
             first.assert_gone("the mode button the redraw let go of");
             let choices = view.choices.clone();
             drop(view);
-            swaypplet_ui::gtk_test::assert_freed("profile choice", choices);
+            posture_ui::gtk_test::assert_freed("profile choice", choices);
         });
     }
 
     #[test]
     fn the_session_enders_are_freed() {
-        swaypplet_ui::gtk_test::run("session enders freed", || {
-            swaypplet_ui::gtk_test::assert_freed("session enders", build_session_enders());
+        posture_ui::gtk_test::run("session enders freed", || {
+            posture_ui::gtk_test::assert_freed("session enders", build_session_enders());
         });
     }
 }

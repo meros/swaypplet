@@ -1,6 +1,6 @@
 use std::rc::Rc;
 
-use swaypplet_base_core::service::{Pending, Slots, Subscription};
+use posture_base_core::service::{Pending, Slots, Subscription};
 
 use super::context::Context;
 use super::{CloseReason, Notification, Urgency};
@@ -528,7 +528,7 @@ mod tests {
     fn a_synchronous_tag_replaces_its_predecessor_in_place() {
         let mut store = NotificationStore::new();
         let mk = |summary: &str| Notification {
-            app_name: "swaypplet".into(),
+            app_name: "posture".into(),
             summary: summary.into(),
             sync_tag: Some("volume".into()),
             ..notif(None, Urgency::Normal)

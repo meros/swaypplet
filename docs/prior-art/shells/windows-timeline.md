@@ -22,7 +22,7 @@ Resumable activities rather than files or windows: "the document you were editin
 - Cloud sync of activity raised privacy concerns; Microsoft ended sync in 2021 and Windows 11 removed Timeline.
 - Mixed with Task View, it made the window switcher slower and busier.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Avoid: features whose value depends on every app adopting a new API.
 - Avoid: attaching history to the window switcher; keep Super+Tab about now.
 

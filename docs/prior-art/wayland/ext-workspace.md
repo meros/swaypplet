@@ -22,7 +22,7 @@ A staging protocol giving taskbars the list of workspaces, grouped by output (wo
 - Took about five years in draft; every bar wrote per-compositor code meanwhile (Waybar has modules for sway, Hyprland, niri, river, dwl and ext).
 - No window-to-workspace mapping; a bar still needs IPC or foreign-toplevel for that.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Once swayfx is on wlroots 0.20, the workspace list could come from ext-workspace, keeping sway IPC only for task metadata and marks. Low urgency; the payoff is portability.
 
 ## Sources

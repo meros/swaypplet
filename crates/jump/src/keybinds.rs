@@ -29,9 +29,9 @@ use std::rc::Rc;
 use gtk4::gdk;
 use gtk4::prelude::*;
 
-use swaypplet_base_core::sway::ipc;
-use swaypplet_base_core::sway::workspace::generic_label;
-use swaypplet_ui::shell::{Namespace, PerMonitor, Surface};
+use posture_base_core::sway::ipc;
+use posture_base_core::sway::workspace::generic_label;
+use posture_ui::shell::{Namespace, PerMonitor, Surface};
 
 // ── The sheet's structure ───────────────────────────────────────────────
 
@@ -337,22 +337,22 @@ fn describe(command: &str) -> (Section, String, Option<&'static str>) {
 
         // ── Apps ──
         ["chrome-profile-launcher", ..] => (Section::Apps, "Chrome profiles".into(), None),
-        ["swaypplet-label", ..] => (Section::Workspaces, "Name workspace".into(), None),
-        ["swaypplet-launcher", ..] => (Section::Apps, "Launcher".into(), None),
-        ["swaypplet-toggle", ..] => (Section::Apps, "Control centre".into(), None),
+        ["posture-label", ..] => (Section::Workspaces, "Name workspace".into(), None),
+        ["posture-launcher", ..] => (Section::Apps, "Launcher".into(), None),
+        ["posture-toggle", ..] => (Section::Apps, "Control centre".into(), None),
         ["alacritty", ..] | ["foot", ..] | ["kitty", ..] => {
             (Section::Apps, "Terminal".into(), None)
         }
 
         // ── Media / display ──
-        ["swaypplet-osd", "--output-volume", _] => {
+        ["posture-osd", "--output-volume", _] => {
             (Section::Media, "Volume".into(), Some("osd-output-volume"))
         }
-        ["swaypplet-osd", "--input-volume", _] => (Section::Media, "Mic mute".into(), None),
-        ["swaypplet-osd", "--brightness", _] => {
+        ["posture-osd", "--input-volume", _] => (Section::Media, "Mic mute".into(), None),
+        ["posture-osd", "--brightness", _] => {
             (Section::Media, "Brightness".into(), Some("osd-brightness"))
         }
-        ["swaypplet-osd", flag] => (
+        ["posture-osd", flag] => (
             Section::Media,
             capitalize(flag.trim_start_matches("--")),
             None,
@@ -545,7 +545,7 @@ pub struct Keybinds {
     /// The hold has lasted long enough to mean "show me", as opposed to
     /// being the leading edge of `⌘ b`.
     held: Rc<Cell<bool>>,
-    hold_timer: Rc<swaypplet_base_core::spawn::Timeout>,
+    hold_timer: Rc<posture_base_core::spawn::Timeout>,
     fetching: Rc<Cell<bool>>,
     rows: Rc<RefCell<Sheet>>,
 }
@@ -583,7 +583,7 @@ impl Keybinds {
         let app = app.clone();
         let weak = Rc::downgrade(&this);
         // Not on an extra screen unless switched on (`shell::extra`).
-        swaypplet_ui::shell::extra::follow(&this.cards, swaypplet_ui::shell::extra::Kind::KeySheet);
+        posture_ui::shell::extra::follow(&this.cards, posture_ui::shell::extra::Kind::KeySheet);
         this.cards.watch(move |monitor| {
             let card = build_card(&app, monitor);
             if let Some(this) = weak.upgrade() {
@@ -626,7 +626,7 @@ impl Keybinds {
         }
 
         let this = self.clone();
-        swaypplet_base_core::spawn::spawn_work(ipc::config_text, move |config| {
+        posture_base_core::spawn::spawn_work(ipc::config_text, move |config| {
             this.fetching.set(false);
             match config {
                 Ok(config) => {
@@ -685,13 +685,13 @@ fn build_card(app: &gtk4::Application, monitor: &gdk::Monitor) -> Card {
     // held-Super is not a focus gesture, the sheet reads and leaves.
     let surface = Surface::builder(app, Namespace::Keybinds)
         .monitor(Some(monitor))
-        .card(swaypplet_ui::ui::Card::Floating)
+        .card(posture_ui::ui::Card::Floating)
         .build();
     surface.root().set_halign(gtk4::Align::Center);
     surface.root().set_valign(gtk4::Align::Center);
     surface.card().add_css_class("keybinds-card");
 
-    let body = swaypplet_ui::ui::hbox(7);
+    let body = posture_ui::ui::hbox(7);
     surface.card().append(&body);
     surface.set_content(&body);
 
@@ -700,7 +700,7 @@ fn build_card(app: &gtk4::Application, monitor: &gdk::Monitor) -> Card {
 
 /// Print the sheet into one card's body, replacing what was there.
 fn fill(body: &gtk4::Box, sections: &Sheet) {
-    swaypplet_ui::ui::clear_children(&body);
+    posture_ui::ui::clear_children(&body);
 
     // Each section goes in whichever column is currently shortest, costed
     // as its rows plus its heading. Filling left-to-right instead would
@@ -729,15 +729,15 @@ fn fill(body: &gtk4::Box, sections: &Sheet) {
 }
 
 fn new_column() -> gtk4::Box {
-    let column = swaypplet_ui::ui::vbox(5);
+    let column = posture_ui::ui::vbox(5);
     column.add_css_class("keybinds-column");
     column
 }
 
 fn section_widget(section: Section, rows: &[Row]) -> gtk4::Box {
-    let group = swaypplet_ui::ui::vbox(2);
+    let group = posture_ui::ui::vbox(2);
 
-    let heading = swaypplet_ui::ui::overline(section.title(), swaypplet_ui::ui::Tone::Fg);
+    let heading = posture_ui::ui::overline(section.title(), posture_ui::ui::Tone::Fg);
     group.append(&heading);
 
     // A GtkGrid, not two boxes: the key column has to line up across every
@@ -745,20 +745,20 @@ fn section_widget(section: Section, rows: &[Row]) -> gtk4::Box {
     // The key/label gap is column spacing on the grid, so a long key list
     // pushes its own description instead of widening the whole column.
     let grid = gtk4::Grid::builder()
-        .row_spacing(swaypplet_tokens::space(1))
-        .column_spacing(swaypplet_tokens::space(4))
+        .row_spacing(posture_tokens::space(1))
+        .column_spacing(posture_tokens::space(4))
         .build();
 
     for (i, row) in rows.iter().enumerate() {
         // The key is the one monospace thing on the sheet: the keys are a
         // table and must align, the descriptions are prose and should not.
-        let keys = swaypplet_ui::ui::key(&row.keys);
+        let keys = posture_ui::ui::key(&row.keys);
         keys.set_halign(gtk4::Align::Start);
 
-        let label = swaypplet_ui::ui::text(
+        let label = posture_ui::ui::text(
             &row.label,
-            swaypplet_ui::ui::Text::Label,
-            swaypplet_ui::ui::Tone::Muted,
+            posture_ui::ui::Text::Label,
+            posture_ui::ui::Tone::Muted,
         );
         label.set_hexpand(true);
         label.set_ellipsize(gtk4::pango::EllipsizeMode::End);
@@ -779,14 +779,14 @@ mod tests {
     /// replaced must be freed.
     #[test]
     fn a_refilled_sheet_frees_the_old_sections() {
-        swaypplet_ui::gtk_test::run("key sheet refill", || {
+        posture_ui::gtk_test::run("key sheet refill", || {
             let config = "bindsym $mod+Return exec foot\nbindsym $mod+1 workspace number 1\nbindsym $mod+Left focus left\n";
-            let body = swaypplet_ui::ui::hbox(7);
+            let body = posture_ui::ui::hbox(7);
             fill(&body, &sheet(&parse(config)));
-            let before = swaypplet_ui::gtk_test::watch(&body.first_child().unwrap());
+            let before = posture_ui::gtk_test::watch(&body.first_child().unwrap());
             fill(&body, &sheet(&parse(config)));
             before.assert_gone("sections of the old sheet");
-            swaypplet_ui::gtk_test::assert_freed("key sheet", body);
+            posture_ui::gtk_test::assert_freed("key sheet", body);
         });
     }
 

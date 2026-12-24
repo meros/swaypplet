@@ -1,4 +1,4 @@
-//! `swaypplet report`: a screenshot, a description, and an issue.
+//! `posture report`: a screenshot, a description, and an issue.
 //!
 //! The capture is the screenshot flow's own (the frozen-screen selector, or
 //! the window grid); Escape there means "no picture", and the card opens
@@ -18,10 +18,10 @@ use std::rc::Rc;
 use gtk4::prelude::*;
 
 use crate::screenshot::capture::Image;
-use swaypplet_notifyd::store::{StoreRef, store_add};
-use swaypplet_notifyd::{Notification, Urgency};
-use swaypplet_ui::shell::{Namespace, Surface};
-use swaypplet_ui::{
+use posture_notifyd::store::{StoreRef, store_add};
+use posture_notifyd::{Notification, Urgency};
+use posture_ui::shell::{Namespace, Surface};
+use posture_ui::{
     ui,
     ui::{Kind, Text, Tone},
 };
@@ -61,7 +61,7 @@ pub struct Draft {
 }
 
 thread_local! {
-    /// The open card. One at a time: a second `swaypplet report` while one
+    /// The open card. One at a time: a second `posture report` while one
     /// is up is a second press of the same key.
     static CARD: RefCell<Option<Surface>> = const { RefCell::new(None) };
     /// Notification id → issue URL, for the Open button.
@@ -107,9 +107,9 @@ pub fn start(app: &gtk4::Application, store: &StoreRef, area: Area) {
             crate::screenshot::select::Mode::Region,
             move |selection| then(selection.map(|s| s.image)),
         ),
-        Area::Screen => swaypplet_base_core::spawn::spawn_work(
+        Area::Screen => posture_base_core::spawn::spawn_work(
             || {
-                let output = swaypplet_base_core::sway::ipc::focused_output()?;
+                let output = posture_base_core::sway::ipc::focused_output()?;
                 crate::screenshot::capture::output(&output)
                     .map_err(|e| log::warn!("report: {e}"))
                     .ok()
@@ -168,7 +168,7 @@ pub fn card(
     content.append(&prompt);
     let (area, view) = ui::text_area(5);
     content.append(&area);
-    if let Ok(seed) = std::env::var("SWAYPPLET_REPORT_TEXT") {
+    if let Ok(seed) = std::env::var("POSTURE_REPORT_TEXT") {
         view.buffer().set_text(&seed);
     }
 
@@ -290,9 +290,9 @@ pub fn card(
     view.grab_focus();
 
     // Harness hook: the nested session has no keyboard, so
-    // `SWAYPPLET_REPORT_SEND=1` presses Send after two seconds, down the
+    // `POSTURE_REPORT_SEND=1` presses Send after two seconds, down the
     // same path the button takes.
-    if std::env::var("SWAYPPLET_REPORT_SEND").is_ok_and(|v| !v.is_empty()) {
+    if std::env::var("POSTURE_REPORT_SEND").is_ok_and(|v| !v.is_empty()) {
         glib::timeout_add_local_once(std::time::Duration::from_secs(2), move || submit());
     }
     surface
@@ -320,16 +320,16 @@ pub fn send(store: &StoreRef, draft: Draft) {
     );
     let home = super::home();
     let log: Vec<String> = if draft.attach_log {
-        swaypplet_base_core::logring::tail(super::LOG_LINES)
+        posture_base_core::logring::tail(super::LOG_LINES)
             .iter()
             .map(|l| super::redact(l, &home))
             .collect()
     } else {
         Vec::new()
     };
-    let mode = match swaypplet_ui::theme::shown().mode {
-        swaypplet_tokens::Mode::Dark => "dark",
-        swaypplet_tokens::Mode::Light => "light",
+    let mode = match posture_ui::theme::shown().mode {
+        posture_tokens::Mode::Dark => "dark",
+        posture_tokens::Mode::Light => "light",
     }
     .to_string();
     let Draft {
@@ -337,7 +337,7 @@ pub fn send(store: &StoreRef, draft: Draft) {
     } = draft;
 
     let store = store.clone();
-    swaypplet_base_core::spawn::spawn_work(
+    posture_base_core::spawn::spawn_work(
         move || file(description, image, log, mode),
         move |result| {
             let (summary, body, actions, url) = match result {
@@ -414,7 +414,7 @@ fn file(
 /// The outputs as sway reports them: fractional scale included, which GDK
 /// 4.12 rounds.
 fn outputs() -> Vec<Output> {
-    let Ok(mut conn) = swaypplet_base_core::sway::ipc::connect() else {
+    let Ok(mut conn) = posture_base_core::sway::ipc::connect() else {
         return Vec::new();
     };
     conn.get_outputs()

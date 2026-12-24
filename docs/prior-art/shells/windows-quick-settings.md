@@ -22,7 +22,7 @@ Windows 10's Action Center (2015) was one right-edge sheet with notifications ab
 - Windows 11 at launch removed the ability to open a network's properties from the panel, and needed extra clicks for basic actions like switching audio output (later improved).
 - Two separate panels for status and notifications confused users coming from Windows 10.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take: the status icon group is the handle for the control card; the bar shows state, the card acts.
 - Take: sub-pages for device lists inside the same card, not a separate window.
 

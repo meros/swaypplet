@@ -20,7 +20,7 @@ Hardware real estate given to a product feature.
 ## What went wrong / limits
 It removed a key people and screen readers relied on; Microsoft had to document the accessibility regressions. The emitted combination makes clean remapping awkward.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take: keybindings are for the owner's workflows; never claim a common key for a shell feature, and make every binding remappable in one place (the Nix keybind table).
 - Note: if such keyboards show up, map Win+Shift+F23 to something useful (launcher) rather than leaving it dead.
 

@@ -1,4 +1,4 @@
-//! One swaypplet surface: a layer-shell window, its root, its card and the
+//! One posture surface: a layer-shell window, its root, its card and the
 //! transition that shows and hides them, built and torn down in one place.
 //!
 //! Every glass surface is the same object: a transparent root on a layer
@@ -41,7 +41,7 @@ use gtk4::prelude::*;
 use gtk4::{gdk, glib};
 use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
 
-use swaypplet_base_core::spawn::Timeout;
+use posture_base_core::spawn::Timeout;
 
 use super::layer::{self, LayerShellConfig};
 use super::namespace::Namespace;
@@ -85,11 +85,11 @@ struct Inner {
 /// go. Long enough that closing and opening again at once finds them, so
 /// only an open after a pause pays for new ones.
 ///
-/// `SWAYPPLET_REST_AFTER_MS` sets it, for the gate and the bench.
+/// `POSTURE_REST_AFTER_MS` sets it, for the gate and the bench.
 fn rest_after() -> Duration {
     static AFTER: std::sync::OnceLock<Duration> = std::sync::OnceLock::new();
     *AFTER.get_or_init(|| {
-        std::env::var("SWAYPPLET_REST_AFTER_MS")
+        std::env::var("POSTURE_REST_AFTER_MS")
             .ok()
             .and_then(|v| v.parse().ok())
             .map_or(Duration::from_secs(5), Duration::from_millis)
@@ -138,7 +138,7 @@ impl Inner {
         }
         gtk4::prelude::WidgetExt::unrealize(&self.window);
         gtk4::prelude::WidgetExt::realize(&self.window);
-        log::debug!(target: "swaypplet::metrics", "released the buffers of a hidden surface");
+        log::debug!(target: "posture::metrics", "released the buffers of a hidden surface");
     }
 
     fn destroy(&self) {
@@ -688,7 +688,7 @@ impl<'a> Builder<'a> {
         self
     }
 
-    /// EXPERIMENT (`crate::scatter`): with `SWAYPPLET_SCATTER=1`, the card
+    /// EXPERIMENT (`crate::scatter`): with `POSTURE_SCATTER=1`, the card
     /// enters and leaves through a mist instead of the fade and the slide.
     /// Without the variable this does nothing.
     pub fn scatter(mut self) -> Self {
@@ -732,11 +732,11 @@ impl<'a> Builder<'a> {
         window.set_decorated(false);
         // When the compositor hands this surface the keyboard: what the
         // render harness waits for before it types (dev/render.sh,
-        // SWPP_KEYS), since keys sent earlier go nowhere.
+        // PSTR_KEYS), since keys sent earlier go nowhere.
         let namespace = self.namespace;
         window.connect_is_active_notify(move |w| {
             if w.is_active() {
-                log::debug!(target: "swaypplet::focus", "{namespace:?}: keyboard focus");
+                log::debug!(target: "posture::focus", "{namespace:?}: keyboard focus");
             }
         });
         // A surface stretched between two opposite edges takes its size on
@@ -795,7 +795,7 @@ impl<'a> Builder<'a> {
         };
         // EXPERIMENT (crates/ui/src/scatter.rs): a surface that asked for
         // it condenses out of a mist instead of sliding, when
-        // SWAYPPLET_SCATTER=1.
+        // POSTURE_SCATTER=1.
         let scatter = (self.scatter && card.is_some() && crate::scatter::enabled()).then(|| {
             let bin = crate::scatter::ScatterBin::new();
             // The hidden pose, as the slide bin's: a surface presented
@@ -903,7 +903,7 @@ mod tests {
         use crate::gtk_test::{run, wait_until};
         run("hidden surface buffers", || {
             let app = gtk4::Application::builder()
-                .application_id("dev.swaypplet.test.rest")
+                .application_id("dev.posture.test.rest")
                 .flags(gtk4::gio::ApplicationFlags::NON_UNIQUE)
                 .build();
             let _ = app.register(gtk4::gio::Cancellable::NONE);

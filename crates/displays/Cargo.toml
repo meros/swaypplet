@@ -1,12 +1,12 @@
 [package]
-name = "swaypplet-displays"
+name = "posture-displays"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 
 [dependencies]
-swaypplet-base-core.workspace = true
-swaypplet-model.workspace = true
+posture-base-core.workspace = true
+posture-model.workspace = true
 glib.workspace = true
 async-channel.workspace = true
 log.workspace = true

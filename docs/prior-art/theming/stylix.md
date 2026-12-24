@@ -24,8 +24,8 @@ A NixOS / Home Manager / nix-darwin module that applies one base16 scheme, wallp
 - base16's 16 slots flatten roles; contrast depends on the scheme chosen.
 - Targets break as upstream apps change config formats; maintenance load is high.
 
-## Lessons for swaypplet
-- swaypplet's settings layer (Nix defaults + runtime user file) is the runtime half Stylix lacks. A Stylix-compatible output (a base16 scheme generated from swaypplet's tokens for the current mode, written to the user's cache) lets the rest of a NixOS system follow without taking on Stylix's rebuild loop.
+## Lessons for posture
+- posture's settings layer (Nix defaults + runtime user file) is the runtime half Stylix lacks. A Stylix-compatible output (a base16 scheme generated from posture's tokens for the current mode, written to the user's cache) lets the rest of a NixOS system follow without taking on Stylix's rebuild loop.
 - Or the reverse: read a Stylix scheme as the Nix default for neutral/accent, for users who already have one.
 
 ## Sources

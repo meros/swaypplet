@@ -23,8 +23,8 @@ A Rust CLI that runs Material's colour utilities on an image or colour and write
 - Material's neutral tint and TonalSpot look are not everyone's taste; heavy-tinted surfaces are common complaints in shared rices.
 - Templates duplicate per app; there is no contract that an app's template actually passes contrast.
 
-## Lessons for swaypplet
-- Closest open-source analogue on Wayland. swaypplet's differentiator is the glass-aware contrast test; matugen's differentiator is reaching every other app. The cheapest win is a matugen-compatible JSON export of swaypplet's tokens so users can reuse matugen-themes templates.
+## Lessons for posture
+- Closest open-source analogue on Wayland. posture's differentiator is the glass-aware contrast test; matugen's differentiator is reaching every other app. The cheapest win is a matugen-compatible JSON export of posture's tokens so users can reuse matugen-themes templates.
 
 ## Sources
 - https://github.com/InioX/matugen — project, templates [verified via search summary]

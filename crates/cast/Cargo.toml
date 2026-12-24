@@ -1,13 +1,13 @@
 [package]
-name = "swaypplet-cast"
+name = "posture-cast"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 
 [dependencies]
-swaypplet-base-core.workspace = true
-swaypplet-model.workspace = true
-swaypplet-displays.workspace = true
+posture-base-core.workspace = true
+posture-model.workspace = true
+posture-displays.workspace = true
 glib.workspace = true
 zbus.workspace = true
 tokio.workspace = true

@@ -1,13 +1,13 @@
 # Prior-art databank
 
-**332 entries on how operating systems and shells have done what swaypplet
+**332 entries on how operating systems and shells have done what posture
 does: what worked, what was new, what failed and why.** Written 2026-09-26
 by seven research passes, one per domain. Each entry is one Markdown file
 with a fixed frontmatter (see [TEMPLATE.md](TEMPLATE.md)), so the bank can
 be read, grepped or queried.
 
 - [INDEX.md](INDEX.md): every entry in one table per domain, sorted by
-  relevance to swaypplet. Generated; do not edit.
+  relevance to posture. Generated; do not edit.
 - `index.json`: the same records for scripts, e.g.
   `jq -r '.[] | select(.status=="failed") | .name' docs/prior-art/index.json`.
 - `dev/prior-art-index.py`: checks every entry (fields, sections, slug =
@@ -49,7 +49,7 @@ other's work. They are the strongest signals in the bank.
    through, low urgency never pops. (shells, mobile, notifications-wm,
    wayland; roadmap item 3.)
 2. **Tell the apps.** Every major desktop exports its appearance through
-   the XDG settings portal and gsettings; swaypplet exports only sway's
+   the XDG settings portal and gsettings; posture exports only sway's
    borders, and `~/nixos/users/modules/scaling.nix` pins apps to
    `prefer-dark`, so in light mode the shell turns light and the apps stay
    dark. Publish color-scheme, accent, contrast and reduced motion; later,
@@ -99,7 +99,7 @@ causes repeat:
   widgets break on every release; the Wayland ricing scene loses shells to
   maintainer burnout. Keep providers out of process, as elephant does.
 
-## Where swaypplet already stands
+## Where posture already stands
 
 Ahead: contrast tested through the glass material (no shipping system
 publishes that), bounded and tested wallpaper tinting, a sun-deferred mode

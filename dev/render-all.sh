@@ -11,7 +11,7 @@
 #   dev/render-all.sh list
 #
 # capture: one PNG per surface × {dark, light} × {black, wallpaper}, named
-#   <surface>--<mode>--<backdrop>.png. The wallpaper is SWPP_WALLPAPER_IMG
+#   <surface>--<mode>--<backdrop>.png. The wallpaper is PSTR_WALLPAPER_IMG
 #   (default: the first image in ~/Pictures/wallpapers). Each render gets its
 #   own XDG_RUNTIME_DIR (under DIR/.rt), so jobs run in parallel (--jobs,
 #   default 3) without sharing a pid file or a Wayland socket, and none of
@@ -56,10 +56,10 @@ osd|osd|1280x800|
 notifications|notifications|700x900|
 screenshot|screenshot|1200x800|
 lock|preview:lock|1280x800|
-lock-error|preview:lock|1280x800|SWAYPPLET_PREVIEW_LOCK_STATE=error
-lock-face|preview:lock|1280x800|SWAYPPLET_PREVIEW_LOCK_STATE=face
+lock-error|preview:lock|1280x800|POSTURE_PREVIEW_LOCK_STATE=error
+lock-face|preview:lock|1280x800|POSTURE_PREVIEW_LOCK_STATE=face
 polkit|preview:polkit|1280x800|
-polkit-error|preview:polkit|1280x800|SWAYPPLET_PREVIEW_POLKIT_STATE=fp,prompt,error
+polkit-error|preview:polkit|1280x800|POSTURE_PREVIEW_POLKIT_STATE=fp,prompt,error
 tiles|preview:tiles|1200x1000|
 audio|preview:audio|1200x1000|
 brightness|preview:brightness|1200x1000|
@@ -68,7 +68,7 @@ bluetooth|preview:bluetooth|1200x1000|
 display|preview:display|1200x1000|
 media|preview:media|1200x1000|
 notification-card|preview:notifications|1200x1000|
-clipboard|preview:clipboard|1200x1000|SWPP_SEED_CLIPBOARD=1
+clipboard|preview:clipboard|1200x1000|PSTR_SEED_CLIPBOARD=1
 power|preview:power|1200x1000|
 selector|preview:selector|1200x1000|
 annotate|preview:annotate|1400x1000|
@@ -80,7 +80,7 @@ settings-launcher|preview:settings.launcher|1400x1400|
 settings-glass|preview:settings.glass|1400x1400|
 settings-displays|preview:settings.displays|1400x1400|
 users|preview:users|700x600|
-tiles-fold|panel|1600x1000|SWAYPPLET_PANEL_FOLD=no-sleep
+tiles-fold|panel|1600x1000|POSTURE_PANEL_FOLD=no-sleep
 '
 
 wallpaper() {
@@ -90,8 +90,8 @@ wallpaper() {
     printf '%s\n' "$RENDER_ALL_WALLPAPER"
     return
   fi
-  if [ -n "${SWPP_WALLPAPER_IMG:-}" ]; then
-    readlink -f "$SWPP_WALLPAPER_IMG"
+  if [ -n "${PSTR_WALLPAPER_IMG:-}" ]; then
+    readlink -f "$PSTR_WALLPAPER_IMG"
     return
   fi
   find -L "$HOME/Pictures/wallpapers" -maxdepth 1 -type f \
@@ -116,7 +116,7 @@ render_one() {
     rt="$(mktemp -d "$dir/.rt/XXXXXX")"
     log="$dir/.log/$name--$theme--$backdrop.log"
     # shellcheck disable=SC2086
-    env XDG_RUNTIME_DIR="$rt" SWPP_THEME="$theme" SWPP_BG="$bg" SWPP_WALLPAPER="$wp" \
+    env XDG_RUNTIME_DIR="$rt" PSTR_THEME="$theme" PSTR_BG="$bg" PSTR_WALLPAPER="$wp" \
       $extra timeout 150 "$HERE/render.sh" --bin "$bin" --out "$out" --mode "$mode" --res "$res" \
       > "$log" 2>&1
     rm -rf "$rt" 2>/dev/null
@@ -146,7 +146,7 @@ export -f render_one wallpaper im
 export HERE
 
 capture() {
-  local dir="" bin="${SWAYPPLET_BIN:-swaypplet}" jobs=3 only="."
+  local dir="" bin="${POSTURE_BIN:-posture}" jobs=3 only="."
   while [ $# -gt 0 ]; do
     case "$1" in
       --bin) bin="$2"; shift 2;; --jobs) jobs="$2"; shift 2;;

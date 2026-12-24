@@ -22,7 +22,7 @@ Cloud sync of preferences across devices: Windows "Remember my preferences" (the
 - OS-level sync is patchy and opaque: users cannot see what synced; Windows sync was trimmed over time.
 - Syncing machine-specific values (display scale, paths) breaks the other machine unless scoped.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Nix already is the sync mechanism (the system layer); the user file is per machine. Borrow VS Code's scope idea: mark sections as machine-local (displays, wallpaper path) vs portable (look, bar), and have "Copy as Nix" export only portable sections into the shared config.
 
 ## Sources

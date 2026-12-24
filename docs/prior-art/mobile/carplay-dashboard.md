@@ -23,7 +23,7 @@ iOS 13 (2019) added the Dashboard to CarPlay: a split screen with the map in the
 - Few choices: users cannot change which cards appear, and complained until later versions.
 - Next-generation CarPlay (announced 2022), which takes over the whole instrument cluster, has rolled out very slowly: the first cars, from Aston Martin, arrived in 2025 as "CarPlay Ultra" [memory].
 
-## Lessons for swaypplet
+## Lessons for posture
 - **Take fixed regions with contextual content**: exactly P4 ("slots never move; relevance controls prominence inside them"). CarPlay shows that model works under the hardest attention limit.
 - **Adapt the glance budget as a review test**: every ambient mark must be read in under about 2 seconds.
 

@@ -22,7 +22,7 @@ PaperWM (GNOME Shell extension) and Karousel (KWin script) place windows on a ho
 - As extensions they inherit every GNOME release break; PaperWM changed maintainers and repositories more than once (jvns fork, paperwm org) [memory].
 - A native compositor (niri) delivered the same idea with better animations and no host churn, and drew most of the users.
 
-## Lessons for swaypplet
+## Lessons for posture
 - An idea proven as an extension succeeds only when someone builds it natively; do not ship core behaviour as a layer on someone else's internals.
 
 ## Sources

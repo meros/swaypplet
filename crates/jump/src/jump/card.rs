@@ -170,7 +170,7 @@ pub fn remember(frame: Frame) -> Option<(String, gdk::Texture)> {
     Some((frame.id, texture))
 }
 
-pub use swaypplet_ui::ui::corners::Radius as Corners;
+pub use posture_ui::ui::corners::Radius as Corners;
 
 /// The corners of a `w` by `h` slot at `(x, y)` that lie on the corners of
 /// `bounds` (left, top, right, bottom): the windows' own extent, top left
@@ -288,10 +288,10 @@ pub fn preview(
         }
         _ => {
             let empty = gtk4::Label::new(Some("empty"));
-            swaypplet_ui::ui::set_text_style(
+            posture_ui::ui::set_text_style(
                 &empty,
-                swaypplet_ui::ui::Text::Label,
-                swaypplet_ui::ui::Tone::Faint,
+                posture_ui::ui::Text::Label,
+                posture_ui::ui::Tone::Faint,
             );
             empty.set_size_request(w, h);
             fixed.put(&empty, 0.0, 0.0);
@@ -354,9 +354,9 @@ fn window_slot(
     corners: Corners,
     outer: [bool; 4],
 ) -> (gtk4::Overlay, LivePicture) {
-    let panel = swaypplet_ui::ui::vbox(0);
-    swaypplet_ui::ui::corners::adopt(&panel, corners, outer);
-    swaypplet_ui::ui::placeholder::adopt(&panel);
+    let panel = posture_ui::ui::vbox(0);
+    posture_ui::ui::corners::adopt(&panel, corners, outer);
+    posture_ui::ui::placeholder::adopt(&panel);
     panel.add_css_class("jump-window-panel");
     panel.set_size_request(w, h);
     let icon = gtk4::Image::from_icon_name(&icon_name(app));
@@ -373,7 +373,7 @@ fn window_slot(
 
     let slot = gtk4::Overlay::new();
     slot.add_css_class("jump-window");
-    swaypplet_ui::ui::corners::adopt(&slot, corners, outer);
+    posture_ui::ui::corners::adopt(&slot, corners, outer);
     // No shadow (`ui::lifted`): a slot's shadow showed only inside its own
     // square, so all it drew was a dark plate in the rounded corners'
     // cut-outs, square behind the round window. And a pin and the peek
@@ -550,7 +550,7 @@ mod picture_imp {
 
     #[glib::object_subclass]
     impl ObjectSubclass for LivePicture {
-        const NAME: &'static str = "SwayppletLivePicture";
+        const NAME: &'static str = "PostureLivePicture";
         type Type = super::LivePicture;
         type ParentType = gtk4::Widget;
     }
@@ -581,12 +581,12 @@ mod picture_imp {
             // around it stayed sharp. A one-pixel checkerboard drawn one to
             // one showed it: a scaled node turned it white with moiré
             // (nearest) or flat grey (linear); a plain node keeps it
-            // (dev/render.sh with SWPP_SCALE=2). One to one, a plain node
+            // (dev/render.sh with PSTR_SCALE=2). One to one, a plain node
             // samples the frame's own pixels; contained, it filters linearly.
             //
             // The rounded clip is a clip, not an offscreen: the GPU renderer
             // draws a texture under a rounded clip in its own shader, one to
-            // one (`dev/render.sh` with SWPP_SCALE=2 keeps the checkerboard).
+            // one (`dev/render.sh` with PSTR_SCALE=2 keeps the checkerboard).
             let corners = self.corners.get();
             let clipped = corners.iter().any(|r| *r > 0.0);
             if clipped {

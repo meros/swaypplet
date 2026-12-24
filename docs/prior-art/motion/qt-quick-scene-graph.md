@@ -22,8 +22,8 @@ Qt Quick 2 renders QML through a retained scene graph. In the threaded render lo
 ## What went wrong / limits
 The basic single-threaded loop, used on some drivers, gives up both benefits. Plasma Shell stutters historically came from GUI-thread JavaScript in QML, which Animators cannot help.
 
-## Lessons for swaypplet
-- Adapt: GTK has no Animator equivalent. swaypplet's compositor-side alpha and slide are the closest thing; an Animator-style contract (commit the whole animation, not per-frame values) is what would make them immune to main-thread stalls.
+## Lessons for posture
+- Adapt: GTK has no Animator equivalent. posture's compositor-side alpha and slide are the closest thing; an Animator-style contract (commit the whole animation, not per-frame values) is what would make them immune to main-thread stalls.
 
 ## Sources
 - https://doc.qt.io/qt-6/qtquick-visualcanvas-scenegraph.html — threaded loop, sync phase, Animators, batching [verified]

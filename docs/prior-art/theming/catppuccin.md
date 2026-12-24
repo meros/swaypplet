@@ -23,9 +23,9 @@ A pastel palette in four flavours (Latte light; Frappé, Macchiato, Mocha dark),
 - Pastel accents on Latte have weak contrast for text; ports vary in quality.
 - Consistency relies on reviewers, not tooling.
 
-## Lessons for swaypplet
+## Lessons for posture
 - A neutral preset named "catppuccin" (Mocha anchors) is a cheap, popular addition; the generator keeps its identity through the anchors as with gruvbox.
-- The "flavours as a darkness ladder" idea fits swaypplet's neutral input.
+- The "flavours as a darkness ladder" idea fits posture's neutral input.
 
 ## Sources
 - https://github.com/catppuccin/catppuccin — project, flavours [verified via search summary]

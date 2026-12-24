@@ -1,13 +1,13 @@
 //! The design tokens, generated from the theme inputs (docs/design-system.md).
 //!
-//! Every colour swaypplet shows comes from here: two 12-step scales per mode
+//! Every colour posture shows comes from here: two 12-step scales per mode
 //! (neutral and accent), a fixed status set, and the semantic tier the
 //! stylesheet is allowed to use, emitted as CSS custom properties on
 //! `:root`. The same numbers are available to Rust (Cairo drawing, the
 //! glass material values), so nothing reads a colour back out of the CSS.
 //!
 //! Pure: values in, values out. No I/O and no GTK; resolving the inputs at
-//! runtime and loading the stylesheet is `swaypplet_ui::theme`.
+//! runtime and loading the stylesheet is `posture_ui::theme`.
 //!
 //! | file | holds |
 //! |---|---|

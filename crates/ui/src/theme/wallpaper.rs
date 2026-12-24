@@ -16,7 +16,7 @@
 //! stylesheet: the lock screen among them, where 100 ms is the gap between
 //! the key press and the password field. So exactly one process samples: the
 //! panel, off the main thread, whenever the wallpaper or the setting changes.
-//! It writes `$XDG_CACHE_HOME/swaypplet/wallpaper-source` (one line: a
+//! It writes `$XDG_CACHE_HOME/posture/wallpaper-source` (one line: a
 //! version, a key over the image's path, mtime and size, and the
 //! colours), and every process reads that line. A missing or foreign file is
 //! not an error and never blocks: the tint is off until the sample lands.
@@ -27,8 +27,8 @@ use material_colors::color::Rgb as MaterialRgb;
 use material_colors::quantize::{Quantizer, QuantizerCelebi};
 use material_colors::score::Score;
 
-use swaypplet_model::store;
-use swaypplet_tokens::{Backdrop, Oklch, Palette, Rgb, tint};
+use posture_model::store;
+use posture_tokens::{Backdrop, Oklch, Palette, Rgb, tint};
 
 /// Bump when the sampling changes, so a cache written by the old rule is a
 /// miss rather than a stale colour that looks right.
@@ -380,7 +380,7 @@ fn hue_of(source: Rgb) -> u16 {
 // ── The cache ───────────────────────────────────────────────────────────
 
 fn cache_dir() -> Option<PathBuf> {
-    Some(swaypplet_base_core::paths::cache_dir()?.join("swaypplet"))
+    Some(posture_base_core::paths::cache_dir()?.join("posture"))
 }
 
 fn cache_path() -> Option<PathBuf> {
@@ -429,7 +429,7 @@ fn line(key: &str, c: &Cached) -> String {
         None => ("none".to_string(), "none".to_string()),
     };
     format!(
-        "swaypplet-wallpaper v{VERSION} key={key} colours={colours} ground={ground} luma={} spread={}\n",
+        "posture-wallpaper v{VERSION} key={key} colours={colours} ground={ground} luma={} spread={}\n",
         hex(&c.grid.mean),
         hex(&c.grid.spread),
     )
@@ -452,7 +452,7 @@ fn cells(word: &str) -> Option<[u8; GRID * GRID]> {
 /// The key and the sample out of a cache line this build wrote.
 fn parse(text: &str) -> Option<(String, Cached)> {
     let mut words = text.split_whitespace();
-    (words.next()? == "swaypplet-wallpaper").then_some(())?;
+    (words.next()? == "posture-wallpaper").then_some(())?;
     (words.next()? == format!("v{VERSION}")).then_some(())?;
     let key = words.next()?.strip_prefix("key=")?.to_string();
     let colours = match words.next()?.strip_prefix("colours=")? {
@@ -502,7 +502,7 @@ fn write_cache(text: &str) -> bool {
     let Some(path) = cache_path() else {
         return false;
     };
-    if let Err(e) = swaypplet_base_core::fs::write_atomic(&path, text) {
+    if let Err(e) = posture_base_core::fs::write_atomic(&path, text) {
         log::warn!("wallpaper: cannot write {}: {e}", path.display());
         return false;
     }
@@ -524,17 +524,17 @@ fn picked_wallpaper() -> Option<PathBuf> {
 }
 
 /// `picked` when the caller found one, else the one the sway config set
-/// (what `swaypplet_system::wallpaper::system_default` reads too; this
+/// (what `posture_system::wallpaper::system_default` reads too; this
 /// layer sits below the services, so it asks sway itself).
 ///
 /// Blocking when there is no pick: it asks sway for its config. Call it off
 /// the main thread, and read `picked` on the main thread (see above).
 fn wallpaper_path(picked: Option<PathBuf>) -> Option<PathBuf> {
     picked.or_else(|| {
-        let config = swaypplet_base_core::sway::ipc::config_text()
+        let config = posture_base_core::sway::ipc::config_text()
             .map_err(|e| log::warn!("wallpaper: {e}"))
             .ok()?;
-        swaypplet_model::wallpaper::parse_bg(&config).map(|w| w.path)
+        posture_model::wallpaper::parse_bg(&config).map(|w| w.path)
     })
 }
 
@@ -547,7 +547,7 @@ fn refresh() {
     // Both reads happen here, on the thread the settings live on. The worker
     // gets plain data and can reach nothing that would answer it wrongly.
     let picked = picked_wallpaper();
-    swaypplet_base_core::spawn::spawn_work(
+    posture_base_core::spawn::spawn_work(
         move || {
             let Some(image) = wallpaper_path(picked) else {
                 log::warn!("wallpaper: none to take a tint from");
@@ -633,7 +633,7 @@ mod tests {
             assert!(parse(&text.replace(&format!("v{VERSION}"), "v4")).is_none());
         }
         // The line the one-secondary build wrote is a miss, not one colour.
-        assert!(parse("swaypplet-wallpaper v4 key=0 primary=#3a6ea5 ground=#3a6ea5 secondary=none luma=00000000000000000000000000000000 spread=00000000000000000000000000000000").is_none());
+        assert!(parse("posture-wallpaper v4 key=0 primary=#3a6ea5 ground=#3a6ea5 secondary=none luma=00000000000000000000000000000000 spread=00000000000000000000000000000000").is_none());
         // A list with a bad colour in it, or more than the pane offers, is a
         // miss too.
         let luma = "luma=00000000000000000000000000000000 spread=00000000000000000000000000000000";
@@ -643,7 +643,7 @@ mod tests {
             "",
         ] {
             let text = format!(
-                "swaypplet-wallpaper v{VERSION} key=0 colours={colours} ground=#203040 {luma}"
+                "posture-wallpaper v{VERSION} key=0 colours={colours} ground=#203040 {luma}"
             );
             assert!(parse(&text).is_none(), "{colours}");
         }
@@ -695,10 +695,10 @@ mod tests {
             }
             cells.grid().text_backdrop()
         };
-        let page = swaypplet_tokens::on_wallpaper(Some(flat(250)), swaypplet_tokens::Mode::Dark);
-        let night = swaypplet_tokens::on_wallpaper(Some(flat(10)), swaypplet_tokens::Mode::Dark);
+        let page = posture_tokens::on_wallpaper(Some(flat(250)), posture_tokens::Mode::Dark);
+        let night = posture_tokens::on_wallpaper(Some(flat(10)), posture_tokens::Mode::Dark);
         assert_ne!(page.ink, night.ink);
-        assert_eq!(night.ink, swaypplet_tokens::ON_STATUS);
+        assert_eq!(night.ink, posture_tokens::ON_STATUS);
     }
 
     fn at(hue: f64) -> Rgb {
@@ -806,14 +806,14 @@ mod tests {
     /// take from it, without a panel.
     ///
     /// ```text
-    /// SWPP_WALLPAPER_IMAGE=~/Pictures/wallpapers/x.jpg \
+    /// PSTR_WALLPAPER_IMAGE=~/Pictures/wallpapers/x.jpg \
     ///   cargo test -- --ignored print_wallpaper_source --nocapture
     /// ```
     #[test]
-    #[ignore = "harness tool: samples SWPP_WALLPAPER_IMAGE"]
+    #[ignore = "harness tool: samples PSTR_WALLPAPER_IMAGE"]
     fn print_wallpaper_source() {
         let image =
-            PathBuf::from(std::env::var_os("SWPP_WALLPAPER_IMAGE").expect("SWPP_WALLPAPER_IMAGE"));
+            PathBuf::from(std::env::var_os("PSTR_WALLPAPER_IMAGE").expect("PSTR_WALLPAPER_IMAGE"));
         match sample_image(&image) {
             Some(s) => println!(
                 "{s:?} {:?} text on {:?} from {}",
@@ -830,14 +830,14 @@ mod tests {
     /// panel would.
     ///
     /// ```text
-    /// XDG_CACHE_HOME=/tmp/x SWPP_WALLPAPER_IMAGE=~/Pictures/wallpapers/x.jpg \
+    /// XDG_CACHE_HOME=/tmp/x PSTR_WALLPAPER_IMAGE=~/Pictures/wallpapers/x.jpg \
     ///   cargo test -- --ignored write_wallpaper_cache
     /// ```
     #[test]
-    #[ignore = "harness tool: writes the cache for SWPP_WALLPAPER_IMAGE"]
+    #[ignore = "harness tool: writes the cache for PSTR_WALLPAPER_IMAGE"]
     fn write_wallpaper_cache() {
         let image =
-            PathBuf::from(std::env::var_os("SWPP_WALLPAPER_IMAGE").expect("SWPP_WALLPAPER_IMAGE"));
+            PathBuf::from(std::env::var_os("PSTR_WALLPAPER_IMAGE").expect("PSTR_WALLPAPER_IMAGE"));
         let sample = sample_image(&image).expect("a readable image");
         assert!(write_cache(&line(&key(&image), &sample)));
         println!("text on {:?}", sample.grid.text_backdrop());

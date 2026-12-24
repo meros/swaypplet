@@ -21,7 +21,7 @@ The scorer of fzy, a small C fuzzy finder. It fills an n×m dynamic-programming 
 ## What went wrong / limits
 - O(nm) per candidate; fine for thousands of items, slower for millions. fzf's V2 later closed most of the quality gap.
 
-## Lessons for swaypplet
+## Lessons for posture
 - For a few hundred apps and windows, optimal scoring costs microseconds; there is no reason to accept greedy matching in the local pass.
 
 ## Sources

@@ -14,7 +14,7 @@
 //! still hold GTK's own `constructed`; classes made later copy the wrapper
 //! from their parent, and a class with its own chains up to it.
 //!
-//! Three things read it: `swaypplet census` (the running panel prints it),
+//! Three things read it: `posture census` (the running panel prints it),
 //! the panel's own hourly check ([`Watch`]), and `dev/leak-soak.sh`, which
 //! repeats every surface and list in a headless session and fails on any
 //! type that grows with the repetitions.
@@ -34,7 +34,7 @@ thread_local! {
 /// The mark on a widget already counted, so a re-parent counts it once.
 fn mark() -> glib::ffi::GQuark {
     static MARK: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
-    *MARK.get_or_init(|| glib::Quark::from_str("swaypplet-census").into_glib())
+    *MARK.get_or_init(|| glib::Quark::from_str("posture-census").into_glib())
 }
 
 type Constructed = unsafe extern "C" fn(*mut gobject_ffi::GObject);
@@ -99,7 +99,7 @@ unsafe extern "C" fn counted(obj: *mut gobject_ffi::GObject) {
         LIVE.with(|l| *l.borrow_mut().entry(t).or_insert(0) += 1);
         // Uncounted when the mark is freed, which is at finalize. Not a
         // weak ref: GObject notifies those at *dispose*, and a surface torn
-        // down on close (`swaypplet_ui::teardown`) disposes its tree first,
+        // down on close (`posture_ui::teardown`) disposes its tree first,
         // so a widget something still held would have left the count while
         // its memory stayed.
         gobject_ffi::g_object_set_qdata_full(obj, mark(), t as gpointer, Some(on_finalize));
@@ -151,7 +151,7 @@ pub fn growth(before: &BTreeMap<String, u32>, after: &BTreeMap<String, u32>) -> 
     grew
 }
 
-/// The census as `swaypplet census` prints it: one `count type` per line,
+/// The census as `posture census` prints it: one `count type` per line,
 /// most first.
 pub fn render(counts: &BTreeMap<String, u32>) -> String {
     let mut rows: Vec<(&String, &u32)> = counts.iter().collect();
@@ -171,7 +171,7 @@ thread_local! {
 
 /// Growth since the panel's settled census, as one line:
 /// `grown since start: +N (was -> is): T +d, …` (the top eight), or `None`
-/// before the baseline is taken. `swaypplet census` prints it first, and the
+/// before the baseline is taken. `posture census` prints it first, and the
 /// memcheck's leak report reads the type that grew most from it.
 pub fn since_start() -> Option<String> {
     let base = BASELINE.with(|b| b.borrow().clone())?;

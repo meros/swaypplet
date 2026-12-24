@@ -1,13 +1,13 @@
 [package]
-name = "swaypplet-idle"
+name = "posture-idle"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 
 [dependencies]
-swaypplet-base-core.workspace = true
-swaypplet-model.workspace = true
-swaypplet-system.workspace = true
+posture-base-core.workspace = true
+posture-model.workspace = true
+posture-system.workspace = true
 zbus.workspace = true
 tokio.workspace = true
 log.workspace = true

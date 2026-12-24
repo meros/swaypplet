@@ -23,9 +23,9 @@ The default Wayland bar: C++ with gtkmm (GTK3), JSON config, GTK CSS styling, bu
 - GTK3 CSS without transitions between states, so no motion.
 - Every module is its own polling loop; nothing coordinates timers.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Avoid exec-per-tick modules; keep services event-driven (zbus signals, file monitors) as the "no 1-second polling" roadmap item does.
-- If swaypplet ever takes third-party segments, take Waybar's JSON contract but run it as a long-lived stream, never an interval exec.
+- If posture ever takes third-party segments, take Waybar's JSON contract but run it as a long-lived stream, never an interval exec.
 
 ## Sources
 - https://github.com/Alexays/Waybar/issues/5303 — one core at 100 % with a custom module [verified via search summary]

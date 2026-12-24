@@ -20,8 +20,8 @@ Custom layouts with a modifier to avoid accidental snapping, and layouts per mon
 ## What went wrong / limits
 Pointer-driven; layouts do not adapt to window content. A power-user tool on top of a system that does not tile.
 
-## Lessons for swaypplet
-- Note: a modifier-gated drop target is the right pattern if swaypplet ever adds drag-to-workspace in the overview: nothing snaps without the modifier.
+## Lessons for posture
+- Note: a modifier-gated drop target is the right pattern if posture ever adds drag-to-workspace in the overview: nothing snaps without the modifier.
 
 ## Sources
 - https://learn.microsoft.com/en-us/windows/powertoys/fancyzones — utility docs, Shift drag, editor. [verified via search summary]

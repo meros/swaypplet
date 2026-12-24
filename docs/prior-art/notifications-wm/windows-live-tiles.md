@@ -20,7 +20,7 @@ Launcher and dashboard in one surface: the icon you tap also tells you what chan
 ## What went wrong / limits
 On the desktop the Start menu is opened to launch something and closed in seconds, so live content was rarely read; tiles cost space. Constant flipping is motion at rest. Developers stopped updating tile content as the Store app ecosystem shrank. Windows Central argued tiles were not why Windows Phone failed; they were simply not useful on the PC.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Avoid: live content in a launcher; a launcher is a transit surface.
 - Take: a status glyph on a launcher item is fine if it only appears when it needs action and is static.
 

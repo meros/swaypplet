@@ -1,23 +1,23 @@
 [package]
-name = "swaypplet-bar"
+name = "posture-bar"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 
 [dependencies]
-swaypplet-base-core.workspace = true
-swaypplet-tokens.workspace = true
-swaypplet-model.workspace = true
-swaypplet-ui.workspace = true
-swaypplet-system.workspace = true
-swaypplet-notifyd.workspace = true
-swaypplet-audio.workspace = true
-swaypplet-devices.workspace = true
-swaypplet-cast.workspace = true
-swaypplet-jump.workspace = true
-swaypplet-label.workspace = true
-swaypplet-screenshot.workspace = true
-swaypplet-widgets.workspace = true
+posture-base-core.workspace = true
+posture-tokens.workspace = true
+posture-model.workspace = true
+posture-ui.workspace = true
+posture-system.workspace = true
+posture-notifyd.workspace = true
+posture-audio.workspace = true
+posture-devices.workspace = true
+posture-cast.workspace = true
+posture-jump.workspace = true
+posture-label.workspace = true
+posture-screenshot.workspace = true
+posture-widgets.workspace = true
 gtk4.workspace = true
 gtk4-layer-shell.workspace = true
 glib.workspace = true

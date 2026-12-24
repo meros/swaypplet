@@ -24,8 +24,8 @@ HCT combines CAM16's hue and chroma with CIELAB's L* as "tone" (0–100). It is 
 - Tone ≈ contrast holds for WCAG 2's formula; it does not predict APCA Lc, which is polarity- and size-aware.
 - Hue uniformity is good but not better than OKLCH for UI palettes in most comparisons; OKLCH has a closed-form inverse.
 
-## Lessons for swaypplet
-- Keep OKLCH: swaypplet's rule "chroma gives way, never lightness" is HCT's gamut policy expressed in a cheaper space.
+## Lessons for posture
+- Keep OKLCH: posture's rule "chroma gives way, never lightness" is HCT's gamut policy expressed in a cheaper space.
 - The "tone gap predicts contrast" idea is worth a unit test: assert that each semantic pair keeps a minimum L gap, as a fast pre-check before the APCA-through-glass test.
 
 ## Sources

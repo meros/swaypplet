@@ -20,7 +20,7 @@ Users could distinguish latency far below the 100 ms folk limit: for dragging, j
 ## What went wrong / limits
 Lab hardware; exact thresholds vary by study and task. Figures here are from memory and should be checked before quoting.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take: anything that follows the pointer or a finger (drag to reorder, a future touchpad gesture) must update in the same frame as the input event, with no animation smoothing; smoothing is for the release, not the drag.
 
 ## Sources

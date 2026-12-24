@@ -22,8 +22,8 @@ use std::time::Duration;
 use gtk4::{gdk, prelude::*};
 use system_tray::item::{Status, StatusNotifierItem};
 
-use swaypplet_base_core::clients::client_for_sni;
-use swaypplet_system::tray::{TrayItem, TrayService};
+use posture_base_core::clients::client_for_sni;
+use posture_system::tray::{TrayItem, TrayService};
 
 /// Layout pushes into an *open* popover are batched — chatty apps fire
 /// menu updates in bursts and a rebuild per event flickers the popover.
@@ -31,8 +31,8 @@ const MENU_DEBOUNCE_MS: u64 = 50;
 
 /// The tray pill for one bar window, following the shared service.
 pub fn build(tray: &Rc<TrayService>) -> gtk4::Box {
-    let container = swaypplet_ui::ui::hbox(1);
-    swaypplet_ui::ui::segment::adopt(&container, false);
+    let container = posture_ui::ui::hbox(1);
+    posture_ui::ui::segment::adopt(&container, false);
     container.add_css_class("bar-tray");
     // Hidden until an item registers, so the empty pill never renders.
     // The tray owns its visibility rather than going through the bar's
@@ -66,7 +66,7 @@ pub fn build(tray: &Rc<TrayService>) -> gtk4::Box {
 
     // The Bar tab's tray switch, and the Messages switch that decides
     // whether chat clients show here, both live in the settings store.
-    swaypplet_model::store::watch(&container, move |_| sync());
+    posture_model::store::watch(&container, move |_| sync());
 
     container
 }
@@ -74,7 +74,7 @@ pub fn build(tray: &Rc<TrayService>) -> gtk4::Box {
 /// Show the pill when the Bar tab has the tray on and an item is there to
 /// show; either one alone leaves it hidden.
 fn show_if_wanted(container: &gtk4::Box, has_items: bool) {
-    let wanted = swaypplet_model::store::with(|s| s.bar().tray);
+    let wanted = posture_model::store::with(|s| s.bar().tray);
     container.set_visible(wanted && has_items);
 }
 
@@ -86,7 +86,7 @@ fn sync_items(
     items: &Rc<RefCell<HashMap<String, ItemUi>>>,
     tray: &Rc<TrayService>,
 ) {
-    let messages_on = swaypplet_model::store::with(|s| s.bar().messages);
+    let messages_on = posture_model::store::with(|s| s.bar().messages);
     let snapshot: Vec<TrayItem> = tray
         .items()
         .into_iter()
@@ -157,7 +157,7 @@ struct ItemUi {
 impl ItemUi {
     fn new(container: &gtk4::Box, tray: &Rc<TrayService>, item: &TrayItem) -> Self {
         let image = gtk4::Image::new();
-        let button = swaypplet_ui::ui::mark(&image, false);
+        let button = posture_ui::ui::mark(&image, false);
         button.add_css_class("bar-tray-item");
         container.append(&button);
 
@@ -206,7 +206,7 @@ impl ItemUi {
     }
 
     fn update(&self, item: &TrayItem, tray: &Rc<TrayService>) {
-        swaypplet_ui::ui::set_danger(&self.button, item.sni.status == Status::NeedsAttention);
+        posture_ui::ui::set_danger(&self.button, item.sni.status == Status::NeedsAttention);
         let key = IconKey::of(&item.sni);
         if self.icon_key.borrow().as_ref() != Some(&key) {
             icon::apply(&self.image, &item.sni);

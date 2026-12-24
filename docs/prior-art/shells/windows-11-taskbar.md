@@ -21,7 +21,7 @@ Centred icons that stay stable as the bar's contents change; a clean split of sy
 - Removing long-standing options produced five years of complaints. Microsoft announced in March 2026 that top, left and right positions return, calling repositioning "one of the top asks".
 - Centering moves the Start button as icons are added, breaking the fixed corner target that Windows 95 established.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Avoid: an element whose position depends on how many other items are present (the centred Start button). BAR_VISION P4 fixed slots.
 - Note: a rewrite that drops rarely used but strongly held options costs more trust than it saves code.
 

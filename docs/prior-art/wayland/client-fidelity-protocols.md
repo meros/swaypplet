@@ -21,8 +21,8 @@ Three small staging protocols that remove old Wayland rough edges. `wp-fractiona
 - GTK4 renders fractional scales well only from 4.14 with the new renderers; before that, blurry text on 1.25x [memory].
 - Tearing control is ignored for layer surfaces and non-fullscreen windows by design.
 
-## Lessons for swaypplet
-- Nothing to build: GTK4 uses fractional-scale and cursor-shape automatically. Check swaypplet's glass shader samples at the real fractional scale, not the integer buffer scale, so the grain is not resampled.
+## Lessons for posture
+- Nothing to build: GTK4 uses fractional-scale and cursor-shape automatically. Check posture's glass shader samples at the real fractional scale, not the integer buffer scale, so the grain is not resampled.
 
 ## Sources
 - https://wayland.app/protocols/fractional-scale-v1 — protocol [memory]

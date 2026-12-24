@@ -83,7 +83,7 @@ pub struct SwayState {
 /// Open an IPC connection, surviving a sway that restarted under us.
 ///
 /// swayipc resolves the socket from `I3SOCK`/`SWAYSOCK`, and a process keeps
-/// the environment it was started with. When systemd restarts swaypplet
+/// the environment it was started with. When systemd restarts posture
 /// during a session handover, that variable can still name the *previous*
 /// sway's socket: the file is gone, every reconnect fails the same way, and
 /// the bar sits there with an empty workspace strip (seen 2026-08-19).
@@ -905,24 +905,24 @@ pub fn watch_keyboard_layout() -> async_channel::Receiver<Option<String>> {
 }
 
 /// The words a sway binding sends to the panel without starting a process:
-/// `bindsym Mod4+space nop swaypplet toggle` runs nothing, and sway tells
+/// `bindsym Mod4+space nop posture toggle` runs nothing, and sway tells
 /// every `binding` subscriber the command it ran. `None` for any other
-/// binding. A `swaypplet …` word list, as `swaypplet <words>` would give.
+/// binding. A `posture …` word list, as `posture <words>` would give.
 pub fn panel_words(command: &str) -> Option<Vec<String>> {
-    // A binding can chain commands (`nop swaypplet toggle; mode default`):
+    // A binding can chain commands (`nop posture toggle; mode default`):
     // the first one is ours or none is.
     let first = command.split([';', ',']).next()?;
     let mut words = first.split_whitespace();
-    if !words.next()?.eq_ignore_ascii_case("nop") || words.next()? != "swaypplet" {
+    if !words.next()?.eq_ignore_ascii_case("nop") || words.next()? != "posture" {
         return None;
     }
     Some(words.map(str::to_string).collect())
 }
 
-/// Every `nop swaypplet …` binding sway runs, as its words
+/// Every `nop posture …` binding sway runs, as its words
 /// ([`panel_words`]), from a thread of its own that does nothing else.
 ///
-/// The key path with no process in it. `exec swaypplet toggle` forks a
+/// The key path with no process in it. `exec posture toggle` forks a
 /// shell, which loads the whole GTK binary, registers on the session bus
 /// and forwards one word over D-Bus: 40-90 ms on an idle laptop, 80-150 ms
 /// with every core busy, against 5-10 ms for the kept Helm to draw. Over
@@ -960,19 +960,19 @@ mod tests {
     #[test]
     fn panel_words_reads_only_our_nop() {
         assert_eq!(
-            panel_words("nop swaypplet toggle"),
+            panel_words("nop posture toggle"),
             Some(vec!["toggle".into()])
         );
         assert_eq!(
-            panel_words("nop swaypplet jump step-back"),
+            panel_words("nop posture jump step-back"),
             Some(vec!["jump".into(), "step-back".into()])
         );
-        assert_eq!(panel_words("nop swaypplet"), Some(vec![]));
+        assert_eq!(panel_words("nop posture"), Some(vec![]));
         assert_eq!(
-            panel_words("nop swaypplet osd --caps-lock; mode default"),
+            panel_words("nop posture osd --caps-lock; mode default"),
             Some(vec!["osd".into(), "--caps-lock".into()])
         );
-        assert_eq!(panel_words("exec swaypplet toggle"), None);
+        assert_eq!(panel_words("exec posture toggle"), None);
         assert_eq!(panel_words("nop"), None);
         assert_eq!(panel_words("nop something else"), None);
         assert_eq!(panel_words("workspace 1"), None);

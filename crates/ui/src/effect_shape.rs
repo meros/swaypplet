@@ -200,7 +200,7 @@ pub fn pack_feathered(shapes: &[Shape]) -> Vec<u8> {
 
 /// One surface's shape object, owned for as long as the caller keeps this.
 ///
-/// Guarded exactly like [`swaypplet_base_gtk::alpha::SurfaceAlpha`], for the same reason:
+/// Guarded exactly like [`posture_base_gtk::alpha::SurfaceAlpha`], for the same reason:
 /// the `wl_surface` is GDK's, wayland-rs cannot tell when it is freed, and a
 /// request on a freed proxy is a SIGSEGV. The window is the authority: an
 /// `unrealize` hook and a comparison against the window's current surface.
@@ -536,7 +536,7 @@ fn measure(card: &gtk4::Widget, window: &gtk4::Window) -> Option<Shape> {
 
 /// Bind the manager before any surface exists, and report whether the
 /// compositor offers the protocol. For the lock, for the reason
-/// [`swaypplet_base_gtk::alpha::preload`] gives: the roundtrip must not land inside the
+/// [`posture_base_gtk::alpha::preload`] gives: the roundtrip must not land inside the
 /// interval the compositor holds the live desktop on screen for.
 pub fn preload() -> bool {
     let Some(display) = gdk4::Display::default() else {

@@ -23,7 +23,7 @@ set -euo pipefail
 out="$(realpath -m "${1:?usage: dev/gate-build.sh OUT}")"
 cd "$(git rev-parse --show-toplevel)"
 
-tree="${SWPP_GATE_TREE:-${XDG_CACHE_HOME:-$HOME/.cache}/swaypplet-gate}"
+tree="${PSTR_GATE_TREE:-${XDG_CACHE_HOME:-$HOME/.cache}/posture-gate}"
 mkdir -p "$tree" "$(dirname "$out")"
 
 # -o: the lock's descriptor is not inherited, so a daemon the build starts
@@ -35,5 +35,5 @@ exec flock -o "$tree.lock" bash -euo pipefail -c '
     "$src/" "$tree/"
   cd "$tree"
   CARGO_TARGET_DIR="$tree/target" cargo build --release --quiet
-  cp -f target/release/swaypplet "$out"
+  cp -f target/release/posture "$out"
 ' gate-build "$PWD" "$tree" "$out"

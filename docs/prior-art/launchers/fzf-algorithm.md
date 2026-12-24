@@ -23,7 +23,7 @@ The scorer in fzf, the most used fuzzy finder. Two algorithms: V1 finds a match 
 - V1's greedy pass can miss the best alignment; V2 costs more on long strings, so fzf falls back to V1 on very long items.
 - Scores are per string; nothing about use frequency.
 
-## Lessons for swaypplet
+## Lessons for posture
 - The local narrowing pass ("every query word in the name") could score with fzf-style bonuses so "vsc" puts Visual Studio Code above an app with v, s and c scattered. Use a crate rather than write it (see [nucleo-matcher](nucleo-matcher.md)).
 
 ## Sources

@@ -23,7 +23,7 @@ A phone OS whose whole UI (Gaia) and every app were web pages running on Gecko o
 - The hardware was very low-end and slow, which made the web UI feel slower still; cheap Android phones undercut it.
 - The UI was an Android copy, not a reason to switch.
 
-## Lessons for swaypplet
+## Lessons for posture
 - **Avoid "same UI, different stack" as the value**: a shell has to earn its place with interactions, not with the technology beneath.
 - Performance is the UI on low-end hardware; the frame-bench gate is the right defence.
 

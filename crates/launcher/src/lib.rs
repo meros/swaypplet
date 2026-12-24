@@ -7,7 +7,7 @@
 //! | module | holds |
 //! |---|---|
 //! | `route.rs` | where typed text goes: a deck page, a settings pane (`:` prefixes) or a search |
-//! | `sources.rs` | the query's prefix (`=`, `>`), which elephant providers the Launcher settings ask, the rows made locally (settings rows among them, from `swaypplet_settings_kit::search`) |
+//! | `sources.rs` | the query's prefix (`=`, `>`), which elephant providers the Launcher settings ask, the rows made locally (settings rows among them, from `posture_settings_kit::search`) |
 //! | `calc.rs` | the `=` calculator |
 //! | `frecency.rs` | what you launch, and the ranking it gives |
 //! | `windows.rs` | open windows as rows, from sway's tree |
@@ -33,7 +33,7 @@ use std::rc::Rc;
 use gtk4::prelude::*;
 
 use elephant::SearchResult;
-use swaypplet_ui::shell::{Namespace, Surface};
+use posture_ui::shell::{Namespace, Surface};
 
 pub use command_stream::{CommandEvent, CommandStream, StreamKind};
 pub use sources::{Action, Page, Query, Ran};
@@ -57,15 +57,15 @@ const RESULTS_HEIGHT: i32 = 300;
 /// so the neighbour in the direction of travel peeks into view and the
 /// selection never sits flush against the edge of the viewport. As deep as
 /// the list's edge fade, so the selected row is never the one dissolving.
-const SCROLL_MARGIN: f64 = swaypplet_ui::ui::SCROLL_FADE as f64;
+const SCROLL_MARGIN: f64 = posture_ui::ui::SCROLL_FADE as f64;
 
 /// What the standalone launcher card asks for on a screen with room for it.
 /// The height is a ceiling: the card follows the field and its rows up to it,
 /// growing downward from a field that stays put, and the list scrolls past it
 /// (`install_monitor_fit`'s `list`).
-const LAUNCHER_CARD_SIZE: swaypplet_ui::shell::fit::CardSize = swaypplet_ui::shell::fit::CardSize {
+const LAUNCHER_CARD_SIZE: posture_ui::shell::fit::CardSize = posture_ui::shell::fit::CardSize {
     width: 560,
-    height: swaypplet_ui::shell::fit::Height::Max(520),
+    height: posture_ui::shell::fit::Height::Max(520),
 };
 
 /// What the host does when a row is activated.
@@ -74,7 +74,7 @@ struct Hooks {
     /// Runs after an activation, so a host popup can hide itself.
     done: Option<Box<dyn Fn()>>,
     /// Opens a settings row or a panel section a result names, given the
-    /// row's identifier (`swaypplet_settings_kit::search::Target::id`). Set by the host
+    /// row's identifier (`posture_settings_kit::search::Target::id`). Set by the host
     /// that can open them; without one the launcher lists no settings rows.
     setting: Option<OpenSetting>,
     /// Runs an action row by its identifier (`set_actions`), and says what
@@ -189,11 +189,11 @@ struct LauncherState {
     /// The pictures of the running-window rows, fed through the shared
     /// `jump::feed::Feed` hub so a pin, peek, or CinemaScope showing the same
     /// window never starts a duplicate compositor capture.
-    live: Rc<RefCell<swaypplet_jump::jump::card::Live>>,
-    feed: RefCell<Option<swaypplet_jump::jump::feed::Feed>>,
+    live: Rc<RefCell<posture_jump::jump::card::Live>>,
+    feed: RefCell<Option<posture_jump::jump::feed::Feed>>,
     /// The wants `feed` subscribes to, sorted by window id, so a rebuild that
     /// shows the same windows at the same size keeps its existing subscription.
-    feed_wants: RefCell<Vec<swaypplet_jump::jump::live::Want>>,
+    feed_wants: RefCell<Vec<posture_jump::jump::live::Want>>,
     /// A quiet line above the list: elephant does not answer, or nothing
     /// matches (requirements §5.5).
     notice: gtk4::Label,
@@ -219,7 +219,7 @@ struct LauncherState {
 /// The provider of the rows this launcher adds itself: a window of the app
 /// being searched for that is already open. Activating one goes there
 /// instead of starting another.
-pub const WINDOW_PROVIDER: &str = "swaypplet-window";
+pub const WINDOW_PROVIDER: &str = "posture-window";
 /// At most this many running-window rows, above the results.
 const MAX_WINDOW_ROWS: usize = 3;
 
@@ -248,17 +248,17 @@ type KeyIntercept =
 
 impl LauncherView {
     pub fn new() -> Self {
-        let root = swaypplet_ui::ui::vbox(0);
+        let root = posture_ui::ui::vbox(0);
         root.add_css_class("launcher-view");
 
         let entry = gtk4::SearchEntry::builder()
             .placeholder_text("Search")
             .hexpand(true)
             .build();
-        swaypplet_ui::ui::entry::adopt(&entry, swaypplet_ui::ui::FieldSize::Large);
+        posture_ui::ui::entry::adopt(&entry, posture_ui::ui::FieldSize::Large);
         entry.add_css_class("launcher-entry");
 
-        let results_box = swaypplet_ui::ui::vbox(0);
+        let results_box = posture_ui::ui::vbox(0);
 
         let scroller = gtk4::ScrolledWindow::builder()
             .hscrollbar_policy(gtk4::PolicyType::Never)
@@ -279,10 +279,10 @@ impl LauncherView {
         log::debug!("launcher: GTK search delay was {} ms", entry.search_delay());
         entry.set_search_delay(0);
 
-        let notice = swaypplet_ui::ui::text(
+        let notice = posture_ui::ui::text(
             "Live results aren't answering. Showing apps, settings and actions.",
-            swaypplet_ui::ui::Text::Label,
-            swaypplet_ui::ui::Tone::Muted,
+            posture_ui::ui::Text::Label,
+            posture_ui::ui::Tone::Muted,
         );
         notice.add_css_class("launcher-notice");
         notice.set_xalign(0.0);
@@ -291,7 +291,7 @@ impl LauncherView {
 
         root.append(&entry);
         root.append(&notice);
-        root.append(&swaypplet_ui::ui::scroll_fade(&scroller));
+        root.append(&posture_ui::ui::scroll_fade(&scroller));
 
         let view = LauncherView {
             root,
@@ -430,7 +430,7 @@ impl LauncherView {
 
     /// Offer the settings and the panel sections by what they do, and open
     /// one through `f` when its row is activated. `f` gets the row's
-    /// identifier, a `swaypplet_settings_kit::search::Target` id.
+    /// identifier, a `posture_settings_kit::search::Target` id.
     pub fn set_on_setting<F: Fn(&str) + 'static>(&self, f: F) {
         self.on_activate.borrow_mut().setting = Some(Box::new(f));
         self.state.borrow_mut().settings_host = true;
@@ -470,7 +470,7 @@ impl LauncherView {
         app: SearchResult,
         cb: impl FnOnce(Vec<SearchResult>) + 'static,
     ) {
-        swaypplet_base_core::spawn::spawn_work(move || windows::windows_of_app(&app), cb);
+        posture_base_core::spawn::spawn_work(move || windows::windows_of_app(&app), cb);
     }
 
     /// Fetch workspaces + rich [`WindowEntry`] targets for `app` off the main
@@ -480,7 +480,7 @@ impl LauncherView {
         app: SearchResult,
         cb: impl FnOnce((Vec<String>, Vec<WindowEntry>)) + 'static,
     ) {
-        swaypplet_base_core::spawn::spawn_work(move || windows::windows_of_app_entries(&app), cb);
+        posture_base_core::spawn::spawn_work(move || windows::windows_of_app_entries(&app), cb);
     }
 
     /// Fetch workspaces + matching open Sway [`WindowEntry`] targets off the
@@ -491,7 +491,7 @@ impl LauncherView {
         focus_con_id: Option<i64>,
         cb: impl FnOnce((Vec<String>, Vec<WindowEntry>)) + 'static,
     ) {
-        swaypplet_base_core::spawn::spawn_work(
+        posture_base_core::spawn::spawn_work(
             move || windows::all_window_entries(&query, focus_con_id),
             cb,
         );
@@ -503,7 +503,7 @@ impl LauncherView {
         {
             let weak = Rc::downgrade(&self.state);
             let hooks = Rc::downgrade(&self.on_activate);
-            swaypplet_base_core::spawn::spawn_work(windows::open_app_ids, move |ids| {
+            posture_base_core::spawn::spawn_work(windows::open_app_ids, move |ids| {
                 if let Some(state) = weak.upgrade() {
                     let headless = {
                         let mut s = state.borrow_mut();
@@ -628,7 +628,7 @@ impl LauncherView {
         let entry = self.entry.clone();
         let on_activate = self.on_activate.clone();
 
-        let debounce = Rc::new(swaypplet_base_core::spawn::Timeout::new());
+        let debounce = Rc::new(posture_base_core::spawn::Timeout::new());
 
         entry.connect_search_changed(move |entry| {
             let query = entry.text().to_string();
@@ -688,7 +688,7 @@ impl Launcher {
         let surface = Surface::builder(app, Namespace::Launcher)
             .fill()
             .keyboard(gtk4_layer_shell::KeyboardMode::Exclusive)
-            .card(swaypplet_ui::ui::Card::Floating)
+            .card(posture_ui::ui::Card::Floating)
             .build();
         let window = surface.window().clone();
 
@@ -709,13 +709,13 @@ impl Launcher {
         let view = LauncherView::new();
         container.append(view.widget());
 
-        swaypplet_ui::shell::fit::install_monitor_fit(
+        posture_ui::shell::fit::install_monitor_fit(
             &window,
             &top_spacer,
             container,
             LAUNCHER_CARD_SIZE,
             None,
-            swaypplet_ui::shell::fit::Part::List(view.scroller()),
+            posture_ui::shell::fit::Part::List(view.scroller()),
         );
 
         // Enter/exit transition (motion on glass, anim.rs): the container is
@@ -780,10 +780,10 @@ impl Launcher {
             self.surface.show();
             self.view.focus_entry();
             // Harness hook: the nested session in dev/render.sh has no
-            // keyboard, so `SWAYPPLET_LAUNCHER_QUERY` types a query on open.
+            // keyboard, so `POSTURE_LAUNCHER_QUERY` types a query on open.
             // Steps separated by `|` are typed 1.5 s apart, for what the
             // rows do while a query grows ("spo|spot").
-            if let Ok(query) = std::env::var("SWAYPPLET_LAUNCHER_QUERY")
+            if let Ok(query) = std::env::var("POSTURE_LAUNCHER_QUERY")
                 && !query.is_empty()
             {
                 let steps: Vec<String> = query.split('|').map(str::to_string).collect();
@@ -795,9 +795,9 @@ impl Launcher {
                         move || entry.set_text(&step),
                     );
                 }
-                // `SWAYPPLET_LAUNCHER_ACTIVATE=1` then presses Enter, 1.5 s
+                // `POSTURE_LAUNCHER_ACTIVATE=1` then presses Enter, 1.5 s
                 // after the last step: the launch hand-off, end to end.
-                if std::env::var("SWAYPPLET_LAUNCHER_ACTIVATE").is_ok_and(|v| !v.is_empty()) {
+                if std::env::var("POSTURE_LAUNCHER_ACTIVATE").is_ok_and(|v| !v.is_empty()) {
                     let view = self.view.clone();
                     glib::timeout_add_local_once(
                         std::time::Duration::from_millis(1500 * steps.len() as u64),
@@ -1060,8 +1060,8 @@ fn way_forward(item: &SearchResult, entry: &gtk4::SearchEntry, on_activate: &OnA
     }
 }
 
-fn launcher_settings() -> swaypplet_model::store::Launcher {
-    swaypplet_model::store::with(|s| s.launcher())
+fn launcher_settings() -> posture_model::store::Launcher {
+    posture_model::store::with(|s| s.launcher())
 }
 
 /// The shell a `>` command runs in: `$SHELL`, else `sh`.
@@ -1075,7 +1075,7 @@ pub fn user_shell() -> String {
 /// Fire-and-forget shell execution via Sway IPC (`swaymsg exec`), detaching
 /// the child under the compositor so it outlives Helm.
 pub fn exec_in_sway(cmd: &str) {
-    swaypplet_base_core::sway::ipc::run_command(&sources::exec_line(&user_shell(), cmd));
+    posture_base_core::sway::ipc::run_command(&sources::exec_line(&user_shell(), cmd));
 }
 
 /// The empty query's first rows: what you launch most, from memory, as far
@@ -1200,7 +1200,7 @@ fn toggle_windows_of(
     }
     let shake = || {
         if let Some(row) = nth_child(results_box, selected) {
-            swaypplet_ui::ui::shake(&row);
+            posture_ui::ui::shake(&row);
         }
     };
     let Some(app) = item.filter(|r| r.provider == "desktopapplications") else {
@@ -1213,7 +1213,7 @@ fn toggle_windows_of(
     }
     let generation = bump_generation(state);
     let view = WeakView::new(state, results_box, scroller, entry, on_activate);
-    swaypplet_base_core::spawn::spawn_work(
+    posture_base_core::spawn::spawn_work(
         move || windows::windows_of_app(&app),
         move |rows| {
             let Some((state, results_box, scroller, entry, on_activate)) = view.upgrade() else {
@@ -1224,7 +1224,7 @@ fn toggle_windows_of(
             }
             if rows.is_empty() {
                 if let Some(row) = nth_child(&results_box, selected) {
-                    swaypplet_ui::ui::shake(&row);
+                    posture_ui::ui::shake(&row);
                 }
                 return;
             }
@@ -1247,13 +1247,13 @@ fn toggle_windows_of(
 /// no window or, for the running-window rows, goes to one that exists.
 fn hand_off_launch(provider: &str, row: &gtk4::Widget) {
     // Off unless the Look tab's "Launch zoom" is on.
-    if !swaypplet_model::store::with(|s| s.look().launch_zoom) {
+    if !posture_model::store::with(|s| s.look().launch_zoom) {
         return;
     }
     if provider == "desktopapplications"
         && let Some(icon) = row.first_child()
     {
-        swaypplet_base_gtk::handoff::open_from(&icon);
+        posture_base_gtk::handoff::open_from(&icon);
     }
 }
 
@@ -1274,26 +1274,23 @@ fn activate_async(provider: String, identifier: String, action: String, query: S
         return;
     }
     if provider == sources::RUN {
-        swaypplet_base_core::sway::ipc::run_command(&sources::exec_line(
-            &user_shell(),
-            &identifier,
-        ));
+        posture_base_core::sway::ipc::run_command(&sources::exec_line(&user_shell(), &identifier));
         return;
     }
     if provider == WINDOW_PROVIDER {
         if let Some(con_id) = identifier.split_whitespace().next() {
-            swaypplet_base_core::sway::ipc::run_command(&format!("[con_id={con_id}] focus"));
+            posture_base_core::sway::ipc::run_command(&format!("[con_id={con_id}] focus"));
         }
         return;
     }
     // Harness hook: elephant runs in the live session and would start the
-    // app there. `SWAYPPLET_LAUNCH_EXEC=<cmd>` starts `cmd` through the sway
+    // app there. `POSTURE_LAUNCH_EXEC=<cmd>` starts `cmd` through the sway
     // this process talks to instead, after the same hand-off.
     if provider == "desktopapplications"
-        && let Ok(cmd) = std::env::var("SWAYPPLET_LAUNCH_EXEC")
+        && let Ok(cmd) = std::env::var("POSTURE_LAUNCH_EXEC")
         && !cmd.is_empty()
     {
-        swaypplet_base_core::sway::ipc::run_command(&format!("exec {cmd}"));
+        posture_base_core::sway::ipc::run_command(&format!("exec {cmd}"));
         return;
     }
     std::thread::spawn(move || {
@@ -1304,7 +1301,7 @@ fn activate_async(provider: String, identifier: String, action: String, query: S
 }
 
 fn clear_results_box(results_box: &gtk4::Box) {
-    swaypplet_ui::ui::clear_children(&results_box);
+    posture_ui::ui::clear_children(&results_box);
 }
 
 /// What an answer still on its way updates, held weakly. elephant may take
@@ -1385,7 +1382,7 @@ fn run_search(
         return;
     }
     let view = WeakView::new(&state, &results_box, &scroller, &entry, &on_activate);
-    swaypplet_base_core::spawn::spawn_work(
+    posture_base_core::spawn::spawn_work(
         move || {
             let (results, down) = if providers.is_empty() {
                 (Vec::new(), None)
@@ -1526,7 +1523,7 @@ fn rebuild_results_ui(
 
     let s = state.borrow();
     let selected = s.selected;
-    *s.live.borrow_mut() = swaypplet_jump::jump::card::Live::default();
+    *s.live.borrow_mut() = posture_jump::jump::card::Live::default();
 
     for (i, result) in s.results.iter().enumerate() {
         let row = if result.provider == WINDOW_PROVIDER {
@@ -1565,8 +1562,8 @@ fn start_live(state: &Rc<RefCell<LauncherState>>) {
     if wants.is_empty() {
         return;
     }
-    let fps = swaypplet_jump::jump::view::fps();
-    let sub = swaypplet_jump::jump::feed::subscribe(wants, fps, &s.live);
+    let fps = posture_jump::jump::view::fps();
+    let sub = posture_jump::jump::feed::subscribe(wants, fps, &s.live);
     s.feed.replace(sub);
 }
 
@@ -1581,22 +1578,22 @@ const WINDOW_ROW_H: i32 = 64;
 fn window_row(
     result: &SearchResult,
     selected: bool,
-    live: &mut swaypplet_jump::jump::card::Live,
+    live: &mut posture_jump::jump::card::Live,
     on_activate: &OnActivate,
 ) -> gtk4::Box {
-    let r = swaypplet_ui::ui::row(provider_icon("windows"), &result.text, &result.subtext);
+    let r = posture_ui::ui::row(provider_icon("windows"), &result.text, &result.subtext);
     let row = r.root;
     result_row_style(&row, selected);
     row.set_size_request(-1, WINDOW_ROW_H);
-    swaypplet_ui::ui::glyph::adopt(
+    posture_ui::ui::glyph::adopt(
         &r.icon,
-        swaypplet_ui::ui::Text::Title,
-        swaypplet_ui::ui::Tone::Muted,
+        posture_ui::ui::Text::Title,
+        posture_ui::ui::Tone::Muted,
     );
-    let picture = swaypplet_jump::jump::card::LivePicture::new();
+    let picture = posture_jump::jump::card::LivePicture::new();
     picture.set_size_request(WINDOW_THUMB_W, WINDOW_THUMB_H);
     picture.set_valign(gtk4::Align::Center);
-    swaypplet_ui::ui::thumb::adopt(&picture);
+    posture_ui::ui::thumb::adopt(&picture);
     if let Some(id) = result.identifier.split_whitespace().nth(1) {
         live.add(id.to_string(), picture.clone());
     }
@@ -1638,19 +1635,19 @@ fn build_result_row(
         (true, Some((place, name))) => (name, Some(place)),
         _ => (result.text.as_str(), None),
     };
-    let r = swaypplet_ui::ui::row(row_icon(result), title, &result.subtext);
+    let r = posture_ui::ui::row(row_icon(result), title, &result.subtext);
     let row = r.root.clone();
     result_row_style(&row, selected);
-    swaypplet_ui::ui::glyph::adopt(
+    posture_ui::ui::glyph::adopt(
         &r.icon,
-        swaypplet_ui::ui::Text::Title,
-        swaypplet_ui::ui::Tone::Muted,
+        posture_ui::ui::Text::Title,
+        posture_ui::ui::Tone::Muted,
     );
     if let Some(place) = crumb {
-        r.end.append(&swaypplet_ui::ui::text(
+        r.end.append(&posture_ui::ui::text(
             place,
-            swaypplet_ui::ui::Text::Caption,
-            swaypplet_ui::ui::Tone::Faint,
+            posture_ui::ui::Text::Caption,
+            posture_ui::ui::Tone::Faint,
         ));
     }
 
@@ -1673,10 +1670,10 @@ fn build_result_row(
     // "desktopapplications" source is implied by the surface, so badging every
     // row with it is pure visual noise.
     if result.provider != "desktopapplications" && crumb.is_none() {
-        let badge = swaypplet_ui::ui::text(
+        let badge = posture_ui::ui::text(
             provider_label(&result.provider),
-            swaypplet_ui::ui::Text::Caption,
-            swaypplet_ui::ui::Tone::Faint,
+            posture_ui::ui::Text::Caption,
+            posture_ui::ui::Tone::Faint,
         );
         r.end.append(&badge);
     }
@@ -1706,8 +1703,8 @@ fn build_result_row(
 /// the selected fill back to it spends most of its frames as a dark ghost of
 /// the old row).
 fn result_row_style(row: &gtk4::Box, selected: bool) {
-    swaypplet_ui::ui::set_instant(row, true);
-    swaypplet_ui::ui::set_selected(row, selected);
+    posture_ui::ui::set_instant(row, true);
+    posture_ui::ui::set_selected(row, selected);
 }
 
 /// Move the `selected` class from row `old` to row `new`, returning the row
@@ -1718,10 +1715,10 @@ fn update_selection(results_box: &gtk4::Box, old: usize, new: usize) -> Option<g
     let mut i = 0;
     while let Some(widget) = child {
         if i == old {
-            swaypplet_ui::ui::set_selected(&widget, false);
+            posture_ui::ui::set_selected(&widget, false);
         }
         if i == new {
-            swaypplet_ui::ui::set_selected(&widget, true);
+            posture_ui::ui::set_selected(&widget, true);
             selected = Some(widget.clone());
         }
         child = widget.next_sibling();
@@ -1797,11 +1794,11 @@ fn provider_label(provider: &str) -> &str {
 fn provider_icon(provider: &str) -> &'static str {
     match provider {
         sources::CALC => "󰃬",
-        sources::RUN => swaypplet_ui::ui::icons::TERMINAL,
+        sources::RUN => posture_ui::ui::icons::TERMINAL,
         sources::PAGE | sources::SETTING => "󰒓",
         sources::ACTION => "󱐋",
         "desktopapplications" => "󰀻",
-        "runner" => swaypplet_ui::ui::icons::TERMINAL,
+        "runner" => posture_ui::ui::icons::TERMINAL,
         "windows" => "󰖯",
         "clipboard" => "󰅌",
         "calc" | "calculator" => "󰃬",
@@ -1850,7 +1847,7 @@ mod tests {
     /// of, a running window's picture included, must be freed.
     #[test]
     fn rows_a_keystroke_replaces_are_freed() {
-        swaypplet_ui::gtk_test::run("launcher rows freed", || {
+        posture_ui::gtk_test::run("launcher rows freed", || {
             let view = LauncherView::new();
             view.install_key_controller(|| {});
             view.state.borrow_mut().results = vec![
@@ -1870,7 +1867,7 @@ mod tests {
                 let mut rows = Vec::new();
                 let mut child = view.results_box.first_child();
                 while let Some(c) = child {
-                    rows.push(swaypplet_ui::gtk_test::watch(&c));
+                    rows.push(posture_ui::gtk_test::watch(&c));
                     child = c.next_sibling();
                 }
                 rows
@@ -1895,7 +1892,7 @@ mod tests {
     /// hold their own widgets: a dropped view, rows and all, is freed.
     #[test]
     fn a_dropped_view_is_freed() {
-        swaypplet_ui::gtk_test::run("launcher view freed", || {
+        posture_ui::gtk_test::run("launcher view freed", || {
             let root = {
                 let view = LauncherView::new();
                 view.install_key_controller(|| {});
@@ -1910,7 +1907,7 @@ mod tests {
                 );
                 view.root.clone()
             };
-            swaypplet_ui::gtk_test::assert_freed("launcher view", root);
+            posture_ui::gtk_test::assert_freed("launcher view", root);
         });
     }
 

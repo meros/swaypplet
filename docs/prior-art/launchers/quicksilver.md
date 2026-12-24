@@ -24,7 +24,7 @@ A keyboard "graphical shell" for macOS started by Nicholas Jitkoff in 2003, open
 - Jitkoff left for Google in 2007; development stalled, plugins broke across macOS releases, and stability suffered.
 - The three-pane grammar has a learning curve most users never climbed; later launchers hid the verb behind an action menu.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take the type system: rows carry a kind (app, file, text, window) and actions are offered by kind, not per provider.
 - Avoid exposing the grammar as always-on panes; reveal actions on demand (see [action-panel](action-panel.md)).
 

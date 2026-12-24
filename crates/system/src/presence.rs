@@ -59,7 +59,7 @@
 //! The bar's share was the visible damage, because its reads ran on the GTK
 //! main thread: the panel's main loop was parked for roughly half of every
 //! second, and anything arriving in that window waited on it. A volume key
-//! routed through `swaypplet-osd` took 281–491 ms to be answered, uniformly,
+//! routed through `posture-osd` took 281–491 ms to be answered, uniformly,
 //! whatever the key actually did.
 //!
 //! So the sensor gets one owner. The idle manager takes it: it is always
@@ -118,8 +118,8 @@ const RAW: &str = "in_proximity0_raw";
 const ATTENTION: &str = "in_attention_input";
 
 /// Where the owner publishes, and where everyone else listens.
-pub const BUS_NAME: &str = "dev.swaypplet.presence";
-pub const OBJECT_PATH: &str = "/dev/swaypplet/Presence";
+pub const BUS_NAME: &str = "dev.posture.presence";
+pub const OBJECT_PATH: &str = "/dev/posture/Presence";
 
 /// Sampling cadence for the owner. One read costs 250–400 ms, so anything
 /// shorter than this spends its time queueing.
@@ -460,13 +460,13 @@ pub fn serve() -> (async_channel::Receiver<Event>, Cadence) {
     let cadence = Cadence::new(POLL);
     let reader_cadence = cadence.clone();
 
-    swaypplet_base_core::spawn::spawn_tokio("presence", async move {
+    posture_base_core::spawn::spawn_tokio("presence", async move {
         let sensor = match found {
             Some(sensor) => sensor,
             None => {
                 // The wait blocks, so it gets a thread; this only awaits it.
                 let (late_tx, late) = async_channel::bounded(1);
-                swaypplet_base_core::spawn::spawn_thread("presence-wait", move || {
+                posture_base_core::spawn::spawn_thread("presence-wait", move || {
                     if let Some(sensor) = wait_for_sensor() {
                         let _ = late_tx.send_blocking(sensor);
                     }
@@ -519,7 +519,7 @@ struct Published {
     attention: i32,
 }
 
-#[zbus::interface(name = "dev.swaypplet.Presence")]
+#[zbus::interface(name = "dev.posture.Presence")]
 impl Published {
     #[zbus(property)]
     async fn present(&self) -> bool {
@@ -559,7 +559,7 @@ async fn own(
     // so this runtime sleeps until there is something to publish.
     let (changes_tx, changes) = async_channel::unbounded::<Event>();
     let events = events.clone();
-    swaypplet_base_core::spawn::spawn_thread("presence-read", move || {
+    posture_base_core::spawn::spawn_thread("presence-read", move || {
         let mut emit =
             |event| events.send_blocking(event).is_ok() && changes_tx.send_blocking(event).is_ok();
         let mut attention = attention;
@@ -691,9 +691,9 @@ fn sample(
 // ── Subscribers ─────────────────────────────────────────────────────────
 
 #[zbus::proxy(
-    interface = "dev.swaypplet.Presence",
-    default_service = "dev.swaypplet.presence",
-    default_path = "/dev/swaypplet/Presence"
+    interface = "dev.posture.Presence",
+    default_service = "dev.posture.presence",
+    default_path = "/dev/posture/Presence"
 )]
 trait PresenceOwner {
     #[zbus(property)]
@@ -711,7 +711,7 @@ trait PresenceOwner {
 /// caller's, so a UI thread is never parked either way.
 pub fn subscribe() -> async_channel::Receiver<Event> {
     let (tx, rx) = async_channel::unbounded();
-    swaypplet_base_core::spawn::spawn_tokio("presence-sub", async move {
+    posture_base_core::spawn::spawn_tokio("presence-sub", async move {
         if let Err(e) = follow(&tx).await {
             log::info!("presence: no owner on the bus ({e}); reading the device here");
             read_here(tx);
@@ -768,7 +768,7 @@ async fn follow(events: &async_channel::Sender<Event>) -> zbus::Result<()> {
 /// [`fallback`] on a thread of its own: it sleeps between reads, and the
 /// runtime the followers run on is shared and must never be blocked.
 fn read_here(events: async_channel::Sender<Event>) {
-    swaypplet_base_core::spawn::spawn_thread("presence-read", move || fallback(&events));
+    posture_base_core::spawn::spawn_thread("presence-read", move || fallback(&events));
 }
 
 fn fallback(events: &async_channel::Sender<Event>) {
@@ -828,7 +828,7 @@ mod tests {
     /// Unbinding the driver removes the IIO directory under the owner.
     #[test]
     fn a_device_that_goes_away_ends_the_sampling() {
-        let dir = std::env::temp_dir().join(format!("swpp-presence-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("pstr-presence-{}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
         fs::write(dir.join(RAW), "1\n").unwrap();
         let mut sensor = Presence {

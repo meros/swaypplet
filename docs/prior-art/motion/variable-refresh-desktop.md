@@ -22,7 +22,7 @@ For games, a late frame shows a few ms late rather than a whole refresh late. Fo
 - Cursor and animation smoothness need a steady rate; low-framerate compensation doubles frames below the panel's minimum.
 - Frame-time gates designed around a fixed interval misclassify frames under VRR.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Avoid: VRR for desktop animation by default; the flicker is worse than the hitch.
 - Take: make frame-bench measure interval jitter against the output's nominal refresh and note in its output whether adaptive sync was on.
 

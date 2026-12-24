@@ -21,9 +21,9 @@ Project Butter (Android 4.1, 2012) introduced `Choreographer`, which aligns inpu
 ## What went wrong / limits
 Most jank still comes from the UI thread (inflation, layout, GC) exceeding its share of the frame. Triple buffering smoothed throughput but added latency, which later drove FrameTimeline's "buffer stuffing" category.
 
-## Lessons for swaypplet
-- Take: GTK4's `GdkFrameClock` has the same phase ordering. Every swaypplet animation should read the frame clock's frame time rather than wall time, so two surfaces animated in one frame agree. `SlideBin::slide_to` currently stamps its start with `glib::monotonic_time()`; worth checking it against the frame time.
-- Adapt: the render-thread idea maps to the compositor. swaypplet already offloads layer-surface alpha and slide to swayfx; the remaining step is letting swayfx evaluate the curve itself.
+## Lessons for posture
+- Take: GTK4's `GdkFrameClock` has the same phase ordering. Every posture animation should read the frame clock's frame time rather than wall time, so two surfaces animated in one frame agree. `SlideBin::slide_to` currently stamps its start with `glib::monotonic_time()`; worth checking it against the frame time.
+- Adapt: the render-thread idea maps to the compositor. posture already offloads layer-surface alpha and slide to swayfx; the remaining step is letting swayfx evaluate the curve itself.
 
 ## Sources
 - https://developer.android.com/reference/android/view/Choreographer — vsync-driven frame callback [memory]

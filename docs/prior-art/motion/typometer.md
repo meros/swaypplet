@@ -22,8 +22,8 @@ An open-source tool that synthesises key events and uses screen capture to time 
 ## What went wrong / limits
 Screen capture sees the compositor's buffer, not photons; it misses display latency and compositor scheduling. Unmaintained.
 
-## Lessons for swaypplet
-- Take: a launcher latency gate. Synthesise a key into the launcher's search field on the headless sway, capture the output with `wlr-screencopy` or read swaypplet's frame log, and record key-to-committed-frame time. Report mean and max, not only mean.
+## Lessons for posture
+- Take: a launcher latency gate. Synthesise a key into the launcher's search field on the headless sway, capture the output with `wlr-screencopy` or read posture's frame log, and record key-to-committed-frame time. Report mean and max, not only mean.
 
 ## Sources
 - https://pavelfatin.com/typing-with-pleasure/ — method, component budget, editor numbers [verified]

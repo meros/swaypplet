@@ -6,7 +6,7 @@
 //!   stderr over `async_channel`), keeping Helm open and streaming live output.
 //!   Auto-killed on `Esc`, unmap, hide, `Drop`, `Ctrl+C`, or any query edit.
 //! - `Enter`: retains fire-and-forget `swaymsg exec` via
-//!   `swaypplet_launcher::exec_in_sway` and dismisses Helm.
+//!   `posture_launcher::exec_in_sway` and dismisses Helm.
 //! - `Tab`: accepts ghost completion from history, elephant `"runner"`, or
 //!   curated diagnostics.
 //! - `Alt+1..5` (and `↑`/`↓`): selects from the right `28%`
@@ -17,10 +17,10 @@ use std::rc::Rc;
 
 use gtk4::prelude::*;
 
-use swaypplet_launcher::{
+use posture_launcher::{
     CommandEvent, CommandStream, SearchSnapshot, StreamKind, elephant::SearchResult, sources,
 };
-use swaypplet_ui::ui::{self, QuakeCurtainCard, QuakeShard, QuakeStatus, SpatialStage, Viewfinder};
+use posture_ui::ui::{self, QuakeCurtainCard, QuakeShard, QuakeStatus, SpatialStage, Viewfinder};
 
 use crate::phase::StageGeometry;
 
@@ -396,7 +396,7 @@ impl QuakeCurtain {
         }
         self.cancel_stream();
         record_history(&cmd);
-        swaypplet_launcher::exec_in_sway(&cmd);
+        posture_launcher::exec_in_sway(&cmd);
         (self.inner.on_hide)();
         true
     }

@@ -24,7 +24,7 @@ The start screen of Windows Phone 7 (2010) was a grid of resizable tiles. A **li
 - Tiles often went stale or stopped updating, a known bug class.
 - Windows Phone itself failed for lack of apps, not because of tiles; the tiles did not save it.
 
-## Lessons for swaypplet
+## Lessons for posture
 - **Avoid animated state in the resting surface**: flipping tiles are the anti-pattern BAR_VISION P1/P2 rule out. State should be still, and change only on a transition.
 - **Avoid dashboards in a place that is open for seconds**: the same reason weather and agenda were rejected (P7).
 - The one lasting part is typographic hierarchy over icons.

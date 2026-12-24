@@ -1,4 +1,4 @@
-//! `swaypplet fp-verify` against the pipe pam_race gives it.
+//! `posture fp-verify` against the pipe pam_race gives it.
 //!
 //! The real binary, with a scripted system bus: a socket that accepts the
 //! connection and never answers, so the process waits as it does on a reader
@@ -31,11 +31,13 @@ fn pipe() -> (OwnedFd, OwnedFd) {
 }
 
 fn start(name: &str, write: OwnedFd) -> (Reaped, UnixListener) {
-    let sock = std::env::temp_dir().join(format!("swpp-{name}-{}", std::process::id()));
+    let sock = std::env::temp_dir().join(format!("pstr-{name}-{}", std::process::id()));
     let _ = std::fs::remove_file(&sock);
     let bus = UnixListener::bind(&sock).expect("bind the scripted bus");
     let fd = write.as_raw_fd();
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_swaypplet"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_posture"));
+    // Leaves the home of whoever runs the tests alone (paths::adopt_former_name).
+    cmd.env("PSTR_SESSION", "test");
     cmd.args(["fp-verify", "nobody"])
         .env(
             "DBUS_SYSTEM_BUS_ADDRESS",

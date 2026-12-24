@@ -21,12 +21,12 @@ use std::rc::Rc;
 use gtk4::prelude::*;
 
 use super::popover;
-use swaypplet_system::{
+use posture_system::{
     power,
     power::{BatteryState, ChargeState},
 };
-use swaypplet_ui::ui;
-use swaypplet_ui::{anim, anim::SlideBin};
+use posture_ui::ui;
+use posture_ui::{anim, anim::SlideBin};
 
 const WARNING_PCT: u8 = 30;
 /// Shared with the decision slot's battery occupant (`decision.rs`).
@@ -81,7 +81,7 @@ struct Ui {
 /// same 30 s poll (it feeds the decision slot's battery occupant, which
 /// adds no poll of its own).
 pub fn build(on_state: impl Fn(&BatteryState) + 'static) -> Option<gtk4::Button> {
-    if !swaypplet_system::battery::start() {
+    if !posture_system::battery::start() {
         return None;
     }
 
@@ -91,7 +91,7 @@ pub fn build(on_state: impl Fn(&BatteryState) + 'static) -> Option<gtk4::Button>
         .build();
     let pct_reveal = ui::revealer(
         gtk4::RevealerTransitionType::SlideRight,
-        swaypplet_tokens::motion::EXPAND,
+        posture_tokens::motion::EXPAND,
     );
     pct_reveal.set_child(Some(&pct));
     // Time estimate beside the glyph (time-to-full charging, time-to-empty
@@ -104,7 +104,7 @@ pub fn build(on_state: impl Fn(&BatteryState) + 'static) -> Option<gtk4::Button>
     ui::set_tone(&eta, ui::Tone::Faint);
     let eta_reveal = ui::revealer(
         gtk4::RevealerTransitionType::SlideRight,
-        swaypplet_tokens::motion::EXPAND,
+        posture_tokens::motion::EXPAND,
     );
     eta_reveal.set_child(Some(&eta));
     let content = gtk4::Box::builder()
@@ -128,7 +128,7 @@ pub fn build(on_state: impl Fn(&BatteryState) + 'static) -> Option<gtk4::Button>
     {
         let (pop, body) = popover::chassis(&root);
         root.connect_clicked(move |_| {
-            let Some(bat) = swaypplet_system::battery::current() else {
+            let Some(bat) = posture_system::battery::current() else {
                 return;
             };
             ui::clear_children(&body);
@@ -148,7 +148,7 @@ pub fn build(on_state: impl Fn(&BatteryState) + 'static) -> Option<gtk4::Button>
             }
             let profile = ui::text("", ui::Text::Caption, ui::Tone::Muted);
             body.append(&profile);
-            swaypplet_base_core::spawn::spawn_work(power::read_profile, move |p| {
+            posture_base_core::spawn::spawn_work(power::read_profile, move |p| {
                 profile.set_label(&format!("{} · {}", p.name(), p.detail()));
             });
             pop.popup();
@@ -165,18 +165,18 @@ pub fn build(on_state: impl Fn(&BatteryState) + 'static) -> Option<gtk4::Button>
         slide,
         tier: Cell::new(None),
     });
-    if let Some(bat) = swaypplet_system::battery::current() {
+    if let Some(bat) = posture_system::battery::current() {
         apply(&root, &ui, &bat);
         on_state(&bat);
     }
 
-    // UPower's change signals move it (`swaypplet_system::battery`): a plug shows
+    // UPower's change signals move it (`posture_system::battery`): a plug shows
     // at once, and nothing wakes while the battery holds still. The slot is
     // tied to the segment and owns its parts and `on_state` (which holds the
     // bar's decision slot) until the segment goes; none of them holds the
     // segment.
-    swaypplet_system::battery::watch(&root, move |root| {
-        let Some(bat) = swaypplet_system::battery::current() else {
+    posture_system::battery::watch(&root, move |root| {
+        let Some(bat) = posture_system::battery::current() else {
             return;
         };
         apply(root, &ui, &bat);
@@ -283,15 +283,15 @@ mod tests {
     /// freed. Needs a battery on the system bus; skipped without one.
     #[test]
     fn a_dropped_battery_segment_is_freed() {
-        swaypplet_ui::gtk_test::run("battery segment freed", || {
-            let before = swaypplet_system::battery::slot_count();
+        posture_ui::gtk_test::run("battery segment freed", || {
+            let before = posture_system::battery::slot_count();
             let Some(segment) = build(|_| {}) else {
                 eprintln!("no battery: battery segment not exercised");
                 return;
             };
-            assert_eq!(swaypplet_system::battery::slot_count(), before + 1);
-            swaypplet_ui::gtk_test::assert_freed("battery segment", segment);
-            assert_eq!(swaypplet_system::battery::slot_count(), before);
+            assert_eq!(posture_system::battery::slot_count(), before + 1);
+            posture_ui::gtk_test::assert_freed("battery segment", segment);
+            assert_eq!(posture_system::battery::slot_count(), before);
         });
     }
 }

@@ -129,9 +129,9 @@ pub fn for_target(target: &Target) -> Option<&'static dyn Backend> {
 }
 
 fn runtime_dir() -> PathBuf {
-    swaypplet_base_core::paths::runtime_dir()
+    posture_base_core::paths::runtime_dir()
         .unwrap_or_else(std::env::temp_dir)
-        .join("swaypplet")
+        .join("posture")
 }
 
 // ── Cast: the Default Media Receiver ─────────────────────────────────────
@@ -264,7 +264,7 @@ fn cast_stream(
     let follow = {
         let (stop, ended) = (stop.clone(), ended.clone());
         std::thread::Builder::new()
-            .name("swaypplet-cast".into())
+            .name("posture-cast".into())
             .spawn(move || {
                 if let Err(end) = ch.follow(&app, &|| stop.load(Ordering::Relaxed)) {
                     log::info!("cast: ended: {end:?}");
@@ -781,7 +781,7 @@ mod tests {
     }
 
     fn scratch(name: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("swaypplet-cast-test-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("posture-cast-test-{}", std::process::id()));
         std::fs::create_dir_all(&d).unwrap();
         d.join(name)
     }
@@ -992,7 +992,7 @@ mod tests {
                 n.starts_with("cast-hls-") || n.starts_with("cast-live-")
             });
         assert!(!stale, "segments removed");
-        let outputs = swaypplet_base_core::sway::ipc::connect()
+        let outputs = posture_base_core::sway::ipc::connect()
             .unwrap()
             .get_outputs()
             .unwrap();
@@ -1009,12 +1009,12 @@ mod tests {
     #[ignore = "needs a sway (nested) and wayvnc on PATH"]
     fn extra_screen_round_trip() {
         use std::io::{Read, Write};
-        let before = swaypplet_base_core::sway::ipc::connect()
+        let before = posture_base_core::sway::ipc::connect()
             .unwrap()
             .get_outputs()
             .unwrap();
         let name = output::create(&Default::default()).expect("create");
-        let after = swaypplet_base_core::sway::ipc::connect()
+        let after = posture_base_core::sway::ipc::connect()
             .unwrap()
             .get_outputs()
             .unwrap();
@@ -1072,13 +1072,13 @@ mod tests {
 
     #[test]
     fn wayvnc_is_view_only_on_localhost_on_the_extra_screen() {
-        let args = Vnc::args("HEADLESS-2", Some("/run/user/1000/swaypplet/wayvnc.sock"));
+        let args = Vnc::args("HEADLESS-2", Some("/run/user/1000/posture/wayvnc.sock"));
         assert_eq!(
             args,
             [
                 "--disable-input",
                 "--output=HEADLESS-2",
-                "--socket=/run/user/1000/swaypplet/wayvnc.sock",
+                "--socket=/run/user/1000/posture/wayvnc.sock",
                 "127.0.0.1",
                 "5900"
             ]

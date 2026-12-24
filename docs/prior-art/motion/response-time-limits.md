@@ -20,7 +20,7 @@ It set the 100 ms bar for direct manipulation that RAIL, Chrome and most UI guid
 ## What went wrong / limits
 100 ms is the threshold for *causality*, not for smoothness or for pointer-following: dragging or typing latency is noticeable far below it (see low-latency-touch-research). Treating 100 ms as "good enough" for continuous interaction is a known misuse.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take: key press to first changed frame under 100 ms for every surface (launcher, OSD, panel). The entrance animation can take 300 ms; the first frame cannot.
 - Take: gate the first-frame time, which frame-bench already records, against 100 ms minus a refresh interval on real hardware.
 

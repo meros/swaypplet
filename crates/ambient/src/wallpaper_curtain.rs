@@ -35,7 +35,7 @@ use gtk4::subclass::prelude::*;
 use gtk4::{gdk, glib, graphene};
 use gtk4_layer_shell::Layer;
 
-use swaypplet_ui::shell::{Namespace, PerMonitor, Surface};
+use posture_ui::shell::{Namespace, PerMonitor, Surface};
 
 /// The curtain's level when it is up: black to the eye (the beach loop
 /// under it measures a mean of 0.7 of 255, against 0 for black), and not
@@ -124,7 +124,7 @@ struct Inner {
     done: RefCell<Option<Box<dyn FnOnce()>>>,
     /// Lands the run if no frame clock does: an output that is off ticks
     /// nothing, and the worker must not wait on it.
-    guard: swaypplet_base_core::spawn::Timeout,
+    guard: posture_base_core::spawn::Timeout,
     /// The whole fade in ms, before `anim::duration`, which is applied per
     /// fade so a Motion change lands on the next one.
     full_ms: f64,
@@ -147,7 +147,7 @@ impl Curtain {
             run: Cell::new(Run::CLEAR),
             landed: Cell::new(true),
             done: RefCell::new(None),
-            guard: swaypplet_base_core::spawn::Timeout::new(),
+            guard: posture_base_core::spawn::Timeout::new(),
             full_ms,
         });
         let weak = Rc::downgrade(&inner);
@@ -172,7 +172,7 @@ impl Curtain {
     pub fn apply(&self, cmd: Cmd, done: impl FnOnce() + 'static) {
         let inner = &self.0;
         let now = glib::monotonic_time();
-        let full = (swaypplet_ui::anim::duration(inner.full_ms) * 1000.0).round() as i64;
+        let full = (posture_ui::anim::duration(inner.full_ms) * 1000.0).round() as i64;
         let run = match cmd {
             Cmd::In => inner.run.get().toward(now, UP, full),
             Cmd::Out => inner.run.get().toward(now, 0.0, full),
@@ -304,7 +304,7 @@ mod imp {
 
     #[glib::object_subclass]
     impl ObjectSubclass for Black {
-        const NAME: &'static str = "SwayppletCurtain";
+        const NAME: &'static str = "PostureCurtain";
         type Type = super::Black;
         type ParentType = gtk4::Widget;
     }

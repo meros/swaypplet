@@ -1,6 +1,6 @@
 //! The elevation card: one GTK4 modal for `pkexec` and `sudo`.
 //!
-//! Visual language matches `swaypplet_osd` and `swaypplet_launcher`: full-screen
+//! Visual language matches `posture_osd` and `posture_launcher`: full-screen
 //! transparent layer-shell window with a centred card. What is on it is
 //! described once, by a [`Card`], and which methods are accepting input at
 //! this instant by a [`Methods`]; the orchestrator (`lib.rs`) computes both
@@ -15,11 +15,9 @@ use std::rc::Rc;
 
 use gtk4::prelude::*;
 
-use swaypplet_ui::auth_field::{
-    AuthField, Caption, Tone, caps_lock_on, on_caps_lock_change_forever,
-};
-use swaypplet_ui::shell::{Namespace, Surface};
-use swaypplet_ui::ui;
+use posture_ui::auth_field::{AuthField, Caption, Tone, caps_lock_on, on_caps_lock_change_forever};
+use posture_ui::shell::{Namespace, Surface};
+use posture_ui::ui;
 
 use super::agent::ResolvedIdentity;
 
@@ -293,7 +291,7 @@ impl PolkitDialog {
         details_toggle.add_css_class("polkit-details-toggle");
         let details_revealer = ui::revealer(
             gtk4::RevealerTransitionType::SlideDown,
-            swaypplet_tokens::motion::EXPAND,
+            posture_tokens::motion::EXPAND,
         );
         let details_label = ui::text("", ui::Text::Caption, ui::Tone::Muted);
         ui::set_mono(&details_label, true);

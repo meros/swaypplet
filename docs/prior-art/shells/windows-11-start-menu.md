@@ -23,7 +23,7 @@ A floating card above the taskbar with a search field, pinned apps, a "Recommend
 - The 2021 design needed two clicks to see all apps, fixed by the 2025 redesign.
 - Web results in local search are slow and often not wanted.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Avoid: suggestions that are not the user's own history. A launcher's "recent" must be recent.
 - Avoid: network results mixed into local search.
 - Take: an All-apps view one scroll away from the pinned set, no second page.

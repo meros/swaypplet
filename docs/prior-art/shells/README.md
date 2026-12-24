@@ -1,6 +1,6 @@
 # Shells: prior art
 
-**43 entries on desktop shells and OS-level desktop UI: what each introduced, what failed and why, and what swaypplet should take.** Sources are marked [verified] (read during this pass, 2026-09-26) or [memory]; treat [memory] claims as leads to check before building on them.
+**43 entries on desktop shells and OS-level desktop UI: what each introduced, what failed and why, and what posture should take.** Sources are marked [verified] (read during this pass, 2026-09-26) or [memory]; treat [memory] claims as leads to check before building on them.
 
 ## The landscape
 
@@ -30,7 +30,7 @@ Every shell since Windows 95 splits the same jobs across the same few surfaces: 
 7. **Removing long-held layout options in a rewrite** ([windows-11-taskbar](windows-11-taskbar.md), restored 2026; the 2011 GNOME Shell exodus in [cinnamon](cinnamon.md)).
 8. **Mouse-only grouping models without keyboard verbs** and hard item limits ([stage-manager](stage-manager.md)).
 
-## Ideas for swaypplet
+## Ideas for posture
 
 Ranked by value for the effort. Sizes as in the roadmap (S a day, M a few days, L a week or more).
 
@@ -44,7 +44,7 @@ Ranked by value for the effort. Sizes as in the roadmap (S a day, M a few days, 
 | 6 | Per-item tray override in the panel (always show, always hide) for apps that misuse `Active` | S | [statusnotifier-status-filter](statusnotifier-status-filter.md) |
 | 7 | Panel row for background apps (the tray's `Passive` items and portal background apps) | S | [gnome-top-bar-no-tray](gnome-top-bar-no-tray.md) |
 | 8 | Lock screen: typing on the curtain goes to the password field; summary row as per-app counts, no content | S | [lock-screen-curtain](lock-screen-curtain.md) |
-| 9 | greetd greeter drawn by swaypplet, sharing AUTH_CARD, with a greeter-to-session transition | L | [display-managers-greeters](display-managers-greeters.md) |
+| 9 | greetd greeter drawn by posture, sharing AUTH_CARD, with a greeter-to-session transition | L | [display-managers-greeters](display-managers-greeters.md) |
 | 10 | Panel control for the focused container's layout (split, tabbed, stacked) as a visual picker | S | [windows-snap-layouts](windows-snap-layouts.md), [cosmic-desktop](cosmic-desktop.md) |
 | 11 | Audio output picker inside the media popover | S | [budgie-raven](budgie-raven.md) |
 | 12 | Bar body tied to focus: slightly more frost on outputs without focus | S | [windows-mica](windows-mica.md) |

@@ -3,7 +3,7 @@
 //! against its own rows (`search::anchors`); these tests check what the
 //! tables add up to.
 
-use swaypplet_settings_kit::search;
+use posture_settings_kit::search;
 
 fn top(query: &str) -> String {
     search::find(query)
@@ -130,7 +130,7 @@ fn ranking_is_sane() {
 #[test]
 fn every_key_a_row_names_is_a_setting() {
     super::install_search();
-    let settings = swaypplet_model::store::Settings::default();
+    let settings = posture_model::store::Settings::default();
     for search::Tab {
         name: tab, entries, ..
     } in search::tabs()

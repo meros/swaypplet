@@ -23,7 +23,7 @@ A low-power view shown while the phone is locked and "off": the time, the date a
 - Burn-in and battery worries lead to pixel-shifting and dimming rules.
 - Notification icons alone say little; people still unlock to check.
 
-## Lessons for swaypplet
+## Lessons for posture
 - **Take "is anything waiting?" at rest**: the lock screen's summary row (roadmap item 3) should answer that with a count and a kind, not previews, for privacy.
 - The Glance principle, few lit pixels and near-still content, is P1/P2 for a surface.
 

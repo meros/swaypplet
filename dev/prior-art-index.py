@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parent.parent / "docs" / "prior-art"
 FIELDS = ["name", "slug", "domain", "kind", "platform", "vendor", "years",
           "status", "tags", "relevance"]
 SECTIONS = ["## What it is", "## What was new", "## What went wrong / limits",
-            "## Lessons for swaypplet", "## Sources"]
+            "## Lessons for posture", "## Sources"]
 DOMAINS = {
     "shells": "Desktop shells and OS desktop UI",
     "mobile": "Mobile, wearable, TV and spatial UI",
@@ -106,7 +106,7 @@ def main():
           " do not edit by hand. The synthesis is [README.md](README.md).", "",
           f"**{len(records)} entries.** Status: "
           + ", ".join(f"{k} {v}" for k, v in status.most_common())
-          + ". Relevance to swaypplet: "
+          + ". Relevance to posture: "
           + ", ".join(f"{k} {v}" for k, v in relevance.most_common()) + ".", ""]
     order = {"high": 0, "medium": 1, "low": 2}
     for domain, title in DOMAINS.items():

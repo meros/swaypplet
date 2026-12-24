@@ -23,7 +23,7 @@ In HarmonyOS 2 (2021), swiping up on an app icon opens a **service widget**: a c
 - Outside China the ecosystem stayed small after US sanctions cut Google services.
 - Swipe-up on an icon is hidden; it clashes with the swipe-home gesture near the dock.
 
-## Lessons for swaypplet
+## Lessons for posture
 - **Adapt "the entry point unfolds"**: a secondary action on a bar segment could expand its compact detail card in place, a single object in two sizes, rather than opening a separate popover.
 
 ## Sources

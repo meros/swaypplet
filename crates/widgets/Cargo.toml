@@ -1,23 +1,23 @@
 [package]
-name = "swaypplet-widgets"
+name = "posture-widgets"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 
 [dependencies]
-swaypplet-base-core.workspace = true
-swaypplet-tokens.workspace = true
-swaypplet-model.workspace = true
-swaypplet-ui.workspace = true
-swaypplet-system.workspace = true
-swaypplet-audio.workspace = true
-swaypplet-devices.workspace = true
-swaypplet-notifyd.workspace = true
-swaypplet-displays.workspace = true
-swaypplet-cast.workspace = true
-swaypplet-ambient.workspace = true
-swaypplet-switch-user.workspace = true
-swaypplet-notifications.workspace = true
+posture-base-core.workspace = true
+posture-tokens.workspace = true
+posture-model.workspace = true
+posture-ui.workspace = true
+posture-system.workspace = true
+posture-audio.workspace = true
+posture-devices.workspace = true
+posture-notifyd.workspace = true
+posture-displays.workspace = true
+posture-cast.workspace = true
+posture-ambient.workspace = true
+posture-switch-user.workspace = true
+posture-notifications.workspace = true
 gtk4.workspace = true
 glib.workspace = true
 async-channel.workspace = true

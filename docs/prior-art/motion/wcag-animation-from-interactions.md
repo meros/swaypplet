@@ -20,7 +20,7 @@ It separates motion the user caused (scrolling, which they control) from motion 
 ## What went wrong / limits
 AAA, so rarely required; "essential" is subjective.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take: ambient loops (2 s breathing glow, 1.1 s ring spin) are the 2.2.2 case: auto-moving and indefinite. They need to stop under reduced motion, and should stop after a bound even without it.
 
 ## Sources

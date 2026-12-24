@@ -22,7 +22,7 @@ Plugin install from npm inside the launcher, with any web UI as a result preview
 - npm plugins ran with full Node rights; no review.
 - Maintenance dropped after 2020.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Avoid web runtimes and unreviewed package registries in the launcher.
 
 ## Sources

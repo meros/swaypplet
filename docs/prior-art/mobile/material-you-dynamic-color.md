@@ -25,8 +25,8 @@ Android 12's system theming: a seed colour is extracted from the wallpaper (`Col
 - It shipped on Pixel first, and OEM implementations differed (Samsung's own "Color palette"), so apps could not count on one output.
 - Third-party app adoption was slow. A themed system beside untinted apps looked patchy for years.
 
-## Lessons for swaypplet
-- **Already taken, and correctly**: swaypplet's tint uses Material's `Score` and keeps lightness per role (design-system §2.2). This entry confirms that choice.
+## Lessons for posture
+- **Already taken, and correctly**: posture's tint uses Material's `Score` and keeps lightness per role (design-system §2.2). This entry confirms that choice.
 - **Adapt the styles idea**: the tint's `off/accents/full` levels are a degree; Material adds a *character* axis (spritz to vibrant, chroma scaling). A single "chroma" knob would cover the muted-pastel complaint cheaply.
 - **Show the candidates**: showing the 2–4 ranked wallpaper hues as swatches in the settings pane lets the user pick when `Score` picks the boat instead of the sky.
 

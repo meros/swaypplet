@@ -22,7 +22,7 @@ Two Python frameworks for writing shells with PyGObject. Fabric uses GTK3 with a
 - Neither supports GNOME, because GNOME has no layer-shell.
 - Python startup and memory costs are paid by every shell process.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Another project leaving a dynamic language for Rust (after HyprPanel to Wayle): the long-running shell wants a compiled language.
 
 ## Sources

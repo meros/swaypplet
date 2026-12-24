@@ -9,7 +9,7 @@
 //!
 //! Pure: the pane feeds it what happened and does what it returns.
 
-use swaypplet_displays::Outcome;
+use posture_displays::Outcome;
 
 /// How long a new layout has to be kept.
 pub const SECONDS: u32 = 15;

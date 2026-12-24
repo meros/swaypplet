@@ -43,13 +43,13 @@ use std::rc::Rc;
 
 use gtk4::prelude::*;
 
-use swaypplet_base_core::sway::workspace::{generic_label, switch_command, task_label};
-use swaypplet_base_core::sway::{
+use posture_base_core::sway::workspace::{generic_label, switch_command, task_label};
+use posture_base_core::sway::{
     ipc,
     ipc::{OutputInfo, SwayService, SwayState, WorkspaceInfo},
 };
-use swaypplet_system::task_state::{Activity, TaskSnapshot, TaskStateService, task_of_name};
-use swaypplet_ui::ui;
+use posture_system::task_state::{Activity, TaskSnapshot, TaskStateService, task_of_name};
+use posture_ui::ui;
 
 /// Marks the pin glyph inside a segment, so `set_pinned` can find it.
 const PIN_MARK_CLASS: &str = "bar-ws-pin-glyph";
@@ -124,7 +124,7 @@ fn strip(
     sync();
     // A name is saved or removed, here or by another process.
     let weak_names = Rc::downgrade(&pills);
-    swaypplet_label::watch(&container, move |_| {
+    posture_label::watch(&container, move |_| {
         let Some(pills) = weak_names.upgrade() else {
             return;
         };
@@ -137,13 +137,13 @@ fn strip(
     // A pin mark appears or goes: the buttons are rebuilt only on a change of
     // shape, so the mark is set here on the live ones.
     let weak_pills = Rc::downgrade(&pills);
-    swaypplet_jump::jump::pin::watch(&container, move |_| {
+    posture_jump::jump::pin::watch(&container, move |_| {
         let Some(pills) = weak_pills.upgrade() else {
             return;
         };
         for pill in pills.borrow().iter() {
             for seg in &pill.segments {
-                seg.set_pinned(swaypplet_jump::jump::pin::is_pinned(&seg.workspace));
+                seg.set_pinned(posture_jump::jump::pin::is_pinned(&seg.workspace));
             }
         }
     });
@@ -167,7 +167,7 @@ struct Segment {
     button: gtk4::Button,
     /// Overlaid 2 px pill-capped task ribbon at the foot of the capsule.
     ribbon: gtk4::Box,
-    /// The workspace's saved name (`swaypplet-label`), drawn after the mark
+    /// The workspace's saved name (`posture-label`), drawn after the mark
     /// while a screen is on it.
     name: gtk4::Label,
     view: Cell<SegView>,
@@ -178,7 +178,7 @@ impl Segment {
     /// out of the way of every other segment: the strip stays as narrow as
     /// it was, and only the one you are on says what it is for.
     fn set_name(&self) {
-        let text = swaypplet_label::name_of(&self.workspace).unwrap_or_default();
+        let text = posture_label::name_of(&self.workspace).unwrap_or_default();
         let on_screen = matches!(self.view.get().state, WsState::Current | WsState::Focused);
         self.name.set_label(&text);
         self.name.set_visible(on_screen && !text.is_empty());
@@ -264,7 +264,7 @@ fn raise(
                     let pin_mark = gtk4::Label::new(Some("\u{f0403}"));
                     ui::glyph::adopt(&pin_mark, ui::Text::Caption, ui::Tone::Faint);
                     pin_mark.add_css_class(PIN_MARK_CLASS);
-                    pin_mark.set_visible(swaypplet_jump::jump::pin::is_pinned(&ws.name));
+                    pin_mark.set_visible(posture_jump::jump::pin::is_pinned(&ws.name));
                     content.append(&pin_mark);
                     let ribbon = ui::ribbon();
                     let overlay = gtk4::Overlay::builder().child(&content).build();
@@ -581,7 +581,7 @@ mod tests {
     /// included, must be freed.
     #[test]
     fn a_rebuilt_strip_frees_the_old_segments() {
-        swaypplet_ui::gtk_test::run("workspace strip rebuild", || {
+        posture_ui::gtk_test::run("workspace strip rebuild", || {
             let container = ui::hbox(3);
             let on_screen: Rc<dyn Fn(&str) -> bool> = Rc::new(|_| false);
             let groups = group_by_output(
@@ -591,13 +591,13 @@ mod tests {
             let before = {
                 let pills = raise(&container, &groups, &on_screen);
                 apply(&pills, &groups, &ribbon_plans(&TaskSnapshot::default()));
-                swaypplet_ui::gtk_test::watch(&pills[0].widget)
+                posture_ui::gtk_test::watch(&pills[0].widget)
             };
             let groups = group_by_output(&[shown(3, "3", "eDP-1", true)], &[]);
             let after = raise(&container, &groups, &on_screen);
             before.assert_gone("segments of the old strip");
             drop(after);
-            swaypplet_ui::gtk_test::assert_freed("workspace strip", container);
+            posture_ui::gtk_test::assert_freed("workspace strip", container);
         });
     }
 
@@ -605,7 +605,7 @@ mod tests {
     /// it takes its subscriptions to them, the names and the pins along.
     #[test]
     fn a_dropped_strip_leaves_the_services_as_it_found_them() {
-        swaypplet_ui::gtk_test::run("workspace strip subscriptions", || {
+        posture_ui::gtk_test::run("workspace strip subscriptions", || {
             let sway = SwayService::fixture(SwayState {
                 workspaces: vec![shown(1, "1", "eDP-1", true), ws(2, "2")],
                 ..SwayState::default()
@@ -615,8 +615,8 @@ mod tests {
                 (
                     sway.changes().len(),
                     tasks.changes().len(),
-                    swaypplet_label::slot_count(),
-                    swaypplet_jump::jump::pin::slot_count(),
+                    posture_label::slot_count(),
+                    posture_jump::jump::pin::slot_count(),
                 )
             };
             let before = counts();
@@ -625,7 +625,7 @@ mod tests {
                 counts(),
                 (before.0 + 1, before.1 + 1, before.2 + 1, before.3 + 1)
             );
-            swaypplet_ui::gtk_test::assert_freed("workspace strip", container);
+            posture_ui::gtk_test::assert_freed("workspace strip", container);
             assert_eq!(counts(), before);
             sway.changes().fire();
         });
@@ -635,7 +635,7 @@ mod tests {
     /// and keep its update function: that must not keep the strip.
     #[test]
     fn a_dropped_strip_is_freed_while_its_update_lives_on() {
-        swaypplet_ui::gtk_test::run("workspace strip freed", || {
+        posture_ui::gtk_test::run("workspace strip freed", || {
             let state = SwayState {
                 workspaces: vec![shown(1, "1", "eDP-1", true), ws(2, "2")],
                 ..SwayState::default()
@@ -645,7 +645,7 @@ mod tests {
                 TaskSnapshot::default,
                 Rc::new(|_| false),
             );
-            swaypplet_ui::gtk_test::assert_freed("workspace strip", container);
+            posture_ui::gtk_test::assert_freed("workspace strip", container);
             sync();
         });
     }
@@ -726,8 +726,8 @@ mod tests {
         assert_eq!(ws_state(&ws(9, "9:t3a")), WsState::Idle);
     }
 
-    fn session(activity: Activity, workspace: &str) -> swaypplet_system::task_state::SessionState {
-        swaypplet_system::task_state::SessionState {
+    fn session(activity: Activity, workspace: &str) -> posture_system::task_state::SessionState {
+        posture_system::task_state::SessionState {
             pid: 1,
             desc: "d".into(),
             activity,

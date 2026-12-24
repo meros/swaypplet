@@ -23,7 +23,7 @@ watchOS 10 (2023) made the widget stack the main glance surface: turn the Digita
 - It replaced the side-button Dock and swiping between faces, and long-time users complained about lost muscle memory.
 - Relevance guesses are sometimes wrong, and the stack reorders between glances.
 
-## Lessons for swaypplet
+## Lessons for posture
 - **Adapt "pinned on top, ranked below"**: if the panel ever surfaces suggestions, fixed user rows come first and anything ranked comes after, never interleaved.
 - **Avoid moving a core gesture's target**: changing where a keybind leads costs more than the new surface earns.
 

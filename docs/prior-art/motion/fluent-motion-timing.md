@@ -20,9 +20,9 @@ The durations are multiples of a 60 Hz frame (5, 10 and 15 frames), so every ani
 ## What went wrong / limits
 Frame-multiple durations lose their meaning at 120 or 144 Hz. The 250 ms ceiling is short for large surfaces; Windows 11 shell animations are longer than the control tokens.
 
-## Lessons for swaypplet
-- Adapt: the "hide latency with a fast-arriving curve" argument supports swaypplet's decelerate entrance: if a surface's first frame is late, a curve that starts at full speed hides it better than one that eases in.
-- Avoid: a fully vertical accelerate curve like (1, 0, 1, 1); swaypplet's (0.3, 0, 1, 1) keeps a visible start.
+## Lessons for posture
+- Adapt: the "hide latency with a fast-arriving curve" argument supports posture's decelerate entrance: if a surface's first frame is late, a curve that starts at full speed hides it better than one that eases in.
+- Avoid: a fully vertical accelerate curve like (1, 0, 1, 1); posture's (0.3, 0, 1, 1) keeps a visible start.
 
 ## Sources
 - https://learn.microsoft.com/en-us/windows/apps/design/motion/timing-and-easing — durations and easing curves [verified]

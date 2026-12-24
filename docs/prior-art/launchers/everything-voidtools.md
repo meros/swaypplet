@@ -22,7 +22,7 @@ A filename-only search engine for Windows that reads the NTFS Master File Table 
 ## What went wrong / limits
 - NTFS-specific; on other filesystems it falls back to slower scanning. No content search by default.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take "names only, from the filesystem's own change log": on Linux the equivalents are `plocate` (periodic) or fanotify on btrfs/ext4 (live). Do not crawl from the shell.
 
 ## Sources

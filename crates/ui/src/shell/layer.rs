@@ -1,4 +1,4 @@
-//! The layer-shell window under every swaypplet surface. Only `shell` makes
+//! The layer-shell window under every posture surface. Only `shell` makes
 //! one ([`Surface`](super::Surface); design lint `layer-window`), and the
 //! greeter alone converts a window it built itself, through
 //! [`make_layer_window`].
@@ -49,7 +49,7 @@ pub(super) fn create_layer_window_on(
 /// its own main loop, like the locker) and whose window comes out of
 /// `lock::ui::SurfaceSet::build_surface` with its content already in it. Same
 /// calls in the same order either way, so there is one description of what a
-/// swaypplet layer surface is.
+/// posture layer surface is.
 ///
 /// Must run before the window is presented: `gtk_layer_init_for_window` swaps
 /// the surface type, and GTK has already asked the compositor for an xdg
@@ -144,7 +144,7 @@ pub fn monitor_by_connector(name: &str) -> Option<gdk::Monitor> {
 /// The monitor of the output sway has focused, or `None` when sway cannot
 /// say or GDK does not have it. One IPC round trip.
 pub fn focused_monitor() -> Option<gdk::Monitor> {
-    swaypplet_base_core::sway::ipc::focused_output().and_then(|name| monitor_by_connector(&name))
+    posture_base_core::sway::ipc::focused_output().and_then(|name| monitor_by_connector(&name))
 }
 
 /// Every connected monitor's connector name ("eDP-1", "HEADLESS-3").

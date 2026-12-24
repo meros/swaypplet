@@ -7,8 +7,8 @@ use std::time::Duration;
 use gtk4::prelude::*;
 
 use super::stack::{State, dismiss_all};
-use swaypplet_notifyd::{CloseReason, Notification};
-use swaypplet_notifyd::{store, store::NotificationStore};
+use posture_notifyd::{CloseReason, Notification};
+use posture_notifyd::{store, store::NotificationStore};
 
 /// The per-card menu: postpone it, silence the app, or go read the rest in
 /// the centre.
@@ -19,9 +19,9 @@ pub(super) fn card_menu(
 ) -> gtk4::Popover {
     // A popup, outside the compositor's layer effects: no glass behind it,
     // so the menu sits on the solid card.
-    let list = swaypplet_ui::ui::menu();
-    swaypplet_ui::ui::card::adopt(&list, swaypplet_ui::ui::Card::Solid);
-    let popover = swaypplet_ui::ui::popover(&list, gtk4::PositionType::Bottom);
+    let list = posture_ui::ui::menu();
+    posture_ui::ui::card::adopt(&list, posture_ui::ui::Card::Solid);
+    let popover = posture_ui::ui::popover(&list, gtk4::PositionType::Bottom);
 
     // Each item reaches its popover through its own ancestors: a handle to
     // the popover in an item's handler is the popover holding itself, and
@@ -35,7 +35,7 @@ pub(super) fn card_menu(
         }
     };
     let item = |label: &str| {
-        let b = swaypplet_ui::ui::menu_item(label, "", false);
+        let b = posture_ui::ui::menu_item(label, "", false);
         b.set_halign(gtk4::Align::Fill);
         b
     };

@@ -6,13 +6,13 @@
 //! Chat clients hide to the tray when their window closes. This cluster
 //! draws them instead of the tray, which leaves them out while the cluster
 //! is on (docs/BAR_VISION.md, "Messages"): it lists only the clients in
-//! `swaypplet_base_core::clients::CLIENTS`, only while one runs or has something
+//! `posture_base_core::clients::CLIENTS`, only while one runs or has something
 //! waiting, and it draws no red, which stays "act now".
 //!
 //! Three event sources feed one model, with no polling: sway window events
 //! (the clients' windows and titles), the tray (the clients' items and tool
 //! tips), and the notification daemon (what arrived since the window was
-//! last in front). What the model decides is `swaypplet_base_core::clients::merge`;
+//! last in front). What the model decides is `posture_base_core::clients::merge`;
 //! this file is the part with GTK in it.
 
 use std::cell::RefCell;
@@ -23,15 +23,15 @@ use std::time::Duration;
 use gio::prelude::*;
 use gtk4::{gdk, prelude::*};
 
-use swaypplet_base_core::clients::{
+use posture_base_core::clients::{
     Chip, Client, Missed, Presence, Unread, badge_text, client_for_notification, merge,
 };
-use swaypplet_base_core::service::Observed;
-use swaypplet_base_core::sway::ipc::SwayService;
-use swaypplet_base_core::sway::tree::{hide_window, show_window};
-use swaypplet_notifyd::store::StoreRef;
-use swaypplet_system::tray::TrayService;
-use swaypplet_ui::ui;
+use posture_base_core::service::Observed;
+use posture_base_core::sway::ipc::SwayService;
+use posture_base_core::sway::tree::{hide_window, show_window};
+use posture_notifyd::store::StoreRef;
+use posture_system::tray::TrayService;
+use posture_ui::ui;
 
 /// How long a click on a tray-only client waits for its window to appear
 /// before it starts the client instead. Activate over the tray is a request
@@ -279,7 +279,7 @@ fn cluster(chips: &Rc<Observed<Vec<Chip>>>, activate: Activate) -> gtk4::Box {
     chips.watch(&container, move |_| sync());
 
     let marks_seen = Rc::downgrade(&marks);
-    swaypplet_model::store::watch(&container, move |container| {
+    posture_model::store::watch(&container, move |container| {
         if let Some(marks) = marks_seen.upgrade() {
             show_if_wanted(container, !marks.borrow().is_empty());
         }
@@ -289,7 +289,7 @@ fn cluster(chips: &Rc<Observed<Vec<Chip>>>, activate: Activate) -> gtk4::Box {
 }
 
 fn show_if_wanted(container: &gtk4::Box, has_marks: bool) {
-    let wanted = swaypplet_model::store::with(|s| s.bar().messages);
+    let wanted = posture_model::store::with(|s| s.bar().messages);
     container.set_visible(wanted && has_marks);
 }
 
@@ -386,7 +386,7 @@ fn set_icon(image: &gtk4::Image, client: &Client) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use swaypplet_base_core::clients::CLIENTS;
+    use posture_base_core::clients::CLIENTS;
 
     fn chip(id: &str, presence: Presence, unread: Unread) -> Chip {
         Chip {
@@ -453,18 +453,18 @@ mod tests {
     /// with its output must take its cluster and marks with it.
     #[test]
     fn a_dropped_cluster_is_freed() {
-        swaypplet_ui::gtk_test::run("messages cluster freed", || {
+        posture_ui::gtk_test::run("messages cluster freed", || {
             let chips = Rc::new(Observed::new(vec![
                 chip("slack", Presence::Gone, Unread::Count(2)),
                 chip("teams", Presence::Gone, Unread::None),
             ]));
-            let settings = swaypplet_model::store::slot_count();
+            let settings = posture_model::store::slot_count();
             let container = cluster(&chips, Rc::new(|_| {}));
             assert_eq!(container.observe_children().n_items(), 2);
             assert_eq!(chips.slot_count(), 1);
-            swaypplet_ui::gtk_test::assert_freed("messages cluster", container);
+            posture_ui::gtk_test::assert_freed("messages cluster", container);
             assert_eq!(chips.slot_count(), 0);
-            assert_eq!(swaypplet_model::store::slot_count(), settings);
+            assert_eq!(posture_model::store::slot_count(), settings);
             // A model change after the bar went must not bring it back.
             chips.set(vec![chip("discord", Presence::Gone, Unread::None)]);
         });
@@ -473,14 +473,14 @@ mod tests {
     /// A client that goes takes its mark with it.
     #[test]
     fn a_mark_whose_client_goes_is_freed() {
-        swaypplet_ui::gtk_test::run("messages mark freed", || {
+        posture_ui::gtk_test::run("messages mark freed", || {
             let chips = Rc::new(Observed::new(vec![chip(
                 "slack",
                 Presence::Gone,
                 Unread::None,
             )]));
             let container = cluster(&chips, Rc::new(|_| {}));
-            let mark = swaypplet_ui::gtk_test::watch(&container.first_child().unwrap());
+            let mark = posture_ui::gtk_test::watch(&container.first_child().unwrap());
             chips.set(Vec::new());
             mark.assert_gone("slack's mark");
             drop(container);

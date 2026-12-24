@@ -23,7 +23,7 @@ A Qt/C++ keyboard launcher for Linux (and macOS) with native C++ and Python plug
 - Plugin ABI changes across major versions broke third-party Python plugins repeatedly.
 - One core maintainer; distribution packaging lagged.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take per-source trigger vs global setting (same as [powertoys-run](powertoys-run.md)).
 - Take a time budget for the merged query: providers that miss it fill in later, never block the first frame.
 

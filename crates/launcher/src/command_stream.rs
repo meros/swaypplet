@@ -21,7 +21,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 
-use swaypplet_base_core::process;
+use posture_base_core::process;
 
 /// Bounded event channel capacity: prevents a noisy command (`yes`, `cat`) from
 /// flooding memory or starving the GTK main loop.
@@ -484,8 +484,8 @@ mod tests {
     #[test]
     fn strips_ansi_color_and_osc_sequences() {
         assert_eq!(
-            strip_ansi("\x1b[1;32mCompiling\x1b[0m swaypplet\r\n\x1b]0;title\x07done"),
-            "Compiling swaypplet\ndone"
+            strip_ansi("\x1b[1;32mCompiling\x1b[0m posture\r\n\x1b]0;title\x07done"),
+            "Compiling posture\ndone"
         );
     }
 

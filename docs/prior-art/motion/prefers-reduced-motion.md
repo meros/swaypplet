@@ -21,7 +21,7 @@ WebKit's post named the triggers: scaling and zooming, spinning, multi-speed mot
 - Many implementations read it as "animations off", which removes state cues (where did the panel come from?).
 - It is binary; there is no "less" setting, so users with mild sensitivity must choose all or nothing.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take: under reduced motion, map spatial motion (slide, scale, the lock card's rise) to a 150 ms opacity dissolve, and keep one-frame collapse only for things that carry no information. The current one-frame collapse is safe for callbacks but drops the arrival cue.
 - Take: audit the glass for multi-speed parallax (refraction moving against the backdrop while a card slides), which is a named trigger.
 

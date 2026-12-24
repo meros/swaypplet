@@ -23,7 +23,7 @@ The desktop of deepin (China), built on Qt, with a dock that switches between "F
 - Trust: early versions shipped CNZZ web analytics in the app store, removed after criticism (2018); Fedora dropped its DDE packages in 2023 over maintenance and security concerns.
 - Ports to other distributions lag behind deepin itself.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Avoid: telemetry or network calls in shell surfaces; one incident defines a desktop's reputation for years.
 - Note: two named layouts of one bar is cheaper than a free-form panel editor, if a second layout is ever wanted.
 

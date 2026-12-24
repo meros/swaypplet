@@ -22,8 +22,8 @@ Windows 10 and 11 option "Automatically pick an accent colour from my background
 - The pick takes lightness as well as hue, so dark wallpapers yield muddy, near-black accents and light ones washed-out accents; users routinely switch it off.
 - No contrast guarantee for text on the accent; Windows 11 adjusts accent shades (Light1–3, Dark1–3) but the base can still be poor.
 
-## Lessons for swaypplet
-- Confirms swaypplet's choice of taking hue only from the image and lightness from the role.
+## Lessons for posture
+- Confirms posture's choice of taking hue only from the image and lightness from the role.
 - Slideshow wallpapers should re-sample on change; check `wallpaper-source` cache invalidation covers a changed file at the same path.
 
 ## Sources

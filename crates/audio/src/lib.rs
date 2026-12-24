@@ -34,7 +34,7 @@
 //!
 //! One thread owns the connection and its mainloop; snapshots cross to the
 //! GTK side through an `async_channel` into an [`Observed`], the same shape
-//! `swaypplet_base_core::sway::ipc` and `swaypplet_system::tray` use. Commands go the other way
+//! `posture_base_core::sway::ipc` and `posture_system::tray` use. Commands go the other way
 //! through an `mpsc`. Nothing polls: the server sends a subscription event,
 //! the thread re-reads, and the panel redraws only when the snapshot
 //! actually differs.
@@ -73,7 +73,7 @@ use pulse::mainloop::standard::{IterateResult, Mainloop};
 use pulse::proplist::Proplist;
 use pulse::volume::{ChannelVolumes, Volume};
 
-use swaypplet_base_core::service::{Changes, Observed, reconnect};
+use posture_base_core::service::{Changes, Observed, reconnect};
 
 /// A device's or stream's loudness, as the panel draws it.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -109,7 +109,7 @@ pub struct Device {
     /// stable across a reconnect and indices are not, so both are kept.
     pub index: u32,
     /// The automatic name ([`device_name`]); what the person reads is
-    /// `swaypplet_devices::display_name` of it, keyed by `id`.
+    /// `posture_devices::display_name` of it, keyed by `id`.
     pub name: String,
     /// The server's own description ("Creative Pebble X Analog Stereo"),
     /// kept for the tooltip so the technical name stays findable.
@@ -205,8 +205,8 @@ impl AudioState {
 
 /// Maximum output volume, as a fraction of nominal. Above 1.0 is software
 /// amplification. The setting that allows it owns the number
-/// (`swaypplet_model::schema::VOLUME_CEILING`); this module clamps to it.
-pub use swaypplet_model::schema::VOLUME_CEILING;
+/// (`posture_model::schema::VOLUME_CEILING`); this module clamps to it.
+pub use posture_model::schema::VOLUME_CEILING;
 
 /// What the GTK side can ask the server to do.
 #[derive(Clone, Debug)]
@@ -244,7 +244,7 @@ pub enum Command {
 
 /// The name the meter's record stream carries, which is how it is left out
 /// of the recorder list.
-const METER_NAME: &str = "swaypplet level meter";
+const METER_NAME: &str = "posture level meter";
 
 /// Classify a device from what the server says about it.
 pub fn classify(
@@ -339,7 +339,7 @@ impl AudioService {
             .ok()
             .unzip();
 
-        swaypplet_base_core::spawn::spawn_thread("audio", move || {
+        posture_base_core::spawn::spawn_thread("audio", move || {
             run(&tx, &level_tx, &cmd_rx, wake_rx.as_ref())
         });
 
@@ -445,11 +445,11 @@ fn session(
 ) -> Result<(), String> {
     let mut proplist = Proplist::new().ok_or("could not allocate a proplist")?;
     proplist
-        .set_str(pulse::proplist::properties::APPLICATION_NAME, "swaypplet")
+        .set_str(pulse::proplist::properties::APPLICATION_NAME, "posture")
         .map_err(|_| "could not set the application name")?;
 
     let mut mainloop = Mainloop::new().ok_or("could not create a mainloop")?;
-    let mut context = Context::new_with_proplist(&mainloop, "swaypplet", &proplist)
+    let mut context = Context::new_with_proplist(&mainloop, "posture", &proplist)
         .ok_or("could not create a context")?;
     context
         .connect(None, ContextFlagSet::NOFLAGS, None)

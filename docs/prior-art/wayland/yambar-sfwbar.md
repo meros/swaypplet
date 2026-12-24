@@ -22,8 +22,8 @@ yambar is a C bar by the author of foot, configured in YAML, rendering with pixm
 - yambar's minimal look needs heavy config for anything modern; development slowed [memory].
 - sfwbar's config language is its own dialect.
 
-## Lessons for swaypplet
-- yambar is the idle-cost benchmark: swaypplet's bar at rest should aim for zero wakeups, which P7 already demands; measure against it.
+## Lessons for posture
+- yambar is the idle-cost benchmark: posture's bar at rest should aim for zero wakeups, which P7 already demands; measure against it.
 
 ## Sources
 - https://codeberg.org/dnkl/yambar — yambar [memory]

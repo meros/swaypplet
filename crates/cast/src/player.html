@@ -1,15 +1,15 @@
 <!doctype html>
 <!--
-  The extra screen, played on a TV (swaypplet_cast::live).
+  The extra screen, played on a TV (posture_cast::live).
 
-  Served by swaypplet's cast server at /<token>/player.html; every URL here
+  Served by posture's cast server at /<token>/player.html; every URL here
   is relative to that. The stream (live.mp4) is one HTTP response that does
   not end: an init segment, then a fragment every 100 ms from a keyframe
   on. It is fed to Media Source Extensions as it arrives, and a controller
   keeps the picture near the newest frame.
 
   ?debug=1 shows the numbers on screen and posts them to `report` every
-  two seconds, which swaypplet logs at info level. Without it the page
+  two seconds, which posture logs at info level. Without it the page
   reports only that it is playing (the backend waits for that) and errors.
 -->
 <meta charset="utf-8">
@@ -169,7 +169,7 @@ async function text(path) {
   return (await fetch(path + '?n=' + Math.random(), { cache: 'no-store' })).text();
 }
 
-// This machine's clock against swaypplet's, from the quickest of nine
+// This machine's clock against posture's, from the quickest of nine
 // round trips.
 async function calibrate() {
   const samples = [];

@@ -21,8 +21,8 @@ A stacking wlroots compositor inspired by Openbox, reading Openbox-style `rc.xml
 ## What went wrong / limits
 - No effects; the look is 2005 unless a panel provides it.
 
-## Lessons for swaypplet
-- Write down, per surface, which protocol it relies on and what happens when it is missing; labwc's integration page is a good format for swaypplet's docs.
+## Lessons for posture
+- Write down, per surface, which protocol it relies on and what happens when it is missing; labwc's integration page is a good format for posture's docs.
 
 ## Sources
 - https://labwc.github.io/integration.html — protocol integration list [verified via search summary]

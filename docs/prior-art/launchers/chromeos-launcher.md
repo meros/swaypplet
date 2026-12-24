@@ -23,7 +23,7 @@ ChromeOS replaced Caps Lock with a Search/Launcher key from the first Chromebook
 - Web and Drive results mixed with local ones; ranking across them is opaque.
 - The key's meaning changed name twice (Search, Launcher, Everything), then Quick Insert took another key in 2024.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take "continue" on the empty query: recent files (`recently-used.xbel`) next to frecent apps.
 - Super already is the dedicated key; keep a tap of it bound to the launcher.
 

@@ -1,11 +1,11 @@
-//! The layering README.md writes down, checked against every crate's
+//! The layering docs/DEVELOPMENT.md writes down, checked against every crate's
 //! Cargo.toml (docs/ARCHITECTURE.md finding 8, "The order" step 7).
 //!
 //! Three rules:
 //!
-//! 1. A crate depends only on crates in earlier rows of the README's code
+//! 1. A crate depends only on crates in earlier rows of its code
 //!    layout table, or earlier in its own row. The table is read from
-//!    README.md itself, so moving a crate is one edit to the document the
+//!    that document, so moving a crate is one edit to the document the
 //!    rule lives in. `settings-<pane>` stands for every `settings-*` crate
 //!    not named elsewhere; the panes share one place, so one pane using
 //!    another is an upward edge too.
@@ -27,17 +27,17 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 /// Upward edges that exist today: (from, to), crate names without the
-/// `swaypplet-` prefix.
+/// `posture-` prefix.
 const ALLOWED_UPWARD: &[(&str, &str)] = &[
     // The bar shows the workspace labels; `label` is later in the Surfaces
-    // row. Moving `label` before `bar` in the README is the fix.
+    // row. Moving `label` before `bar` in docs/DEVELOPMENT.md is the fix.
     ("bar", "label"),
 ];
 
 /// GTK (gtk4, gdk4, layer shell) below the view layer, today.
 const ALLOWED_GTK: &[(&str, &str)] = &[
     // The wallpaper on battery fades behind a layer surface, and both it
-    // and night light read the theme from `ui`: README already says "the
+    // and night light read the theme from `ui`: docs/DEVELOPMENT.md already says "the
     // services other than ambient".
     ("ambient", "gtk4"),
     ("ambient", "gtk4-layer-shell"),
@@ -65,26 +65,26 @@ const GTK: &[&str] = &[
     "gdk4-x11",
 ];
 const GLIB: &[&str] = &["glib", "gio"];
-const PREFIX: &str = "swaypplet-";
+const PREFIX: &str = "posture-";
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
-/// One place per crate, from README.md's code layout table: (row, rank).
+/// One place per crate, from docs/DEVELOPMENT.md's code layout table: (row, rank).
 /// The rank orders every crate in reading order; the panes share one.
 struct Layers {
     place: BTreeMap<String, (String, usize)>,
 }
 
 impl Layers {
-    fn from_readme(readme: &str, crates: &BTreeSet<String>) -> Self {
-        let mut lines = readme
+    fn from_doc(doc: &str, crates: &BTreeSet<String>) -> Self {
+        let mut lines = doc
             .lines()
             .skip_while(|l| !l.starts_with("| Layer | Crates |"));
         assert!(
             lines.next().is_some(),
-            "README.md has no `| Layer | Crates |` table: the layering test reads the rule from it"
+            "docs/DEVELOPMENT.md has no `| Layer | Crates |` table: the layering test reads the rule from it"
         );
         let mut place = BTreeMap::new();
         let mut row = String::new();
@@ -177,7 +177,7 @@ fn check_allow_list(
     for (from, to) in allowed.difference(found) {
         errors.push(format!(
             "{what} {from} -> {to} is allow-listed but no longer happens: \
-             delete it from crates/swaypplet/tests/layering.rs"
+             delete it from crates/posture/tests/layering.rs"
         ));
     }
 }
@@ -214,21 +214,22 @@ fn path_to_gtk(
 fn crates_depend_only_on_earlier_layers_and_gtk_stays_above_the_core() {
     let manifests = manifests();
     let crates: BTreeSet<String> = manifests.keys().cloned().collect();
-    let readme = std::fs::read_to_string(root().join("README.md")).expect("README.md");
-    let layers = Layers::from_readme(&readme, &crates);
+    let doc =
+        std::fs::read_to_string(root().join("docs/DEVELOPMENT.md")).expect("docs/DEVELOPMENT.md");
+    let layers = Layers::from_doc(&doc, &crates);
     let mut errors = Vec::new();
 
     for c in &crates {
         if !layers.place.contains_key(c) {
             errors.push(format!(
-                "crate `{c}` is not in README.md's code layout table: give it a row"
+                "crate `{c}` is not in docs/DEVELOPMENT.md's code layout table: give it a row"
             ));
         }
     }
     for listed in layers.place.keys() {
         if !crates.contains(listed) {
             errors.push(format!(
-                "README.md's code layout table names `{listed}`, which is not a crate in crates/"
+                "docs/DEVELOPMENT.md's code layout table names `{listed}`, which is not a crate in crates/"
             ));
         }
     }
@@ -243,7 +244,7 @@ fn crates_depend_only_on_earlier_layers_and_gtk_stays_above_the_core() {
         .place
         .get("base-gtk")
         .cloned()
-        .expect("`base-gtk` in the README table");
+        .expect("`base-gtk` in the layer table");
     let services_row = "Services";
     let mut upward = BTreeSet::new();
     let mut gtk = BTreeSet::new();
@@ -273,7 +274,7 @@ fn crates_depend_only_on_earlier_layers_and_gtk_stays_above_the_core() {
     }
 
     check_allow_list(
-        "upward dependency (a crate may use only earlier rows of README.md's code layout table, \
+        "upward dependency (a crate may use only earlier rows of docs/DEVELOPMENT.md's code layout table, \
          or earlier in its own row)",
         &upward,
         ALLOWED_UPWARD,
@@ -294,7 +295,7 @@ fn crates_depend_only_on_earlier_layers_and_gtk_stays_above_the_core() {
 
     assert!(
         errors.is_empty(),
-        "layering (README.md \"Code layout\", docs/ARCHITECTURE.md \"Structure\"):\n  {}",
+        "layering (docs/DEVELOPMENT.md \"Code layout\", docs/ARCHITECTURE.md \"Structure\"):\n  {}",
         errors.join("\n  ")
     );
 }

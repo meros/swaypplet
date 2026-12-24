@@ -41,7 +41,7 @@ trait UPower {
 /// when there is no lid.
 pub fn watch() -> mpsc::Receiver<bool> {
     let (tx, rx) = mpsc::channel();
-    swaypplet_base_core::spawn::spawn_tokio("lid-watch", async move {
+    posture_base_core::spawn::spawn_tokio("lid-watch", async move {
         if let Err(e) = run(&tx).await {
             log::warn!("lid: watcher stopped: {e}");
         }

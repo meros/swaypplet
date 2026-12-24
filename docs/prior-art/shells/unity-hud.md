@@ -22,8 +22,8 @@ A system-wide command palette over every app's menus, years before command palet
 - Tap-Alt conflicted with apps using Alt; discoverability relied on users knowing to tap it.
 - Disappeared with Unity; a KDE analogue (the global menu search in KRunner/Plasma HUD) stays niche.
 
-## Lessons for swaypplet
-- Adapt: a launcher mode that searches shell actions (panel toggles, sway commands, settings panes) is the part swaypplet controls fully, unlike app menus.
+## Lessons for posture
+- Adapt: a launcher mode that searches shell actions (panel toggles, sway commands, settings panes) is the part posture controls fully, unlike app menus.
 - Avoid: depending on app-exported menus; most Wayland apps do not export them.
 
 ## Sources

@@ -3,7 +3,7 @@
 **Status: experiment.** The effect is `crates/ui/src/scatter.rs`
 (`ScatterBin`), the lab is `crates/ui/examples/scatter_lab.rs`, the headless
 lab frames come from `dev/scatter-lab.sh`. The shell uses it for the Helm
-only, and only with `SWAYPPLET_SCATTER=1` in swaypplet's environment
+only, and only with `POSTURE_SCATTER=1` in posture's environment
 (`shell::Builder::scatter`, which `app::panel_surface` asks for, and
 `anim::Reveal::scatter`). Without the variable nothing changes.
 
@@ -91,7 +91,7 @@ overlap their neighbours, and the overlaps stack into a visible grid.
 
 ## On the real panel
 
-`SWAYPPLET_SCATTER=1 dev/filmstrip.sh --surface panel --bin <release build>`
+`POSTURE_SCATTER=1 dev/filmstrip.sh --surface panel --bin <release build>`
 films the Helm in the nested sway, with the compositor's frost. (The harness
 needs `grim` and ImageMagick on PATH; `nix shell nixpkgs#grim
 nixpkgs#imagemagick` provides them.)
@@ -136,7 +136,7 @@ Tried and dropped on the way:
    feather per shape, and `effect_shape` sends `scatter::feather(p)` (hard at
    rest, 48 px by a third of the way out) while the mist plays. A version-1
    compositor keeps the hard edge. Film it with
-   `SWPP_GLASS=real dev/filmstrip.sh --sway <patched sway> --surface panel`.
+   `PSTR_GLASS=real dev/filmstrip.sh --sway <patched sway> --surface panel`.
 2. **The fill-key step.** With the real liquid glass the mist showed a
    second hard edge: hard-edged blobs over the tiles. The cause is in
    scenefx's fill-key texture pass (`keyed_texture` in tex.frag): a pixel
@@ -147,7 +147,7 @@ Tried and dropped on the way:
    `liquid_glass_fill_key_ramp <alpha width>` per namespace, which spreads
    the switch over that much alpha; at 0.15 the blobs are gone and a card
    at rest is unchanged (within render noise). It belongs in the sway
-   config's `swaypplet` block, next to the patch that parses it, not in a
+   config's `posture` block, next to the patch that parses it, not in a
    runtime push: a sway without the patch drops a namespace's whole
    material on an effect it cannot parse. Not on `session-lock`: the lock
    card's antialiased rim would pass through the ramp and leave a ring.

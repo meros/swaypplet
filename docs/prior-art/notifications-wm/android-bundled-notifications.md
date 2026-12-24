@@ -20,7 +20,7 @@ The app supplies the summary ("3 new messages from 2 chats"), so a collapsed gro
 ## What went wrong / limits
 Apps that do not set a group key get auto-grouped by the system at four or more, with a generic summary. Inline reply depends on app support.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take: a collapsed per-app group should show a synthesized summary (count plus most recent senders or titles), not just the latest item.
 - Take: individual items stay actionable inside the group.
 - Avoid for now: inline reply; freedesktop has no standard for it and the gain is small on a desktop with a keyboard.

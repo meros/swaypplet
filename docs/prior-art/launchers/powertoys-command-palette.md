@@ -26,7 +26,7 @@ The successor to PowerToys Run, opened with Win+Alt+Space. It launches apps, run
 - Young; the extension surface and gallery are still settling, and PowerToys Run users lost plugins in the move.
 - Being a PowerToys module, it is opt-in and not the OS default search.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take pins on the empty query: user-pinned rows above frecent ones, so habit and intent both show.
 - Take context-conditional rows (e.g. "Reboot to apply update" only when `nx pending` is true).
 - Take out-of-process extensions as the only acceptable plugin shape; elephant already is that boundary.

@@ -17,7 +17,7 @@ use gtk4::subclass::prelude::*;
 use gtk4::{gdk, glib, graphene, gsk};
 
 /// How far the fade reaches into the list: `--space-6`, a row's half.
-pub const FADE: f32 = swaypplet_tokens::SPACE[5] as f32;
+pub const FADE: f32 = posture_tokens::SPACE[5] as f32;
 
 mod imp {
     use super::*;
@@ -31,7 +31,7 @@ mod imp {
 
     #[glib::object_subclass]
     impl ObjectSubclass for ScrollFade {
-        const NAME: &'static str = "SwayppletScrollFade";
+        const NAME: &'static str = "PostureScrollFade";
         type Type = super::ScrollFade;
         type ParentType = gtk4::Widget;
 

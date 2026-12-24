@@ -21,8 +21,8 @@ use std::rc::Rc;
 
 use gtk4::prelude::*;
 
-use swaypplet_model::{store, store::Bar};
-use swaypplet_ui::ui;
+use posture_model::{store, store::Bar};
+use posture_ui::ui;
 
 // Nerd Font: md-calendar (shown only in click-to-ISO-date alt mode).
 const ICON_DATE: &str = "󰃮";
@@ -122,7 +122,7 @@ pub fn build() -> gtk4::Button {
 /// Arm a one-shot for the next minute boundary; each fire updates and
 /// re-arms while the widget is alive.
 fn schedule_tick(update: Rc<dyn Fn() -> bool>) {
-    let delay = swaypplet_base_core::time::until_next_minute(swaypplet_base_core::time::now());
+    let delay = posture_base_core::time::until_next_minute(posture_base_core::time::now());
     glib::timeout_add_local_once(delay, move || {
         if update() {
             schedule_tick(update);

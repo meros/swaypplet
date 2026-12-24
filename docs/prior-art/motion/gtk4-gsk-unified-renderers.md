@@ -22,7 +22,7 @@ Correct antialiasing, fractional scaling done in the renderer, and unlimited gra
 - Driver issues on the new usage patterns; Ubuntu considered reverting to ngl for 24.10 over regressions.
 - Fractional positions are no longer rounded, so blurry text appears if a widget lands on half a pixel; animated translations can soften text mid-motion.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take: frame-bench should record `GSK_RENDERER` and run the gate on the renderer the session actually uses; a GTK update can switch it.
 - Take: snap animated offsets to device pixels at rest (and preferably while text is moving) to avoid soft text; check at scale 1.25.
 

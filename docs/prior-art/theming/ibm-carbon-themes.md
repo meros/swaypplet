@@ -22,8 +22,8 @@ Carbon ships four themes (White, Gray 10, Gray 90, Gray 100) over one token set.
 - Many near-identical token names (`$layer-accent-01`, `$field-02`) confuse contributors; v10→v11 token renames were a heavy migration.
 - Greys only; no tint or accent in surfaces.
 
-## Lessons for swaypplet
-- swaypplet's fills are `currentColor` mixes over glass, which already stack (a fill in a fill gets darker); Carbon's explicit layer counter is not needed while the principle "one glass layer per surface" holds.
+## Lessons for posture
+- posture's fills are `currentColor` mixes over glass, which already stack (a fill in a fill gets darker); Carbon's explicit layer counter is not needed while the principle "one glass layer per surface" holds.
 - Take the "renames are migrations" warning: keep token names stable and lint for removed names.
 
 ## Sources

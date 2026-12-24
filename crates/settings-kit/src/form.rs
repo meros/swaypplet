@@ -12,7 +12,7 @@ use std::path::Path;
 
 use gtk4::prelude::*;
 
-use swaypplet_ui::{
+use posture_ui::{
     ui,
     ui::{Kind, Text, Tone},
 };
@@ -358,7 +358,7 @@ pub fn reset_footer(
 ) -> (gtk4::Box, gtk4::Label) {
     let (footer, status) = footer(&[&reset.button, &reset.undo]);
     let copy = copy_nix_button(&status, copy_hint, move || {
-        sections_as_nix(&swaypplet_model::store::current(), sections)
+        sections_as_nix(&posture_model::store::current(), sections)
     });
     // Beside Reset, in the row `footer` built.
     if let Some(row) = reset.button.parent().and_downcast::<gtk4::Box>() {
@@ -370,7 +370,7 @@ pub fn reset_footer(
 /// `sections` of `settings` as `theme/settings.nix` holds them, one after
 /// the other; `None` if any of them is not a section that has a Nix side.
 pub fn sections_as_nix(
-    settings: &swaypplet_model::store::Settings,
+    settings: &posture_model::store::Settings,
     sections: &[&str],
 ) -> Option<String> {
     sections
@@ -405,7 +405,7 @@ impl Sync {
 
     /// An edit from a control: into the store, then `sync` to bring the
     /// other controls along. Nothing while the pane is writing.
-    pub fn edit<S: swaypplet_model::store::Section>(
+    pub fn edit<S: posture_model::store::Section>(
         &self,
         f: impl FnOnce(&mut S),
         sync: impl FnOnce(),
@@ -413,7 +413,7 @@ impl Sync {
         if self.busy() {
             return;
         }
-        swaypplet_model::store::edit(f);
+        posture_model::store::edit(f);
         sync();
     }
 }
@@ -433,12 +433,12 @@ pub struct ResetButtons {
     pending: std::rc::Rc<
         std::cell::RefCell<
             Option<(
-                swaypplet_model::store::Settings,
-                swaypplet_model::store::Settings,
+                posture_model::store::Settings,
+                posture_model::store::Settings,
             )>,
         >,
     >,
-    /// Ask first ([`swaypplet_ui::ui::arm`]): for a reset that throws away
+    /// Ask first ([`posture_ui::ui::arm`]): for a reset that throws away
     /// something made here, the undo aside.
     ask: Option<&'static str>,
 }
@@ -471,16 +471,16 @@ impl ResetButtons {
             let (pending, undo) = (self.pending.clone(), self.undo.clone());
             let press = move |_: &gtk4::Button| {
                 pending.borrow_mut().take();
-                let before = swaypplet_model::store::current();
+                let before = posture_model::store::current();
                 reset();
-                let after = swaypplet_model::store::current();
+                let after = posture_model::store::current();
                 if before != after {
                     *pending.borrow_mut() = Some((before, after));
                     undo.set_visible(true);
                 }
             };
             match self.ask {
-                Some(question) => swaypplet_ui::ui::arm(&self.button, question, press),
+                Some(question) => posture_ui::ui::arm(&self.button, question, press),
                 None => {
                     self.button.connect_clicked(press);
                 }
@@ -489,11 +489,11 @@ impl ResetButtons {
         {
             // Tied to the button: the slot goes with it.
             let pending = self.pending.clone();
-            swaypplet_model::store::watch(&self.undo, move |undo| {
+            posture_model::store::watch(&self.undo, move |undo| {
                 let stale = pending
                     .borrow()
                     .as_ref()
-                    .is_some_and(|(_, after)| *after != swaypplet_model::store::current());
+                    .is_some_and(|(_, after)| *after != posture_model::store::current());
                 if stale {
                     pending.borrow_mut().take();
                     undo.set_visible(false);
@@ -506,7 +506,7 @@ impl ResetButtons {
             let Some((before, after)) = pending.borrow_mut().take() else {
                 return;
             };
-            swaypplet_model::store::update(|s| *s = undo_sections(s, &before, &after));
+            posture_model::store::update(|s| *s = undo_sections(s, &before, &after));
             after_undo();
         });
     }
@@ -515,10 +515,10 @@ impl ResetButtons {
 /// `now` with every section that differs between `before` and `after` put
 /// back as `before` had it: what a reset changed, and nothing else.
 pub fn undo_sections(
-    now: &swaypplet_model::store::Settings,
-    before: &swaypplet_model::store::Settings,
-    after: &swaypplet_model::store::Settings,
-) -> swaypplet_model::store::Settings {
+    now: &posture_model::store::Settings,
+    before: &posture_model::store::Settings,
+    after: &posture_model::store::Settings,
+) -> posture_model::store::Settings {
     let (Ok(mut now_v), Ok(before_v), Ok(after_v)) = (
         serde_json::to_value(now),
         serde_json::to_value(before),
@@ -562,7 +562,7 @@ pub fn set_source(status: &gtk4::Label, overridden: bool, default_text: &str) {
     if overridden {
         status.set_text(&format!(
             "Custom — saved to {}",
-            pretty_path(&swaypplet_model::store::path())
+            pretty_path(&posture_model::store::path())
         ));
     } else {
         status.set_text(default_text);
@@ -659,12 +659,12 @@ pub fn time_row(
     // lines up on both edges with the dropdowns above and below it.
     hour.set_hexpand(true);
     minutes.set_hexpand(true);
-    let clock = swaypplet_ui::ui::hbox(2);
+    let clock = posture_ui::ui::hbox(2);
     clock.append(&hour);
-    clock.append(&swaypplet_ui::ui::text(
+    clock.append(&posture_ui::ui::text(
         ":",
-        swaypplet_ui::ui::Text::Body,
-        swaypplet_ui::ui::Tone::Fg,
+        posture_ui::ui::Text::Body,
+        posture_ui::ui::Tone::Fg,
     ));
     clock.append(&minutes);
 
@@ -681,8 +681,8 @@ mod tests {
     /// as a pane wires it.
     #[test]
     fn every_form_row_is_freed() {
-        use swaypplet_ui::gtk_test::assert_freed;
-        swaypplet_ui::gtk_test::run("form rows freed", || {
+        use posture_ui::gtk_test::assert_freed;
+        posture_ui::gtk_test::run("form rows freed", || {
             let (row, _) = switch_row("Tap", "A tap is a click", true);
             assert_freed("switch_row", row);
             let (row, _) = dropdown_row("Mode", "How", &["a", "b"]);
@@ -720,7 +720,7 @@ mod tests {
 
     #[test]
     fn the_copy_holds_every_section_in_order_or_nothing() {
-        let s = swaypplet_model::store::Settings::default();
+        let s = posture_model::store::Settings::default();
         let bar = s.section_as_nix("bar").unwrap();
         let pins = s.section_as_nix("pins").unwrap();
         assert_eq!(sections_as_nix(&s, &["bar"]), Some(bar.clone()));
@@ -744,7 +744,7 @@ mod tests {
 
     #[test]
     fn an_undone_reset_puts_back_only_what_it_changed() {
-        use swaypplet_model::store::Settings;
+        use posture_model::store::Settings;
         let mut before = Settings::default();
         before
             .set("bar.clock_24h", serde_json::json!(false))

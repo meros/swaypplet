@@ -17,7 +17,7 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use crate::{power, power::BatteryState};
-use swaypplet_base_core::service::Observed;
+use posture_base_core::service::Observed;
 
 #[zbus::proxy(
     interface = "org.freedesktop.UPower.Device",
@@ -45,7 +45,7 @@ pub fn current() -> Option<BatteryState> {
 }
 
 /// Run `cb` after every change, until the guard drops.
-pub fn subscribe(cb: impl Fn() + 'static) -> swaypplet_base_core::service::Subscription {
+pub fn subscribe(cb: impl Fn() + 'static) -> posture_base_core::service::Subscription {
     STATE.with(|v| v.subscribe(cb))
 }
 
@@ -77,7 +77,7 @@ pub fn start() -> bool {
     STATE.with(|s| s.set(power::read_battery(&path)));
 
     let (tx, rx) = async_channel::unbounded::<Option<BatteryState>>();
-    swaypplet_base_core::spawn::spawn_tokio("battery-upower", async move {
+    posture_base_core::spawn::spawn_tokio("battery-upower", async move {
         if let Err(e) = follow(&path, &tx).await {
             log::info!("battery: UPower not followed ({e}); reading sysfs every 60 s");
             loop {

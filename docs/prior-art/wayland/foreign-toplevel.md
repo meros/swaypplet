@@ -22,8 +22,8 @@ relevance: high
 - Compositors that advertise only one of the two leave half the tools broken; Hyprland had a mapping protocol answering `failed` when ext-list was absent.
 - No skip-taskbar hint, so utility windows appear in lists.
 
-## Lessons for swaypplet
-- swaypplet uses the ext list; for activate/close it can use `zwlr_foreign_toplevel_manager_v1` (swayfx advertises it) instead of sway IPC `[con_id]` commands, matching windows by app id and title, or keep IPC and say why.
+## Lessons for posture
+- posture uses the ext list; for activate/close it can use `zwlr_foreign_toplevel_manager_v1` (swayfx advertises it) instead of sway IPC `[con_id]` commands, matching windows by app id and title, or keep IPC and say why.
 
 ## Sources
 - https://wayland.app/protocols/wlr-foreign-toplevel-management-unstable-v1 — wlr protocol [verified via search summary]

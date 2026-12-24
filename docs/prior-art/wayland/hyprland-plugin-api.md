@@ -24,7 +24,7 @@ Hyprland loads C++ shared objects into the compositor process. `hyprpm` fetches 
 - hyprexpo was retired from the official repo and lives on in community forks chasing releases.
 - A plugin crash is a compositor crash.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Avoid in-process compositor extension beyond a small, owned patch; the overview (roadmap item 4) should stay a client over `ext-image-copy-capture`, as planned.
 - If swayfx patches grow, give them one narrow, versioned interface rather than scattered hooks.
 

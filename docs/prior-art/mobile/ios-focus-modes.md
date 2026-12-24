@@ -24,7 +24,7 @@ Since iOS 15, Do Not Disturb generalised into named Focus modes (Work, Sleep, Dr
 - Cross-device sync surprised users when a Focus turned on at the wrong time on another device.
 - Smart activation is opaque: the user cannot see why a mode switched on.
 
-## Lessons for swaypplet
+## Lessons for posture
 - **Take triggers from real signals, and show them**: roadmap item 3 (DND when sharing a screen or in fullscreen) is a Focus with automatic triggers. Show the reason on the DND tile ("On: screen shared") so it is never opaque.
 - **Avoid a configuration matrix**: two or three built-in contexts with fixed rules beat a user-built rule editor for one person.
 - **Adapt breakthrough**: a small allow-list (a Claude session waiting, a critical battery) that still gets through, in line with P10's stand-down table.

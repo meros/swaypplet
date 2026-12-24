@@ -23,9 +23,9 @@ System76's Rust desktop: cosmic-comp (Smithay compositor) with per-workspace aut
 - Took four years from announcement to Epoch 1; Pop Shell users sat on an unmaintained GNOME extension meanwhile.
 - iced's rendering and text stack gave early releases input latency and font issues [memory].
 
-## Lessons for swaypplet
+## Lessons for posture
 - Adapt: per-workspace tiling policy is a good fit for task workspaces (tile the task, float scratch).
-- Avoid the applet-per-process cost for a single-owner shell; swaypplet's in-process services are simpler and fine.
+- Avoid the applet-per-process cost for a single-owner shell; posture's in-process services are simpler and fine.
 
 ## Sources
 - https://github.com/pop-os/cosmic-epoch/releases/tag/epoch-1.1.0 — 1.1 compositor changes [verified via search summary]

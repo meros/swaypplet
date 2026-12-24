@@ -23,9 +23,9 @@ set -uo pipefail
 
 # A session of its own: runtime directory, bus, cache and state.
 . "$(dirname "$0")/private-session.sh"
-WORK="$SWPP_SESSION"
+WORK="$PSTR_SESSION"
 
-BIN="${SWAYPPLET_BIN:-target/release/swaypplet}"; SWAY_BIN="${SWAYPPLET_SWAY:-sway}"
+BIN="${POSTURE_BIN:-target/release/posture}"; SWAY_BIN="${POSTURE_SWAY:-sway}"
 RES=3840x2160; REST=500
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -60,11 +60,11 @@ done
 export WAYLAND_DISPLAY="$WD"
 
 # Never the real thing (see dev/render.sh), and the one output is a screen.
-export SWAYPPLET_DRY_SESSION=1 SWAYPPLET_SCREENS=HEADLESS-1
+export POSTURE_DRY_SESSION=1 POSTURE_SCREENS=HEADLESS-1
 mkdir -p "$WORK/conf"
 export XDG_CONFIG_HOME="$WORK/conf" GTK_A11Y=none NO_AT_BRIDGE=1
-SWAYPPLET_REST_AFTER_MS="$REST" \
-  RUST_LOG="${RUST_LOG:-warn,swaypplet_jump=info,swaypplet::metrics=debug}" "$BIN" >"$WORK/app.log" 2>&1 &
+POSTURE_REST_AFTER_MS="$REST" \
+  RUST_LOG="${RUST_LOG:-warn,posture_jump=info,posture::metrics=debug}" "$BIN" >"$WORK/app.log" 2>&1 &
 APP_PID=$!
 for _ in $(seq 100); do "$BIN" census 2>/dev/null | grep -q 'live widgets' && break; sleep 0.1; done
 kill -0 "$APP_PID" 2>/dev/null || { echo "the panel never came up" >&2; tail -20 "$WORK/app.log" >&2; exit 2; }
@@ -80,7 +80,7 @@ buffers() {
       END { printf "%d %d %d\n", f, n, b / 1048576 }'
 }
 # Whether every surface that spans its output is down.
-hidden() { ! "$BIN" census windows 2>/dev/null | grep -qE '^[0-9]+ swaypplet(/|-launcher|-jump).* visible$'; }
+hidden() { ! "$BIN" census windows 2>/dev/null | grep -qE '^[0-9]+ posture(/|-launcher|-jump).* visible$'; }
 quiet() { "$BIN" "$@" >/dev/null 2>&1; }
 
 bad=0; seen=0
@@ -118,7 +118,7 @@ for i in 1 2 3; do HOLD="0.$((i * 3))" step displays page :monitor -- toggle; do
 step jump jump step -- jump cancel
 step helm toggle -- toggle
 
-[ -n "${SWPP_BUFFERS_APPLOG:-}" ] && cp "$WORK/app.log" "$SWPP_BUFFERS_APPLOG"
+[ -n "${PSTR_BUFFERS_APPLOG:-}" ] && cp "$WORK/app.log" "$PSTR_BUFFERS_APPLOG"
 if ! kill -0 "$APP_PID" 2>/dev/null; then
   echo "the panel died" >&2; tail -20 "$WORK/app.log" >&2; exit 2
 fi

@@ -1,7 +1,7 @@
-//! `swaypplet settings`: the settings file from a keybind or a script.
+//! `posture settings`: the settings file from a keybind or a script.
 //!
 //! The same file the pane writes, by dotted key, so a sway binding can flip
-//! a switch (`swaypplet settings set bar.osd_in_bar true`) and a dotfile can
+//! a switch (`posture settings set bar.osd_in_bar true`) and a dotfile can
 //! seed an account without opening the panel. Every reader follows the file
 //! on its own (`store.rs`), so nothing here signals anything.
 //!
@@ -9,24 +9,24 @@
 //! re-runs the config's own `bg` line, and this puts the saved pick back on
 //! top of it.
 //!
-//! Standalone process, no GTK, and routed in `crates/swaypplet/src/main.rs`
-//! before `swaypplet_app::run`,
+//! Standalone process, no GTK, and routed in `crates/posture/src/main.rs`
+//! before `posture_app::run`,
 //! which would otherwise treat the word as a request to the running panel.
 //! It lives here rather than beside the store because setting the
-//! wallpaper is the service's (`swaypplet_system::wallpaper`).
+//! wallpaper is the service's (`posture_system::wallpaper`).
 
 use serde_json::Value;
 
-use swaypplet_model::store::Settings;
-use swaypplet_system::wallpaper;
+use posture_model::store::Settings;
+use posture_system::wallpaper;
 
 const USAGE: &str = "\
-usage: swaypplet settings                      the settings in force, as JSON
-       swaypplet settings get <section.field>  one value
-       swaypplet settings set <section.field> <value>
-       swaypplet settings reset [section]      drop the override for one section, or all
-       swaypplet settings nix <section>        the section as theme/settings.nix holds it
-       swaypplet settings apply                re-apply the saved wallpaper (for exec_always)
+usage: posture settings                      the settings in force, as JSON
+       posture settings get <section.field>  one value
+       posture settings set <section.field> <value>
+       posture settings reset [section]      drop the override for one section, or all
+       posture settings nix <section>        the section as theme/settings.nix holds it
+       posture settings apply                re-apply the saved wallpaper (for exec_always)
 
 sections and fields (crates/model/data/settings-defaults.json has every default):
   wallpaper  path, mode (fill|fit|stretch|center|tile)
@@ -63,7 +63,7 @@ pub fn run(args: impl Iterator<Item = String>) {
             }
         }
         Err(msg) => {
-            eprintln!("swaypplet settings: {msg}");
+            eprintln!("posture settings: {msg}");
             std::process::exit(2);
         }
     }
@@ -147,7 +147,7 @@ fn parse_value(raw: &str) -> Value {
     }
 }
 
-/// A scalar without JSON's quotes, so `$(swaypplet settings get wallpaper.path)`
+/// A scalar without JSON's quotes, so `$(posture settings get wallpaper.path)`
 /// is a path.
 fn render(value: &Value) -> String {
     match value {

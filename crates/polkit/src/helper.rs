@@ -47,7 +47,7 @@ pub enum HelperEvent {
 }
 
 /// Locations to look for `polkit-agent-helper-1`. Override with the env
-/// var `SWAYPPLET_POLKIT_HELPER` for development.
+/// var `POSTURE_POLKIT_HELPER` for development.
 const HELPER_PATHS: &[&str] = &[
     "/run/wrappers/bin/polkit-agent-helper-1", // NixOS setuid wrapper
     "/usr/lib/polkit-1/polkit-agent-helper-1", // Arch, Debian
@@ -56,12 +56,12 @@ const HELPER_PATHS: &[&str] = &[
 ];
 
 pub fn helper_path() -> Option<String> {
-    if let Ok(p) = std::env::var("SWAYPPLET_POLKIT_HELPER") {
+    if let Ok(p) = std::env::var("POSTURE_POLKIT_HELPER") {
         if Path::new(&p).exists() {
             return Some(p);
         }
         log::warn!(
-            "SWAYPPLET_POLKIT_HELPER points to non-existent path: {p}; \
+            "POSTURE_POLKIT_HELPER points to non-existent path: {p}; \
              falling back to defaults"
         );
     }
@@ -84,7 +84,7 @@ impl Helper {
             std::io::Error::new(
                 std::io::ErrorKind::NotFound,
                 "polkit-agent-helper-1 not found in known locations \
-                 (set SWAYPPLET_POLKIT_HELPER to override)",
+                 (set POSTURE_POLKIT_HELPER to override)",
             )
         })?;
 

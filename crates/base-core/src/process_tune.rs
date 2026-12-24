@@ -1,7 +1,7 @@
 //! Process-wide memory settings, made once at the top of `main`, before any
 //! thread starts and before GTK loads a renderer. Every subcommand (panel,
 //! lock, greet, idle, polkit-agent, fp-agent…) goes through it.
-//! `SWAYPPLET_NO_TUNE=1` turns all of it off, for an A/B or a bad driver.
+//! `POSTURE_NO_TUNE=1` turns all of it off, for an A/B or a bad driver.
 //!
 //! - The Vulkan loader opens every installed driver to ask it for devices,
 //!   and keeps the ones that answer. Software lavapipe always answers, and
@@ -44,7 +44,7 @@ const M_ARENA_MAX: libc::c_int = -8;
 /// Called first thing in `main`, while the process is still one thread.
 pub fn init() {
     // The escape hatch, and the A side of an A/B measurement.
-    if std::env::var_os("SWAYPPLET_NO_TUNE").is_some() {
+    if std::env::var_os("POSTURE_NO_TUNE").is_some() {
         return;
     }
     TUNED.store(true, std::sync::atomic::Ordering::Relaxed);
@@ -76,7 +76,7 @@ pub fn trim_soon() {
         unsafe {
             libc::malloc_trim(0);
         }
-        log::debug!(target: "swaypplet::metrics", "malloc_trim took {:?}", t.elapsed());
+        log::debug!(target: "posture::metrics", "malloc_trim took {:?}", t.elapsed());
     });
 }
 

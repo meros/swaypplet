@@ -23,7 +23,7 @@ A WWDC18 talk by the iPhone X gesture team setting out the principles behind the
 ## What went wrong / limits
 Nothing notable in the principles. In practice `UIViewPropertyAnimator` state handling (paused, stopped, finished) is error-prone.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take: any swipe or drag surface (notification dismissal, peek, a future touchpad gesture) should project the landing point from release velocity instead of a distance threshold.
 - Take: 100 % damping as the default; underdamped only when a gesture launched it.
 

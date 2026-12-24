@@ -1,6 +1,6 @@
 //! Fast user switching, both sides of it.
 //!
-//! `swaypplet switch-user` is the host command:
+//! `posture switch-user` is the host command:
 //!
 //!   `--list`     JSON of configured users + session state, for UIs that draw
 //!                a session-aware picker (the panel rail, the lock screen, the
@@ -16,17 +16,17 @@
 //!
 //! Every mode locks the current session first. [`host`] does the D-Bus work,
 //! [`rows`] holds the pure logic behind it, and this module is what the rest
-//! of swaypplet calls.
+//! of posture calls.
 //!
 //! In-process vs. spawned: [`list`] runs the query directly, since a picker
 //! that has to fork/exec to draw itself is a picker that gets left out of the
-//! lock screen. The actions spawn `swaypplet switch-user …` and forget it —
+//! lock screen. The actions spawn `posture switch-user …` and forget it —
 //! they lock our own session and hand the seat away, so there is nothing left
 //! to report back to, and a detached child keeps the CLI honest as a
 //! from-a-getty escape hatch.
 //!
 //! Everything degrades to `None` / best-effort: on a host with no
-//! `/etc/swaypplet/switch-user.json` (any dev box), [`available`] is false and
+//! `/etc/posture/switch-user.json` (any dev box), [`available`] is false and
 //! callers hide the affordance instead of offering a switch that can't happen.
 
 pub mod gdm_shim;
@@ -35,7 +35,7 @@ pub mod rows;
 
 use serde::{Deserialize, Serialize};
 
-/// One configured user, as emitted by `swaypplet switch-user --list`.
+/// One configured user, as emitted by `posture switch-user --list`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SwitchUser {
     pub user: String,
@@ -129,10 +129,10 @@ fn block_on<T>(fut: impl Future<Output = zbus::Result<T>>) -> zbus::Result<T> {
 /// `--resume`'s exit code when the user has no session to resume.
 const EXIT_NOTHING_TO_RESUME: i32 = 3;
 
-/// `swaypplet switch-user [--list|--greeter|--resume|<user>]`. Never returns.
+/// `posture switch-user [--list|--greeter|--resume|<user>]`. Never returns.
 pub fn run(mut args: impl Iterator<Item = String>) -> ! {
     let Some(cfg) = host::config() else {
-        eprintln!("swaypplet switch-user: this host has no switch-user config");
+        eprintln!("posture switch-user: this host has no switch-user config");
         std::process::exit(1);
     };
     let arg = args.next();
@@ -160,11 +160,11 @@ pub fn run(mut args: impl Iterator<Item = String>) -> ! {
     match outcome {
         Ok(Ok(())) => std::process::exit(0),
         Ok(Err(e)) => {
-            eprintln!("swaypplet switch-user: {e}");
+            eprintln!("posture switch-user: {e}");
             std::process::exit(1);
         }
         Err(e) => {
-            eprintln!("swaypplet switch-user: system bus: {e}");
+            eprintln!("posture switch-user: system bus: {e}");
             std::process::exit(1);
         }
     }

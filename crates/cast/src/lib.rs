@@ -30,8 +30,8 @@ use std::time::{Duration, Instant};
 use backend::{Stream, Target};
 use discovery::Device;
 
-use swaypplet_base_core::service::Observed;
-use swaypplet_base_core::spawn::spawn_work;
+use posture_base_core::service::Observed;
+use posture_base_core::spawn::spawn_work;
 
 /// How long a browse waits for avahi to list its cache.
 const BROWSE_WAIT: Duration = Duration::from_secs(3);
@@ -82,7 +82,7 @@ pub fn view() -> View {
 }
 
 /// Run `cb` after every change, until the guard drops.
-pub fn subscribe(cb: impl Fn() + 'static) -> swaypplet_base_core::service::Subscription {
+pub fn subscribe(cb: impl Fn() + 'static) -> posture_base_core::service::Subscription {
     VIEW.with(|v| v.subscribe(cb))
 }
 
@@ -171,7 +171,7 @@ pub fn begin(target: Target) {
     });
     let for_worker = target.clone();
     // The profile on screen may say where the extra screen goes.
-    let layout = swaypplet_displays::extra_layout().unwrap_or_default();
+    let layout = posture_displays::extra_layout().unwrap_or_default();
     spawn_work(
         move || {
             let name = output::create(&layout)?;
@@ -226,7 +226,7 @@ fn end_with(problem: Option<String>) {
     let Some(session) = SESSION.with(|s| s.borrow_mut().take()) else {
         return;
     };
-    swaypplet_base_core::spawn::remove_source(session.watch);
+    posture_base_core::spawn::remove_source(session.watch);
     let mut stream = session.stream;
     let name = session.view.output.clone();
     edit(|v| {
@@ -251,7 +251,7 @@ fn end_with(problem: Option<String>) {
     );
 }
 
-/// `swaypplet cast list`: every Cast device on the network, speakers too,
+/// `posture cast list`: every Cast device on the network, speakers too,
 /// one per line: name, model, address and port, and whether it has a
 /// screen, tab separated. No GTK.
 pub fn cli(mut args: impl Iterator<Item = String>) {
@@ -274,12 +274,12 @@ pub fn cli(mut args: impl Iterator<Item = String>) {
                 }
             }
             Err(e) => {
-                eprintln!("swaypplet cast: {e}");
+                eprintln!("posture cast: {e}");
                 std::process::exit(1);
             }
         },
         _ => {
-            eprintln!("usage: swaypplet cast list");
+            eprintln!("usage: posture cast list");
             std::process::exit(2);
         }
     }

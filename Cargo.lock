@@ -1650,6 +1650,751 @@ dependencies = [
 ]
 
 [[package]]
+name = "posture"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "log",
+ "posture-app",
+ "posture-bar",
+ "posture-base-core",
+ "posture-cast",
+ "posture-dmenu",
+ "posture-fp",
+ "posture-greet",
+ "posture-idle",
+ "posture-lock",
+ "posture-model",
+ "posture-polkit",
+ "posture-screenshot",
+ "posture-switch-user",
+ "toml",
+]
+
+[[package]]
+name = "posture-ambient"
+version = "0.1.0"
+dependencies = [
+ "async-channel",
+ "glib",
+ "gtk4",
+ "gtk4-layer-shell",
+ "libc",
+ "log",
+ "posture-base-core",
+ "posture-model",
+ "posture-system",
+ "posture-ui",
+ "serde_json",
+ "wayland-client",
+ "wayland-protocols-wlr",
+]
+
+[[package]]
+name = "posture-app"
+version = "0.1.0"
+dependencies = [
+ "gio",
+ "glib",
+ "gtk4",
+ "gtk4-layer-shell",
+ "log",
+ "posture-ambient",
+ "posture-audio",
+ "posture-auth-card",
+ "posture-bar",
+ "posture-base-core",
+ "posture-base-gtk",
+ "posture-cast",
+ "posture-devices",
+ "posture-displays",
+ "posture-dmenu",
+ "posture-jump",
+ "posture-label",
+ "posture-launcher",
+ "posture-model",
+ "posture-notifications",
+ "posture-notifyd",
+ "posture-osd",
+ "posture-panel",
+ "posture-polkit",
+ "posture-screenshot",
+ "posture-settings",
+ "posture-system",
+ "posture-tokens",
+ "posture-ui",
+ "posture-widgets",
+ "serde_json",
+]
+
+[[package]]
+name = "posture-audio"
+version = "0.1.0"
+dependencies = [
+ "async-channel",
+ "libpulse-binding",
+ "log",
+ "posture-base-core",
+ "posture-model",
+]
+
+[[package]]
+name = "posture-auth-card"
+version = "0.1.0"
+dependencies = [
+ "gdk4",
+ "glib",
+ "gtk4",
+ "log",
+ "posture-base-core",
+ "posture-switch-user",
+ "posture-system",
+ "posture-tokens",
+ "posture-ui",
+]
+
+[[package]]
+name = "posture-bar"
+version = "0.1.0"
+dependencies = [
+ "gio",
+ "glib",
+ "gtk4",
+ "gtk4-layer-shell",
+ "libc",
+ "log",
+ "posture-audio",
+ "posture-base-core",
+ "posture-cast",
+ "posture-devices",
+ "posture-jump",
+ "posture-label",
+ "posture-model",
+ "posture-notifyd",
+ "posture-screenshot",
+ "posture-system",
+ "posture-tokens",
+ "posture-ui",
+ "posture-widgets",
+ "system-tray",
+]
+
+[[package]]
+name = "posture-base-core"
+version = "0.1.0"
+dependencies = [
+ "async-channel",
+ "env_logger",
+ "gio",
+ "glib",
+ "libc",
+ "log",
+ "serde_json",
+ "swayipc",
+ "tokio",
+ "wayland-client",
+ "wayland-protocols",
+ "zbus 4.4.0",
+]
+
+[[package]]
+name = "posture-base-gtk"
+version = "0.1.0"
+dependencies = [
+ "gdk4",
+ "gdk4-wayland",
+ "glib",
+ "gtk4",
+ "gtk4-layer-shell",
+ "log",
+ "posture-base-core",
+ "wayland-client",
+ "wayland-protocols",
+]
+
+[[package]]
+name = "posture-cast"
+version = "0.1.0"
+dependencies = [
+ "glib",
+ "libc",
+ "log",
+ "posture-base-core",
+ "posture-displays",
+ "posture-model",
+ "rcgen",
+ "rustls",
+ "serde_json",
+ "swayipc",
+ "tokio",
+ "zbus 4.4.0",
+]
+
+[[package]]
+name = "posture-devices"
+version = "0.1.0"
+dependencies = [
+ "async-channel",
+ "glib",
+ "log",
+ "posture-audio",
+ "posture-base-core",
+ "posture-model",
+ "serde",
+ "serde_json",
+ "swayipc",
+ "tokio",
+ "zbus 4.4.0",
+]
+
+[[package]]
+name = "posture-displays"
+version = "0.1.0"
+dependencies = [
+ "async-channel",
+ "glib",
+ "log",
+ "posture-base-core",
+ "posture-model",
+ "wayland-client",
+ "wayland-protocols-wlr",
+]
+
+[[package]]
+name = "posture-dmenu"
+version = "0.1.0"
+dependencies = [
+ "async-channel",
+ "gdk4",
+ "glib",
+ "gtk4",
+ "gtk4-layer-shell",
+ "log",
+ "posture-base-core",
+ "posture-ui",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "posture-fp"
+version = "0.1.0"
+dependencies = [
+ "async-channel",
+ "libc",
+ "log",
+ "posture-base-core",
+ "serde",
+ "serde_json",
+ "tokio",
+ "zbus 4.4.0",
+]
+
+[[package]]
+name = "posture-greet"
+version = "0.1.0"
+dependencies = [
+ "async-channel",
+ "glib",
+ "greetd_ipc",
+ "gtk4",
+ "gtk4-layer-shell",
+ "log",
+ "posture-auth-card",
+ "posture-base-core",
+ "posture-displays",
+ "posture-fp",
+ "posture-model",
+ "posture-switch-user",
+ "posture-ui",
+ "tokio",
+]
+
+[[package]]
+name = "posture-idle"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "log",
+ "posture-base-core",
+ "posture-model",
+ "posture-system",
+ "tokio",
+ "wayland-client",
+ "wayland-protocols",
+ "zbus 4.4.0",
+]
+
+[[package]]
+name = "posture-jump"
+version = "0.1.0"
+dependencies = [
+ "async-channel",
+ "gbm",
+ "glib",
+ "glow",
+ "gtk4",
+ "gtk4-layer-shell",
+ "khronos-egl",
+ "libc",
+ "log",
+ "posture-base-core",
+ "posture-model",
+ "posture-tokens",
+ "posture-ui",
+ "serde_json",
+ "swayipc",
+ "wayland-client",
+ "wayland-protocols",
+]
+
+[[package]]
+name = "posture-label"
+version = "0.1.0"
+dependencies = [
+ "gio",
+ "glib",
+ "gtk4",
+ "gtk4-layer-shell",
+ "log",
+ "posture-base-core",
+ "posture-ui",
+ "serde_json",
+]
+
+[[package]]
+name = "posture-launcher"
+version = "0.1.0"
+dependencies = [
+ "async-channel",
+ "glib",
+ "gtk4",
+ "gtk4-layer-shell",
+ "log",
+ "posture-base-core",
+ "posture-base-gtk",
+ "posture-jump",
+ "posture-model",
+ "posture-settings-kit",
+ "posture-system",
+ "posture-ui",
+ "protobuf",
+ "protobuf-codegen",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "posture-lock"
+version = "0.1.0"
+dependencies = [
+ "async-channel",
+ "gdk4",
+ "glib",
+ "gtk4",
+ "gtk4-layer-shell",
+ "gtk4-session-lock",
+ "log",
+ "pam",
+ "posture-auth-card",
+ "posture-base-core",
+ "posture-base-gtk",
+ "posture-fp",
+ "posture-model",
+ "posture-system",
+ "posture-tokens",
+ "posture-ui",
+ "tokio",
+ "zbus 4.4.0",
+]
+
+[[package]]
+name = "posture-model"
+version = "0.1.0"
+dependencies = [
+ "glib",
+ "log",
+ "posture-base-core",
+ "posture-tokens",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "posture-notifications"
+version = "0.1.0"
+dependencies = [
+ "cairo-rs",
+ "gio",
+ "glib",
+ "gtk4",
+ "gtk4-layer-shell",
+ "log",
+ "posture-base-core",
+ "posture-model",
+ "posture-notifyd",
+ "posture-system",
+ "posture-tokens",
+ "posture-ui",
+]
+
+[[package]]
+name = "posture-notifyd"
+version = "0.1.0"
+dependencies = [
+ "async-channel",
+ "glib",
+ "log",
+ "posture-base-core",
+ "posture-model",
+ "tokio",
+ "zbus 4.4.0",
+]
+
+[[package]]
+name = "posture-osd"
+version = "0.1.0"
+dependencies = [
+ "glib",
+ "gtk4",
+ "gtk4-layer-shell",
+ "log",
+ "posture-audio",
+ "posture-base-core",
+ "posture-model",
+ "posture-system",
+ "posture-ui",
+]
+
+[[package]]
+name = "posture-panel"
+version = "0.1.0"
+dependencies = [
+ "glib",
+ "gtk4",
+ "log",
+ "posture-ambient",
+ "posture-audio",
+ "posture-base-core",
+ "posture-devices",
+ "posture-jump",
+ "posture-launcher",
+ "posture-model",
+ "posture-notifyd",
+ "posture-screenshot",
+ "posture-settings",
+ "posture-settings-kit",
+ "posture-system",
+ "posture-tokens",
+ "posture-ui",
+ "posture-widgets",
+ "serde_json",
+]
+
+[[package]]
+name = "posture-polkit"
+version = "0.1.0"
+dependencies = [
+ "async-channel",
+ "gdk4",
+ "gio",
+ "glib",
+ "gtk4",
+ "gtk4-layer-shell",
+ "libc",
+ "log",
+ "posture-base-core",
+ "posture-model",
+ "posture-tokens",
+ "posture-ui",
+ "serde_json",
+ "tokio",
+ "zbus 4.4.0",
+]
+
+[[package]]
+name = "posture-screenshot"
+version = "0.1.0"
+dependencies = [
+ "async-channel",
+ "cairo-rs",
+ "glib",
+ "gtk4",
+ "gtk4-layer-shell",
+ "libc",
+ "log",
+ "posture-base-core",
+ "posture-base-gtk",
+ "posture-jump",
+ "posture-model",
+ "posture-notifyd",
+ "posture-system",
+ "posture-tokens",
+ "posture-ui",
+ "serde",
+ "serde_json",
+ "wayland-client",
+ "wayland-protocols",
+]
+
+[[package]]
+name = "posture-settings"
+version = "0.1.0"
+dependencies = [
+ "glib",
+ "gtk4",
+ "gtk4-layer-shell",
+ "log",
+ "posture-model",
+ "posture-settings-alerts",
+ "posture-settings-bar",
+ "posture-settings-displays",
+ "posture-settings-glass",
+ "posture-settings-idle",
+ "posture-settings-input",
+ "posture-settings-kit",
+ "posture-settings-launcher",
+ "posture-settings-look",
+ "posture-settings-quality",
+ "posture-settings-system",
+ "posture-tokens",
+ "posture-ui",
+ "serde_json",
+]
+
+[[package]]
+name = "posture-settings-alerts"
+version = "0.1.0"
+dependencies = [
+ "gtk4",
+ "posture-model",
+ "posture-settings-kit",
+ "posture-ui",
+]
+
+[[package]]
+name = "posture-settings-bar"
+version = "0.1.0"
+dependencies = [
+ "gtk4",
+ "posture-model",
+ "posture-settings-kit",
+ "serde_json",
+]
+
+[[package]]
+name = "posture-settings-displays"
+version = "0.1.0"
+dependencies = [
+ "glib",
+ "gtk4",
+ "log",
+ "posture-base-core",
+ "posture-devices",
+ "posture-displays",
+ "posture-jump",
+ "posture-model",
+ "posture-settings-kit",
+ "posture-tokens",
+ "posture-ui",
+ "posture-widgets",
+]
+
+[[package]]
+name = "posture-settings-glass"
+version = "0.1.0"
+dependencies = [
+ "glib",
+ "gtk4",
+ "posture-base-core",
+ "posture-settings-kit",
+ "posture-tokens",
+ "posture-ui",
+]
+
+[[package]]
+name = "posture-settings-idle"
+version = "0.1.0"
+dependencies = [
+ "gtk4",
+ "log",
+ "posture-model",
+ "posture-settings-kit",
+ "posture-ui",
+]
+
+[[package]]
+name = "posture-settings-input"
+version = "0.1.0"
+dependencies = [
+ "glib",
+ "gtk4",
+ "posture-devices",
+ "posture-model",
+ "posture-settings-kit",
+ "posture-tokens",
+ "posture-ui",
+ "posture-widgets",
+]
+
+[[package]]
+name = "posture-settings-kit"
+version = "0.1.0"
+dependencies = [
+ "gtk4",
+ "log",
+ "posture-model",
+ "posture-ui",
+ "serde_json",
+]
+
+[[package]]
+name = "posture-settings-launcher"
+version = "0.1.0"
+dependencies = [
+ "gtk4",
+ "posture-launcher",
+ "posture-model",
+ "posture-settings-kit",
+ "posture-ui",
+]
+
+[[package]]
+name = "posture-settings-look"
+version = "0.1.0"
+dependencies = [
+ "gio",
+ "glib",
+ "gtk4",
+ "log",
+ "posture-base-core",
+ "posture-model",
+ "posture-settings-kit",
+ "posture-system",
+ "posture-tokens",
+ "posture-ui",
+]
+
+[[package]]
+name = "posture-settings-quality"
+version = "0.1.0"
+dependencies = [
+ "glib",
+ "gtk4",
+ "libc",
+ "log",
+ "posture-base-core",
+ "posture-screenshot",
+ "posture-settings-kit",
+ "posture-system",
+ "posture-ui",
+ "serde_json",
+]
+
+[[package]]
+name = "posture-settings-system"
+version = "0.1.0"
+dependencies = [
+ "glib",
+ "gtk4",
+ "libc",
+ "log",
+ "posture-base-core",
+ "posture-settings-kit",
+ "posture-system",
+ "posture-ui",
+ "serde_json",
+]
+
+[[package]]
+name = "posture-switch-user"
+version = "0.1.0"
+dependencies = [
+ "log",
+ "posture-base-core",
+ "posture-fp",
+ "serde",
+ "serde_json",
+ "tokio",
+ "zbus 4.4.0",
+]
+
+[[package]]
+name = "posture-system"
+version = "0.1.0"
+dependencies = [
+ "async-channel",
+ "gio",
+ "glib",
+ "libc",
+ "log",
+ "posture-base-core",
+ "posture-model",
+ "serde",
+ "serde_json",
+ "swayipc",
+ "system-tray",
+ "tokio",
+ "wayland-client",
+ "wayland-protocols",
+ "zbus 4.4.0",
+]
+
+[[package]]
+name = "posture-tokens"
+version = "0.1.0"
+dependencies = [
+ "serde",
+]
+
+[[package]]
+name = "posture-ui"
+version = "0.1.0"
+dependencies = [
+ "gdk4",
+ "gdk4-wayland",
+ "gio",
+ "glib",
+ "gtk4",
+ "gtk4-layer-shell",
+ "log",
+ "material-colors",
+ "posture-base-core",
+ "posture-base-gtk",
+ "posture-model",
+ "posture-tokens",
+ "serde",
+ "serde_json",
+ "wayland-client",
+ "wayland-protocols",
+ "wayland-protocols-wlr",
+ "wayland-scanner",
+]
+
+[[package]]
+name = "posture-widgets"
+version = "0.1.0"
+dependencies = [
+ "async-channel",
+ "glib",
+ "gtk4",
+ "log",
+ "posture-ambient",
+ "posture-audio",
+ "posture-base-core",
+ "posture-cast",
+ "posture-devices",
+ "posture-displays",
+ "posture-model",
+ "posture-notifications",
+ "posture-notifyd",
+ "posture-switch-user",
+ "posture-system",
+ "posture-tokens",
+ "posture-ui",
+]
+
+[[package]]
 name = "powerfmt"
 version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2112,751 +2857,6 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror 2.0.21",
-]
-
-[[package]]
-name = "swaypplet"
-version = "0.1.0"
-dependencies = [
- "libc",
- "log",
- "swaypplet-app",
- "swaypplet-bar",
- "swaypplet-base-core",
- "swaypplet-cast",
- "swaypplet-dmenu",
- "swaypplet-fp",
- "swaypplet-greet",
- "swaypplet-idle",
- "swaypplet-lock",
- "swaypplet-model",
- "swaypplet-polkit",
- "swaypplet-screenshot",
- "swaypplet-switch-user",
- "toml",
-]
-
-[[package]]
-name = "swaypplet-ambient"
-version = "0.1.0"
-dependencies = [
- "async-channel",
- "glib",
- "gtk4",
- "gtk4-layer-shell",
- "libc",
- "log",
- "serde_json",
- "swaypplet-base-core",
- "swaypplet-model",
- "swaypplet-system",
- "swaypplet-ui",
- "wayland-client",
- "wayland-protocols-wlr",
-]
-
-[[package]]
-name = "swaypplet-app"
-version = "0.1.0"
-dependencies = [
- "gio",
- "glib",
- "gtk4",
- "gtk4-layer-shell",
- "log",
- "serde_json",
- "swaypplet-ambient",
- "swaypplet-audio",
- "swaypplet-auth-card",
- "swaypplet-bar",
- "swaypplet-base-core",
- "swaypplet-base-gtk",
- "swaypplet-cast",
- "swaypplet-devices",
- "swaypplet-displays",
- "swaypplet-dmenu",
- "swaypplet-jump",
- "swaypplet-label",
- "swaypplet-launcher",
- "swaypplet-model",
- "swaypplet-notifications",
- "swaypplet-notifyd",
- "swaypplet-osd",
- "swaypplet-panel",
- "swaypplet-polkit",
- "swaypplet-screenshot",
- "swaypplet-settings",
- "swaypplet-system",
- "swaypplet-tokens",
- "swaypplet-ui",
- "swaypplet-widgets",
-]
-
-[[package]]
-name = "swaypplet-audio"
-version = "0.1.0"
-dependencies = [
- "async-channel",
- "libpulse-binding",
- "log",
- "swaypplet-base-core",
- "swaypplet-model",
-]
-
-[[package]]
-name = "swaypplet-auth-card"
-version = "0.1.0"
-dependencies = [
- "gdk4",
- "glib",
- "gtk4",
- "log",
- "swaypplet-base-core",
- "swaypplet-switch-user",
- "swaypplet-system",
- "swaypplet-tokens",
- "swaypplet-ui",
-]
-
-[[package]]
-name = "swaypplet-bar"
-version = "0.1.0"
-dependencies = [
- "gio",
- "glib",
- "gtk4",
- "gtk4-layer-shell",
- "libc",
- "log",
- "swaypplet-audio",
- "swaypplet-base-core",
- "swaypplet-cast",
- "swaypplet-devices",
- "swaypplet-jump",
- "swaypplet-label",
- "swaypplet-model",
- "swaypplet-notifyd",
- "swaypplet-screenshot",
- "swaypplet-system",
- "swaypplet-tokens",
- "swaypplet-ui",
- "swaypplet-widgets",
- "system-tray",
-]
-
-[[package]]
-name = "swaypplet-base-core"
-version = "0.1.0"
-dependencies = [
- "async-channel",
- "env_logger",
- "gio",
- "glib",
- "libc",
- "log",
- "serde_json",
- "swayipc",
- "tokio",
- "wayland-client",
- "wayland-protocols",
- "zbus 4.4.0",
-]
-
-[[package]]
-name = "swaypplet-base-gtk"
-version = "0.1.0"
-dependencies = [
- "gdk4",
- "gdk4-wayland",
- "glib",
- "gtk4",
- "gtk4-layer-shell",
- "log",
- "swaypplet-base-core",
- "wayland-client",
- "wayland-protocols",
-]
-
-[[package]]
-name = "swaypplet-cast"
-version = "0.1.0"
-dependencies = [
- "glib",
- "libc",
- "log",
- "rcgen",
- "rustls",
- "serde_json",
- "swayipc",
- "swaypplet-base-core",
- "swaypplet-displays",
- "swaypplet-model",
- "tokio",
- "zbus 4.4.0",
-]
-
-[[package]]
-name = "swaypplet-devices"
-version = "0.1.0"
-dependencies = [
- "async-channel",
- "glib",
- "log",
- "serde",
- "serde_json",
- "swayipc",
- "swaypplet-audio",
- "swaypplet-base-core",
- "swaypplet-model",
- "tokio",
- "zbus 4.4.0",
-]
-
-[[package]]
-name = "swaypplet-displays"
-version = "0.1.0"
-dependencies = [
- "async-channel",
- "glib",
- "log",
- "swaypplet-base-core",
- "swaypplet-model",
- "wayland-client",
- "wayland-protocols-wlr",
-]
-
-[[package]]
-name = "swaypplet-dmenu"
-version = "0.1.0"
-dependencies = [
- "async-channel",
- "gdk4",
- "glib",
- "gtk4",
- "gtk4-layer-shell",
- "log",
- "serde",
- "serde_json",
- "swaypplet-base-core",
- "swaypplet-ui",
-]
-
-[[package]]
-name = "swaypplet-fp"
-version = "0.1.0"
-dependencies = [
- "async-channel",
- "libc",
- "log",
- "serde",
- "serde_json",
- "swaypplet-base-core",
- "tokio",
- "zbus 4.4.0",
-]
-
-[[package]]
-name = "swaypplet-greet"
-version = "0.1.0"
-dependencies = [
- "async-channel",
- "glib",
- "greetd_ipc",
- "gtk4",
- "gtk4-layer-shell",
- "log",
- "swaypplet-auth-card",
- "swaypplet-base-core",
- "swaypplet-displays",
- "swaypplet-fp",
- "swaypplet-model",
- "swaypplet-switch-user",
- "swaypplet-ui",
- "tokio",
-]
-
-[[package]]
-name = "swaypplet-idle"
-version = "0.1.0"
-dependencies = [
- "libc",
- "log",
- "swaypplet-base-core",
- "swaypplet-model",
- "swaypplet-system",
- "tokio",
- "wayland-client",
- "wayland-protocols",
- "zbus 4.4.0",
-]
-
-[[package]]
-name = "swaypplet-jump"
-version = "0.1.0"
-dependencies = [
- "async-channel",
- "gbm",
- "glib",
- "glow",
- "gtk4",
- "gtk4-layer-shell",
- "khronos-egl",
- "libc",
- "log",
- "serde_json",
- "swayipc",
- "swaypplet-base-core",
- "swaypplet-model",
- "swaypplet-tokens",
- "swaypplet-ui",
- "wayland-client",
- "wayland-protocols",
-]
-
-[[package]]
-name = "swaypplet-label"
-version = "0.1.0"
-dependencies = [
- "gio",
- "glib",
- "gtk4",
- "gtk4-layer-shell",
- "log",
- "serde_json",
- "swaypplet-base-core",
- "swaypplet-ui",
-]
-
-[[package]]
-name = "swaypplet-launcher"
-version = "0.1.0"
-dependencies = [
- "async-channel",
- "glib",
- "gtk4",
- "gtk4-layer-shell",
- "log",
- "protobuf",
- "protobuf-codegen",
- "serde",
- "serde_json",
- "swaypplet-base-core",
- "swaypplet-base-gtk",
- "swaypplet-jump",
- "swaypplet-model",
- "swaypplet-settings-kit",
- "swaypplet-system",
- "swaypplet-ui",
-]
-
-[[package]]
-name = "swaypplet-lock"
-version = "0.1.0"
-dependencies = [
- "async-channel",
- "gdk4",
- "glib",
- "gtk4",
- "gtk4-layer-shell",
- "gtk4-session-lock",
- "log",
- "pam",
- "swaypplet-auth-card",
- "swaypplet-base-core",
- "swaypplet-base-gtk",
- "swaypplet-fp",
- "swaypplet-model",
- "swaypplet-system",
- "swaypplet-tokens",
- "swaypplet-ui",
- "tokio",
- "zbus 4.4.0",
-]
-
-[[package]]
-name = "swaypplet-model"
-version = "0.1.0"
-dependencies = [
- "glib",
- "log",
- "serde",
- "serde_json",
- "swaypplet-base-core",
- "swaypplet-tokens",
-]
-
-[[package]]
-name = "swaypplet-notifications"
-version = "0.1.0"
-dependencies = [
- "cairo-rs",
- "gio",
- "glib",
- "gtk4",
- "gtk4-layer-shell",
- "log",
- "swaypplet-base-core",
- "swaypplet-model",
- "swaypplet-notifyd",
- "swaypplet-system",
- "swaypplet-tokens",
- "swaypplet-ui",
-]
-
-[[package]]
-name = "swaypplet-notifyd"
-version = "0.1.0"
-dependencies = [
- "async-channel",
- "glib",
- "log",
- "swaypplet-base-core",
- "swaypplet-model",
- "tokio",
- "zbus 4.4.0",
-]
-
-[[package]]
-name = "swaypplet-osd"
-version = "0.1.0"
-dependencies = [
- "glib",
- "gtk4",
- "gtk4-layer-shell",
- "log",
- "swaypplet-audio",
- "swaypplet-base-core",
- "swaypplet-model",
- "swaypplet-system",
- "swaypplet-ui",
-]
-
-[[package]]
-name = "swaypplet-panel"
-version = "0.1.0"
-dependencies = [
- "glib",
- "gtk4",
- "log",
- "serde_json",
- "swaypplet-ambient",
- "swaypplet-audio",
- "swaypplet-base-core",
- "swaypplet-devices",
- "swaypplet-jump",
- "swaypplet-launcher",
- "swaypplet-model",
- "swaypplet-notifyd",
- "swaypplet-screenshot",
- "swaypplet-settings",
- "swaypplet-settings-kit",
- "swaypplet-system",
- "swaypplet-tokens",
- "swaypplet-ui",
- "swaypplet-widgets",
-]
-
-[[package]]
-name = "swaypplet-polkit"
-version = "0.1.0"
-dependencies = [
- "async-channel",
- "gdk4",
- "gio",
- "glib",
- "gtk4",
- "gtk4-layer-shell",
- "libc",
- "log",
- "serde_json",
- "swaypplet-base-core",
- "swaypplet-model",
- "swaypplet-tokens",
- "swaypplet-ui",
- "tokio",
- "zbus 4.4.0",
-]
-
-[[package]]
-name = "swaypplet-screenshot"
-version = "0.1.0"
-dependencies = [
- "async-channel",
- "cairo-rs",
- "glib",
- "gtk4",
- "gtk4-layer-shell",
- "libc",
- "log",
- "serde",
- "serde_json",
- "swaypplet-base-core",
- "swaypplet-base-gtk",
- "swaypplet-jump",
- "swaypplet-model",
- "swaypplet-notifyd",
- "swaypplet-system",
- "swaypplet-tokens",
- "swaypplet-ui",
- "wayland-client",
- "wayland-protocols",
-]
-
-[[package]]
-name = "swaypplet-settings"
-version = "0.1.0"
-dependencies = [
- "glib",
- "gtk4",
- "gtk4-layer-shell",
- "log",
- "serde_json",
- "swaypplet-model",
- "swaypplet-settings-alerts",
- "swaypplet-settings-bar",
- "swaypplet-settings-displays",
- "swaypplet-settings-glass",
- "swaypplet-settings-idle",
- "swaypplet-settings-input",
- "swaypplet-settings-kit",
- "swaypplet-settings-launcher",
- "swaypplet-settings-look",
- "swaypplet-settings-quality",
- "swaypplet-settings-system",
- "swaypplet-tokens",
- "swaypplet-ui",
-]
-
-[[package]]
-name = "swaypplet-settings-alerts"
-version = "0.1.0"
-dependencies = [
- "gtk4",
- "swaypplet-model",
- "swaypplet-settings-kit",
- "swaypplet-ui",
-]
-
-[[package]]
-name = "swaypplet-settings-bar"
-version = "0.1.0"
-dependencies = [
- "gtk4",
- "serde_json",
- "swaypplet-model",
- "swaypplet-settings-kit",
-]
-
-[[package]]
-name = "swaypplet-settings-displays"
-version = "0.1.0"
-dependencies = [
- "glib",
- "gtk4",
- "log",
- "swaypplet-base-core",
- "swaypplet-devices",
- "swaypplet-displays",
- "swaypplet-jump",
- "swaypplet-model",
- "swaypplet-settings-kit",
- "swaypplet-tokens",
- "swaypplet-ui",
- "swaypplet-widgets",
-]
-
-[[package]]
-name = "swaypplet-settings-glass"
-version = "0.1.0"
-dependencies = [
- "glib",
- "gtk4",
- "swaypplet-base-core",
- "swaypplet-settings-kit",
- "swaypplet-tokens",
- "swaypplet-ui",
-]
-
-[[package]]
-name = "swaypplet-settings-idle"
-version = "0.1.0"
-dependencies = [
- "gtk4",
- "log",
- "swaypplet-model",
- "swaypplet-settings-kit",
- "swaypplet-ui",
-]
-
-[[package]]
-name = "swaypplet-settings-input"
-version = "0.1.0"
-dependencies = [
- "glib",
- "gtk4",
- "swaypplet-devices",
- "swaypplet-model",
- "swaypplet-settings-kit",
- "swaypplet-tokens",
- "swaypplet-ui",
- "swaypplet-widgets",
-]
-
-[[package]]
-name = "swaypplet-settings-kit"
-version = "0.1.0"
-dependencies = [
- "gtk4",
- "log",
- "serde_json",
- "swaypplet-model",
- "swaypplet-ui",
-]
-
-[[package]]
-name = "swaypplet-settings-launcher"
-version = "0.1.0"
-dependencies = [
- "gtk4",
- "swaypplet-launcher",
- "swaypplet-model",
- "swaypplet-settings-kit",
- "swaypplet-ui",
-]
-
-[[package]]
-name = "swaypplet-settings-look"
-version = "0.1.0"
-dependencies = [
- "gio",
- "glib",
- "gtk4",
- "log",
- "swaypplet-base-core",
- "swaypplet-model",
- "swaypplet-settings-kit",
- "swaypplet-system",
- "swaypplet-tokens",
- "swaypplet-ui",
-]
-
-[[package]]
-name = "swaypplet-settings-quality"
-version = "0.1.0"
-dependencies = [
- "glib",
- "gtk4",
- "libc",
- "log",
- "serde_json",
- "swaypplet-base-core",
- "swaypplet-screenshot",
- "swaypplet-settings-kit",
- "swaypplet-system",
- "swaypplet-ui",
-]
-
-[[package]]
-name = "swaypplet-settings-system"
-version = "0.1.0"
-dependencies = [
- "glib",
- "gtk4",
- "libc",
- "log",
- "serde_json",
- "swaypplet-base-core",
- "swaypplet-settings-kit",
- "swaypplet-system",
- "swaypplet-ui",
-]
-
-[[package]]
-name = "swaypplet-switch-user"
-version = "0.1.0"
-dependencies = [
- "log",
- "serde",
- "serde_json",
- "swaypplet-base-core",
- "swaypplet-fp",
- "tokio",
- "zbus 4.4.0",
-]
-
-[[package]]
-name = "swaypplet-system"
-version = "0.1.0"
-dependencies = [
- "async-channel",
- "gio",
- "glib",
- "libc",
- "log",
- "serde",
- "serde_json",
- "swayipc",
- "swaypplet-base-core",
- "swaypplet-model",
- "system-tray",
- "tokio",
- "wayland-client",
- "wayland-protocols",
- "zbus 4.4.0",
-]
-
-[[package]]
-name = "swaypplet-tokens"
-version = "0.1.0"
-dependencies = [
- "serde",
-]
-
-[[package]]
-name = "swaypplet-ui"
-version = "0.1.0"
-dependencies = [
- "gdk4",
- "gdk4-wayland",
- "gio",
- "glib",
- "gtk4",
- "gtk4-layer-shell",
- "log",
- "material-colors",
- "serde",
- "serde_json",
- "swaypplet-base-core",
- "swaypplet-base-gtk",
- "swaypplet-model",
- "swaypplet-tokens",
- "wayland-client",
- "wayland-protocols",
- "wayland-protocols-wlr",
- "wayland-scanner",
-]
-
-[[package]]
-name = "swaypplet-widgets"
-version = "0.1.0"
-dependencies = [
- "async-channel",
- "glib",
- "gtk4",
- "log",
- "swaypplet-ambient",
- "swaypplet-audio",
- "swaypplet-base-core",
- "swaypplet-cast",
- "swaypplet-devices",
- "swaypplet-displays",
- "swaypplet-model",
- "swaypplet-notifications",
- "swaypplet-notifyd",
- "swaypplet-switch-user",
- "swaypplet-system",
- "swaypplet-tokens",
- "swaypplet-ui",
 ]
 
 [[package]]

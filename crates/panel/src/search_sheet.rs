@@ -23,16 +23,16 @@ use std::time::Duration;
 
 use gtk4::prelude::*;
 
-use swaypplet_jump::jump::card::{Live, LivePicture};
-use swaypplet_jump::jump::feed::{self, Feed};
-use swaypplet_jump::jump::live::Want;
-use swaypplet_launcher::elephant::SearchResult;
-use swaypplet_launcher::{LauncherView, SearchSnapshot, WINDOW_PROVIDER, sources};
-use swaypplet_model::store;
-use swaypplet_settings::Open;
-use swaypplet_settings_kit::search::{self, Choice, ControlKind, ControlTarget, InlineControl};
-use swaypplet_ui::anim;
-use swaypplet_ui::ui::{self, MedallionTone, SearchPillTone, SearchSheetCard, Text, Tone};
+use posture_jump::jump::card::{Live, LivePicture};
+use posture_jump::jump::feed::{self, Feed};
+use posture_jump::jump::live::Want;
+use posture_launcher::elephant::SearchResult;
+use posture_launcher::{LauncherView, SearchSnapshot, WINDOW_PROVIDER, sources};
+use posture_model::store;
+use posture_settings::Open;
+use posture_settings_kit::search::{self, Choice, ControlKind, ControlTarget, InlineControl};
+use posture_ui::anim;
+use posture_ui::ui::{self, MedallionTone, SearchPillTone, SearchSheetCard, Text, Tone};
 
 use crate::OnSettings;
 use crate::grading::{self, PreviewGuard};
@@ -331,14 +331,14 @@ fn inhibitor_label_for(id: &str) -> Option<&'static str> {
     }
 }
 
-/// Query Sway's tree off-main-thread for open non-swaypplet window counts by
+/// Query Sway's tree off-main-thread for open non-posture window counts by
 /// application name (sorted by count descending, then name ascending).
 fn query_open_window_counts() -> Vec<(String, usize)> {
-    let Ok(tree) = swaypplet_base_core::sway::ipc::connect().and_then(|mut c| c.get_tree()) else {
+    let Ok(tree) = posture_base_core::sway::ipc::connect().and_then(|mut c| c.get_tree()) else {
         return Vec::new();
     };
     let mut map: BTreeMap<String, usize> = BTreeMap::new();
-    swaypplet_base_core::sway::tree::for_each(&tree, |n, _| {
+    posture_base_core::sway::tree::for_each(&tree, |n, _| {
         let raw = n.app_id.as_deref().or_else(|| {
             n.window_properties
                 .as_ref()
@@ -346,7 +346,7 @@ fn query_open_window_counts() -> Vec<(String, usize)> {
         });
         if let Some(raw) = raw
             && n.pid.is_some()
-            && !raw.starts_with("swaypplet")
+            && !raw.starts_with("posture")
         {
             let tail = raw.rsplit('.').next().unwrap_or(raw).trim();
             if !tail.is_empty() {
@@ -515,7 +515,7 @@ struct SearchSheetInner {
     host: QuickHost,
     /// A local pass held back for elephant's answer ([`LOCAL_HOLD_MS`]).
     pending: RefCell<Option<SearchSnapshot>>,
-    hold: swaypplet_base_core::spawn::Timeout,
+    hold: posture_base_core::spawn::Timeout,
     holding: Cell<bool>,
     /// The list's height easing between result sets.
     glide: ListGlide,
@@ -543,7 +543,7 @@ impl SearchSheet {
             launcher: Rc::downgrade(launcher),
             host,
             pending: RefCell::default(),
-            hold: swaypplet_base_core::spawn::Timeout::new(),
+            hold: posture_base_core::spawn::Timeout::new(),
             holding: Cell::new(false),
             glide: ListGlide::default(),
         });
@@ -1166,12 +1166,12 @@ impl SearchSheet {
         let s = self.inner.state.borrow();
         let item = s.items.get(s.selected)?;
         if item.provider == "desktopapplications"
-            && swaypplet_launcher::open_window_count(item, &s.open_apps) > 0
+            && posture_launcher::open_window_count(item, &s.open_apps) > 0
         {
             return Some(CinemaTrigger::App(item.clone()));
         }
         if item.provider == WINDOW_PROVIDER
-            && let Some(con_id) = swaypplet_launcher::parse_con_id(&item.identifier)
+            && let Some(con_id) = posture_launcher::parse_con_id(&item.identifier)
         {
             return Some(CinemaTrigger::Window {
                 query: s.query.clone(),
@@ -1305,7 +1305,7 @@ fn row_signature(
         && is_destructive_action(&result.identifier)
         && (inner.host.is_armed)(&result.identifier);
     let running = if result.provider == "desktopapplications" {
-        swaypplet_launcher::open_window_count(result, open_apps)
+        posture_launcher::open_window_count(result, open_apps)
     } else {
         0
     };
@@ -1391,7 +1391,7 @@ fn build_row(
         result.provider == sources::ACTION && is_destructive_action(&result.identifier);
     let armed = is_destructive && (inner.host.is_armed)(&result.identifier);
     let running_count = if result.provider == "desktopapplications" {
-        swaypplet_launcher::open_window_count(result, open_apps)
+        posture_launcher::open_window_count(result, open_apps)
     } else {
         0
     };
@@ -1432,12 +1432,12 @@ fn build_row(
             )
         } else if is_destructive {
             (
-                swaypplet_launcher::provider_icon_for(result),
+                posture_launcher::provider_icon_for(result),
                 MedallionTone::Danger,
             )
         } else {
             (
-                swaypplet_launcher::provider_icon_for(result),
+                posture_launcher::provider_icon_for(result),
                 MedallionTone::Neutral,
             )
         };
@@ -1622,7 +1622,7 @@ fn build_row(
             "bookmarks" => "Bookmark",
             "symbols" | "unicode" => "Symbol",
             "runner" => "Run",
-            other => swaypplet_launcher::provider_badge(other),
+            other => posture_launcher::provider_badge(other),
         };
         if !label.is_empty() {
             r.end.append(&ui::text(label, Text::Caption, Tone::Faint));
@@ -1714,7 +1714,7 @@ fn sync_live_feed(inner: &Rc<SearchSheetInner>) {
     if wants.is_empty() {
         return;
     }
-    let fps = swaypplet_jump::jump::view::fps();
+    let fps = posture_jump::jump::view::fps();
     let sub = feed::subscribe(wants, fps, &inner.live);
     inner.feed.replace(sub);
 }
@@ -1768,7 +1768,7 @@ fn tray_identity(
         return None;
     }
     if item.provider == "desktopapplications"
-        && swaypplet_launcher::open_window_count(item, open_apps) > 0
+        && posture_launcher::open_window_count(item, open_apps) > 0
     {
         return Some(format!("app_windows:{}", item.identifier));
     }
@@ -1863,7 +1863,7 @@ fn rebuild_tray(
 
     // 2. Running app open-windows quick-jump chips (async off-main-thread).
     if item.provider == "desktopapplications"
-        && swaypplet_launcher::open_window_count(item, open_apps) > 0
+        && posture_launcher::open_window_count(item, open_apps) > 0
     {
         let cached = {
             let mut s = inner.state.borrow_mut();
@@ -2173,7 +2173,7 @@ fn rebuild_tray(
         if cached.is_none() {
             let weak = Rc::downgrade(inner);
             let lbl_w = lbl.downgrade();
-            swaypplet_base_core::spawn::spawn_work(query_open_window_counts, move |counts| {
+            posture_base_core::spawn::spawn_work(query_open_window_counts, move |counts| {
                 let Some(inner) = weak.upgrade() else { return };
                 {
                     let mut s = inner.state.borrow_mut();
@@ -2343,7 +2343,7 @@ fn sync_footer(inner: &Rc<SearchSheetInner>) {
             &count_str,
         );
     } else if item.provider == "desktopapplications" {
-        if swaypplet_launcher::open_window_count(item, &s.open_apps) > 0 {
+        if posture_launcher::open_window_count(item, &s.open_apps) > 0 {
             ui::set_search_footer_hints(
                 &inner.card,
                 &[
@@ -2633,9 +2633,9 @@ fn sync_controls_from_store(inner: &Rc<SearchSheetInner>) {
 fn update_scroller_budget(inner: &Rc<SearchSheetInner>) {
     let g = inner.state.borrow().geom;
     let max_slab_h = g.search_slab.height.round() as i32;
-    let width = (g.search_slab.width.round() as i32 - swaypplet_tokens::space(3) * 2).max(200);
+    let width = (g.search_slab.width.round() as i32 - posture_tokens::space(3) * 2).max(200);
 
-    let pad_and_gaps = swaypplet_tokens::space(3) * 2 + swaypplet_tokens::space(2) * 2 + 4;
+    let pad_and_gaps = posture_tokens::space(3) * 2 + posture_tokens::space(2) * 2 + 4;
     let mut chrome = pad_and_gaps;
 
     if inner.card.notice.is_visible() {
@@ -2643,18 +2643,18 @@ fn update_scroller_budget(inner: &Rc<SearchSheetInner>) {
             .card
             .notice
             .measure(gtk4::Orientation::Vertical, width);
-        chrome += nat.max(24) + swaypplet_tokens::space(2);
+        chrome += nat.max(24) + posture_tokens::space(2);
     }
     if inner.card.tray.is_visible() {
         let (_, nat, _, _) = inner.card.tray.measure(gtk4::Orientation::Vertical, width);
-        chrome += nat.max(56) + swaypplet_tokens::space(2);
+        chrome += nat.max(56) + posture_tokens::space(2);
     }
     if inner.card.footer.is_visible() {
         let (_, nat, _, _) = inner
             .card
             .footer
             .measure(gtk4::Orientation::Vertical, width);
-        chrome += nat.max(24) + swaypplet_tokens::space(2);
+        chrome += nat.max(24) + posture_tokens::space(2);
     }
 
     let max_list_h = (max_slab_h - chrome).max(64);
@@ -2740,7 +2740,7 @@ impl ListGlide {
             }
         };
         if let Some(run) =
-            anim::Frames::start(anim::ms(swaypplet_tokens::motion::EXPAND), frame, done)
+            anim::Frames::start(anim::ms(posture_tokens::motion::EXPAND), frame, done)
         {
             *self.run.borrow_mut() = Some(run);
         } else {

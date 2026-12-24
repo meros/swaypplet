@@ -32,7 +32,7 @@ use std::time::Instant;
 use gdk4::Display;
 use gtk4::CssProvider;
 
-use swaypplet_tokens::{Rgb, tint};
+use posture_tokens::{Rgb, tint};
 
 /// One colour token's value.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -227,7 +227,7 @@ pub(super) fn start(from: &str, to: &str) {
         .with(|r| r.borrow().as_ref().map(|run| run.shown.clone()))
         .unwrap_or_default();
     finish();
-    let ms = crate::anim::ms(swaypplet_tokens::motion::PAGE);
+    let ms = crate::anim::ms(posture_tokens::motion::PAGE);
     if ms <= 1.0 {
         super::crossfade::finish();
         return;
@@ -297,7 +297,7 @@ fn frame(t: f64) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use swaypplet_tokens::{Inputs, Mode, Oklch, Palette, Tint, css};
+    use posture_tokens::{Inputs, Mode, Oklch, Palette, Tint, css};
 
     fn light() -> Inputs {
         Inputs {

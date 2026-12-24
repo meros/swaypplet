@@ -23,7 +23,7 @@ A Rust widget system, independent of the WM, configured in yuck (an S-expression
 - GTK3 only, and development slowed as the author's time went elsewhere; forks (ewwii) appeared [memory].
 - Yuck is a language to learn with no types; errors surface at runtime.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Avoid: a DSL plus exec-based data is flexible but turns every user into a performance engineer.
 - Take `deflisten`'s shape for any external data feed: one long-lived producer, change-only updates.
 

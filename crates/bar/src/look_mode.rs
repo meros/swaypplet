@@ -10,11 +10,11 @@
 
 use gtk4::prelude::*;
 
-use swaypplet_model::{
+use posture_model::{
     store,
     store::{Look, ThemeMode},
 };
-use swaypplet_tokens::Mode;
+use posture_tokens::Mode;
 
 // Nerd Font: md-theme_light_dark / md-weather_night / md-white_balance_sunny.
 const ICON_AUTO: &str = "\u{f050e}";
@@ -59,24 +59,24 @@ fn setting() -> ThemeMode {
 
 pub fn build() -> gtk4::Button {
     let label = gtk4::Label::new(Some(icon(setting())));
-    swaypplet_ui::ui::glyph::adopt(
+    posture_ui::ui::glyph::adopt(
         &label,
-        swaypplet_ui::ui::Text::Body,
-        swaypplet_ui::ui::Tone::Muted,
+        posture_ui::ui::Text::Body,
+        posture_ui::ui::Tone::Muted,
     );
     let btn = gtk4::Button::builder()
         .child(&label)
         .css_classes(["bar-seg"])
         .has_tooltip(true)
         .build();
-    swaypplet_ui::ui::segment::adopt(&btn, false);
+    posture_ui::ui::segment::adopt(&btn, false);
 
     btn.connect_clicked(|_| {
         let mode = next(setting());
         store::edit::<Look>(|l| l.mode = mode);
     });
     btn.connect_query_tooltip(|_, _, _, _, tip| {
-        tip.set_text(Some(&tooltip(setting(), swaypplet_ui::theme::shown().mode)));
+        tip.set_text(Some(&tooltip(setting(), posture_ui::theme::shown().mode)));
         true
     });
 

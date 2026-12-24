@@ -22,8 +22,8 @@ A native C++23/Qt command palette for Linux (also macOS and Windows) that runs R
 - Compatibility is partial: macOS-only APIs (AppleScript, Keychain) have no Linux equivalent.
 - Inherits Raycast's weak sandbox and adds a Node runtime to a Linux desktop.
 
-## Lessons for swaypplet
-- Worth watching as the Linux answer to "which extension ecosystem"; if swaypplet ever needs extensions, speaking an existing API beats inventing one.
+## Lessons for posture
+- Worth watching as the Linux answer to "which extension ecosystem"; if posture ever needs extensions, speaking an existing API beats inventing one.
 - Its built-in list is a good checklist for gaps: browser tabs, snippets, fonts.
 
 ## Sources

@@ -10,18 +10,18 @@ use std::rc::Rc;
 use gtk4::prelude::*;
 use gtk4::{Box, Label};
 
-use swaypplet_base_core::spawn::spawn_work;
-use swaypplet_cast as cast;
-use swaypplet_cast::backend::Target;
-use swaypplet_devices as devices;
-use swaypplet_devices::DeviceKey;
-use swaypplet_displays as displays;
-use swaypplet_model::{
+use posture_base_core::spawn::spawn_work;
+use posture_cast as cast;
+use posture_cast::backend::Target;
+use posture_devices as devices;
+use posture_devices::DeviceKey;
+use posture_displays as displays;
+use posture_model::{
     store,
     store::{NightLight, NightSchedule},
 };
-use swaypplet_ui::ui;
-use swaypplet_ui::ui::icons;
+use posture_ui::ui;
+use posture_ui::ui::icons;
 
 // ── Data types ────────────────────────────────────────────────────────────────
 
@@ -54,8 +54,7 @@ impl OutputInfo {
 
 /// sway's outputs. Blocking (one IPC round trip); call from a worker.
 fn get_outputs() -> Vec<OutputInfo> {
-    let outputs = match swaypplet_base_core::sway::ipc::connect().and_then(|mut c| c.get_outputs())
-    {
+    let outputs = match posture_base_core::sway::ipc::connect().and_then(|mut c| c.get_outputs()) {
         Ok(o) => o,
         Err(e) => {
             log::warn!("display: get_outputs: {e}");
@@ -65,8 +64,8 @@ fn get_outputs() -> Vec<OutputInfo> {
     outputs
         .into_iter()
         .map(|o| OutputInfo {
-            label: swaypplet_base_core::naming::display::auto_name(&o.name, &o.make, &o.model),
-            key: swaypplet_base_core::naming::display::key(&o.name, &o.make, &o.model, &o.serial),
+            label: posture_base_core::naming::display::auto_name(&o.name, &o.make, &o.model),
+            key: posture_base_core::naming::display::key(&o.name, &o.make, &o.model, &o.serial),
             product: Some(format!("{} {}", o.make, o.model))
                 .filter(|p| !p.trim().is_empty() && !p.contains("Unknown")),
             mode: o.current_mode.map(|m| (m.width, m.height, m.refresh)),
@@ -624,8 +623,8 @@ mod tests {
     /// held the entry itself, so the row outlived its pane.
     #[test]
     fn the_save_row_is_freed() {
-        swaypplet_ui::gtk_test::run("save row freed", || {
-            swaypplet_ui::gtk_test::assert_freed("save row", save_row("Save"));
+        posture_ui::gtk_test::run("save row freed", || {
+            posture_ui::gtk_test::assert_freed("save row", save_row("Save"));
         });
     }
 
@@ -633,11 +632,11 @@ mod tests {
     /// keep a list whose pane is gone.
     #[test]
     fn the_extra_screen_list_is_freed() {
-        swaypplet_ui::gtk_test::run("extra screen list freed", || {
+        posture_ui::gtk_test::run("extra screen list freed", || {
             let baseline = cast::slot_count();
             let list = extra_screen_list(true);
             assert_eq!(cast::slot_count(), baseline + 1);
-            swaypplet_ui::gtk_test::assert_freed("extra screen list", list);
+            posture_ui::gtk_test::assert_freed("extra screen list", list);
             assert_eq!(cast::slot_count(), baseline, "the cast view's slot");
         });
     }
@@ -646,25 +645,25 @@ mod tests {
     /// must go when the list lets go of it.
     #[test]
     fn an_output_row_is_freed() {
-        swaypplet_ui::gtk_test::run("output row freed", || {
+        posture_ui::gtk_test::run("output row freed", || {
             let list = ui::vbox(1);
             populate_output_list_with_data(&list, &[out(Some((1920, 1080, 60000)), None)]);
-            let first = swaypplet_ui::gtk_test::watch(&list.first_child().expect("a row"));
+            let first = posture_ui::gtk_test::watch(&list.first_child().expect("a row"));
             populate_output_list_with_data(&list, &[out(None, None)]);
             first.assert_gone("the output row the rebuild let go of");
-            swaypplet_ui::gtk_test::assert_freed("output list", list);
+            posture_ui::gtk_test::assert_freed("output list", list);
         });
     }
 
     #[test]
     fn the_profile_rows_are_freed() {
-        swaypplet_ui::gtk_test::run("profile rows freed", || {
+        posture_ui::gtk_test::run("profile rows freed", || {
             let list = ui::vbox(1);
             fill_profiles(&list, true);
-            let first = swaypplet_ui::gtk_test::watch(&list.first_child().expect("a row"));
+            let first = posture_ui::gtk_test::watch(&list.first_child().expect("a row"));
             fill_profiles(&list, true);
             first.assert_gone("the profile row the rebuild let go of");
-            swaypplet_ui::gtk_test::assert_freed("profile list", list);
+            posture_ui::gtk_test::assert_freed("profile list", list);
         });
     }
 

@@ -2,13 +2,13 @@
 //! (the row's title, or a whole pressable row) for an entry in its place. Enter commits the text
 //! (empty means "go back to the automatic name"), Escape leaves the name as
 //! it was. What committing does is the caller's: a stored name
-//! (`swaypplet_devices::rename`) or BlueZ's alias.
+//! (`posture_devices::rename`) or BlueZ's alias.
 
 use std::rc::Rc;
 
 use gtk4::prelude::*;
 
-use swaypplet_ui::ui;
+use posture_ui::ui;
 
 /// A Rename button that puts an entry in `replaced`'s place while editing;
 /// `replaced` must sit in a `gtk4::Box`. Pass a row's title label, or the
@@ -91,7 +91,7 @@ mod tests {
     /// itself, its title and whatever `on_commit` held alive forever.
     #[test]
     fn a_dropped_row_frees_its_rename_editor() {
-        swaypplet_ui::gtk_test::run("rename editor freed", || {
+        posture_ui::gtk_test::run("rename editor freed", || {
             let row = gtk4::Box::new(gtk4::Orientation::Horizontal, 0);
             let title = gtk4::Label::new(Some("Headphones"));
             row.append(&title);

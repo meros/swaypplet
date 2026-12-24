@@ -20,7 +20,7 @@ End-to-end, photon-level measurement with a phone instead of lab equipment. Publ
 ## What went wrong / limits
 Manual frame marking is slow and noisy; not automatable in CI.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take: a one-off photon measurement of launcher open (key press to first visible glass frame) on the real laptop, to calibrate what the headless gate's numbers mean.
 
 ## Sources

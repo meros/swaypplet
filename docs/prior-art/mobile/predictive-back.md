@@ -23,7 +23,7 @@ Android's back gesture shows *where it will go* while the finger is still down: 
 - The rollout took about three Android releases, because apps with custom back handling broke and had to migrate.
 - Apps that ignore it still jump abruptly, so the experience is uneven.
 
-## Lessons for swaypplet
+## Lessons for posture
 - **Adapt scrubbable transitions**: Super+Tab and the planned overview could follow a held key or touchpad swipe's progress and cancel on release back. swayfx's touchpad gestures give the progress.
 - **Take preview before commit** for closing things: dismissing a notification stack or closing a workspace could show the result while the input is held.
 

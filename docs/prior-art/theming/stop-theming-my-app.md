@@ -22,8 +22,8 @@ An open letter (stopthemingmy.app, May 2019) from independent GNOME app develope
 - Read by many users as hostility to customisation; the debate still recurs. Themers moved to overriding libadwaita CSS variables anyway.
 - Distros (Ubuntu Yaru, Pop!_OS) kept their brands, reaching compromise via accent and recolouring rather than full themes.
 
-## Lessons for swaypplet
-- swaypplet's "five inputs, nothing else picks a colour" is the letter's conclusion done right: customisation through supported inputs, never through overriding the stylesheet.
+## Lessons for posture
+- posture's "five inputs, nothing else picks a colour" is the letter's conclusion done right: customisation through supported inputs, never through overriding the stylesheet.
 - Resist adding a "custom CSS" setting; if users need more, add an input.
 
 ## Sources

@@ -25,7 +25,7 @@ Introduced with the iPhone 14 Pro in September 2022. The OLED panel draws black 
 - Much of the island's content is decorative: the idle music waveform animates continuously for a state that needs no action.
 - Third-party activities often fill the compact view with low-value marketing (sports scores, delivery upsells).
 
-## Lessons for swaypplet
+## Lessons for posture
 - **Take "shrink into where it lives"**: roadmap item 1 (shared-element motion) is this exact idea. A dismissed popup should travel to the notification centre, and a background media session into its bar segment.
 - **Adapt the three-sizes contract**: a bar segment designed as compact, minimal and expanded variants, with the shell (not the source) deciding which, fits P4's fixed slots and the one centre decision slot.
 - **Avoid the idle waveform**: continuous decoration violates P1/P2. Take the island's onset transition, not its looping content.

@@ -22,7 +22,7 @@ A set of Python/GTK3 tools that turn sway or Hyprland into a desktop: nwg-panel,
 - One maintainer for a dozen tools; the look is dated and GTK3-bound.
 - nwg-displays writes compositor config files instead of applying live profiles.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take nwg-displays' drag-to-arrange UI for roadmap item 2 (display profiles), but apply through `wlr-output-management` with test-then-apply, not config writes.
 
 ## Sources

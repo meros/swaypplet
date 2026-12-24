@@ -1,7 +1,7 @@
 //! The wallpaper as something the panel can set and put back. The tab that
-//! shows it is `settings-look`; this is what the tab, `swaypplet settings`
+//! shows it is `settings-look`; this is what the tab, `posture settings`
 //! and the panel's startup share. The parsing and the environment file's
-//! text are pure, in `swaypplet_model::wallpaper`.
+//! text are pure, in `posture_model::wallpaper`.
 //!
 //! sway owns the wallpaper: `output * bg <path> <mode>` from the config,
 //! which Nix writes (`users/modules/sway.nix`). A pick here is the same
@@ -28,8 +28,8 @@
 
 use std::path::{Path, PathBuf};
 
-use swaypplet_model::store::{self, Wallpaper};
-use swaypplet_model::wallpaper::{command, env_change, is_image, parse_bg, with_speed};
+use posture_model::store::{self, Wallpaper};
+use posture_model::wallpaper::{command, env_change, is_image, parse_bg, with_speed};
 
 use crate::systemd::{Unit, Verb, dry_session};
 
@@ -37,7 +37,7 @@ use crate::systemd::{Unit, Verb, dry_session};
 /// wallpapers into. Anything else is reachable with Browse.
 pub fn candidates_dir() -> Option<PathBuf> {
     Some(
-        swaypplet_base_core::paths::home()?
+        posture_base_core::paths::home()?
             .join("Pictures")
             .join("wallpapers"),
     )
@@ -64,20 +64,20 @@ pub fn candidates() -> Vec<PathBuf> {
 
 pub fn apply(w: &Wallpaper) {
     if let Some(cmd) = command(w) {
-        swaypplet_base_core::sway::ipc::run_command(&cmd);
+        posture_base_core::sway::ipc::run_command(&cmd);
     }
     let still = w.path.clone();
     let speed = video_speed();
-    swaypplet_base_core::spawn::spawn_work(move || follow_video(&still, speed), |()| ());
+    posture_base_core::spawn::spawn_work(move || follow_video(&still, speed), |()| ());
 }
 
-/// [`apply`] for a process with no main loop (`swaypplet settings`): one
+/// [`apply`] for a process with no main loop (`posture settings`): one
 /// connection, one command, and sway's answer. `speed` is
 /// `look.video_speed`, which a thread off the panel's main one cannot read
 /// from the live settings.
 pub fn apply_blocking(w: &Wallpaper, speed: f64) -> Result<(), String> {
     let cmd = command(w).ok_or("path not sendable")?;
-    let outcomes = swaypplet_base_core::sway::ipc::connect()
+    let outcomes = posture_base_core::sway::ipc::connect()
         .and_then(|mut c| c.run_command(&cmd))
         .map_err(|e| format!("sway ipc: {e}"))?;
     follow_video(&w.path, speed);
@@ -110,10 +110,10 @@ pub fn video_for(still: &Path) -> Option<PathBuf> {
 /// and `SPEED=<multiple>`, how fast (mpv's `speed`).
 fn video_env() -> PathBuf {
     // glib's answer without a runtime directory, kept: the cache directory.
-    swaypplet_base_core::paths::runtime_dir()
-        .or_else(swaypplet_base_core::paths::cache_dir)
+    posture_base_core::paths::runtime_dir()
+        .or_else(posture_base_core::paths::cache_dir)
         .unwrap_or_else(glib::user_runtime_dir)
-        .join("swaypplet")
+        .join("posture")
         .join("wallpaper-video.env")
 }
 
@@ -204,7 +204,7 @@ pub fn apply_saved() {
         // No pick: sway's config line stands, and only the video it may
         // stand for is this process's to start.
         let speed = video_speed();
-        swaypplet_base_core::spawn::spawn_work(
+        posture_base_core::spawn::spawn_work(
             move || {
                 if let Some(w) = system_default() {
                     follow_video(&w.path, speed);
@@ -221,7 +221,7 @@ pub fn apply_saved() {
 ///
 /// Blocking (one IPC round trip); the pane calls it on a worker.
 pub fn system_default() -> Option<Wallpaper> {
-    match swaypplet_base_core::sway::ipc::config_text() {
+    match posture_base_core::sway::ipc::config_text() {
         Ok(text) => parse_bg(&text),
         Err(e) => {
             log::warn!("wallpaper: {e}");
@@ -238,7 +238,7 @@ mod tests {
     /// without, or with only a differently named video, does not.
     #[test]
     fn a_still_stands_for_the_video_named_like_it() {
-        let dir = std::env::temp_dir().join(format!("swpp-video-for-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("pstr-video-for-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let still = dir.join("beach.jpg");
         let other = dir.join("fields.jpg");

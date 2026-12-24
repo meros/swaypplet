@@ -87,7 +87,7 @@ pub fn serve(
     let site = Arc::new(site);
     let token = Arc::new(token);
     let thread = std::thread::Builder::new()
-        .name("swaypplet-cast-http".into())
+        .name("posture-cast-http".into())
         .spawn(move || {
             while !stopping.load(Ordering::Relaxed) {
                 match listener.accept() {
@@ -98,7 +98,7 @@ pub fn serve(
                         }
                         let (site, token) = (site.clone(), token.clone());
                         let _ = std::thread::Builder::new()
-                            .name("swaypplet-cast-get".into())
+                            .name("posture-cast-get".into())
                             .spawn(move || answer(stream, peer, &site, &token));
                     }
                     Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
@@ -369,7 +369,7 @@ mod tests {
     }
 
     fn dir() -> PathBuf {
-        let d = std::env::temp_dir().join(format!("swaypplet-http-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("posture-http-{}", std::process::id()));
         std::fs::create_dir_all(&d).unwrap();
         std::fs::write(d.join("stream.m3u8"), "#EXTM3U\n").unwrap();
         d

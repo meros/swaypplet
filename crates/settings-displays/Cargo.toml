@@ -1,19 +1,19 @@
 [package]
-name = "swaypplet-settings-displays"
+name = "posture-settings-displays"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 
 [dependencies]
-swaypplet-base-core.workspace = true
-swaypplet-tokens.workspace = true
-swaypplet-model.workspace = true
-swaypplet-ui.workspace = true
-swaypplet-devices.workspace = true
-swaypplet-displays.workspace = true
-swaypplet-widgets.workspace = true
-swaypplet-jump.workspace = true
-swaypplet-settings-kit.workspace = true
+posture-base-core.workspace = true
+posture-tokens.workspace = true
+posture-model.workspace = true
+posture-ui.workspace = true
+posture-devices.workspace = true
+posture-displays.workspace = true
+posture-widgets.workspace = true
+posture-jump.workspace = true
+posture-settings-kit.workspace = true
 gtk4.workspace = true
 glib.workspace = true
 log.workspace = true

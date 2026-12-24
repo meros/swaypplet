@@ -23,9 +23,9 @@ A notification daemon with a control-center panel, now on GTK4 and gtk4-layer-sh
 - Toggle state via shell commands drifts from the real state until the update command runs.
 - Heavy dependency list (libadwaita, granite, libgee) for a daemon [verified].
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take inline replies and the "who is inhibiting" row; both fit roadmap item 3 (context-aware quiet mode).
-- Avoid command-driven toggles; swaypplet's services already own state directly.
+- Avoid command-driven toggles; posture's services already own state directly.
 
 ## Sources
 - https://github.com/ErikReider/SwayNotificationCenter — features, deps [verified via search summary]

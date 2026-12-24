@@ -46,7 +46,7 @@ impl DeviceKey {
 pub fn display_name(key: Option<&DeviceKey>, auto: &str) -> String {
     key.and_then(|key| {
         let key = key.key();
-        swaypplet_model::store::with(|s| s.devices.as_ref()?.names.get(&key).cloned())
+        posture_model::store::with(|s| s.devices.as_ref()?.names.get(&key).cloned())
     })
     .unwrap_or_else(|| auto.to_string())
 }
@@ -55,7 +55,7 @@ pub fn display_name(key: Option<&DeviceKey>, auto: &str) -> String {
 /// to go back to the automatic name. Main thread only.
 pub fn rename(key: &DeviceKey, name: &str) {
     let (key, name) = (key.key(), name.trim().to_string());
-    swaypplet_model::store::edit::<swaypplet_model::store::Devices>(|d| {
+    posture_model::store::edit::<posture_model::store::Devices>(|d| {
         if name.is_empty() {
             d.names.remove(&key);
         } else {
@@ -71,12 +71,12 @@ pub fn rename(key: &DeviceKey, name: &str) {
 ///
 /// Held for as long as `owner` lives.
 pub fn watch<O: glib::prelude::IsA<glib::Object>>(owner: &O, cb: impl Fn(&O) + 'static) {
-    swaypplet_model::store::watch_section(owner, |s| s.devices.clone(), move |o, _| cb(o));
+    posture_model::store::watch_section(owner, |s| s.devices.clone(), move |o, _| cb(o));
 }
 
 /// [`watch`] for the rest of the process.
 pub fn observe_forever(cb: impl Fn() + 'static) {
-    swaypplet_model::store::observe_section_forever(|s| s.devices.clone(), move |_| cb());
+    posture_model::store::observe_section_forever(|s| s.devices.clone(), move |_| cb());
 }
 
 #[cfg(test)]
@@ -145,7 +145,7 @@ mod tests {
             }
             let description = p["node.description"].as_str().unwrap_or_default();
             let card_description = card(&p["device.id"]);
-            let n = swaypplet_audio::NodeNames {
+            let n = posture_audio::NodeNames {
                 description,
                 nick: p["node.nick"].as_str(),
                 card: card_description.as_deref(),
@@ -153,7 +153,7 @@ mod tests {
             };
             println!(
                 "{class:12} {:34} <- {description}",
-                swaypplet_audio::device_name(&n)
+                posture_audio::device_name(&n)
             );
         }
 
@@ -164,12 +164,8 @@ mod tests {
             println!(
                 "{:8} {:30} key {}",
                 f("name"),
-                swaypplet_base_core::naming::display::auto_name(
-                    &f("name"),
-                    &f("make"),
-                    &f("model")
-                ),
-                swaypplet_base_core::naming::display::key(
+                posture_base_core::naming::display::auto_name(&f("name"), &f("make"), &f("model")),
+                posture_base_core::naming::display::key(
                     &f("name"),
                     &f("make"),
                     &f("model"),

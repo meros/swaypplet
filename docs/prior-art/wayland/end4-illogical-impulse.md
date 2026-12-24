@@ -23,8 +23,8 @@ The most-starred Hyprland dotfiles: a complete shell (bar, left and right sideba
 - The stack migration (AGS to Quickshell) forced a reinstall; installers are distro scripts, and "instant lock at login" style bugs track Hyprland changes.
 - Dotfiles as product: users inherit hundreds of choices they did not make and cannot update cleanly.
 
-## Lessons for swaypplet
-- Take the wallpaper-derived palette applied everywhere, which swaypplet's tint already does; make sure GTK and Qt apps follow.
+## Lessons for posture
+- Take the wallpaper-derived palette applied everywhere, which posture's tint already does; make sure GTK and Qt apps follow.
 - Avoid a shell that is also an installer; Nix already solves distribution.
 
 ## Sources

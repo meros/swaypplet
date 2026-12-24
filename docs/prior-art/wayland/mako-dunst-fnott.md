@@ -22,7 +22,7 @@ Popup-only notification daemons. mako has INI sections with criteria (`[app-name
 - No centre or grouping; users bolt on waybar modules to count unread.
 - Config reload needed for rule changes; no per-app settings UI.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Adapt mako's modes for roadmap item 3: "presenting" is a mode whose rules decide which notifications still pop (calls, critical), not a single on/off DND.
 
 ## Sources

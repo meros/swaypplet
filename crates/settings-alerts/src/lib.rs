@@ -12,11 +12,11 @@ use std::rc::Rc;
 
 use gtk4::prelude::*;
 
-use swaypplet_model::{
+use posture_model::{
     store,
     store::{After, Alerts, Capture, Corner, Linger},
 };
-use swaypplet_settings_kit::{
+use posture_settings_kit::{
     form,
     form::{dropdown_row, scale_row, section_box, switch_row},
 };
@@ -234,7 +234,7 @@ impl AlertsPane {
             .placeholder_text("~/Pictures/Screenshots")
             .text(&capture.folder)
             .build();
-        swaypplet_ui::ui::entry::adopt(&folder, swaypplet_ui::ui::FieldSize::Normal);
+        posture_ui::ui::entry::adopt(&folder, posture_ui::ui::FieldSize::Normal);
         let folder_row = form::kind_row("Folder", &folder);
         folder_row.set_tooltip_text(Some(
             "Where shots are saved. Empty is ~/Pictures/Screenshots; a ~ is your home.",
@@ -416,7 +416,7 @@ impl AlertsPane {
 
 // ── Search ──────────────────────────────────────────────────────────────
 
-use swaypplet_settings_kit::search::{Choice, Entry, row};
+use posture_settings_kit::search::{Choice, Entry, row};
 
 /// This tab's rows as the launcher finds them (`search.rs`). A row added
 /// to the tab gets a line here; the test there fails until it does.
@@ -444,7 +444,7 @@ mod search_anchors {
     /// it builds has an entry.
     #[test]
     fn the_search_table_matches_the_rows() {
-        swaypplet_settings_kit::search::anchors::check(
+        posture_settings_kit::search::anchors::check(
             "alerts",
             super::SEARCH,
             &[include_str!("lib.rs")],

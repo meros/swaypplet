@@ -23,7 +23,7 @@ Daemons that apply output layouts on hotplug via `wlr-output-management`. kanshi
 - kanshi's matching is inexact for identical monitors and partial matches; shikane was written to fix it.
 - All are config-file tools with no UI; users combine them with nwg-displays.
 
-## Lessons for swaypplet
+## Lessons for posture
 - For roadmap item 2, take shikane's ranking and "save current layout as profile" as the primary way to create profiles, and way-displays' DPI-derived default scale.
 
 ## Sources

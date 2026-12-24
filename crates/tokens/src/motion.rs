@@ -1,6 +1,6 @@
 //! Motion, by meaning (docs/design-system.md §3.8).
 //!
-//! Every animation in swaypplet is one of these seven. The name says what
+//! Every animation in posture is one of these seven. The name says what
 //! is happening on screen, and the duration and curve follow from that, so
 //! two things that mean the same move the same way on every surface. The
 //! stylesheet gets them as `--motion-*` (duration and curve in one token,

@@ -20,7 +20,7 @@ It proved Linux could composite before Vista shipped, and its Scale plugin (an E
 ## What went wrong / limits
 Effects became the product: settings managers with hundreds of toggles, instability, driver bugs. The cube conveyed workspace adjacency but cost time on every switch. Maintenance fell away with Unity, and Wayland compositors replaced it.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take: wobbly windows lives on because it gives drag feedback; the effects that survive map to a user action.
 - Avoid: a settings surface of effect toggles; one designed motion vocabulary (MOTION.md) instead.
 - Note: swayfx is in Compiz's lineage; keep its effects (blur, corners, shadows) subordinate to legibility.

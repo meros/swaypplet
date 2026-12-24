@@ -20,7 +20,7 @@
 //!
 //! # The extra screen
 //!
-//! A virtual output made for a cast (`swaypplet_cast::output`) is never
+//! A virtual output made for a cast (`posture_cast::output`) is never
 //! matched: a cast that starts or stops must not change the profile. It is
 //! in the view, so the Displays tab arranges it like a screen, and a
 //! profile keeps its layout (`DisplayProfile::extra_screen`): saved with
@@ -44,8 +44,8 @@ use matcher::PlanError;
 pub use matcher::{HeadPlan, HeadState, Mode, ModeChoice, dpi_scale};
 pub use wayland::Outcome;
 
-use swaypplet_base_core::service::Observed;
-use swaypplet_model::{
+use posture_base_core::service::Observed;
+use posture_model::{
     store,
     store::{DisplayProfile, Displays, ExtraScreenLayout},
 };
@@ -74,7 +74,7 @@ pub fn view() -> View {
 }
 
 /// Run `cb` after every change, until the guard drops.
-pub fn subscribe(cb: impl Fn() + 'static) -> swaypplet_base_core::service::Subscription {
+pub fn subscribe(cb: impl Fn() + 'static) -> posture_base_core::service::Subscription {
     VIEW.with(|v| v.subscribe(cb))
 }
 
@@ -532,7 +532,7 @@ impl Engine {
 mod tests {
     use super::matcher::tests::head;
     use super::*;
-    use swaypplet_model::store::{DisplayOutput, OutputMatch};
+    use posture_model::store::{DisplayOutput, OutputMatch};
 
     #[derive(Default)]
     struct Recorder {

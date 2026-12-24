@@ -20,7 +20,7 @@ Rooms' insight: working sets of windows per task reduce the cost of switching ta
 ## What went wrong / limits
 Most users of Windows and macOS never create a second desktop; discovery is poor and the mental model (where did my window go?) confuses. macOS "rearrange Spaces by most recent use" is the setting people most often turn off because it moves things.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take: workspaces are already the owner's primary unit, which is why Super+Tab shows workspaces, not windows; keep order stable (BAR_VISION P4), never reorder by recency.
 - Take: GNOME's always-one-empty rule is worth copying for "new task" workspaces if they are created on demand.
 

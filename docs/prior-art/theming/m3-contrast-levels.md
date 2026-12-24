@@ -23,7 +23,7 @@ relevance: high
 - Only apps built on dynamic schemes follow; hard-coded colours do not.
 - Constraints use WCAG 2 ratios, which overstate dark-mode contrast and understate light text on colour.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Adapt: express each text token as a target Lc per contrast level and let the generator solve alpha/lightness, instead of hand-tuned 84 %/88 % tables. The APCA test already exists; make it the solver.
 - A third "medium" step is cheap once contrast is solved rather than tabulated.
 

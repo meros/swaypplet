@@ -23,8 +23,8 @@ At WWDC23 ("Animate with springs") Apple made springs the default animation in S
 - A spring's tail is long; "done" callbacks fire later than the perceptual duration, which surprises code that chains on completion.
 - Springs cannot be expressed in plain CSS cubic-bezier, so web and SwiftUI motion diverge unless sampled into `linear()`.
 
-## Lessons for swaypplet
-- Take: parameterise any spring in swaypplet as (duration, bounce) so it maps onto the existing 150/200/300/400/500 ms tokens; keep bounce 0 for everything but a deliberate emphasis.
+## Lessons for posture
+- Take: parameterise any spring in posture as (duration, bounce) so it maps onto the existing 150/200/300/400/500 ms tokens; keep bounce 0 for everything but a deliberate emphasis.
 - Take: `Reveal::animate` already continues from the current alpha and offset when a hide interrupts a show, so position is continuous; velocity is not (a decelerating entrance at speed becomes an accelerating exit from rest). Velocity-preserving retargeting closes that last discontinuity.
 - Avoid: chaining state changes on spring completion; key them off the perceptual duration.
 

@@ -20,7 +20,7 @@ Focus-aware ambient information: the surface dims itself when it is not the subj
 ## What went wrong / limits
 Covered by windows most of the time, so seen only when the desktop is shown. Grey widgets confused users who thought they were broken.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take: ambient surfaces go achromatic when they are not the subject; this is BAR_VISION P1 applied to any peripheral surface, including pins.
 - Take: declarative, system-rendered content instead of third-party code.
 

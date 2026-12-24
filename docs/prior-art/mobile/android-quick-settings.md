@@ -24,7 +24,7 @@ The tile grid in the notification shade. Android 4.2 added it. Android 7.0 opene
 - Third-party tiles cannot show a custom detail panel, which only system tiles get, so their long press leaves the shade.
 - Android 12's larger tiles cut the first-stage strip to 4, and the Internet tile merge ([android-12-internet-tile](android-12-internet-tile.md)) made the grid slower to use.
 
-## Lessons for swaypplet
+## Lessons for posture
 - **Take the three tile states**, including *unavailable* (hardware absent or blocked). It matches P9 (data invalid is its own state).
 - **Take one convention for primary and secondary action**: toggle on click, detail on a secondary action, the same on every tile, with the secondary action reachable by keyboard (P8).
 - **Adapt the two-stage reveal**: the panel could open to a compact row with a full view one keystroke further, if the panel ever grows past one screen.

@@ -21,7 +21,7 @@ The first popular Linux launcher with Quicksilver's object-action model and a pl
 - Built on Mono just as Linux distributions dropped Mono from default installs; plugins depended on apps (Tomboy, Pidgin) that faded.
 - Maintainers moved to Docky, then Docky itself stalled.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Avoid tying launcher features to specific third-party apps; route through standard sources (desktop files, D-Bus, MPRIS).
 
 ## Sources

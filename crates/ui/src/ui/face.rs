@@ -147,7 +147,7 @@ pub fn face_pill(ring_size: i32) -> FacePill {
     // see 14-elevation-face.css). The glyph stays where it is whatever the
     // words say, and the words start at a fixed gap from it: centring the
     // pair would move the glyph every time the wording changed length.
-    ring.set_margin_end(swaypplet_tokens::space(4));
+    ring.set_margin_end(posture_tokens::space(4));
     let row = hbox(0);
     row.set_halign(Align::Start);
     row.set_hexpand(true);
@@ -192,9 +192,9 @@ pub fn set_face_enter(wrap: &impl IsA<gtk4::Widget>, entering: bool) {
 /// The indicator state a scan's progress renders as. Note `Face` is
 /// `Found`: the engine names what it is doing, the indicator what it looks
 /// like, and they are not the same word.
-impl From<swaypplet_base_core::face::Progress> for FaceState {
-    fn from(p: swaypplet_base_core::face::Progress) -> FaceState {
-        use swaypplet_base_core::face::Progress;
+impl From<posture_base_core::face::Progress> for FaceState {
+    fn from(p: posture_base_core::face::Progress) -> FaceState {
+        use posture_base_core::face::Progress;
         match p {
             Progress::Looking => FaceState::Looking,
             Progress::Dark => FaceState::Dark,

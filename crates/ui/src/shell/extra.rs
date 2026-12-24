@@ -1,5 +1,5 @@
 //! What may show on an extra screen: a virtual output made for a TV or a
-//! VNC viewer (`swaypplet_cast`, `swaypplet_base_core::naming::display::is_virtual`).
+//! VNC viewer (`posture_cast`, `posture_base_core::naming::display::is_virtual`).
 //!
 //! An extra screen is somebody else's view of this desktop, often a TV in a
 //! room full of people, so by default nothing of the shell's goes there: no
@@ -21,8 +21,8 @@
 //! `dev/render.sh`) has no screen to prefer, and treats its outputs as
 //! screens; the same rule `displays::matcher::split` uses for profiles.
 
-use swaypplet_base_core::naming::display::{is_builtin, is_virtual};
-use swaypplet_model::{store, store::ExtraScreens};
+use posture_base_core::naming::display::{is_builtin, is_virtual};
+use posture_model::{store, store::ExtraScreens};
 
 /// A surface with an extra-screen switch.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -22,8 +22,8 @@ A Wayland daemon that sets backlight brightness from ambient light (ALS sensor, 
 - Cold start: needs several manual corrections in different conditions before it helps.
 - Screen capture every few hundred ms costs power; configuration is per device (the shipped config of one distro hard-coded one ThinkPad).
 
-## Lessons for swaypplet
-- The same backdrop luminance swaypplet's photochromic term reacts to could drive a gentle brightness correction, but that belongs in the gamma/backlight service, not the tokens.
+## Lessons for posture
+- The same backdrop luminance posture's photochromic term reacts to could drive a gentle brightness correction, but that belongs in the gamma/backlight service, not the tokens.
 - Take "learn from corrections" for auto mode: if the user flips to light every morning before +3°, suggest a lower threshold.
 
 ## Sources

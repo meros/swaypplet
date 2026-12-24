@@ -1,4 +1,4 @@
-//! Idle manager — `swaypplet idle` replaces swayidle.
+//! Idle manager — `posture idle` replaces swayidle.
 //!
 //! Runs as its own process (a systemd user service in sway-session.target),
 //! deliberately NOT inside the panel daemon: the lock lifecycle must not die
@@ -6,7 +6,7 @@
 //!
 //!   - wayland.rs   ext-idle-notify-v1 timeouts (dim / lock / lock-idle / suspend)
 //!   - logind.rs    PrepareForSleep + sleep delay-inhibitor, session Lock/Unlock
-//!   - locker.rs    supervised `swaypplet lock` child (relaunch-while-locked)
+//!   - locker.rs    supervised `posture lock` child (relaunch-while-locked)
 //!
 //! and one set of rules decides what each event means (policy.rs, a reducer
 //! the run loop below feeds and whose effects it carries out).
@@ -14,7 +14,7 @@
 //! Behavior ported 1:1 from the old swayidle config (users/modules/swayidle.nix
 //! in the nixos repo — see its comments for the incident history behind each
 //! rule). The durations are the defaults; the settings pane's Idle & Lock tab
-//! overrides them (`swaypplet_model::store::Idle`):
+//! overrides them (`posture_model::store::Idle`):
 //!
 //!   240 s  dim to 10% brightness, restore on resume
 //!   300 s  lock the session (the screen stays LIT; locking does not blank)
@@ -26,7 +26,7 @@
 //!  1200 s  suspend, only on battery
 //!
 //! The pane is another process, so an edit reaches here as a file: an
-//! inotify watch on `~/.config/swaypplet/settings.json` (`swaypplet_base_core::watch`)
+//! inotify watch on `~/.config/posture/settings.json` (`posture_base_core::watch`)
 //! sends `Ev::SettingsChanged`, and the loop reloads and hands the wayland
 //! thread new timeouts to re-arm with. Zero on any tier is "never". The loop
 //! sleeps until the next event or its nearest deadline; nothing ticks.
@@ -74,13 +74,13 @@
 //! the switcher script). The sleep path keeps its immediate blank, because
 //! that is the machine powering down rather than an idle policy.
 //!
-//! The locker child inherits this process's env (SWAYPPLET_LOCK_WAKE_CMD set
-//! by the service unit) plus SWAYPPLET_LOCK_REASON=idle|manual|sleep for
-//! future locker-side use. It used to inherit SWAYPPLET_LOCK_WALLPAPER and a
-//! set of SWAYPPLET_GLASS_* material numbers as well; the compositor draws the
+//! The locker child inherits this process's env (POSTURE_LOCK_WAKE_CMD set
+//! by the service unit) plus POSTURE_LOCK_REASON=idle|manual|sleep for
+//! future locker-side use. It used to inherit POSTURE_LOCK_WALLPAPER and a
+//! set of POSTURE_GLASS_* material numbers as well; the compositor draws the
 //! lock's wallpaper and glass now, and the locker reads neither.
 //!
-//! Inhibitors (panel tiles, `swaypplet_system::inhibit`) are two standing switches, and
+//! Inhibitors (panel tiles, `posture_system::inhibit`) are two standing switches, and
 //! both are read at fire time rather than being cached here. **No Sleep**
 //! holds a logind lid-switch inhibitor, which stops logind suspending on a
 //! lid close; the suspend tier below reads it too, because "don't sleep with
@@ -109,9 +109,9 @@ use std::process::Command;
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
-use swaypplet_model::{store, store::Settings};
-use swaypplet_system::power::{POWER_SUPPLY, Supplies};
-use swaypplet_system::{presence, presence::Event as PresenceEvent};
+use posture_model::{store, store::Settings};
+use posture_system::power::{POWER_SUPPLY, Supplies};
+use posture_system::{presence, presence::Event as PresenceEvent};
 
 pub use wayland::Timeout;
 
@@ -152,7 +152,7 @@ pub enum Ev {
     /// A presence event is queued; the top of the loop drains it.
     Wake,
     Fatal(String),
-    /// The settings file was written (`swaypplet_base_core::watch`, inotify).
+    /// The settings file was written (`posture_base_core::watch`, inotify).
     SettingsChanged,
     /// The charger was plugged in or pulled (`/sys/class/power_supply`,
     /// read when the kernel announces a `power_supply` uevent).
@@ -162,7 +162,7 @@ pub enum Ev {
 /// The instant the next minute of the day starts, when the night window may
 /// open or close. The settings file itself arrives as an event.
 fn next_minute() -> Instant {
-    Instant::now() + swaypplet_base_core::time::until_next_minute(swaypplet_base_core::time::now())
+    Instant::now() + posture_base_core::time::until_next_minute(posture_base_core::time::now())
 }
 
 /// The machine as the rules (`policy`) read it.
@@ -179,13 +179,13 @@ impl World for Machine {
         on_ac()
     }
     fn no_lock(&self) -> bool {
-        swaypplet_system::inhibit::NoLock.armed()
+        posture_system::inhibit::NoLock.armed()
     }
     fn no_sleep(&self) -> bool {
-        swaypplet_system::inhibit::NoSleep.armed()
+        posture_system::inhibit::NoSleep.armed()
     }
     fn idle_inhibited(&self) -> bool {
-        swaypplet_system::inhibit::idle_inhibited()
+        posture_system::inhibit::idle_inhibited()
     }
 }
 
@@ -204,7 +204,7 @@ pub fn run() -> ! {
     let cfg = saved.resolve(store::local_minute_of_day());
     {
         let tx = tx.clone();
-        swaypplet_base_core::watch::files_on_thread(vec![store::path()], move || {
+        posture_base_core::watch::files_on_thread(vec![store::path()], move || {
             let _ = tx.send(Ev::SettingsChanged);
         });
     }
@@ -212,7 +212,7 @@ pub fn run() -> ! {
         // Plugging in is not input, so nothing else lights a blanked lock
         // screen when the cable goes in. sysfs raises no inotify event for a
         // supply, but the kernel broadcasts a `power_supply` uevent for it
-        // (`swaypplet_system::uevent`), so the thread sleeps on that socket
+        // (`posture_system::uevent`), so the thread sleeps on that socket
         // and reads the supplies only when one reported something. It used
         // to sample every 2 s, all day; the sampling stays as the fallback
         // where netlink is unavailable.
@@ -221,7 +221,7 @@ pub fn run() -> ! {
             .name("power-source".into())
             .spawn(move || {
                 let mut last = on_ac();
-                let mut listener = swaypplet_system::uevent::Listener::open()
+                let mut listener = posture_system::uevent::Listener::open()
                     .inspect_err(|e| {
                         log::warn!("idle: no uevent socket ({e}); sampling the charger every 2 s")
                     })
@@ -253,7 +253,7 @@ pub fn run() -> ! {
     // Warm the next locker now. The first GTK window a process presents costs
     // ~880 ms and for a locker spawned at lock time that window IS the lock
     // screen, which is why locking used to take about a second to show
-    // anything (swaypplet docs/LOCK_TRANSITION.md). Paying it here, while
+    // anything (posture docs/LOCK_TRANSITION.md). Paying it here, while
     // the session is unlocked and nobody is waiting, makes it free.
     locker::prewarm();
 
@@ -264,7 +264,7 @@ pub fn run() -> ! {
     // the session bus; the bar and the lock screen's face engine listen there
     // rather than reading the device themselves. Reads cost 250-400 ms each
     // and the hardware serves about three a second, so three independent
-    // readers meant all three queued. See `swaypplet_system::presence`.
+    // readers meant all three queued. See `posture_system::presence`.
     //
     // Silent without a sensor, which keeps the timer-only behaviour intact,
     // and picked up without a restart when one appears later.

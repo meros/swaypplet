@@ -22,9 +22,9 @@ macOS Catalina (2019) added "Auto" to Light/Dark appearance: the Mac switches wi
 - No user control over thresholds (civil twilight vs sunset) or a manual time schedule; third-party apps (NightOwl) fill the gap.
 - Depends on Location Services; with it off, falls back to fixed times.
 
-## Lessons for swaypplet
-- swaypplet's §2.1 already does the deferred switch (idle, lock, unlock, or 10 minutes with no surface open); macOS validates the design.
-- Borrow Dynamic Desktop's idea: tie the wallpaper to solar elevation. swaypplet has the elevation and the wallpaper setting; a "day/night wallpaper pair" is small.
+## Lessons for posture
+- posture's §2.1 already does the deferred switch (idle, lock, unlock, or 10 minutes with no surface open); macOS validates the design.
+- Borrow Dynamic Desktop's idea: tie the wallpaper to solar elevation. posture has the elevation and the wallpaper setting; a "day/night wallpaper pair" is small.
 
 ## Sources
 - https://support.apple.com/guide/mac-help/use-a-light-or-dark-appearance-mchl52e1c2d2/mac — Auto appearance [memory]

@@ -1,7 +1,7 @@
 //! The Idle & Lock tab: the idle manager's timers, what locks and unlocks,
 //! and what `sudo` and `pkexec` may ask for.
 //!
-//! The manager is another process (`swaypplet idle`, `idle/mod.rs`) with no
+//! The manager is another process (`posture idle`, `idle/mod.rs`) with no
 //! channel to this one, so an edit here is a file write and nothing else;
 //! the manager watches the file's mtime and re-arms within about a second.
 //! That is slow for a slider and fine for a dropdown, which is one reason
@@ -20,11 +20,11 @@ use std::rc::Rc;
 
 use gtk4::prelude::*;
 
-use swaypplet_model::{
+use posture_model::{
     store,
     store::{Elevate, Idle},
 };
-use swaypplet_settings_kit::{
+use posture_settings_kit::{
     form,
     form::{Durations, dropdown_row, scale_row, section_box, switch_row, time_row},
 };
@@ -341,7 +341,7 @@ impl IdlePane {
         );
         night_group.append(&night_row);
 
-        let night_body = swaypplet_ui::ui::vbox(1);
+        let night_body = posture_ui::ui::vbox(1);
         let (opens_row, opens_h, opens_m, opens_rungs) = time_row(
             "From",
             "When the night timers start, local time. An end at or before the start runs past midnight, so 21:00 to 07:00 is the evening and the night.",
@@ -560,7 +560,7 @@ impl IdlePane {
 
 // ── Search ──────────────────────────────────────────────────────────────
 
-use swaypplet_settings_kit::search::{Entry, row};
+use posture_settings_kit::search::{Entry, row};
 
 /// This tab's rows as the launcher finds them (`search.rs`). A row added
 /// to the tab gets a line here; the test there fails until it does.
@@ -746,7 +746,7 @@ mod search_anchors {
     /// it builds has an entry.
     #[test]
     fn the_search_table_matches_the_rows() {
-        swaypplet_settings_kit::search::anchors::check(
+        posture_settings_kit::search::anchors::check(
             "idle",
             super::SEARCH,
             &[include_str!("lib.rs")],

@@ -23,8 +23,8 @@ A JSON format for exchanging design tokens between tools. Tokens have `$value`, 
 - Six years from first draft to stable; tools implemented incompatible drafts in the meantime.
 - It is static data: it cannot express generation rules (a scale from an anchor, a contrast solve), only their output.
 
-## Lessons for swaypplet
-- swaypplet's generator is richer than DTCG can express; but emitting a DTCG JSON beside `tokens.css` (per mode and tint) makes the palette consumable by editors, terminals and Figma/Penpot, and gives a machine-readable diff of token changes.
+## Lessons for posture
+- posture's generator is richer than DTCG can express; but emitting a DTCG JSON beside `tokens.css` (per mode and tint) makes the palette consumable by editors, terminals and Figma/Penpot, and gives a machine-readable diff of token changes.
 - Keep generation in Rust; use DTCG as an output, not a source.
 
 ## Sources

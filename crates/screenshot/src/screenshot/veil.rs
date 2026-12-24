@@ -24,7 +24,7 @@ mod imp {
 
     #[glib::object_subclass]
     impl ObjectSubclass for Veil {
-        const NAME: &'static str = "SwayppletScreenshotVeil";
+        const NAME: &'static str = "PostureScreenshotVeil";
         type Type = super::Veil;
         type ParentType = gtk4::Widget;
     }

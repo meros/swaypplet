@@ -9,7 +9,7 @@
 //! live.
 //!
 //! Nine panes in two groups. Settings: Appearance, Glass, Idle & Lock,
-//! Bar, Input, Alerts, Launcher and Displays edit `swaypplet_model::store::Settings`, one
+//! Bar, Input, Alerts, Launcher and Displays edit `posture_model::store::Settings`, one
 //! file with one to three sections each (Glass keeps its own file,
 //! `glass.rs`; Displays keeps its profiles in the `displays` section,
 //! `displays_pane.rs`). This machine: System shows this host's build
@@ -59,8 +59,8 @@ struct Pane {
     glyph: &'static str,
     group: Group,
     prefixes: &'static [&'static str],
-    /// The pane's rows, for the search index (`swaypplet_settings_kit::search::Entry`).
-    search: &'static [swaypplet_settings_kit::search::Entry],
+    /// The pane's rows, for the search index (`posture_settings_kit::search::Entry`).
+    search: &'static [posture_settings_kit::search::Entry],
 }
 
 const PANES: [Pane; 10] = [
@@ -72,7 +72,7 @@ const PANES: [Pane; 10] = [
         prefixes: &[
             ":look", ":appear", ":wall", ":bg", ":paper", ":motion", ":theme",
         ],
-        search: swaypplet_settings_look::SEARCH,
+        search: posture_settings_look::SEARCH,
     },
     Pane {
         name: "glass",
@@ -80,7 +80,7 @@ const PANES: [Pane; 10] = [
         glyph: "󰂵",
         group: Group::Settings,
         prefixes: &[":glass", ":material"],
-        search: swaypplet_settings_glass::SEARCH,
+        search: posture_settings_glass::SEARCH,
     },
     Pane {
         name: "idle",
@@ -90,7 +90,7 @@ const PANES: [Pane; 10] = [
         prefixes: &[
             ":idle", ":lock", ":timeout", ":sleep", ":sudo", ":elevate", ":admin",
         ],
-        search: swaypplet_settings_idle::SEARCH,
+        search: posture_settings_idle::SEARCH,
     },
     Pane {
         name: "bar",
@@ -98,12 +98,12 @@ const PANES: [Pane; 10] = [
         glyph: "󰍜",
         group: Group::Settings,
         prefixes: &[":bar", ":clock", ":osd", ":pins"],
-        search: swaypplet_settings_bar::SEARCH,
+        search: posture_settings_bar::SEARCH,
     },
     Pane {
         name: "input",
         title: "Input",
-        glyph: swaypplet_ui::ui::icons::KEYBOARD,
+        glyph: posture_ui::ui::icons::KEYBOARD,
         group: Group::Settings,
         prefixes: &[
             ":input",
@@ -113,15 +113,15 @@ const PANES: [Pane; 10] = [
             ":mouse",
             ":keys",
         ],
-        search: swaypplet_settings_input::SEARCH,
+        search: posture_settings_input::SEARCH,
     },
     Pane {
         name: "alerts",
         title: "Alerts",
-        glyph: swaypplet_ui::ui::icons::NOTIFICATION,
+        glyph: posture_ui::ui::icons::NOTIFICATION,
         group: Group::Settings,
         prefixes: &[":alerts", ":shot", ":capture"],
-        search: swaypplet_settings_alerts::SEARCH,
+        search: posture_settings_alerts::SEARCH,
     },
     Pane {
         name: "launcher",
@@ -129,15 +129,15 @@ const PANES: [Pane; 10] = [
         glyph: "󰍉",
         group: Group::Settings,
         prefixes: &[":launch", ":search"],
-        search: swaypplet_settings_launcher::SEARCH,
+        search: posture_settings_launcher::SEARCH,
     },
     Pane {
         name: "displays",
         title: "Displays",
-        glyph: swaypplet_ui::ui::icons::DISPLAY,
+        glyph: posture_ui::ui::icons::DISPLAY,
         group: Group::Settings,
         prefixes: &[":monitor", ":output", ":arrange"],
-        search: swaypplet_settings_displays::SEARCH,
+        search: posture_settings_displays::SEARCH,
     },
     Pane {
         name: "system",
@@ -145,7 +145,7 @@ const PANES: [Pane; 10] = [
         glyph: "󱄅",
         group: Group::Machine,
         prefixes: &[":nixos", ":nx", ":update", ":host"],
-        search: swaypplet_settings_system::SEARCH,
+        search: posture_settings_system::SEARCH,
     },
     Pane {
         name: "quality",
@@ -153,7 +153,7 @@ const PANES: [Pane; 10] = [
         glyph: "󰃤",
         group: Group::Machine,
         prefixes: &[":quality", ":report", ":crash", ":autofix"],
-        search: swaypplet_settings_quality::SEARCH,
+        search: posture_settings_quality::SEARCH,
     },
 ];
 
@@ -165,14 +165,14 @@ pub fn prefixes() -> impl Iterator<Item = (&'static [&'static str], String)> {
         .map(|p| (p.prefixes, format!("Settings · {}", p.title)))
 }
 
-/// Hand every pane's search table to the index (`swaypplet_settings_kit::search::install`), which
+/// Hand every pane's search table to the index (`posture_settings_kit::search::install`), which
 /// the launcher and this window query. The panel process calls it at
 /// startup; the window calls it too, so a window on its own searches.
 pub fn install_search() {
-    swaypplet_settings_kit::search::install(
+    posture_settings_kit::search::install(
         PANES
             .iter()
-            .map(|p| swaypplet_settings_kit::search::Tab {
+            .map(|p| posture_settings_kit::search::Tab {
                 name: p.name,
                 title: p.title,
                 entries: p.search,
@@ -182,7 +182,7 @@ pub fn install_search() {
 }
 
 /// Every pane's prefixes and its stack name: the table the omnibox reads
-/// (`swaypplet_launcher::route`). `:set` and `:pref` open settings on
+/// (`posture_launcher::route`). `:set` and `:pref` open settings on
 /// whatever pane it was last on and are not in this table.
 pub const PANE_PREFIXES: [(&[&str], &str); PANES.len()] = {
     let mut table: [(&[&str], &str); PANES.len()] = [(&[], ""); PANES.len()];
@@ -201,7 +201,7 @@ pub enum Open {
     Last,
     /// A pane, by its stack name.
     Pane(&'static str),
-    /// A row of the search index, by its identifier (`swaypplet_settings_kit::search::Target::id`).
+    /// A row of the search index, by its identifier (`posture_settings_kit::search::Target::id`).
     Row(String),
     /// The search, with this typed into it.
     Search(String),
@@ -214,7 +214,7 @@ pub struct SettingsSection {
     search: gtk4::SearchEntry,
     nav: gtk4::ListBox,
     results: gtk4::ListBox,
-    /// Each hit's target (`swaypplet_settings_kit::search::Target::id`), by its row's index.
+    /// Each hit's target (`posture_settings_kit::search::Target::id`), by its row's index.
     hits: std::cell::RefCell<Vec<String>>,
     nav_scroller: gtk4::ScrolledWindow,
     results_scroller: gtk4::ScrolledWindow,
@@ -236,36 +236,36 @@ pub struct SettingsSection {
     // Each pane is built the first time it is shown: all ten at once were
     // about 4 000 widgets, kept for the life of the process, for a surface
     // that is open a few minutes a week and on one pane at a time.
-    look: OnceCell<swaypplet_settings_look::LookPane>,
-    idle: OnceCell<swaypplet_settings_idle::IdlePane>,
-    bar: OnceCell<swaypplet_settings_bar::BarPane>,
-    input: OnceCell<swaypplet_settings_input::InputPane>,
-    alerts: OnceCell<swaypplet_settings_alerts::AlertsPane>,
-    launcher: OnceCell<swaypplet_settings_launcher::LauncherPane>,
-    displays: OnceCell<swaypplet_settings_displays::DisplaysPane>,
-    glass: OnceCell<swaypplet_settings_glass::GlassPane>,
-    system: OnceCell<swaypplet_settings_system::SystemPane>,
-    quality: OnceCell<swaypplet_settings_quality::QualityPane>,
+    look: OnceCell<posture_settings_look::LookPane>,
+    idle: OnceCell<posture_settings_idle::IdlePane>,
+    bar: OnceCell<posture_settings_bar::BarPane>,
+    input: OnceCell<posture_settings_input::InputPane>,
+    alerts: OnceCell<posture_settings_alerts::AlertsPane>,
+    launcher: OnceCell<posture_settings_launcher::LauncherPane>,
+    displays: OnceCell<posture_settings_displays::DisplaysPane>,
+    glass: OnceCell<posture_settings_glass::GlassPane>,
+    system: OnceCell<posture_settings_system::SystemPane>,
+    quality: OnceCell<posture_settings_quality::QualityPane>,
 }
 
 impl SettingsSection {
     pub fn new() -> std::rc::Rc<Self> {
         install_search();
 
-        let stack = swaypplet_ui::ui::page_stack(
+        let stack = posture_ui::ui::page_stack(
             gtk4::StackTransitionType::Crossfade,
-            swaypplet_tokens::motion::EXPAND,
+            posture_tokens::motion::EXPAND,
         );
         stack.set_vhomogeneous(false);
         stack.set_hexpand(true);
 
         // ── The sidebar: search over the panes' rows, then the panes ─────────
         let search = gtk4::SearchEntry::new();
-        swaypplet_ui::ui::entry::adopt(&search, swaypplet_ui::ui::FieldSize::Normal);
+        posture_ui::ui::entry::adopt(&search, posture_ui::ui::FieldSize::Normal);
         search.set_placeholder_text(Some("Search settings"));
         search.add_css_class("settings-search");
 
-        let nav = swaypplet_ui::ui::list();
+        let nav = posture_ui::ui::list();
         nav.set_selection_mode(gtk4::SelectionMode::Single);
         let mut rows = Vec::new();
         let mut group = None;
@@ -280,24 +280,20 @@ impl SettingsSection {
         }
         let nav_scroller = sidebar_scroller(&nav);
 
-        let results = swaypplet_ui::ui::list();
+        let results = posture_ui::ui::list();
         results.set_selection_mode(gtk4::SelectionMode::Browse);
         results.add_css_class("settings-hits");
         let results_scroller = sidebar_scroller(&results);
         results_scroller.set_visible(false);
 
-        let sidebar = swaypplet_ui::ui::vbox(3);
+        let sidebar = posture_ui::ui::vbox(3);
         sidebar.add_css_class("settings-sidebar");
         sidebar.append(&search);
         sidebar.append(&nav_scroller);
         sidebar.append(&results_scroller);
 
         // ── The pane: its title, and the pane at the surface's full height ──
-        let title = swaypplet_ui::ui::text(
-            "",
-            swaypplet_ui::ui::Text::Title,
-            swaypplet_ui::ui::Tone::Fg,
-        );
+        let title = posture_ui::ui::text("", posture_ui::ui::Text::Title, posture_ui::ui::Tone::Fg);
         title.set_halign(gtk4::Align::Start);
         title.add_css_class("settings-title");
         title.set_xalign(0.0);
@@ -312,17 +308,17 @@ impl SettingsSection {
             .child(&stack)
             .build();
         keep_gutter(&scroller, &stack);
-        let content = swaypplet_ui::ui::vbox(3);
+        let content = posture_ui::ui::vbox(3);
         content.set_hexpand(true);
         content.append(&title);
         content.append(&scroller);
 
-        let root = swaypplet_ui::ui::hbox(0);
+        let root = posture_ui::ui::hbox(0);
         root.add_css_class("settings-pane");
         root.set_hexpand(true);
         root.set_vexpand(true);
         root.append(&sidebar);
-        root.append(&swaypplet_ui::ui::separator(gtk4::Orientation::Vertical));
+        root.append(&posture_ui::ui::separator(gtk4::Orientation::Vertical));
         root.append(&content);
 
         let this = std::rc::Rc::new_cyclic(|me| SettingsSection {
@@ -357,14 +353,14 @@ impl SettingsSection {
         this
     }
 
-    /// Mark every row the search index gives keys (`swaypplet_settings_kit::search::Entry`) while
+    /// Mark every row the search index gives keys (`posture_settings_kit::search::Entry`) while
     /// the settings file changes it from the system's, and give it a
     /// right-click that puts the system's back, for that row alone. The
     /// pane's Reset does the same for all of it.
     fn install_marks(self: &std::rc::Rc<Self>) {
         // Weak: the section holds the root the slot is tied to.
         let weak = std::rc::Rc::downgrade(self);
-        swaypplet_model::store::watch(&self.root, move |_| {
+        posture_model::store::watch(&self.root, move |_| {
             if let Some(this) = weak.upgrade() {
                 this.mark_changed();
             }
@@ -374,9 +370,9 @@ impl SettingsSection {
     /// [`Self::install_marks`] for the pane `name`, once it is built.
     fn mark_pane(&self, name: &str) {
         let mut marks = Vec::new();
-        for swaypplet_settings_kit::search::Tab {
+        for posture_settings_kit::search::Tab {
             name: tab, entries, ..
-        } in swaypplet_settings_kit::search::tabs()
+        } in posture_settings_kit::search::tabs()
             .iter()
             .filter(|t| t.name == name)
         {
@@ -427,61 +423,61 @@ impl SettingsSection {
         let widget: gtk4::Widget = match name {
             "look" => self
                 .look
-                .get_or_init(swaypplet_settings_look::LookPane::new)
+                .get_or_init(posture_settings_look::LookPane::new)
                 .widget()
                 .clone()
                 .upcast(),
             "glass" => self
                 .glass
-                .get_or_init(swaypplet_settings_glass::GlassPane::new)
+                .get_or_init(posture_settings_glass::GlassPane::new)
                 .widget()
                 .clone()
                 .upcast(),
             "idle" => self
                 .idle
-                .get_or_init(swaypplet_settings_idle::IdlePane::new)
+                .get_or_init(posture_settings_idle::IdlePane::new)
                 .widget()
                 .clone()
                 .upcast(),
             "bar" => self
                 .bar
-                .get_or_init(swaypplet_settings_bar::BarPane::new)
+                .get_or_init(posture_settings_bar::BarPane::new)
                 .widget()
                 .clone()
                 .upcast(),
             "input" => self
                 .input
-                .get_or_init(swaypplet_settings_input::InputPane::new)
+                .get_or_init(posture_settings_input::InputPane::new)
                 .widget()
                 .clone()
                 .upcast(),
             "alerts" => self
                 .alerts
-                .get_or_init(swaypplet_settings_alerts::AlertsPane::new)
+                .get_or_init(posture_settings_alerts::AlertsPane::new)
                 .widget()
                 .clone()
                 .upcast(),
             "launcher" => self
                 .launcher
-                .get_or_init(swaypplet_settings_launcher::LauncherPane::new)
+                .get_or_init(posture_settings_launcher::LauncherPane::new)
                 .widget()
                 .clone()
                 .upcast(),
             "displays" => self
                 .displays
-                .get_or_init(swaypplet_settings_displays::DisplaysPane::new)
+                .get_or_init(posture_settings_displays::DisplaysPane::new)
                 .widget()
                 .clone()
                 .upcast(),
             "system" => self
                 .system
-                .get_or_init(swaypplet_settings_system::SystemPane::new)
+                .get_or_init(posture_settings_system::SystemPane::new)
                 .widget()
                 .clone()
                 .upcast(),
             "quality" => self
                 .quality
-                .get_or_init(swaypplet_settings_quality::QualityPane::new)
+                .get_or_init(posture_settings_quality::QualityPane::new)
                 .widget()
                 .clone()
                 .upcast(),
@@ -498,10 +494,10 @@ impl SettingsSection {
     /// Not the name in the accent: at body size that is under the text
     /// tokens' contrast floor (§3.2) and reads as a link.
     fn mark_changed(&self) {
-        let values = |s: swaypplet_model::store::Settings| serde_json::to_value(s.effective()).ok();
+        let values = |s: posture_model::store::Settings| serde_json::to_value(s.effective()).ok();
         let (Some(now), Some(system)) = (
-            values(swaypplet_model::store::current()),
-            values(swaypplet_model::store::Settings::default()),
+            values(posture_model::store::current()),
+            values(posture_model::store::Settings::default()),
         ) else {
             return;
         };
@@ -511,7 +507,7 @@ impl SettingsSection {
         };
         for mark in self.marks.borrow().iter() {
             let changed = mark.keys.iter().any(|k| at(&now, k) != at(&system, k));
-            swaypplet_ui::ui::set_changed(&mark.label, changed);
+            posture_ui::ui::set_changed(&mark.label, changed);
             mark.label.set_tooltip_text(changed.then_some(
                 "Changed from the system's default. Right-click the row to put it back.",
             ));
@@ -629,7 +625,7 @@ impl SettingsSection {
     /// List the index's hits for `query` in place of the panes; the panes
     /// again when it is empty.
     fn search_for(&self, query: &str) {
-        swaypplet_ui::ui::clear_children(&self.results);
+        posture_ui::ui::clear_children(&self.results);
         self.hits.borrow_mut().clear();
         let searching = !query.is_empty();
         self.nav_scroller.set_visible(!searching);
@@ -637,12 +633,12 @@ impl SettingsSection {
         if !searching {
             return;
         }
-        let hits = swaypplet_settings_kit::search::find(query);
+        let hits = posture_settings_kit::search::find(query);
         if hits.is_empty() {
-            let none = swaypplet_ui::ui::row(
+            let none = posture_ui::ui::row(
                 "",
                 "No setting matches",
-                swaypplet_settings_kit::search::no_match_hint(query),
+                posture_settings_kit::search::no_match_hint(query),
             );
             let row = gtk4::ListBoxRow::new();
             row.set_selectable(false);
@@ -669,11 +665,11 @@ impl SettingsSection {
                 Some((place, name)) if !rest.is_empty() => (place, name),
                 _ => ("Settings", pane),
             };
-            let r = swaypplet_ui::ui::row(glyph, name, place);
-            swaypplet_ui::ui::glyph::adopt(
+            let r = posture_ui::ui::row(glyph, name, place);
+            posture_ui::ui::glyph::adopt(
                 &r.icon,
-                swaypplet_ui::ui::Text::TitleSm,
-                swaypplet_ui::ui::Tone::Muted,
+                posture_ui::ui::Text::TitleSm,
+                posture_ui::ui::Tone::Muted,
             );
             r.title.set_ellipsize(gtk4::pango::EllipsizeMode::End);
             r.root
@@ -774,8 +770,8 @@ impl SettingsSection {
     /// light it up for a moment (`search.rs`). False when `id` names no
     /// row of the index.
     pub fn reveal(&self, id: &str) -> bool {
-        let Some(swaypplet_settings_kit::search::Target::Row(tab, group, title)) =
-            swaypplet_settings_kit::search::Target::from_id(id)
+        let Some(posture_settings_kit::search::Target::Row(tab, group, title)) =
+            posture_settings_kit::search::Target::from_id(id)
         else {
             return false;
         };
@@ -860,8 +856,8 @@ struct Mark {
 /// Reset removes it: kept, it would hold the values of today's system
 /// against a later change to the system's defaults.
 fn reset_keys(keys: &[&str]) {
-    let system = swaypplet_model::store::Settings::default();
-    swaypplet_model::store::update(|s| {
+    let system = posture_model::store::Settings::default();
+    posture_model::store::update(|s| {
         for key in keys {
             if let Some(value) = system.get(key)
                 && let Err(e) = s.set(key, value)
@@ -875,10 +871,10 @@ fn reset_keys(keys: &[&str]) {
 
 /// `user` without the sections of `keys` that say what the system says.
 fn without_system_sections(
-    user: &swaypplet_model::store::Settings,
-    system: &swaypplet_model::store::Settings,
+    user: &posture_model::store::Settings,
+    system: &posture_model::store::Settings,
     keys: &[&str],
-) -> swaypplet_model::store::Settings {
+) -> posture_model::store::Settings {
     let (Ok(mut file), Ok(effective)) = (
         serde_json::to_value(user),
         serde_json::to_value(system.effective()),
@@ -907,7 +903,7 @@ fn group_header(group: Group) -> gtk4::ListBoxRow {
     row.set_selectable(false);
     row.set_activatable(false);
     row.set_focusable(false);
-    let label = swaypplet_ui::ui::overline(group.title(), swaypplet_ui::ui::Tone::Muted);
+    let label = posture_ui::ui::overline(group.title(), posture_ui::ui::Tone::Muted);
     label.set_halign(gtk4::Align::Start);
     label.add_css_class("settings-nav-group");
     row.set_child(Some(&label));
@@ -916,11 +912,11 @@ fn group_header(group: Group) -> gtk4::ListBoxRow {
 
 /// A pane's row in the sidebar: its glyph and its title.
 fn nav_row(pane: &Pane) -> gtk4::ListBoxRow {
-    let r = swaypplet_ui::ui::row(pane.glyph, pane.title, "");
-    swaypplet_ui::ui::glyph::adopt(
+    let r = posture_ui::ui::row(pane.glyph, pane.title, "");
+    posture_ui::ui::glyph::adopt(
         &r.icon,
-        swaypplet_ui::ui::Text::TitleSm,
-        swaypplet_ui::ui::Tone::Muted,
+        posture_ui::ui::Text::TitleSm,
+        posture_ui::ui::Tone::Muted,
     );
     let row = gtk4::ListBoxRow::new();
     row.set_child(Some(&r.root));
@@ -1038,7 +1034,7 @@ fn find_row_in(
         None => return None,
     };
     // The row is the label's nearest `settings-row` (a row with a
-    // subtitle holds its label one box down, `swaypplet_settings_kit::form::subtitle`), else its
+    // subtitle holds its label one box down, `posture_settings_kit::form::subtitle`), else its
     // parent (a list row on Displays).
     descendants(&scope)
         .into_iter()
@@ -1069,7 +1065,7 @@ fn reveal_when_laid_out(row: &gtk4::Widget) {
         }
         if laid_out {
             scroll_to(row);
-            swaypplet_ui::ui::highlight(row);
+            posture_ui::ui::highlight(row);
             // The keyboard follows the eye: Space or an arrow then works
             // the row that was asked for, not the search field.
             row.child_focus(gtk4::DirectionType::TabForward);
@@ -1122,14 +1118,14 @@ mod tests {
     /// scrollbar holds: it must not hold the scrollbar back.
     #[test]
     fn a_kept_gutter_lets_its_scroller_go() {
-        swaypplet_ui::gtk_test::run("gutter freed", || {
+        posture_ui::gtk_test::run("gutter freed", || {
             let scroller = {
                 let stack = gtk4::Stack::new();
                 let scroller = gtk4::ScrolledWindow::builder().child(&stack).build();
                 keep_gutter(&scroller, &stack);
                 scroller
             };
-            swaypplet_ui::gtk_test::assert_freed("kept gutter", scroller);
+            posture_ui::gtk_test::assert_freed("kept gutter", scroller);
         });
     }
 
@@ -1137,14 +1133,14 @@ mod tests {
     /// query replaces go.
     #[test]
     fn replaced_search_hits_are_freed() {
-        swaypplet_ui::gtk_test::run("search hits freed", || {
+        posture_ui::gtk_test::run("search hits freed", || {
             let section = SettingsSection::new();
             section.search_for("scroll");
-            let hits = swaypplet_ui::gtk_test::watch_children(&section.results);
+            let hits = posture_ui::gtk_test::watch_children(&section.results);
             assert!(!hits.is_empty());
             section.search_for("wallpaper");
             hits.assert_gone("replaced search hits");
-            let hits = swaypplet_ui::gtk_test::watch_children(&section.results);
+            let hits = posture_ui::gtk_test::watch_children(&section.results);
             section.search_for("");
             hits.assert_gone("search hits after the query is cleared");
         });
@@ -1155,8 +1151,8 @@ mod tests {
     /// and so do the subscriptions it took.
     #[test]
     fn every_pane_is_freed_with_settings() {
-        swaypplet_ui::gtk_test::run("settings panes freed", || {
-            let slots = swaypplet_model::store::slot_count();
+        posture_ui::gtk_test::run("settings panes freed", || {
+            let slots = posture_model::store::slot_count();
             let mut failures = Vec::new();
             for pane in &PANES {
                 let section = SettingsSection::new();
@@ -1167,12 +1163,12 @@ mod tests {
                     pane.name
                 );
                 // The panes' file scans finish off the thread.
-                swaypplet_ui::gtk_test::settle(300);
+                posture_ui::gtk_test::settle(300);
                 let root = section.widget().clone();
-                let watched = swaypplet_ui::gtk_test::watch(&root);
+                let watched = posture_ui::gtk_test::watch(&root);
                 // What the window's teardown does to the tree
                 // (`Surface::teardown`).
-                swaypplet_ui::teardown::cut(root.upcast_ref());
+                posture_ui::teardown::cut(root.upcast_ref());
                 drop(section);
                 drop(root);
                 if let Err(e) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -1187,7 +1183,7 @@ mod tests {
             }
             assert!(failures.is_empty(), "{}", failures.join("\n\n"));
             assert_eq!(
-                swaypplet_model::store::slot_count(),
+                posture_model::store::slot_count(),
                 slots,
                 "the settings store's subscriptions"
             );
@@ -1197,7 +1193,7 @@ mod tests {
     /// A pane is built the first time it is shown, not before.
     #[test]
     fn panes_are_built_when_shown() {
-        swaypplet_ui::gtk_test::run("panes built on show", || {
+        posture_ui::gtk_test::run("panes built on show", || {
             let section = SettingsSection::new();
             let built = |s: &SettingsSection| {
                 PANES
@@ -1239,8 +1235,8 @@ mod tests {
 
     #[test]
     fn a_section_the_system_holds_again_leaves_the_file() {
-        let system = swaypplet_model::store::Settings::default();
-        let mut user = swaypplet_model::store::Settings::default();
+        let system = posture_model::store::Settings::default();
+        let mut user = posture_model::store::Settings::default();
         user.set("idle.lock_after_s", serde_json::json!(4242))
             .unwrap();
         user.set("bar.clock_24h", system.get("bar.clock_24h").unwrap())

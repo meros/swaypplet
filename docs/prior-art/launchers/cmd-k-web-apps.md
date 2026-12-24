@@ -22,7 +22,7 @@ A convention that spread from Superhuman (2017) and Linear (2019) to most produc
 ## What went wrong / limits
 - Every app has its own palette, own shortcut, own ranking; the OS launcher cannot see into them.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take context first: the launcher can offer actions for the focused window (move to workspace, float, fullscreen, kill) above search results.
 
 ## Sources

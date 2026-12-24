@@ -1,11 +1,11 @@
 //! The wired and other physical adapters, under "Advanced": one switch
 //! each, to bring the device up or down, and on a wired adapter a Block
 //! button that tells NetworkManager to leave it alone until it is unplugged
-//! (`swaypplet_devices::network::is_banned`). A blocked adapter stays listed with
+//! (`posture_devices::network::is_banned`). A blocked adapter stays listed with
 //! Unblock in the switch's place, since NM no longer brings it up or down.
 //!
 //! Each row reads as the adapter's name ("Ethernet on Lenovo dock",
-//! `swaypplet_devices::network::naming`, or the one the person gave it) over the
+//! `posture_devices::network::naming`, or the one the person gave it) over the
 //! chipset and the kernel name. Rename (`widgets::rename`) stores a name
 //! under the adapter's MAC address.
 
@@ -16,8 +16,8 @@ use gtk4::prelude::*;
 use gtk4::{ListBox, ListBoxRow};
 
 use super::set_signal_glyph;
-use swaypplet_devices::network::{NetworkInterface, display_name, iface_type_icon};
-use swaypplet_ui::ui;
+use posture_devices::network::{NetworkInterface, display_name, iface_type_icon};
+use posture_ui::ui;
 
 /// What a row asks for.
 pub enum AdapterAsk {
@@ -169,17 +169,17 @@ mod tests {
     /// Block included: the old rows and the list must be freed.
     #[test]
     fn adapter_rows_the_list_drops_are_freed() {
-        swaypplet_ui::gtk_test::run("adapter rows freed", || {
+        posture_ui::gtk_test::run("adapter rows freed", || {
             let adapters = Adapters::new(Rc::new(|_| {}));
             adapters.update(&[iface("enp1", false), iface("enp2", true)]);
-            let first = swaypplet_ui::gtk_test::watch(&adapters.list.first_child().expect("a row"));
-            let second = swaypplet_ui::gtk_test::watch(&adapters.list.last_child().expect("a row"));
+            let first = posture_ui::gtk_test::watch(&adapters.list.first_child().expect("a row"));
+            let second = posture_ui::gtk_test::watch(&adapters.list.last_child().expect("a row"));
             adapters.update(&[iface("enp3", false)]);
             first.assert_gone("the switch row the update let go of");
             second.assert_gone("the blocked row the update let go of");
             let list = adapters.list.clone();
             drop(adapters);
-            swaypplet_ui::gtk_test::assert_freed("adapter list", list);
+            posture_ui::gtk_test::assert_freed("adapter list", list);
         });
     }
 }

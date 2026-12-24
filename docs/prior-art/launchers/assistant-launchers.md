@@ -24,9 +24,9 @@ Launchers that accept natural language and answer or act: Siri (iPhone 2011, Mac
 - Voice-first launchers (Siri on the Mac) are rarely used at a desk.
 - Cloud round trips blow the latency budget and send context off the machine.
 
-## Lessons for swaypplet
+## Lessons for posture
 - If added, an AI row belongs at the bottom as an explicit fallback ("Ask ..."), never in the ranked results, and never with screen context without a per-use confirmation.
-- Low priority for swaypplet: not on the roadmap, and the host already runs Claude Code in terminals.
+- Low priority for posture: not on the roadmap, and the host already runs Claude Code in terminals.
 
 ## Sources
 - https://devtoolpicks.com/blog/raycast-2-public-beta-windows-indie-hackers-2026 — Quick AI, screen awareness [verified via search summary]

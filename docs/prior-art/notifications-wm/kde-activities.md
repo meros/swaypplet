@@ -20,7 +20,7 @@ A task context that carries state beyond windows: files, recent documents, widge
 ## What went wrong / limits
 Unclear scope: some settings and app state are per-Activity and others are not, so users cannot predict what switching changes. Two orthogonal axes (Activities by virtual desktops) created a combinatorial explosion of states and bugs. Few users, but passionate ones.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Avoid: a second grouping axis next to workspaces. Task identity should hang off workspaces (as the bar's task board does), not a parallel concept.
 - Take: if a context switches anything, it must be obvious which things; partial scope is the failure.
 

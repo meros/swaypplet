@@ -7,8 +7,8 @@
 #   NAME   a short word for the surface, [a-z0-9-]; the before and the after
 #          of one surface share it, which is how run.sh pairs them
 #   MODE   a dev/render.sh --mode (panel, launcher, preview:settings.look, ...)
-#   KEY=VALUE  harness variables (SWPP_* and SWAYPPLET_* only), e.g.
-#          SWPP_BG=white SWAYPPLET_PREVIEW_LOCK_STATE=error
+#   KEY=VALUE  harness variables (PSTR_* and POSTURE_* only), e.g.
+#          PSTR_BG=white POSTURE_PREVIEW_LOCK_STATE=error
 #
 # The file is <before|after>-NAME-<theme>.png. Each render gets its own
 # XDG_RUNTIME_DIR, so it can never touch the session's pid file or sockets,
@@ -22,7 +22,7 @@ WHICH="$1"; NAME="$2"; MODE="$3"; shift 3
 
 case "$WHICH" in
   before) BIN="${AUTOFIX_BASE_BIN:?AUTOFIX_BASE_BIN is not set}";;
-  after) BIN="$ROOT/target/release/swaypplet";;
+  after) BIN="$ROOT/target/release/posture";;
   *) echo "shot.sh: first argument is before or after" >&2; exit 2;;
 esac
 [[ "$NAME" =~ ^[a-z0-9-]{1,40}$ ]] || { echo "shot.sh: NAME must be [a-z0-9-]" >&2; exit 2; }
@@ -34,7 +34,7 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --theme) THEME="$2"; shift 2;;
     --res) RES="$2"; shift 2;;
-    SWPP_*=*|SWAYPPLET_*=*) ENVS+=("$1"); shift;;
+    PSTR_*=*|POSTURE_*=*) ENVS+=("$1"); shift;;
     *) echo "shot.sh: not allowed: $1" >&2; exit 2;;
   esac
 done
@@ -48,7 +48,7 @@ chmod 700 "$RT"
 trap 'rm -rf "$RT"' EXIT
 
 FILE="$OUT/$WHICH-$NAME-$THEME.png"
-env XDG_RUNTIME_DIR="$RT" SWPP_THEME="$THEME" "${ENVS[@]}" \
+env XDG_RUNTIME_DIR="$RT" PSTR_THEME="$THEME" "${ENVS[@]}" \
   timeout 120 "$ROOT/dev/render.sh" --bin "$BIN" --mode "$MODE" --res "$RES" --out "$FILE"
 status=$?
 [ -s "$FILE" ] && echo "shot.sh: wrote $FILE" || echo "shot.sh: no picture (render.sh exit $status)"

@@ -22,8 +22,8 @@ Total access: any shell behaviour can be changed without forking, which let the 
 - A faulty extension crashes or slows the whole shell (same process; on Wayland the compositor itself).
 - The core team's minimalism is sustained by the extensions, but users pay at every upgrade.
 
-## Lessons for swaypplet
-- Avoid: an in-process plugin API with no stable surface. If swaypplet ever exposes extension points, make them data (JSON from Nix, as `/etc/swaypplet/*.json` already are) or out-of-process (D-Bus).
+## Lessons for posture
+- Avoid: an in-process plugin API with no stable surface. If posture ever exposes extension points, make them data (JSON from Nix, as `/etc/posture/*.json` already are) or out-of-process (D-Bus).
 - Note: the cross-repo guard in the nixos repo is the small-scale version of this problem; the generated-file pattern is the fix.
 
 ## Sources

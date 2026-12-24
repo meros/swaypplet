@@ -24,7 +24,7 @@ Android 16's answer to Live Activities. A promoted ongoing notification built wi
 - A template limits expression; only progress-shaped activities fit.
 - There is little public data yet on adoption or on how many chips the bar tolerates.
 
-## Lessons for swaypplet
+## Lessons for posture
 - **Take "template over free-form"**: a progress segment in the bar with a fixed shape (bar, stops, short text) keeps the bar's P4 grammar while carrying many sources (a build, a download, a Claude session).
 - **Take "live info replaces the icon"**: the chip is the Android version of a bar segment whose content is the state (P5's two-layer contract).
 - Status-bar room is scarce: cap the number of chips at 1–2, ordered by priority, as the bar's decision slot already is.

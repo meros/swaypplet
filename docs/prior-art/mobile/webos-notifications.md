@@ -23,7 +23,7 @@ In webOS a new notification appeared as a thin banner that scrolled across the b
 - The strip took screen height from apps on a 3.1-inch screen.
 - Many stacked icons became unreadable; there was no grouping.
 
-## Lessons for swaypplet
+## Lessons for posture
 - **Take the three stages** (transient, then a small persistent mark, then detail on demand). This is BAR_VISION P5's two-layer contract, and webOS proves it on a smaller screen.
 - It is also evidence against modal alerts: nothing in the shell should take keyboard focus unless asked.
 

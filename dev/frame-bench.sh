@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Frame timing for swaypplet's transitions, in numbers.
+# Frame timing for posture's transitions, in numbers.
 #
 # filmstrip.sh shows what a transition looks like; this says whether it
-# keeps up. It boots the same nested headless sway, runs swaypplet with
+# keeps up. It boots the same nested headless sway, runs posture with
 # GDK_DEBUG=frames, opens and closes the panel and pops notifications a few
-# times, and summarises the per-frame log that `SWAYPPLET_FRAME_STATS`
-# makes swaypplet write (crates/base-gtk/src/frame_stats.rs):
+# times, and summarises the per-frame log that `POSTURE_FRAME_STATS`
+# makes posture write (crates/base-gtk/src/frame_stats.rs):
 #
 #   frames    frames drawn while something moved (a gap over 150 ms starts
 #             a new animation and is not counted as an interval)
@@ -17,8 +17,8 @@
 #             a surface that opens slowly shows
 #
 # Run it on two binaries on the same compositor to compare them:
-#   dev/frame-bench.sh --bin ../swaypplet-old/target/release/swaypplet --sway …/bin/sway
-#   dev/frame-bench.sh --bin target/release/swaypplet --sway …/bin/sway
+#   dev/frame-bench.sh --bin ../posture-old/target/release/posture --sway …/bin/sway
+#   dev/frame-bench.sh --bin target/release/posture --sway …/bin/sway
 #
 # --pin first puts two terminals that redraw every 50 ms on workspace 24 and
 # pins it, the way the binding does: the load a live pin puts on the
@@ -40,15 +40,15 @@
 #           what an open costs when its pages were paged out. Needs a
 #           cgroup of its own the user may write, so run the bench under
 #           `systemd-run --user --scope -p MemoryAccounting=yes`.
-#   keys    not in the default list: Super+F11 (`exec swaypplet toggle`)
-#           and Super+F12 (`nop swaypplet toggle`) typed ROUNDS times each,
+#   keys    not in the default list: Super+F11 (`exec posture toggle`)
+#           and Super+F12 (`nop posture toggle`) typed ROUNDS times each,
 #           timed from the key to the Helm's first painted frame;
-#           SWPP_BENCH_LOAD=N adds N busy loops. Reported, not gated.
+#           PSTR_BENCH_LOAD=N adds N busy loops. Reported, not gated.
 # After the steps, one line times every Helm open from the key to its first
 # painted frame, build included when the open had to build it ("helm: open
 # to first frame" in the app's log, crates/app/src/surfaces.rs): the first
 # open of the run, then the rest. Reported, not gated. The leak soak's
-# SWAYPPLET_DROP_AFTER_MS=300 in the environment makes every open a fresh
+# POSTURE_DROP_AFTER_MS=300 in the environment makes every open a fresh
 # build, which is what an open after the old 45 s grace cost.
 # Each step prints its own line; the last line, which the gate reads, is
 # every step together.
@@ -66,8 +66,8 @@ set -uo pipefail
 # A session of its own: runtime directory, bus, cache and state.
 . "$(dirname "$0")/private-session.sh"
 
-BIN="target/release/swaypplet"
-SWAY_BIN="${SWAYPPLET_SWAY:-sway}"
+BIN="target/release/posture"
+SWAY_BIN="${POSTURE_SWAY:-sway}"
 ROUNDS=6
 RES="1400x900"
 SCALE=1
@@ -88,9 +88,9 @@ while [ $# -gt 0 ]; do
 done
 W="${RES%x*}"; H="${RES#*x}"
 RUNTIME="$XDG_RUNTIME_DIR"
-CFG="$(mktemp /tmp/swpp-bench-XXXX.conf)"
-LOG="$(mktemp /tmp/swpp-bench-XXXX.log)"
-APP="$(mktemp /tmp/swpp-bench-XXXX.app)"
+CFG="$(mktemp /tmp/pstr-bench-XXXX.conf)"
+LOG="$(mktemp /tmp/pstr-bench-XXXX.log)"
+APP="$(mktemp /tmp/pstr-bench-XXXX.app)"
 SOCK="$RUNTIME/sway-bench-$$.sock"
 
 {
@@ -101,15 +101,15 @@ SOCK="$RUNTIME/sway-bench-$$.sock"
   # The `keys` step's two ways from a key to the panel: a client process
   # (what sway.nix bound until 2026-12), and sway's binding event.
   printf 'bindsym Mod4+F11 exec %s toggle\n' "$(realpath "$BIN")"
-  printf 'bindsym Mod4+F12 nop swaypplet toggle\n'
+  printf 'bindsym Mod4+F12 nop posture toggle\n'
 } > "$CFG"
 
-PIDFILE="$RUNTIME/swaypplet.pid"
+PIDFILE="$RUNTIME/posture.pid"
 cleanup() {
   [ -n "${APP_PID:-}" ] && kill "$APP_PID" 2>/dev/null
   [ -n "${SWAY_PID:-}" ] && kill "$SWAY_PID" 2>/dev/null
-  [ -n "${SWPP_BENCH_KEEP:-}" ] && cp "${STATS:-/dev/null}" "$SWPP_BENCH_KEEP"
-  [ -n "${SWPP_BENCH_APPLOG:-}" ] && cp "$APP" "$SWPP_BENCH_APPLOG"
+  [ -n "${PSTR_BENCH_KEEP:-}" ] && cp "${STATS:-/dev/null}" "$PSTR_BENCH_KEEP"
+  [ -n "${PSTR_BENCH_APPLOG:-}" ] && cp "$APP" "$PSTR_BENCH_APPLOG"
   rm -f "$CFG" "$LOG" "$APP" "${STATS:-}"
   [ -n "${CONF:-}" ] && rm -rf "$CONF"
   return 0
@@ -117,7 +117,7 @@ cleanup() {
 trap cleanup EXIT
 
 export SWAYSOCK="$SOCK"
-# swaypplet reads I3SOCK first; an inherited one reaches the live session.
+# posture reads I3SOCK first; an inherited one reaches the live session.
 unset I3SOCK
 WLR_BACKENDS=headless WLR_RENDERER=gles2 WLR_LIBINPUT_NO_DEVICES=1 \
   "$SWAY_BIN" -d --config "$CFG" >"$LOG" 2>&1 &
@@ -132,17 +132,17 @@ done
 [ -n "$WD" ] || { echo "no WAYLAND_DISPLAY"; exit 1; }
 export WAYLAND_DISPLAY="$WD"
 
-# The mode comes from a settings file of the run's own, not SWAYPPLET_MODE,
+# The mode comes from a settings file of the run's own, not POSTURE_MODE,
 # which would pin it: the theme step flips it there, as the Look pane does.
-CONF="$(mktemp -d /tmp/swpp-bench-conf-XXXX)"
-mkdir -p "$CONF/swaypplet"
-SETTINGS="$CONF/swaypplet/settings.json"
+CONF="$(mktemp -d /tmp/pstr-bench-conf-XXXX)"
+mkdir -p "$CONF/posture"
+SETTINGS="$CONF/posture/settings.json"
 printf '{"look":{"mode":"%s"}}\n' "$THEME" > "$SETTINGS"
 export XDG_CONFIG_HOME="$CONF"
 export GTK_A11Y=none NO_AT_BRIDGE=1
-STATS="$(mktemp /tmp/swpp-bench-XXXX.stats)"
-RUST_LOG="${RUST_LOG:-warn,swaypplet::metrics=info}" \
-  SWAYPPLET_FRAME_STATS="$STATS" "$BIN" >"$APP" 2>&1 &
+STATS="$(mktemp /tmp/pstr-bench-XXXX.stats)"
+RUST_LOG="${RUST_LOG:-warn,posture::metrics=info}" \
+  POSTURE_FRAME_STATS="$STATS" "$BIN" >"$APP" 2>&1 &
 APP_PID=$!
 p=""
 for _ in $(seq 1 100); do p="$(cat "$PIDFILE" 2>/dev/null)"; [ -n "$p" ] && break; sleep 0.1; done
@@ -152,7 +152,7 @@ if [ -n "$PIN" ]; then
   ticker='i=0; while :; do i=$((i+1)); printf "\033[4%dm %05d %s \033[0m\n" $((i%6+1)) $i "$(date +%T.%N)"; sleep 0.05; done'
   for _ in 1 2; do
     swaymsg "workspace number 24" >/dev/null 2>&1
-    swaymsg exec "timeout 120 alacritty -e sh -c '${SWPP_BENCH_PIN_CMD:-$ticker}'" >/dev/null 2>&1
+    swaymsg exec "timeout 120 alacritty -e sh -c '${PSTR_BENCH_PIN_CMD:-$ticker}'" >/dev/null 2>&1
     sleep 1.2
   done
   "$BIN" pin >/dev/null 2>&1
@@ -209,15 +209,15 @@ step_notify() {
   done
 }
 # Key to first painted frame, through sway, for each way a binding can
-# reach the panel: F11 execs `swaypplet toggle` (a process that forwards
-# the word over D-Bus), F12 is `nop swaypplet toggle` (sway's binding
+# reach the panel: F11 execs `posture toggle` (a process that forwards
+# the word over D-Bus), F12 is `nop posture toggle` (sway's binding
 # event, read in-process). Timed from just before wtype, so both include
-# wtype's own start; their difference is the path. SWPP_BENCH_LOAD=N runs
+# wtype's own start; their difference is the path. PSTR_BENCH_LOAD=N runs
 # N busy loops during the step: the same keys with every core contended.
 KEYS=""
 step_keys() {
   local hogs="" i key t0 pairs=""
-  for i in $(seq 1 "${SWPP_BENCH_LOAD:-0}"); do
+  for i in $(seq 1 "${PSTR_BENCH_LOAD:-0}"); do
     timeout 120 sh -c 'while :; do :; done' & hogs="$hogs $!"
   done
   [ -n "$hogs" ] && sleep 1
@@ -234,7 +234,7 @@ step_keys() {
     done
   done
   [ -n "$hogs" ] && kill $hogs 2>/dev/null
-  KEYS="$(printf '%s' "$pairs" | awk -v hogs="${SWPP_BENCH_LOAD:-0}" '
+  KEYS="$(printf '%s' "$pairs" | awk -v hogs="${PSTR_BENCH_LOAD:-0}" '
     NR == FNR { if ($0 ~ /first frame painted at/) at[++n] = $NF; next }
     { for (j = 1; j <= n; j++) if (at[j] >= $2) { d[$1, ++c[$1]] = at[j] - $2; break } }
     END {

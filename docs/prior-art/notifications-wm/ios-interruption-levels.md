@@ -20,7 +20,7 @@ The sender declares how urgent it is, the user decides whether to believe it. Ti
 ## What went wrong / limits
 Apps over-claim Time Sensitive for marketing; the revoke prompt is the patch. Passive is under-used because apps want attention.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take: model three effective levels from freedesktop urgency: low = passive (list only), normal = active, critical = breaks through quiet modes and never times out.
 - Take: allow per-app demotion of critical ("this app's critical is not critical"), because freedesktop has no entitlement gate and some apps send critical for trivia.
 

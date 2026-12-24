@@ -20,7 +20,7 @@ Little; it is the Live Tiles idea moved to a flyout and monetised through the fe
 ## What went wrong / limits
 The news carousel visually overshadows the useful widgets; the feed carries ads and clickbait, and the taskbar lure changes at rest to draw attention. The regulated fix (feed off, browser choice) came from law, not design.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Avoid: any content the owner did not ask for in a shell surface; a feed turns a tool into a channel.
 - Avoid: a bar item that changes to invite a click (BAR_VISION P1).
 

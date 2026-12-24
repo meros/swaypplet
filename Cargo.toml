@@ -27,48 +27,48 @@ rc_mutex = "warn"
 new_without_default = "allow"
 
 [workspace.dependencies]
-swaypplet-base-core = { path = "crates/base-core" }
-swaypplet-base-gtk = { path = "crates/base-gtk" }
-swaypplet-tokens = { path = "crates/tokens" }
-swaypplet-model = { path = "crates/model" }
-swaypplet-ui = { path = "crates/ui" }
-swaypplet-system = { path = "crates/system" }
-swaypplet-audio = { path = "crates/audio" }
-swaypplet-devices = { path = "crates/devices" }
-swaypplet-notifyd = { path = "crates/notifyd" }
-swaypplet-displays = { path = "crates/displays" }
-swaypplet-cast = { path = "crates/cast" }
-swaypplet-ambient = { path = "crates/ambient" }
-swaypplet-jump = { path = "crates/jump" }
-swaypplet-screenshot = { path = "crates/screenshot" }
-swaypplet-fp = { path = "crates/fp" }
-swaypplet-switch-user = { path = "crates/switch-user" }
-swaypplet-auth-card = { path = "crates/auth-card" }
-swaypplet-lock = { path = "crates/lock" }
-swaypplet-greet = { path = "crates/greet" }
-swaypplet-idle = { path = "crates/idle" }
-swaypplet-polkit = { path = "crates/polkit" }
-swaypplet-notifications = { path = "crates/notifications" }
-swaypplet-widgets = { path = "crates/widgets" }
-swaypplet-settings-kit = { path = "crates/settings-kit" }
-swaypplet-launcher = { path = "crates/launcher" }
-swaypplet-settings-alerts = { path = "crates/settings-alerts" }
-swaypplet-settings-bar = { path = "crates/settings-bar" }
-swaypplet-settings-displays = { path = "crates/settings-displays" }
-swaypplet-settings-glass = { path = "crates/settings-glass" }
-swaypplet-settings-idle = { path = "crates/settings-idle" }
-swaypplet-settings-input = { path = "crates/settings-input" }
-swaypplet-settings-launcher = { path = "crates/settings-launcher" }
-swaypplet-settings-look = { path = "crates/settings-look" }
-swaypplet-settings-quality = { path = "crates/settings-quality" }
-swaypplet-settings-system = { path = "crates/settings-system" }
-swaypplet-settings = { path = "crates/settings" }
-swaypplet-bar = { path = "crates/bar" }
-swaypplet-panel = { path = "crates/panel" }
-swaypplet-osd = { path = "crates/osd" }
-swaypplet-dmenu = { path = "crates/dmenu" }
-swaypplet-label = { path = "crates/label" }
-swaypplet-app = { path = "crates/app" }
+posture-base-core = { path = "crates/base-core" }
+posture-base-gtk = { path = "crates/base-gtk" }
+posture-tokens = { path = "crates/tokens" }
+posture-model = { path = "crates/model" }
+posture-ui = { path = "crates/ui" }
+posture-system = { path = "crates/system" }
+posture-audio = { path = "crates/audio" }
+posture-devices = { path = "crates/devices" }
+posture-notifyd = { path = "crates/notifyd" }
+posture-displays = { path = "crates/displays" }
+posture-cast = { path = "crates/cast" }
+posture-ambient = { path = "crates/ambient" }
+posture-jump = { path = "crates/jump" }
+posture-screenshot = { path = "crates/screenshot" }
+posture-fp = { path = "crates/fp" }
+posture-switch-user = { path = "crates/switch-user" }
+posture-auth-card = { path = "crates/auth-card" }
+posture-lock = { path = "crates/lock" }
+posture-greet = { path = "crates/greet" }
+posture-idle = { path = "crates/idle" }
+posture-polkit = { path = "crates/polkit" }
+posture-notifications = { path = "crates/notifications" }
+posture-widgets = { path = "crates/widgets" }
+posture-settings-kit = { path = "crates/settings-kit" }
+posture-launcher = { path = "crates/launcher" }
+posture-settings-alerts = { path = "crates/settings-alerts" }
+posture-settings-bar = { path = "crates/settings-bar" }
+posture-settings-displays = { path = "crates/settings-displays" }
+posture-settings-glass = { path = "crates/settings-glass" }
+posture-settings-idle = { path = "crates/settings-idle" }
+posture-settings-input = { path = "crates/settings-input" }
+posture-settings-launcher = { path = "crates/settings-launcher" }
+posture-settings-look = { path = "crates/settings-look" }
+posture-settings-quality = { path = "crates/settings-quality" }
+posture-settings-system = { path = "crates/settings-system" }
+posture-settings = { path = "crates/settings" }
+posture-bar = { path = "crates/bar" }
+posture-panel = { path = "crates/panel" }
+posture-osd = { path = "crates/osd" }
+posture-dmenu = { path = "crates/dmenu" }
+posture-label = { path = "crates/label" }
+posture-app = { path = "crates/app" }
 
 gtk4 = { version = "0.11", features = ["v4_14"] }
 gtk4-layer-shell = "0.8"
@@ -112,7 +112,7 @@ rcgen = { version = "0.14", default-features = false, features = ["ring", "pem"]
 
 # Symbols stay in a release build (the default strip removes debug info
 # only), so a crash's frames have function names (crates/screenshot/src/quality/crash.rs).
-# Line tables are left out: they cost 43 MB for swaypplet's own code.
+# Line tables are left out: they cost 43 MB for posture's own code.
 [profile.release]
 strip = "debuginfo"
 # The pre-push hook's frame-gate build recompiles in seconds after an edit
@@ -120,97 +120,97 @@ strip = "debuginfo"
 # has no earlier session to reuse.
 incremental = true
 
-# swaypplet's own crates at opt-level 1, its dependencies at the profile's
+# posture's own crates at opt-level 1, its dependencies at the profile's
 # level. LLVM spends about 130 of the crate's 155 s at opt-level 2; level 1
 # builds it in 105 s. Measured 2026-10-01 with dev/frame-bench.sh, three
 # runs each: late frames 3.3-4.3 % (level 1) against 3.3-5.2 % (level 2),
 # p95 work 0.72-0.78 ms against 0.66-0.98 ms. Level 0 (23 s) had a run at
 # 9.1 % late with a 19.6 ms frame, so it stays off.
-[profile.release.package.swaypplet-base-core]
+[profile.release.package.posture-base-core]
 opt-level = 1
-[profile.release.package.swaypplet-base-gtk]
+[profile.release.package.posture-base-gtk]
 opt-level = 1
-[profile.release.package.swaypplet-tokens]
+[profile.release.package.posture-tokens]
 opt-level = 1
-[profile.release.package.swaypplet-model]
+[profile.release.package.posture-model]
 opt-level = 1
-[profile.release.package.swaypplet-ui]
+[profile.release.package.posture-ui]
 opt-level = 1
-[profile.release.package.swaypplet-system]
+[profile.release.package.posture-system]
 opt-level = 1
-[profile.release.package.swaypplet-audio]
+[profile.release.package.posture-audio]
 opt-level = 1
-[profile.release.package.swaypplet-devices]
+[profile.release.package.posture-devices]
 opt-level = 1
-[profile.release.package.swaypplet-notifyd]
+[profile.release.package.posture-notifyd]
 opt-level = 1
-[profile.release.package.swaypplet-displays]
+[profile.release.package.posture-displays]
 opt-level = 1
-[profile.release.package.swaypplet-cast]
+[profile.release.package.posture-cast]
 opt-level = 1
-[profile.release.package.swaypplet-ambient]
+[profile.release.package.posture-ambient]
 opt-level = 1
-[profile.release.package.swaypplet-jump]
+[profile.release.package.posture-jump]
 opt-level = 1
-[profile.release.package.swaypplet-screenshot]
+[profile.release.package.posture-screenshot]
 opt-level = 1
-[profile.release.package.swaypplet-fp]
+[profile.release.package.posture-fp]
 opt-level = 1
-[profile.release.package.swaypplet-switch-user]
+[profile.release.package.posture-switch-user]
 opt-level = 1
-[profile.release.package.swaypplet-auth-card]
+[profile.release.package.posture-auth-card]
 opt-level = 1
-[profile.release.package.swaypplet-lock]
+[profile.release.package.posture-lock]
 opt-level = 1
-[profile.release.package.swaypplet-greet]
+[profile.release.package.posture-greet]
 opt-level = 1
-[profile.release.package.swaypplet-idle]
+[profile.release.package.posture-idle]
 opt-level = 1
-[profile.release.package.swaypplet-polkit]
+[profile.release.package.posture-polkit]
 opt-level = 1
-[profile.release.package.swaypplet-notifications]
+[profile.release.package.posture-notifications]
 opt-level = 1
-[profile.release.package.swaypplet-widgets]
+[profile.release.package.posture-widgets]
 opt-level = 1
-[profile.release.package.swaypplet-settings-kit]
+[profile.release.package.posture-settings-kit]
 opt-level = 1
-[profile.release.package.swaypplet-launcher]
+[profile.release.package.posture-launcher]
 opt-level = 1
-[profile.release.package.swaypplet-settings-alerts]
+[profile.release.package.posture-settings-alerts]
 opt-level = 1
-[profile.release.package.swaypplet-settings-bar]
+[profile.release.package.posture-settings-bar]
 opt-level = 1
-[profile.release.package.swaypplet-settings-displays]
+[profile.release.package.posture-settings-displays]
 opt-level = 1
-[profile.release.package.swaypplet-settings-glass]
+[profile.release.package.posture-settings-glass]
 opt-level = 1
-[profile.release.package.swaypplet-settings-idle]
+[profile.release.package.posture-settings-idle]
 opt-level = 1
-[profile.release.package.swaypplet-settings-input]
+[profile.release.package.posture-settings-input]
 opt-level = 1
-[profile.release.package.swaypplet-settings-launcher]
+[profile.release.package.posture-settings-launcher]
 opt-level = 1
-[profile.release.package.swaypplet-settings-look]
+[profile.release.package.posture-settings-look]
 opt-level = 1
-[profile.release.package.swaypplet-settings-quality]
+[profile.release.package.posture-settings-quality]
 opt-level = 1
-[profile.release.package.swaypplet-settings-system]
+[profile.release.package.posture-settings-system]
 opt-level = 1
-[profile.release.package.swaypplet-settings]
+[profile.release.package.posture-settings]
 opt-level = 1
-[profile.release.package.swaypplet-bar]
+[profile.release.package.posture-bar]
 opt-level = 1
-[profile.release.package.swaypplet-panel]
+[profile.release.package.posture-panel]
 opt-level = 1
-[profile.release.package.swaypplet-osd]
+[profile.release.package.posture-osd]
 opt-level = 1
-[profile.release.package.swaypplet-dmenu]
+[profile.release.package.posture-dmenu]
 opt-level = 1
-[profile.release.package.swaypplet-label]
+[profile.release.package.posture-label]
 opt-level = 1
-[profile.release.package.swaypplet-app]
+[profile.release.package.posture-app]
 opt-level = 1
-[profile.release.package.swaypplet]
+[profile.release.package.posture]
 opt-level = 1
 
 [profile.dev]

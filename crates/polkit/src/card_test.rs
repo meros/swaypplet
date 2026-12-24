@@ -3,7 +3,7 @@
 //! It draws a real card that takes the keyboard, so it never runs by itself:
 //!
 //! ```text
-//! cargo test -p swaypplet-polkit -- --ignored
+//! cargo test -p posture-polkit -- --ignored
 //! ```
 //!
 //! inside a nested headless sway, never in a session someone is using.
@@ -129,16 +129,16 @@ fn lines(path: &Path) -> usize {
 #[test]
 #[ignore = "draws a card that takes the keyboard; run in a nested headless sway"]
 fn the_helper_decides_a_pkexec_password() {
-    let dir = std::env::temp_dir().join(format!("swpp-polkit-card-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("pstr-polkit-card-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let helper = dir.join("helper");
     std::fs::write(&helper, HELPER).unwrap();
     std::fs::set_permissions(&helper, std::fs::Permissions::from_mode(0o755)).unwrap();
     // SAFETY: the only `--ignored` test here, and nothing has read it yet.
-    unsafe { std::env::set_var("SWAYPPLET_POLKIT_HELPER", &helper) };
+    unsafe { std::env::set_var("POSTURE_POLKIT_HELPER", &helper) };
 
     let at = dir.clone();
-    swaypplet_ui::gtk_test::run("the pkexec card", move || {
+    posture_ui::gtk_test::run("the pkexec card", move || {
         let state = Rc::new(RefCell::new(PolkitState {
             ui: None,
             active: None,

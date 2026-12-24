@@ -1,9 +1,9 @@
 //! The saved workspace names, shared by everything in the process that
 //! shows or edits one: the toast that appears on a switch (`lib.rs`) and the
 //! bar, which draws the name of the workspace a screen is on and lets you
-//! change it (`swaypplet-bar`, `name_editor.rs`).
+//! change it (`posture-bar`, `name_editor.rs`).
 //!
-//! State lives in `$XDG_STATE_HOME/swaypplet/workspace-labels.json`. It is
+//! State lives in `$XDG_STATE_HOME/posture/workspace-labels.json`. It is
 //! state and not a setting: a person fills it in all day, and nothing in it
 //! has a Nix default. The file is written whole through a rename, and a
 //! file monitor reads a change another process made (the bar can run on its
@@ -15,8 +15,8 @@ use std::path::PathBuf;
 use std::rc::Rc;
 
 use gio::prelude::*;
+use posture_base_core::service::{Changes, Slots, Subscription};
 use serde_json::{Value, json};
-use swaypplet_base_core::service::{Changes, Slots, Subscription};
 
 /// Whether the toast shows by itself when you switch to a named workspace.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -90,9 +90,9 @@ impl Data {
     }
 
     fn path() -> PathBuf {
-        swaypplet_base_core::paths::state_dir()
+        posture_base_core::paths::state_dir()
             .unwrap_or_else(|| PathBuf::from("."))
-            .join("swaypplet")
+            .join("posture")
             .join("workspace-labels.json")
     }
 
@@ -106,7 +106,7 @@ impl Data {
     /// file and never half of the new one.
     fn save(&self) {
         let path = Self::path();
-        if let Err(e) = swaypplet_base_core::fs::write_atomic(&path, self.to_json()) {
+        if let Err(e) = posture_base_core::fs::write_atomic(&path, self.to_json()) {
             log::warn!("label: could not save {}: {e}", path.display());
         }
     }

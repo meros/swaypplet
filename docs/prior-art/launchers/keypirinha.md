@@ -22,7 +22,7 @@ A portable, keyboard-only launcher for Windows with an embedded Python 3 for plu
 - One developer; releases stopped around 2020–21, leaving it usable but dormant.
 - INI-only configuration kept it to power users.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take "item then Tab for arguments" as a second use of Tab on command-like rows (web search, `ssh host`).
 
 ## Sources

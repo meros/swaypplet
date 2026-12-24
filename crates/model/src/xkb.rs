@@ -8,7 +8,7 @@
 //! (`dvorak          se: Swedish (Dvorak)`).
 //!
 //! NixOS has no `/usr/share/X11/xkb`, so the package build names the file
-//! (`SWAYPPLET_XKB_RULES`, flake.nix); `XKB_CONFIG_ROOT` and the FHS paths
+//! (`POSTURE_XKB_RULES`, flake.nix); `XKB_CONFIG_ROOT` and the FHS paths
 //! come first so a dev build on another distribution finds it too. No file
 //! means an empty catalogue: the tab still lists and reorders the layouts in
 //! force, it only cannot offer new ones by name.
@@ -148,7 +148,7 @@ fn rules_path() -> Option<PathBuf> {
     if let Some(root) = std::env::var_os("XKB_CONFIG_ROOT") {
         candidates.push(PathBuf::from(root).join("rules/evdev.lst"));
     }
-    if let Some(built) = option_env!("SWAYPPLET_XKB_RULES") {
+    if let Some(built) = option_env!("POSTURE_XKB_RULES") {
         candidates.push(PathBuf::from(built));
     }
     candidates.push(PathBuf::from("/usr/share/X11/xkb/rules/evdev.lst"));

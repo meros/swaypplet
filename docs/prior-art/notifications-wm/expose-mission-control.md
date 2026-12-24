@@ -20,7 +20,7 @@ Spatial continuity: windows fly from where they are to where they will be, and b
 ## What went wrong / limits
 Mission Control's grouping of windows by app stacked them, hiding windows that Exposé had shown individually; many users reverted via a setting. With many windows the thumbnails become too small to read.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take: roadmap item 4 (overview whose first frame is the real screen, windows fly to a grid) is exactly Exposé's principle; do not ship it without the continuity.
 - Avoid: stacking windows by app in the overview; show each window.
 - Take: the Spaces strip on top is the model for showing workspaces and their windows in one view.

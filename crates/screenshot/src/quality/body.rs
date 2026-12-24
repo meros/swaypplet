@@ -28,7 +28,7 @@ pub struct Report {
 
 /// Marks an issue body as written by this module, so the runner can tell a
 /// report from an issue someone typed by hand.
-pub const REPORT_MARKER: &str = "<!-- swaypplet-report v1 -->";
+pub const REPORT_MARKER: &str = "<!-- posture-report v1 -->";
 
 /// How long a title may be before it is cut, in characters.
 const TITLE_CHARS: usize = 72;
@@ -107,7 +107,7 @@ pub fn crash_body(c: &Crash, hash: u64) -> String {
     out.push_str(&signature_marker(hash));
     out.push_str("\n\n");
     out.push_str(&format!(
-        "swaypplet.service stopped: **{}**\n\n",
+        "posture.service stopped: **{}**\n\n",
         one_line(&c.summary)
     ));
     out.push_str(&format!("| revision | `{}` |\n|---|---|\n", c.rev));
@@ -115,7 +115,7 @@ pub fn crash_body(c: &Crash, hash: u64) -> String {
     if let Some(panic) = &c.panic {
         // A leak report (`crash-report --leak`) carries the census here.
         let heading = if c.signature.starts_with("leak ") {
-            "Live widgets (`swaypplet census`)"
+            "Live widgets (`posture census`)"
         } else {
             "Panic"
         };
@@ -233,7 +233,7 @@ mod tests {
             mode: "dark".into(),
             log: vec!["12:00:01 INFO  bar: clock tick".into()],
             screenshot: Some(
-                "https://raw.githubusercontent.com/meros/swaypplet/0123/reports/x.png".into(),
+                "https://raw.githubusercontent.com/meros/posture/0123/reports/x.png".into(),
             ),
         }
     }

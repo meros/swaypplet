@@ -21,9 +21,9 @@ The first mainstream dock: fixed, square, uniformly sized tiles as a persistent 
 - Fixed size and position; the Dock filled up and overflowed off-screen with no scrolling.
 - Mini-windows scattered along the bottom edge, separate from the Dock, and were covered by windows.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take: fixed square cells whose position never changes (BAR_VISION P4) are a 35-year-old idea that held up.
-- Take: app-drawn live tiles are the ancestor of swaypplet's board bays drawing their own state.
+- Take: app-drawn live tiles are the ancestor of posture's board bays drawing their own state.
 
 ## Sources
 - https://en.wikipedia.org/wiki/Dock_(computing) — NeXTSTEP dock description [memory]

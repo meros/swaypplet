@@ -23,9 +23,9 @@ Pantheon is elementary OS's desktop: Wingpanel (a top panel with the Application
 - Small team; releases are infrequent (years between majors) and the app ecosystem stayed small.
 - Wingpanel indicators are in-process plugins with limited third-party support.
 
-## Lessons for swaypplet
-- Take: validation for swaypplet's sun-driven mode; elementary uses sunset/sunrise times, swaypplet's elevation-with-hysteresis rule is stricter and avoids the dim-twilight flip.
-- Take: the `org.freedesktop.appearance.color-scheme` portal key so apps follow swaypplet's mode.
+## Lessons for posture
+- Take: validation for posture's sun-driven mode; elementary uses sunset/sunrise times, posture's elevation-with-hysteresis rule is stricter and avoids the dim-twilight flip.
+- Take: the `org.freedesktop.appearance.color-scheme` portal key so apps follow posture's mode.
 - Take: wallpaper-derived accent is an established precedent for the tint.
 
 ## Sources

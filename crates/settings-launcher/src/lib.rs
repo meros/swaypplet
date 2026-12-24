@@ -9,8 +9,8 @@ use std::rc::Rc;
 
 use gtk4::prelude::*;
 
-use swaypplet_model::{store, store::Launcher};
-use swaypplet_settings_kit::{
+use posture_model::{store, store::Launcher};
+use posture_settings_kit::{
     form,
     form::{section_box, switch_row},
 };
@@ -213,8 +213,8 @@ impl LauncherPane {
         {
             // Asks first: what was learned cannot be put back.
             let status = state.status.clone();
-            swaypplet_ui::ui::arm(&forget, "Forget all of it?", move |_| {
-                swaypplet_launcher::frecency::forget();
+            posture_ui::ui::arm(&forget, "Forget all of it?", move |_| {
+                posture_launcher::frecency::forget();
                 status.set_text("History forgotten: results start from scratch.");
                 form::mark_source(&status, false);
             });
@@ -250,7 +250,7 @@ impl LauncherPane {
 
 // ── Search ──────────────────────────────────────────────────────────────
 
-use swaypplet_settings_kit::search::{Entry, row};
+use posture_settings_kit::search::{Entry, row};
 
 /// This tab's rows as the launcher finds them (`search.rs`). A row added
 /// to the tab gets a line here; the test there fails until it does.
@@ -298,7 +298,7 @@ mod search_anchors {
     /// it builds has an entry.
     #[test]
     fn the_search_table_matches_the_rows() {
-        swaypplet_settings_kit::search::anchors::check(
+        posture_settings_kit::search::anchors::check(
             "launcher",
             super::SEARCH,
             &[include_str!("lib.rs")],

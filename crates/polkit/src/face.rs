@@ -35,11 +35,11 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use swaypplet_base_core::{
+use posture_base_core::{
     face,
     face::{Progress, Request, Stage},
 };
-use swaypplet_ui::auth_field::Tone;
+use posture_ui::auth_field::Tone;
 
 use super::{Backing, PolkitState, Session, elevate_settings, end_session, pop_queue};
 
@@ -206,7 +206,7 @@ fn announce(state: &Rc<RefCell<PolkitState>>, req: Request) {
     }
     report(
         state,
-        swaypplet_ui::ui::FaceState::Looking,
+        posture_ui::ui::FaceState::Looking,
         "Looking for you",
         "Look at the camera",
     );
@@ -217,7 +217,7 @@ fn announce(state: &Rc<RefCell<PolkitState>>, req: Request) {
 /// is the report, so a user reading peripherally is told what to do.
 fn report(
     state: &Rc<RefCell<PolkitState>>,
-    ring: swaypplet_ui::ui::FaceState,
+    ring: posture_ui::ui::FaceState,
     card_text: &str,
     cue_text: &str,
 ) {
@@ -257,7 +257,7 @@ fn confirm(state: &Rc<RefCell<PolkitState>>, req: Request) {
     dialog.arm_allow();
     super::ui(state)
         .cue
-        .set(Some(swaypplet_ui::ui::FaceState::Ok), "Recognised you");
+        .set(Some(posture_ui::ui::FaceState::Ok), "Recognised you");
 }
 
 /// The attempt ended on faced's side, by any route. Drop the camera from the

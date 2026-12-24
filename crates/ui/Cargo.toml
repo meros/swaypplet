@@ -1,14 +1,14 @@
 [package]
-name = "swaypplet-ui"
+name = "posture-ui"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 
 [dependencies]
-swaypplet-base-core.workspace = true
-swaypplet-base-gtk.workspace = true
-swaypplet-tokens.workspace = true
-swaypplet-model.workspace = true
+posture-base-core.workspace = true
+posture-base-gtk.workspace = true
+posture-tokens.workspace = true
+posture-model.workspace = true
 gtk4.workspace = true
 gtk4-layer-shell.workspace = true
 glib.workspace = true

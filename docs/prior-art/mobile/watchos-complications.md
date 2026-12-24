@@ -23,7 +23,7 @@ Small fixed slots on an Apple Watch face (circular, corner, rectangular, inline 
 - Space is tiny; many complications are just a launcher icon.
 - Update budgets make some data stale, and developers struggled with the timeline model until WidgetKit replaced ClockKit (watchOS 9).
 
-## Lessons for swaypplet
+## Lessons for posture
 - **Take fixed slots with typed shapes**: the bar's segments are complications. Defining a small set of families (icon, icon plus value, short text) keeps P4 and P5 enforceable.
 - **Take forced tint**: the watch's tinted mode is the same guarantee as "status colour is only for status". A source never chooses its own colour.
 

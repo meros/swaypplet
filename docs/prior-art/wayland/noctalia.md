@@ -21,8 +21,8 @@ A Quickshell shell aimed at niri (also Hyprland, sway, KDE), with a quieter, pas
 ## What went wrong / limits
 - The toolkit fork means users of DMS and Noctalia need different Quickshell builds; fragmentation moved down a layer.
 
-## Lessons for swaypplet
-- Owning a fork is sometimes the right answer (swaypplet owns a swayfx patch), but name the upstream path out of it in writing.
+## Lessons for posture
+- Owning a fork is sometimes the right answer (posture owns a swayfx patch), but name the upstream path out of it in writing.
 
 ## Sources
 - https://docs.noctalia.dev/noctalia/compositor-settings/kde/ — KDE settings for v5+ [verified via search summary]

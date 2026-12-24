@@ -21,7 +21,7 @@ A single user-facing multiplier that every effect honours, with "Instant" as a f
 - Effect quality varies widely because every effect picks its own curves; there is no shared token set.
 - "Instant" disables motion entirely rather than substituting a dissolve, which is the opposite of what vestibular guidance recommends for state changes that need a cue.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take: a global speed multiplier over the whole ladder is cheap once durations go through `anim::duration`, as they do.
 - Adapt: at the reduced-motion end, swap spatial motion for a short cross-fade instead of skipping it, so arrival is still signalled.
 

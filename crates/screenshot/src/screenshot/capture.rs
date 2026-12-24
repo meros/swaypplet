@@ -359,7 +359,7 @@ impl Shm {
     fn new(len: usize) -> Result<Shm, String> {
         // Sealed against resize: the compositor maps this and would fault if
         // the client shrank it under them.
-        let fd = unsafe { libc::memfd_create(c"swaypplet-capture".as_ptr(), libc::MFD_CLOEXEC) };
+        let fd = unsafe { libc::memfd_create(c"posture-capture".as_ptr(), libc::MFD_CLOEXEC) };
         if fd < 0 {
             return Err(format!("memfd_create: {}", std::io::Error::last_os_error()));
         }

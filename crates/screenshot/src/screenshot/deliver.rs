@@ -8,7 +8,7 @@
 //! The card is a notification, not a bespoke surface. `NotificationStore`
 //! already draws a picture, already lays out action buttons, already handles
 //! dismissal and history, and the popup already treats a wide image as a
-//! screenshot rather than an avatar (`swaypplet_notifications::card`). A second
+//! screenshot rather than an avatar (`posture_notifications::card`). A second
 //! surface doing the same job would be the notification stack with fewer
 //! years on it.
 
@@ -17,8 +17,8 @@ use std::path::{Path, PathBuf};
 use gtk4::prelude::*;
 use gtk4::{gdk, gdk_pixbuf};
 
-use swaypplet_notifyd::store::{StoreRef, store_add};
-use swaypplet_notifyd::{ImageData, ImageSource, Notification, Urgency};
+use posture_notifyd::store::{StoreRef, store_add};
+use posture_notifyd::{ImageData, ImageSource, Notification, Urgency};
 
 use super::capture::Image;
 
@@ -27,7 +27,7 @@ use super::capture::Image;
 /// before, so an existing folder keeps growing rather than being orphaned.
 fn directory() -> PathBuf {
     let home = std::env::var("HOME").unwrap_or_else(|_| "/tmp".into());
-    let folder = swaypplet_model::store::current().capture().folder;
+    let folder = posture_model::store::current().capture().folder;
     if folder.is_empty() {
         return Path::new(&home).join("Pictures/Screenshots");
     }
@@ -169,7 +169,7 @@ fn thumbnail(full: &gdk_pixbuf::Pixbuf) -> ImageData {
 /// Put the capture on the clipboard as an image.
 ///
 /// GDK's clipboard rather than the shell's own history ring: the ring is
-/// text-only on purpose (`swaypplet_system::clipboard`), and an image offer needs a live
+/// text-only on purpose (`posture_system::clipboard`), and an image offer needs a live
 /// source to serve `image/png` on demand, which GTK already is. The panel
 /// outliving the shot is what makes that safe.
 pub fn copy(image: &Image) {
@@ -194,7 +194,7 @@ pub fn copy(image: &Image) {
 /// the dismissed selector still on screen because nothing could repaint.
 pub fn finish(store: &StoreRef, image: Image, then: impl FnOnce(u32, Option<PathBuf>) + 'static) {
     let started = std::time::Instant::now();
-    let after = swaypplet_model::store::current().capture().after;
+    let after = posture_model::store::current().capture().after;
     if after.copies() {
         copy(&image);
     }
@@ -212,7 +212,7 @@ pub fn finish(store: &StoreRef, image: Image, then: impl FnOnce(u32, Option<Path
     let dir = directory();
     let stamp = stamp();
     let store = store.clone();
-    swaypplet_base_core::spawn::spawn_work(
+    posture_base_core::spawn::spawn_work(
         move || save(&dir, &stamp, image),
         move |saved| {
             let saved = saved.inspect_err(|e| log::error!("screenshot: {e}")).ok();
@@ -334,7 +334,7 @@ mod tests {
 
     #[test]
     fn a_second_shot_in_the_same_second_does_not_overwrite_the_first() {
-        let dir = std::env::temp_dir().join(format!("swpp-shot-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("pstr-shot-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
 
         let (first, _) = reserve(&dir, "20260811-140632").unwrap();
@@ -358,7 +358,7 @@ mod tests {
 
     #[test]
     fn a_saved_shot_reads_back_as_the_same_pixels() {
-        let dir = std::env::temp_dir().join(format!("swpp-shot-save-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("pstr-shot-save-{}", std::process::id()));
         let image = opaque(37, 11);
         let saved = save(&dir, "20260811-140632", image.clone()).unwrap();
         let back = load_png(&saved.path).unwrap();
@@ -387,7 +387,7 @@ mod tests {
 
     #[test]
     fn the_first_shot_of_a_second_is_unsuffixed() {
-        let dir = std::env::temp_dir().join(format!("swpp-shot-fresh-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("pstr-shot-fresh-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let (path, _) = reserve(&dir, "20260811-140632").unwrap();
         assert!(

@@ -1,5 +1,5 @@
 //! Fingerprint verification for the lock screen, concurrent with password
-//! entry. A thin adapter over the shared [`swaypplet_fp::verify_engine`].
+//! entry. A thin adapter over the shared [`posture_fp::verify_engine`].
 //!
 //! Talks to fprintd directly on the system bus instead of going through PAM:
 //! the PAM stack stays password-only (a pam_fprintd module in the stack would
@@ -7,15 +7,15 @@
 //! null-field crashes the old patched swaylock-effects C path guarded against.
 //!
 //! Worker model: a std::thread runs a current-thread tokio runtime and pushes
-//! [`swaypplet_fp::EngineEvent`]s over an async channel, which the GTK side
+//! [`posture_fp::EngineEvent`]s over an async channel, which the GTK side
 //! awaits, the way it awaits the face worker's. The engine verifies
 //! the lock's *own* user (empty username = the caller) at a constant target and
 //! unlocks on the first match; the worker never gives up while the session is
 //! locked — fprintd restarts (e.g. across suspend/resume) surface as
 //! claim/verify errors, and the engine's reclaim loop picks the reader back up.
 
-use swaypplet_base_core::logind::{SessionGate, watch_session_active, watch_sleep};
-use swaypplet_fp::{EngineEvent, Flow, verify_engine};
+use posture_base_core::logind::{SessionGate, watch_session_active, watch_sleep};
+use posture_fp::{EngineEvent, Flow, verify_engine};
 
 /// Spawn the fingerprint worker. Returns the event channel; the thread is
 /// detached and exits after a match (the engine's sink returns `Stop`) or when
@@ -23,7 +23,7 @@ use swaypplet_fp::{EngineEvent, Flow, verify_engine};
 /// drops). `asleep` says the machine is on its way to sleep already.
 pub fn start(asleep: bool) -> async_channel::Receiver<EngineEvent> {
     let (tx, rx) = async_channel::unbounded();
-    swaypplet_base_core::spawn::spawn_tokio("fprint", run(tx, asleep));
+    posture_base_core::spawn::spawn_tokio("fprint", run(tx, asleep));
     rx
 }
 

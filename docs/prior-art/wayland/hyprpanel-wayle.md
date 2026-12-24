@@ -22,9 +22,9 @@ HyprPanel was a feature-rich Hyprland bar and panel on AGS (GJS, GTK3) with dash
 - The author named the reasons: configurability limits, installation pain, too many dependencies, breaking changes in the dependencies (AGS v1 to v2, Hyprland), and GJS not being a systems language.
 - A mature, popular project was ended by its stack, not by lack of users.
 
-## Lessons for swaypplet
-- Validates swaypplet's own stack choice (Rust, GTK4, few runtime deps).
-- Avoid dependency on a fast-moving framework you do not control; pin and own the seams (zbus, wayland-client) as swaypplet does.
+## Lessons for posture
+- Validates posture's own stack choice (Rust, GTK4, few runtime deps).
+- Avoid dependency on a fast-moving framework you do not control; pin and own the seams (zbus, wayland-client) as posture does.
 
 ## Sources
 - https://github.com/Jas-SinghFSU/HyprPanel — archived, successor Wayle [verified via search summary]

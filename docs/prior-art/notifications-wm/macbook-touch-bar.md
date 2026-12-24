@@ -20,7 +20,7 @@ Context-sensitive controls in a fixed physical place.
 ## What went wrong / limits
 It removed tactile function and Escape keys that developers and terminal users hit without looking. Controls changed under the user's fingers, so muscle memory could not form; accidental brushes triggered actions. Apple never extended it after launch and developer support faded.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Avoid: a surface whose controls change with the focused app (the rejected per-app context segment); position must mean the same thing always (BAR_VISION P4).
 - Take: never replace a blind-operable control with one that needs looking.
 

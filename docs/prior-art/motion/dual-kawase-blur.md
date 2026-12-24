@@ -20,9 +20,9 @@ Bjørge measured it against Gaussian and plain Kawase on a mobile GPU and showed
 ## What went wrong / limits
 It approximates a Gaussian; strength steps are discrete (per iteration). Animated strength changes can pop between iteration counts unless offsets are interpolated.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take: judge glass cost by bandwidth (full-resolution texture reads and writes per frame) as much as by fetch count; an iGPU laptop is a bandwidth machine.
-- Avoid: animating blur radius across an iteration boundary; animate the offset or cross-fade between two fixed levels, which swaypplet's two-level frost already allows.
+- Avoid: animating blur radius across an iteration boundary; animate the offset or cross-fade between two fixed levels, which posture's two-level frost already allows.
 
 ## Sources
 - https://community.arm.com/cfs-file/__key/communityserver-blogs-components-weblogfiles/00-00-00-20-66/siggraph2015_2D00_mmg_2D00_marius_2D00_notes.pdf — dual filtering, bandwidth measurements [memory]

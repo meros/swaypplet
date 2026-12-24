@@ -23,9 +23,9 @@ A desktop environment written from scratch in Rust by System76, with its own com
 - Building a toolkit, compositor and apps at once took four years; early releases lacked accessibility and some protocols.
 - iced lacked mature text input and accessibility at the start; System76 wrote its own text stack (cosmic-text).
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take: tiling as a per-workspace property visible in the shell, which swayfx supports via `layout` and could be shown as a panel control.
-- Take: out-of-process applets for fault isolation, if swaypplet ever runs third-party pieces.
+- Take: out-of-process applets for fault isolation, if posture ever runs third-party pieces.
 - Note: the closest peer project (Rust, Wayland, own design system); worth tracking its theme and blur work.
 
 ## Sources

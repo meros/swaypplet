@@ -76,7 +76,7 @@ pub fn files_within(
 ///
 /// Deliberately not GIO. A `GFileMonitor` drags in GLib's worker thread, its
 /// thread pool, the GIO module scan (gvfs, which opens a D-Bus connection
-/// and a `gdbus` thread) and their heap, all in a process (`swaypplet idle`)
+/// and a `gdbus` thread) and their heap, all in a process (`posture idle`)
 /// that otherwise never touches GLib. The rules are the same as [`files`]:
 /// the parent directory is watched, events for other names are dropped, and
 /// a burst settles for [`SETTLE`] before the one call.
@@ -218,7 +218,7 @@ mod tests {
 
     #[test]
     fn a_replace_by_rename_is_one_call_and_other_names_are_none() {
-        let dir = std::env::temp_dir().join(format!("swpp-watch-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("pstr-watch-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let target = dir.join("settings.json");
         let (tx, rx) = mpsc::channel();

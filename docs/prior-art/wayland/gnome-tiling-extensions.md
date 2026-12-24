@@ -21,7 +21,7 @@ Forge adds i3/sway-style tree tiling with split containers and vim keys to GNOME
 - Forge is looking for a new maintainer; an AI-maintained fork carries fixes meanwhile.
 - Both carry the GNOME-release breakage cost described under gnome-shell-mutter.
 
-## Lessons for swaypplet
+## Lessons for posture
 - The snap-assistant gesture (drag to an edge, see targets) is a good pointer affordance for moving a window to a task workspace.
 
 ## Sources

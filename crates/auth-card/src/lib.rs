@@ -16,18 +16,16 @@ use std::time::{Duration, Instant};
 
 use gtk4::prelude::*;
 
-use swaypplet_switch_user as switch_user;
-use swaypplet_system::power::ChargeState;
-use swaypplet_system::status::{Severity, StatusItem};
-use swaypplet_system::{battery, inhibit, inhibit::Inhibitor};
-use swaypplet_ui::anim::animations_enabled;
-use swaypplet_ui::auth_field::{
-    AuthField, Caption, Tone, caps_lock_on, on_caps_lock_change_forever,
-};
-use swaypplet_ui::ui;
-use swaypplet_ui::ui::icons;
+use posture_switch_user as switch_user;
+use posture_system::power::ChargeState;
+use posture_system::status::{Severity, StatusItem};
+use posture_system::{battery, inhibit, inhibit::Inhibitor};
+use posture_ui::anim::animations_enabled;
+use posture_ui::auth_field::{AuthField, Caption, Tone, caps_lock_on, on_caps_lock_change_forever};
+use posture_ui::ui;
+use posture_ui::ui::icons;
 
-/// Data for one user chip. Sourced from [`swaypplet_switch_user::list`] when
+/// Data for one user chip. Sourced from [`posture_switch_user::list`] when
 /// available (avatar + presence), otherwise just a name.
 ///
 /// Greeter-only. The chip is an answer to "who are you", and only the greeter
@@ -43,7 +41,7 @@ pub struct UserChip {
 
 impl UserChip {
     /// A bare-name chip (no avatar image, no presence) for the
-    /// SWAYPPLET_GREET_USERS fallback.
+    /// POSTURE_GREET_USERS fallback.
     pub fn plain(user: &str) -> Self {
         Self {
             user: user.to_string(),
@@ -60,7 +58,7 @@ const CHIP_AVATAR_SIZE: i32 = 24;
 /// visible pixel: drawn at 1–2/255 alpha so GSK sees a changed node and
 /// nobody sees anything. Two 255ths of black is far under the compositor's
 /// discard line, so it never becomes glass.
-const INVISIBLE_INK: swaypplet_tokens::Rgb = swaypplet_tokens::Rgb::BLACK;
+const INVISIBLE_INK: posture_tokens::Rgb = posture_tokens::Rgb::BLACK;
 
 /// The shade behind the lock's clock, in logical pixels: wide enough that its
 /// cubic fade disappears completely into even bright pastel skies with zero
@@ -79,7 +77,7 @@ fn clock_shade() -> gtk4::DrawingArea {
     area.set_can_focus(false);
     area.set_draw_func(|_, cr, w, h| {
         let (w, h) = (f64::from(w), f64::from(h));
-        let ink = swaypplet_tokens::Rgb::BLACK;
+        let ink = posture_tokens::Rgb::BLACK;
         cr.translate(w / 2.0, h / 2.0);
         cr.scale(w / 2.0, h / 2.0);
         let shade = gtk4::cairo::RadialGradient::new(0.0, 0.0, 0.0, 0.0, 0.0, 1.0);
@@ -87,7 +85,7 @@ fn clock_shade() -> gtk4::DrawingArea {
             let t = f64::from(i) / 24.0;
             let u = 1.0 - t * t;
             let fall = u * u * u;
-            shade.add_color_stop_rgba(t, ink.0, ink.1, ink.2, swaypplet_tokens::SHADE_PEAK * fall);
+            shade.add_color_stop_rgba(t, ink.0, ink.1, ink.2, posture_tokens::SHADE_PEAK * fall);
         }
         let _ = cr.set_source(&shade);
         cr.arc(0.0, 0.0, 1.0, 0.0, std::f64::consts::TAU);
@@ -101,7 +99,7 @@ fn clock_shade() -> gtk4::DrawingArea {
 /// and the card leave on in the stylesheet). Long enough to read as a
 /// deliberate handoff, short enough that the machine still feels instant.
 pub fn handoff() -> Duration {
-    swaypplet_ui::anim::span(swaypplet_tokens::motion::EXIT)
+    posture_ui::anim::span(posture_tokens::motion::EXIT)
 }
 
 /// How long after the switch fires before [`SurfaceSet::end_handoff`] puts the
@@ -185,7 +183,7 @@ fn breath_input(inner: &std::rc::Weak<RefCell<Vec<Surface>>>, breath: &Rc<Breath
 /// What a user chip's click does, set once the surface knows.
 type OnUserSelect = Rc<RefCell<Option<Rc<dyn Fn(String)>>>>;
 
-/// Runs `SWAYPPLET_LOCK_WAKE_CMD` (throttled) on any key or pointer activity.
+/// Runs `POSTURE_LOCK_WAKE_CMD` (throttled) on any key or pointer activity.
 /// The lock script blanks outputs after locking, and swayidle resume events
 /// only fire for timeouts that already expired — right after a manual lock
 /// none has, so without this the first keypress can't re-power the screen.
@@ -197,7 +195,7 @@ struct WakeCmd {
 impl Default for WakeCmd {
     fn default() -> Self {
         Self {
-            cmd: std::env::var("SWAYPPLET_LOCK_WAKE_CMD")
+            cmd: std::env::var("POSTURE_LOCK_WAKE_CMD")
                 .ok()
                 .filter(|c| !c.is_empty()),
             last: Cell::new(None),
@@ -217,7 +215,7 @@ impl WakeCmd {
         }
         self.last.set(Some(Instant::now()));
         let cmd = cmd.clone();
-        swaypplet_base_core::spawn::spawn_work(
+        posture_base_core::spawn::spawn_work(
             move || std::process::Command::new("sh").args(["-c", &cmd]).status(),
             |result| {
                 if !matches!(&result, Ok(s) if s.success()) {
@@ -286,7 +284,7 @@ struct Surface {
     user_chips: Vec<(String, gtk4::Button, gtk4::Widget)>,
     entry: gtk4::PasswordEntry,
     /// The password field, chrome and marks included. See
-    /// [`swaypplet_ui::auth_field`] and docs/AUTH_CARD.md: everything the card used
+    /// [`posture_ui::auth_field`] and docs/AUTH_CARD.md: everything the card used
     /// to say in rows under the entry, it now says on or below this one box.
     field: AuthField,
     /// Face unlock indicator. Pinned to the top of the screen rather than
@@ -373,7 +371,7 @@ impl StatusPill {
         layout_btn.set_tooltip_text(Some("Switch keyboard layout"));
         layout_btn.set_visible(false);
         layout_btn.connect_clicked(|_| {
-            swaypplet_base_core::sway::ipc::next_keyboard_layout();
+            posture_base_core::sway::ipc::next_keyboard_layout();
         });
 
         // Active inhibitors (No Sleep, No Lock), observed live.
@@ -650,11 +648,11 @@ impl SurfaceSet {
         on_submit: Rc<dyn Fn(String)>,
         monitor: Option<&gdk4::Monitor>,
     ) -> gtk4::Window {
-        // Transparent, like every other swaypplet window, on the lock and on
+        // Transparent, like every other posture window, on the lock and on
         // the greeter alike: the compositor draws the wallpaper and puts the
         // glass on it, so an opaque fill here would hide both.
         let window = gtk4::Window::new();
-        let internal = monitor.is_some_and(swaypplet_ui::shell::layer::is_internal);
+        let internal = monitor.is_some_and(posture_ui::shell::layer::is_internal);
         let content = self.build_content(&window, on_submit, internal);
         window.set_child(Some(&content));
         window
@@ -676,7 +674,7 @@ impl SurfaceSet {
         // are the compositor's: the lock reads `layer_effects "session-lock"`
         // and draws the wallpaper into the lock's own scene tree, and the
         // greeter gets the same material keyed on its layer-shell namespace,
-        // `swaypplet-greeter`, over its compositor's `output * bg`. A picture
+        // `posture-greeter`, over its compositor's `output * bg`. A picture
         // here would cover the very pixels the material refracts.
         //
         // There used to be a 0.20 black scrim here, and on the lock the
@@ -740,7 +738,7 @@ impl SurfaceSet {
         ui::on_shade::adopt(&date);
         let clock = ui::text("", ui::Text::Hero, ui::Tone::Fg);
         clock.set_xalign(0.5);
-        swaypplet_ui::ui::set_numeric(&clock, true);
+        posture_ui::ui::set_numeric(&clock, true);
         ui::on_shade::adopt(&clock);
         let stamp = ui::vbox(0);
         stamp.set_halign(gtk4::Align::Center);
@@ -1091,7 +1089,7 @@ impl SurfaceSet {
             battery::observe_forever(sync);
         }
 
-        let rx = swaypplet_base_core::sway::ipc::watch_keyboard_layout();
+        let rx = posture_base_core::sway::ipc::watch_keyboard_layout();
         let set = self.clone();
         glib::spawn_future_local(async move {
             while let Ok(code) = rx.recv().await {

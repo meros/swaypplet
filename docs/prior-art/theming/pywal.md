@@ -23,9 +23,9 @@ A Python tool that generates a 16-colour terminal palette from a wallpaper (via 
 - Colours are assigned to ANSI slots by order, not by hue, so "red" can be green.
 - Unmaintained since 2021, archived in 2024; forks (pywal16) and successors (wallust, matugen) took over.
 
-## Lessons for swaypplet
-- Avoid: taking lightness from the image, and slot assignment by extraction order. swaypplet's design doc already cites this as the reason for hue-only rules.
-- Take: the template cache as an integration surface. A `$XDG_CACHE_HOME/swaypplet/colors.{json,css}` export would let terminals and editors follow the shell.
+## Lessons for posture
+- Avoid: taking lightness from the image, and slot assignment by extraction order. posture's design doc already cites this as the reason for hue-only rules.
+- Take: the template cache as an integration surface. A `$XDG_CACHE_HOME/posture/colors.{json,css}` export would let terminals and editors follow the shell.
 
 ## Sources
 - https://github.com/dylanaraps/pywal — project, archived [memory; archive date verified via https://crates.io/crates/wallust search summary]

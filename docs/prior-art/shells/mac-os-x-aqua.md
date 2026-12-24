@@ -22,7 +22,7 @@ Compositing (Quartz) let every window have a soft shadow and menus be translucen
 - The pulsing default button was a continuous animation for a static fact; removed in Yosemite.
 - Two competing window materials (Aqua and brushed metal) for years, used inconsistently even by Apple.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Avoid: continuous motion for a static state (the pulsing button). Matches BAR_VISION P2.
 - Avoid: two materials for the same role; one glass per surface.
 - Note: the transparency-then-retreat cycle (Aqua 2001, Yosemite 2014, Liquid Glass 2025) repeats every decade.

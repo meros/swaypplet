@@ -1,7 +1,7 @@
 //! Braun Calculator Monolith controller (Aperture Phase V3, Phase 4).
 //!
 //! Backed by:
-//! - Instant local `swaypplet_launcher::eval_calc` (`0 ms`, zero IPC/daemon).
+//! - Instant local `posture_launcher::eval_calc` (`0 ms`, zero IPC/daemon).
 //! - Async elephant `"calc"` fallback for unit and FX conversions (e.g.
 //!   `=120 usd to sek`, `=5 km in miles`).
 //! - Tabular display tokens (`--type-display` / `--type-display-sm`, `tnum`),
@@ -14,9 +14,9 @@ use std::time::Duration;
 
 use gtk4::prelude::*;
 
-use swaypplet_base_core::spawn::Timeout;
-use swaypplet_launcher::{SearchSnapshot, elephant::SearchResult};
-use swaypplet_ui::ui::{self, MonolithCard, MonolithTapeChip, SpatialStage};
+use posture_base_core::spawn::Timeout;
+use posture_launcher::{SearchSnapshot, elephant::SearchResult};
+use posture_ui::ui::{self, MonolithCard, MonolithTapeChip, SpatialStage};
 
 use crate::phase::StageGeometry;
 
@@ -212,7 +212,7 @@ impl Monolith {
         }
 
         // 1. Instant local arithmetic (`0 ms`).
-        if let Some(formatted) = swaypplet_launcher::eval_calc(expr) {
+        if let Some(formatted) = posture_launcher::eval_calc(expr) {
             let caption = pretty_expr(expr);
             let compact = formatted.chars().count() > COMPACT_ANSWER_CHARS;
             self.inner.card.expr.set_label(&caption);

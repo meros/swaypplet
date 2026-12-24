@@ -7,21 +7,21 @@
 //! was typed in: the calculator, the command row and the pages of the panel.
 //! They cost microseconds and need nothing but the query. The settings
 //! rows are local too: a walk over the static index
-//! (`swaypplet_settings_kit::search`).
+//! (`posture_settings_kit::search`).
 
 use crate::elephant::SearchResult;
-use swaypplet_model::store::Launcher;
+use posture_model::store::Launcher;
 
 use super::calc;
 
 /// The providers of the rows the launcher makes itself.
-pub const CALC: &str = "swaypplet-calc";
-pub const RUN: &str = "swaypplet-run";
-pub const PAGE: &str = "swaypplet-page";
-pub const SETTING: &str = "swaypplet-setting";
-pub const ACTION: &str = "swaypplet-action";
+pub const CALC: &str = "posture-calc";
+pub const RUN: &str = "posture-run";
+pub const PAGE: &str = "posture-page";
+pub const SETTING: &str = "posture-setting";
+pub const ACTION: &str = "posture-action";
 /// A way forward when nothing matched (`ways_forward`).
-pub const FORWARD: &str = "swaypplet-forward";
+pub const FORWARD: &str = "posture-forward";
 pub const FORWARD_WEB: &str = "web";
 pub const FORWARD_RUN: &str = "run";
 pub const FORWARD_SETTINGS: &str = "settings";
@@ -400,12 +400,12 @@ const MAX_OTHER_SETTINGS: usize = 4;
 /// "resolution"); the rest ("re", "fir") trail the apps, where a word that
 /// happens to start a setting's name costs nothing.
 pub fn settings(l: &Launcher, q: Query) -> (Vec<SearchResult>, Vec<SearchResult>) {
-    settings_in(swaypplet_settings_kit::search::find, l, q)
+    settings_in(posture_settings_kit::search::find, l, q)
 }
 
 /// [`settings`] over any index's `find`, so a test can bring its own.
 fn settings_in(
-    find: impl Fn(&str) -> Vec<swaypplet_settings_kit::search::Hit>,
+    find: impl Fn(&str) -> Vec<posture_settings_kit::search::Hit>,
     l: &Launcher,
     q: Query,
 ) -> (Vec<SearchResult>, Vec<SearchResult>) {
@@ -416,7 +416,7 @@ fn settings_in(
         return (Vec::new(), Vec::new());
     }
     let (clear, other): (Vec<_>, Vec<_>) = find(text).into_iter().partition(|h| h.clear);
-    let to_row = |h: swaypplet_settings_kit::search::Hit| {
+    let to_row = |h: posture_settings_kit::search::Hit| {
         row(SETTING, h.target.id(), h.path, h.subtitle.to_string())
     };
     (
@@ -719,7 +719,7 @@ mod tests {
 
     #[test]
     fn settings_rows_go_above_the_apps_only_when_the_query_names_one() {
-        use swaypplet_settings_kit::search::{Entry, Index, Tab, row};
+        use posture_settings_kit::search::{Entry, Index, Tab, row};
         const LOOK: &[Entry] = &[row("Appearance", "Mode", "Dark or light", &["dark"])];
         const DISPLAYS: &[Entry] = &[row("Display", "Resolution", "Pixels across", &[])];
         let index = Index::new(&[

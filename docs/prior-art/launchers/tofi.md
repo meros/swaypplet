@@ -22,7 +22,7 @@ An "extremely fast" dmenu/rofi replacement for wlroots compositors whose README 
 ## What went wrong / limits
 - The speed comes from doing little: no icons, no async sources, no toolkit.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take the method: measure open-to-first-frame and keystroke-to-frame, publish the numbers in LAUNCHER.md, and defer everything that is not the first frame.
 - Font lookup is a real cost for a spawned process; resident GTK sidesteps it.
 

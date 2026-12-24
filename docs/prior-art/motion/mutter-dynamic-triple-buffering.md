@@ -21,9 +21,9 @@ A Mutter change by Daniel van Vugt (Canonical, MR !1441) that switches to triple
 ## What went wrong / limits
 Four-plus years from prototype to merge. Review centred on latency and on Mutter's single-threaded event loop, and the patch was rewritten several times. The debrief notes apps (GTK, Firefox) still stutter in inertial scrolling unless the machine is in performance mode, because the toolkits do not do the same.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take: a light animation on an iGPU can jank *because* it is light. frame-bench on a headless backend cannot see this; a real-hardware run under `powersave` is needed.
-- Avoid: long-lived downstream patches in a compositor. swaypplet carries swayfx patches; the cost of rebasing grows with every upstream frame-scheduling change.
+- Avoid: long-lived downstream patches in a compositor. posture carries swayfx patches; the cost of rebasing grows with every upstream frame-scheduling change.
 
 ## Sources
 - https://gitlab.gnome.org/GNOME/mutter/-/merge_requests/1441 — mechanism, overview 30 fps problem [verified]

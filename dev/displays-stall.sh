@@ -5,15 +5,15 @@
 # Refresh rate and Rotation choice. Passes when the page logs
 # "displays-cycle: done" within the time limit and the process stays under
 # 60 % CPU afterwards; a hung main loop never logs it.
-#   dev/displays-stall.sh [path/to/swaypplet]
+#   dev/displays-stall.sh [path/to/posture]
 set -uo pipefail
 . "$(dirname "$0")/private-session.sh"
-BIN="${1:-${SWAYPPLET_BIN:-swaypplet}}"
-LIMIT="${SWPP_LIMIT:-60}"
+BIN="${1:-${POSTURE_BIN:-posture}}"
+LIMIT="${PSTR_LIMIT:-60}"
 RUNTIME="$XDG_RUNTIME_DIR"
-CFG="$(mktemp /tmp/swpp-stall-XXXX.conf)"; LOG="$(mktemp /tmp/swpp-stall-XXXX.log)"
-APP="$(mktemp /tmp/swpp-stall-XXXX.app.log)"
-printf 'output HEADLESS-1 resolution 2880x1800 position 0 0 scale 2\nxwayland disable\nfor_window [app_id="dev.swaypplet..*"] floating enable\n' > "$CFG"
+CFG="$(mktemp /tmp/pstr-stall-XXXX.conf)"; LOG="$(mktemp /tmp/pstr-stall-XXXX.log)"
+APP="$(mktemp /tmp/pstr-stall-XXXX.app.log)"
+printf 'output HEADLESS-1 resolution 2880x1800 position 0 0 scale 2\nxwayland disable\nfor_window [app_id="dev.posture..*"] floating enable\n' > "$CFG"
 export SWAYSOCK="$RUNTIME/sway-stall-$$.sock"; unset I3SOCK
 WLR_HEADLESS_OUTPUTS=1 WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 sway -d --config "$CFG" >"$LOG" 2>&1 &
 SWAY=$!; APPPID=""
@@ -22,9 +22,9 @@ trap cleanup EXIT
 for _ in $(seq 1 80); do swaymsg -t get_version >/dev/null 2>&1 && break; sleep 0.1; done
 for _ in $(seq 1 40); do WD="$(grep -oE "wayland display '[^']+'" "$LOG" | head -1 | sed "s/.*'\(.*\)'/\1/")"; [ -n "$WD" ] && break; sleep 0.1; done
 [ -n "${WD:-}" ] || { echo "no wayland display"; exit 2; }
-export WAYLAND_DISPLAY="$WD" SWAYPPLET_DRY_SESSION=1 RUST_LOG=warn SWAYPPLET_PREVIEW_DISPLAYS_CYCLE=1
+export WAYLAND_DISPLAY="$WD" POSTURE_DRY_SESSION=1 RUST_LOG=warn POSTURE_PREVIEW_DISPLAYS_CYCLE=1
 # The headless output is a screen of one's own, not an extra screen.
-export SWAYPPLET_SCREENS="${SWAYPPLET_SCREENS:-HEADLESS-1}"
+export POSTURE_SCREENS="${POSTURE_SCREENS:-HEADLESS-1}"
 "$BIN" --preview settings.displays >"$APP" 2>&1 &
 APPPID=$!
 for i in $(seq 1 "$LIMIT"); do
@@ -35,7 +35,7 @@ done
 if ! grep -q 'displays-cycle: done' "$APP"; then
   echo "FAIL: stalled; last log:"; tail -5 "$APP"
   echo "cpu ticks: $(awk '{print $14+$15}' /proc/$APPPID/stat)"
-  [ -n "${SWPP_KEEP_STALLED:-}" ] && { echo "pid $APPPID kept"; trap - EXIT; }
+  [ -n "${PSTR_KEEP_STALLED:-}" ] && { echo "pid $APPPID kept"; trap - EXIT; }
   exit 1
 fi
 echo "PASS: $(grep -c 'displays-cycle: step' "$APP") steps"

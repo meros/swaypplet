@@ -23,12 +23,12 @@ use std::time::SystemTime;
 use gtk4::prelude::*;
 
 use super::board::session_age;
-use swaypplet_base_core::fmt::{Hm, hm};
-use swaypplet_base_core::spawn::spawn_work;
-use swaypplet_base_core::sway::ipc;
-use swaypplet_base_core::sway::workspace::switch_command;
-use swaypplet_system::task_state::{Activity, SessionState, TaskState, first_line, state_dir};
-use swaypplet_ui::ui;
+use posture_base_core::fmt::{Hm, hm};
+use posture_base_core::spawn::spawn_work;
+use posture_base_core::sway::ipc;
+use posture_base_core::sway::workspace::switch_command;
+use posture_system::task_state::{Activity, SessionState, TaskState, first_line, state_dir};
+use posture_ui::ui;
 
 /// The shared chassis: a top-anchored popover whose child is the card.
 /// The card lives on the child, not the popover node: popup surfaces sit
@@ -186,7 +186,7 @@ fn session_row(s: &SessionState, now: SystemTime, skew: Option<SystemTime>) -> g
 fn last_message(pid: i32) -> Option<String> {
     let path = state_dir().join(format!("last-{pid}"));
     let written = std::fs::metadata(&path).and_then(|m| m.modified()).ok()?;
-    if swaypplet_system::task_state::proc_start_time(pid).is_some_and(|start| written < start) {
+    if posture_system::task_state::proc_start_time(pid).is_some_and(|start| written < start) {
         return None;
     }
     first_line(&path)
@@ -258,8 +258,8 @@ fn age_text(s: &SessionState, now: SystemTime, skew: Option<SystemTime>) -> Stri
 #[cfg(test)]
 mod tests {
     use super::*;
+    use posture_system::task_state::Progress;
     use std::time::Duration;
-    use swaypplet_system::task_state::Progress;
 
     fn session(activity: Activity, age: Option<Duration>, now: SystemTime) -> SessionState {
         SessionState {
@@ -310,7 +310,7 @@ mod tests {
     /// card has rendered its rows and buttons.
     #[test]
     fn a_dropped_bay_frees_its_task_card() {
-        swaypplet_ui::gtk_test::run("task card freed", || {
+        posture_ui::gtk_test::run("task card freed", || {
             let bay = gtk4::Button::new();
             {
                 let card = TaskPopover::new(&bay, 2);
@@ -326,7 +326,7 @@ mod tests {
                 card.render(&task, None);
                 card.render(&task, None);
             }
-            swaypplet_ui::gtk_test::assert_freed("bay with a task card", bay);
+            posture_ui::gtk_test::assert_freed("bay with a task card", bay);
         });
     }
 

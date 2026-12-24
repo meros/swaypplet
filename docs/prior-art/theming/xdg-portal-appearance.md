@@ -23,7 +23,7 @@ relevance: high
 - "No preference" (0) is common on minimal Wayland sessions, so apps default to light unless someone writes the setting.
 - Only four keys; fonts, icon theme and cursor stay in gsettings/XSettings.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Today the nixos repo pins apps dark (`users/modules/scaling.nix`: `color-scheme = "prefer-dark"`, `gtk-application-prefer-dark-theme = true`), so in light mode the shell turns light while every app stays dark.
 - High value, small: when auto mode flips, set `org.gnome.desktop.interface color-scheme` (read by `xdg-desktop-portal-gtk`/`-gnome`), `accent-color`, and contrast. Then browsers, libadwaita and Qt follow the sun with the shell, and reduced motion follows the Motion setting.
 - Apply them in the same deferred step as the token reload so the whole screen flips at once.

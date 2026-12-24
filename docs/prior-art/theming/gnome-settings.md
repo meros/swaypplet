@@ -23,8 +23,8 @@ GNOME's settings app (formerly Control Center), a sidebar of panels (Wi-Fi, Disp
 - Minimalism pushed common options (fonts, title-bar buttons) into Tweaks, a separate app many users never find.
 - Some keys have no UI at all, so "discoverable only via dconf-editor" became normal.
 
-## Lessons for swaypplet
-- swaypplet's rule "a setting earns a row when it is a matter of taste that a rebuild is too slow a loop for" is GNOME's discipline with a principled escape hatch (Nix). Keep it.
+## Lessons for posture
+- posture's rule "a setting earns a row when it is a matter of taste that a rebuild is too slow a loop for" is GNOME's discipline with a principled escape hatch (Nix). Keep it.
 - Take search from the launcher: the omnibox should find individual rows (e.g. "night light warmth"), not just `:set`.
 
 ## Sources

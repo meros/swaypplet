@@ -80,7 +80,7 @@ pub mod meter {
 /// A pill tray holding segments; each segment sits slightly inset so
 /// active selections float as rounded capsules instead of hard-edged cells.
 pub fn segmented() -> gtk4::Box {
-    let b = gtk4::Box::new(Orientation::Horizontal, swaypplet_tokens::space(1));
+    let b = gtk4::Box::new(Orientation::Horizontal, posture_tokens::space(1));
     b.add_css_class("ui-segmented");
     b
 }

@@ -1,14 +1,14 @@
 [package]
-name = "swaypplet-ambient"
+name = "posture-ambient"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 
 [dependencies]
-swaypplet-base-core.workspace = true
-swaypplet-model.workspace = true
-swaypplet-ui.workspace = true
-swaypplet-system.workspace = true
+posture-base-core.workspace = true
+posture-model.workspace = true
+posture-ui.workspace = true
+posture-system.workspace = true
 gtk4.workspace = true
 gtk4-layer-shell.workspace = true
 glib.workspace = true

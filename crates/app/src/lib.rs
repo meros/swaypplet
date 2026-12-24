@@ -11,22 +11,22 @@ use gtk4::Application;
 use gtk4::glib;
 
 use command::{JumpAction, KeybindsAction, PanelCommand, PinAction};
-use swaypplet_bar::BarManager;
-use swaypplet_base_core::sway::ipc::SwayService;
-use swaypplet_jump::jump::Jump;
-use swaypplet_jump::keybinds::Keybinds;
-use swaypplet_launcher::Launcher;
-use swaypplet_notifications::stack::PopupManager;
-use swaypplet_notifyd::dbus;
-use swaypplet_notifyd::store::NotificationStore;
-use swaypplet_osd::{Osd, OsdCommand};
-use swaypplet_ui::shell::{Namespace, Surface};
-use swaypplet_ui::theme;
+use posture_bar::BarManager;
+use posture_base_core::sway::ipc::SwayService;
+use posture_jump::jump::Jump;
+use posture_jump::keybinds::Keybinds;
+use posture_launcher::Launcher;
+use posture_notifications::stack::PopupManager;
+use posture_notifyd::dbus;
+use posture_notifyd::store::NotificationStore;
+use posture_osd::{Osd, OsdCommand};
+use posture_ui::shell::{Namespace, Surface};
+use posture_ui::theme;
 
-const APP_ID: &str = "dev.swaypplet.panel";
+const APP_ID: &str = "dev.posture.panel";
 
 /// The unit that owns the panel process. Nothing else may start one.
-const PANEL_UNIT: &str = "swaypplet.service";
+const PANEL_UNIT: &str = "posture.service";
 
 /// The panel's layer surface: Aperture Phase V3 Spatial Director, a full-output
 /// multi-slab Liquid Glass surface covering exclusive zones so `#viewfinder`
@@ -51,8 +51,8 @@ struct AppState {
     launcher: Option<Launcher>,
     keybinds: Option<Rc<Keybinds>>,
     jump: Option<Rc<Jump>>,
-    pins: Option<swaypplet_jump::jump::pin::Pins>,
-    labels: Option<swaypplet_label::Labels>,
+    pins: Option<posture_jump::jump::pin::Pins>,
+    labels: Option<posture_label::Labels>,
     /// Keep-alive only: the bar follows monitor hotplug by itself and has
     /// no external control surface.
     _bar: Option<Rc<BarManager>>,
@@ -116,7 +116,7 @@ fn watch_census() {
     /// Every surface open at once is a few thousand widgets; a leak passes
     /// this within the hour it starts.
     const LIMIT: u64 = 10_000;
-    let watch = Rc::new(RefCell::new(swaypplet_base_gtk::census::Watch::new(LIMIT)));
+    let watch = Rc::new(RefCell::new(posture_base_gtk::census::Watch::new(LIMIT)));
     glib::timeout_add_seconds_local_once(600, move || {
         watch.borrow_mut().tick();
         glib::timeout_add_seconds_local(3600, move || {
@@ -125,17 +125,17 @@ fn watch_census() {
         });
     });
     // The time series: one line every five minutes under its own target
-    // (`RUST_LOG=…,swaypplet::metrics=info`), so `journalctl -t swaypplet
+    // (`RUST_LOG=…,posture::metrics=info`), so `journalctl -t posture
     // -g metrics` shows the slope of memory and widgets without a debugger.
     glib::timeout_add_seconds_local(300, || {
         let (rss, anon) = memory_mb().unwrap_or_default();
-        let widgets = if swaypplet_base_gtk::census::counting() {
-            swaypplet_base_gtk::census::widgets(&swaypplet_base_gtk::census::snapshot())
+        let widgets = if posture_base_gtk::census::counting() {
+            posture_base_gtk::census::widgets(&posture_base_gtk::census::snapshot())
         } else {
             0
         };
-        let grown = swaypplet_base_gtk::census::since_start().unwrap_or_default();
-        log::info!(target: "swaypplet::metrics", "rss_mb={rss} anon_mb={anon} widgets={widgets} {grown}");
+        let grown = posture_base_gtk::census::since_start().unwrap_or_default();
+        log::info!(target: "posture::metrics", "rss_mb={rss} anon_mb={anon} widgets={widgets} {grown}");
         glib::ControlFlow::Continue
     });
 }
@@ -186,17 +186,17 @@ fn trigger_osd(st: &AppState, cmd: OsdCommand) {
 /// did, not start a second panel.
 /// How the display profiles say an apply failed: a card from "Displays".
 pub(crate) fn displays_notify(
-    store: &swaypplet_notifyd::store::StoreRef,
+    store: &posture_notifyd::store::StoreRef,
 ) -> impl Fn(&str, &str) + 'static {
     let store = store.clone();
     move |summary, body| {
-        swaypplet_notifyd::store::store_add(
+        posture_notifyd::store::store_add(
             &store,
-            swaypplet_notifyd::Notification {
+            posture_notifyd::Notification {
                 app_name: "Displays".into(),
                 summary: summary.into(),
                 body: body.into(),
-                urgency: swaypplet_notifyd::Urgency::Normal,
+                urgency: posture_notifyd::Urgency::Normal,
                 expire_timeout: 8000,
                 // `Default` leaves the epoch, which the card shows as its age.
                 timestamp: std::time::SystemTime::now(),
@@ -233,9 +233,9 @@ fn panel_listening() -> bool {
 /// A subcommand is a request to the running shell, never a way to start one.
 ///
 /// `GApplication`'s default is the opposite: the first process to register
-/// becomes the primary instance, so `swaypplet keybinds show` with no panel
+/// becomes the primary instance, so `posture keybinds show` with no panel
 /// up quietly *became* the panel. Everything downstream of that went wrong at
-/// once — the shell ran outside `swaypplet.service` with its logs sent to the
+/// once — the shell ran outside `posture.service` with its logs sent to the
 /// caller's /dev/null; the unit's own restart found the bus name taken,
 /// dispatched as a remote instance and exited 0, so systemd reported
 /// `inactive` while a panel was on screen; and the Super-hold watcher that
@@ -249,20 +249,20 @@ fn defer_to_service() -> bool {
     if panel_listening() {
         return false;
     }
-    // A test run (SWAYPPLET_DRY_SESSION, dev/render.sh) does not start the
+    // A test run (POSTURE_DRY_SESSION, dev/render.sh) does not start the
     // person's own panel unit through their user manager: `queue` says so
     // and skips it.
     log::warn!("no panel owns {APP_ID}; starting {PANEL_UNIT} rather than becoming one");
     // Queued: nothing here waits on the unit, and the caller may be a
     // watcher loop that must get its thread back.
-    let unit = swaypplet_system::systemd::Unit::user(PANEL_UNIT);
-    if let Err(e) = unit.queue(swaypplet_system::systemd::Verb::Start) {
+    let unit = posture_system::systemd::Unit::user(PANEL_UNIT);
+    if let Err(e) = unit.queue(posture_system::systemd::Verb::Start) {
         log::warn!("could not start {PANEL_UNIT}: {e}");
     }
     true
 }
 
-/// Do what one `swaypplet <words>` asks, whether it came as a command line
+/// Do what one `posture <words>` asks, whether it came as a command line
 /// over D-Bus (`cmdline`, which `census` prints to) or as a sway binding
 /// event (`None`: printed output goes to the log).
 fn dispatch(
@@ -308,15 +308,15 @@ fn dispatch(
             };
             match action {
                 PinAction::Region(area) => {
-                    swaypplet_base_core::spawn::spawn_work(
+                    posture_base_core::spawn::spawn_work(
                         move || {
-                            let output = swaypplet_base_core::sway::ipc::focused_output()?;
-                            let tree = swaypplet_base_core::sway::ipc::connect()
+                            let output = posture_base_core::sway::ipc::focused_output()?;
+                            let tree = posture_base_core::sway::ipc::connect()
                                 .ok()?
                                 .get_tree()
                                 .ok()?;
                             Some((
-                                swaypplet_jump::jump::scene::window_at(&tree, &output, area)?,
+                                posture_jump::jump::scene::window_at(&tree, &output, area)?,
                                 output,
                             ))
                         },
@@ -330,22 +330,22 @@ fn dispatch(
                 // Drag a rectangle on the frozen screen, and pin that
                 // piece of the window under it.
                 PinAction::SelectRegion => {
-                    swaypplet_screenshot::screenshot::select::region(
+                    posture_screenshot::screenshot::select::region(
                         app,
-                        swaypplet_screenshot::screenshot::select::Mode::Region,
+                        posture_screenshot::screenshot::select::Mode::Region,
                         move |selection| {
                             let Some(selection) = selection else { return };
                             let Some(area) = selection.area else { return };
                             let output = selection.output.clone();
-                            swaypplet_base_core::spawn::spawn_work(
+                            posture_base_core::spawn::spawn_work(
                                 {
                                     let output = output.clone();
                                     move || {
-                                        let tree = swaypplet_base_core::sway::ipc::connect()
+                                        let tree = posture_base_core::sway::ipc::connect()
                                             .ok()?
                                             .get_tree()
                                             .ok()?;
-                                        swaypplet_jump::jump::scene::window_at(&tree, &output, area)
+                                        posture_jump::jump::scene::window_at(&tree, &output, area)
                                     }
                                 },
                                 move |region| {
@@ -361,22 +361,22 @@ fn dispatch(
             }
         }
         PanelCommand::Screenshot(kind) => {
-            let shot = swaypplet_screenshot::screenshot::Shot::parse(kind.as_deref());
+            let shot = posture_screenshot::screenshot::Shot::parse(kind.as_deref());
             ensure_built(app, state, |st| st.built);
-            swaypplet_screenshot::screenshot::take(app, store, shot);
+            posture_screenshot::screenshot::take(app, store, shot);
         }
         PanelCommand::Report(area) => {
             // A screenshot and a description, on their way to an issue.
-            let area = swaypplet_screenshot::quality::report::Area::parse(area.as_deref());
+            let area = posture_screenshot::quality::report::Area::parse(area.as_deref());
             ensure_built(app, state, |st| st.built);
-            swaypplet_screenshot::quality::report::start(app, store, area);
+            posture_screenshot::quality::report::start(app, store, area);
         }
         PanelCommand::Census { windows } => {
             // Printed to the caller's terminal, not the journal.
-            if windows && swaypplet_base_gtk::census::counting() {
+            if windows && posture_base_gtk::census::counting() {
                 print_to(
                     cmdline,
-                    &swaypplet_base_gtk::census::render_by_window(|w| {
+                    &posture_base_gtk::census::render_by_window(|w| {
                         use gtk4_layer_shell::LayerShell;
                         let ns = w
                             .namespace()
@@ -384,23 +384,23 @@ fn dispatch(
                             .unwrap_or_else(|| w.type_().name().to_string());
                         // The Helm and settings share a namespace: the
                         // card's class tells them apart.
-                        match swaypplet_ui::ui::card::own_class(w.upcast_ref()) {
+                        match posture_ui::ui::card::own_class(w.upcast_ref()) {
                             Some(card) => format!("{ns}/{card}"),
                             None => ns,
                         }
                     }),
                 );
-            } else if swaypplet_base_gtk::census::counting() {
-                let counts = swaypplet_base_gtk::census::snapshot();
-                if let Some(line) = swaypplet_base_gtk::census::since_start() {
+            } else if posture_base_gtk::census::counting() {
+                let counts = posture_base_gtk::census::snapshot();
+                if let Some(line) = posture_base_gtk::census::since_start() {
                     print_to(cmdline, &format!("{line}\n"));
                 }
                 print_to(
                     cmdline,
                     &format!(
                         "{} live widgets\n{}",
-                        swaypplet_base_gtk::census::widgets(&counts),
-                        swaypplet_base_gtk::census::render(&counts)
+                        posture_base_gtk::census::widgets(&counts),
+                        posture_base_gtk::census::render(&counts)
                     ),
                 );
             } else {
@@ -412,7 +412,7 @@ fn dispatch(
             // A settings prefix opens settings, as Enter on it in the
             // omnibox does; anything else goes to the Helm.
             if let Some(surfaces) = surfaces(state) {
-                match swaypplet_panel::settings_route(&prefix) {
+                match posture_panel::settings_route(&prefix) {
                     Some(open) => surfaces.open_settings(open),
                     None => surfaces.panel().open_page(&prefix),
                 }
@@ -435,7 +435,7 @@ fn dispatch(
         }
         PanelCommand::BadOsd(words) => log::warn!("Unknown OSD command: {words:?}"),
         // Super+Space (the nixos repo's sway.nix): sway's binding event
-        // for `nop swaypplet toggle`, or a `swaypplet toggle` client over
+        // for `nop posture toggle`, or a `posture toggle` client over
         // D-Bus. Never a signal to a pid file's pid: a second activation
         // shows or hides the panel.
         PanelCommand::Toggle | PanelCommand::Activate => app.activate(),
@@ -449,14 +449,14 @@ fn dispatch(
 }
 
 pub fn run() {
-    // Only the bare `swaypplet` invocation — the unit's own ExecStart — is
+    // Only the bare `posture` invocation — the unit's own ExecStart — is
     // allowed to be the panel.
     if std::env::args().nth(1).is_some() && defer_to_service() {
         return;
     }
 
     // The launcher searches the settings: hand it the panes' tables.
-    swaypplet_settings::install_search();
+    posture_settings::install_search();
 
     let app = Application::builder()
         .application_id(APP_ID)
@@ -485,16 +485,16 @@ pub fn run() {
         // every other one (`theme::own_mode`).
         theme::own_mode();
         theme::load_css();
-        swaypplet_base_gtk::frame_stats::init();
-        // Count live widgets per type (`swaypplet census`, the leak check).
-        swaypplet_base_gtk::census::install();
+        posture_base_gtk::frame_stats::init();
+        // Count live widgets per type (`posture census`, the leak check).
+        posture_base_gtk::census::install();
         watch_census();
 
         // The settings file into its live copy, before anything that observes
         // it (the bar's clock, the OSD route) is built; then followed, so a
-        // `swaypplet settings set` from a keybind lands here too.
-        swaypplet_model::store::init();
-        swaypplet_model::store::follow_file();
+        // `posture settings set` from a keybind lands here too.
+        posture_model::store::init();
+        posture_model::store::follow_file();
 
         // Put the saved glass override and the saved wallpaper back on the
         // compositor. The sway config has already applied the system material
@@ -502,16 +502,16 @@ pub fn run() {
         // has never been tuned — which is why they are plain calls rather
         // than something the settings pane has to remember to do the first
         // time it is opened.
-        swaypplet_ui::glass::apply_saved();
-        swaypplet_system::wallpaper::apply_saved();
+        posture_ui::glass::apply_saved();
+        posture_system::wallpaper::apply_saved();
 
         // The wallpaper's hue for `look.tint`. This process is the only one
         // that samples it (`theme::wallpaper::follow_settings`, for why);
         // every other one reads the file it leaves behind. Then follow the
         // theme inputs: the stylesheet, sway's borders, and the glass, which
         // the theme hands back here because sending it is the settings'.
-        swaypplet_ui::theme::wallpaper::follow_settings();
-        theme::watch(swaypplet_ui::glass::apply_saved_for);
+        posture_ui::theme::wallpaper::follow_settings();
+        theme::watch(posture_ui::glass::apply_saved_for);
         // Apps follow the mode, the accent, contrast and motion
         // (`theme::apps`); the bar process watches the theme too, but only
         // this one publishes.
@@ -519,42 +519,42 @@ pub fn run() {
 
         // The night light: this process holds the gamma tables, from the
         // same sun the automatic mode follows.
-        swaypplet_ambient::gamma::follow_settings();
+        posture_ambient::gamma::follow_settings();
 
         // The animated wallpaper slows to a stop or goes black on battery when
         // the Look tab says so; this process owns the battery reading and the
         // theme it darkens.
-        swaypplet_ambient::wallpaper_battery::follow(app);
+        posture_ambient::wallpaper_battery::follow(app);
 
         // Display profiles: kanshi's job, matched against the outputs the
-        // compositor reports and applied in one step (`swaypplet_displays`).
-        swaypplet_displays::start(displays_notify(&store_startup));
+        // compositor reports and applied in one step (`posture_displays`).
+        posture_displays::start(displays_notify(&store_startup));
 
-        // An extra screen for a TV (`swaypplet_cast`); this removes one the
+        // An extra screen for a TV (`posture_cast`); this removes one the
         // panel before this one left behind.
-        swaypplet_cast::start();
+        posture_cast::start();
 
         // Keyboard, touchpad and mouse: the saved `input` section on sway,
-        // again after a hotplug or a reload (`swaypplet_devices::input`).
-        swaypplet_devices::input::follow();
+        // again after a hotplug or a reload (`posture_devices::input`).
+        posture_devices::input::follow();
 
         // Start D-Bus notification server
         dbus::start_server(store_startup.clone());
 
-        // Picker server: `swaypplet dmenu` clients hand their request to
+        // Picker server: `posture dmenu` clients hand their request to
         // this warm process instead of cold-starting GTK.
-        swaypplet_dmenu::start_server(app);
+        posture_dmenu::start_server(app);
 
         // SIGUSR1 toggles panel visibility
         let s = state_clone.clone();
-        swaypplet_base_core::glib_unix::signal_add_local(10 /* SIGUSR1 */, move || {
+        posture_base_core::glib_unix::signal_add_local(10 /* SIGUSR1 */, move || {
             toggle_panel(&s);
             glib::ControlFlow::Continue
         });
 
         // SIGUSR2 toggles launcher
         let s = state_clone.clone();
-        swaypplet_base_core::glib_unix::signal_add_local(12 /* SIGUSR2 */, move || {
+        posture_base_core::glib_unix::signal_add_local(12 /* SIGUSR2 */, move || {
             if let Some(ref launcher) = s.borrow().launcher {
                 launcher.toggle();
             }
@@ -565,7 +565,7 @@ pub fn run() {
         // `kill -USR1/-USR2` that lands as soon as the pid file exists can't
         // hit the default (terminating) disposition.
         let _ = fs::write(
-            swaypplet_base_core::pid::file_path(),
+            posture_base_core::pid::file_path(),
             std::process::id().to_string(),
         );
     });
@@ -585,7 +585,7 @@ pub fn run() {
         // One connection to the sound server for the whole process: the
         // panel section reads it, and (BAR_VISION increment 7) the hazard
         // lane's microphone glyph reads the same snapshot.
-        let audio = swaypplet_audio::AudioService::start();
+        let audio = posture_audio::AudioService::start();
 
         // The Helm is built just after startup and kept; settings is built
         // when it opens and dropped once it stays closed (`surfaces.rs`).
@@ -593,14 +593,14 @@ pub fn run() {
         let surfaces = surfaces::Surfaces::new(
             app,
             store_activate.clone(),
-            swaypplet_panel::HelmServices::start(audio.clone()),
+            posture_panel::HelmServices::start(audio.clone()),
         );
         st.surfaces = Some(surfaces.clone());
         surfaces.prewarm();
 
         // ── Popup manager ────────────────────────────────────────────────────
         let popups = PopupManager::register(app, store_activate.clone());
-        swaypplet_notifyd::quiet::install(store_activate.clone());
+        posture_notifyd::quiet::install(store_activate.clone());
 
         // ── OSD overlay ──────────────────────────────────────────────────────
         let osd = Osd::new(app);
@@ -626,7 +626,7 @@ pub fn run() {
         let jump = Jump::new(app);
 
         // ── Pins: a workspace kept in sight, live, in a corner ──────────────
-        let pins = swaypplet_jump::jump::pin::Pins::new(app);
+        let pins = posture_jump::jump::pin::Pins::new(app);
         {
             let pins = pins.clone();
             jump.set_pin(move |workspace| pins.toggle(workspace));
@@ -639,16 +639,16 @@ pub fn run() {
         // Screenshot card buttons (Annotate / Open / Delete). Registered on
         // activate rather than startup because the editor needs the
         // application to parent its window to.
-        swaypplet_screenshot::screenshot::install(app, &store_activate);
+        posture_screenshot::screenshot::install(app, &store_activate);
         // The report notification's Open button (crates/screenshot/src/quality/report.rs).
-        swaypplet_screenshot::quality::report::install(&store_activate);
+        posture_screenshot::quality::report::install(&store_activate);
 
         // ── Native bar (one card per output, crates/bar/src/) ──────────────────────
-        // SWAYPPLET_NO_BAR=1 skips it so an external bar (waybar) can keep
+        // POSTURE_NO_BAR=1 skips it so an external bar (waybar) can keep
         // the strip — the nixos side sets this only during the migration
         // window. Delete the guard once waybar is gone from the config.
         let mut sway_model = None;
-        if std::env::var_os("SWAYPPLET_NO_BAR").is_none_or(|v| v != "1") {
+        if std::env::var_os("POSTURE_NO_BAR").is_none_or(|v| v != "1") {
             // In-process hosting: the start button toggles the panel
             // directly instead of the standalone bar's SIGUSR1 fallback.
             let toggle: Rc<dyn Fn()> = {
@@ -672,9 +672,9 @@ pub fn run() {
                 sway.changes().forever(move || {
                     let reloads = watched.snapshot().reloads;
                     if reloads != last.replace(reloads) {
-                        swaypplet_ui::glass::apply_saved();
-                        swaypplet_ui::theme::reapply_borders();
-                        swaypplet_displays::on_reload();
+                        posture_ui::glass::apply_saved();
+                        posture_ui::theme::reapply_borders();
+                        posture_displays::on_reload();
                     }
                 });
             }
@@ -689,13 +689,13 @@ pub fn run() {
                     .borrow_mut()
                     .set_task_resolver(Box::new(move |pid| {
                         let snap = sway.snapshot();
-                        let ws = swaypplet_system::task_state::workspace_of_pid(
+                        let ws = posture_system::task_state::workspace_of_pid(
                             pid,
                             &snap.pid_workspaces,
                         )?;
-                        let task = swaypplet_system::task_state::task_of_name(&ws)?;
+                        let task = posture_system::task_state::task_of_name(&ws)?;
                         let visible = snap.workspaces.iter().any(|w| w.name == ws && w.visible);
-                        Some(swaypplet_notifyd::store::TaskRef { task, visible })
+                        Some(posture_notifyd::store::TaskRef { task, visible })
                     }));
             }
             // The extra-screen hazard's click: the Helm on its Displays
@@ -719,7 +719,7 @@ pub fn run() {
             // Workspace names: a pill that follows the workspace on each
             // output (crates/label/src/). Needs the sway model, so it lives with
             // the bar.
-            st.labels = Some(swaypplet_label::Labels::new(app, sway.clone()));
+            st.labels = Some(posture_label::Labels::new(app, sway.clone()));
             // OSD interjection (BAR_VISION increment 5): volume and brightness
             // render in the bar's decision slot rather than as the
             // center-screen card.
@@ -739,7 +739,7 @@ pub fn run() {
             {
                 let bar = bar.clone();
                 osd.set_bar_route(move |icon, fraction, text| {
-                    if !swaypplet_model::store::with(|s| s.bar().osd_in_bar) {
+                    if !posture_model::store::with(|s| s.bar().osd_in_bar) {
                         return false;
                     }
                     if sway.snapshot().focused_fullscreen {
@@ -762,7 +762,7 @@ pub fn run() {
                     }
                 })
             };
-            let capture = swaypplet_system::capture::CaptureService::start();
+            let capture = posture_system::capture::CaptureService::start();
             let read = {
                 let (sway, capture, audio) = (sway_model.clone(), capture.clone(), audio.clone());
                 move || {
@@ -771,10 +771,10 @@ pub fn run() {
                         (s.fullscreen_on_focused_output, s.mirrored)
                     });
                     let c = capture.snapshot();
-                    swaypplet_notifyd::context::Signals {
+                    posture_notifyd::context::Signals {
                         sharing: c.screen,
                         mirrored,
-                        call: swaypplet_notifyd::context::in_a_call(
+                        call: posture_notifyd::context::in_a_call(
                             c.camera,
                             &audio.snapshot().recorder_names(),
                         ),
@@ -783,7 +783,7 @@ pub fn run() {
                 }
             };
             // The quiet context lives as long as the panel: for good.
-            let mut on_change: Vec<swaypplet_notifyd::context::OnChange> = vec![
+            let mut on_change: Vec<posture_notifyd::context::OnChange> = vec![
                 Box::new(move |f: Rc<dyn Fn()>| capture.changes().forever(move || f())),
                 {
                     let audio = audio.clone();
@@ -795,9 +795,9 @@ pub fn run() {
                     sway.changes().forever(move || f())
                 }));
             }
-            swaypplet_notifyd::context::install(
+            posture_notifyd::context::install(
                 store_activate.clone(),
-                swaypplet_notifyd::context::Sources {
+                posture_notifyd::context::Sources {
                     read: Box::new(read),
                     on_change,
                     open_centre,
@@ -836,9 +836,9 @@ pub fn run() {
     });
 
     // ── Keys from sway with no process in between ───────────────────────────
-    // `bindsym … nop swaypplet <words>` (sway.nix): sway tells this process
+    // `bindsym … nop posture <words>` (sway.nix): sway tells this process
     // the binding it ran, over its IPC socket, and the words are dispatched
-    // here exactly as `swaypplet <words>` would be over D-Bus, minus the
+    // here exactly as `posture <words>` would be over D-Bus, minus the
     // 40-150 ms that starting that client costs (`watch_panel_bindings`).
     // `startup` runs in the primary instance only: a client never listens.
     let state_bindings = state.clone();
@@ -846,25 +846,25 @@ pub fn run() {
     app.connect_startup(move |app| {
         // The main thread draws every frame the key leads to: it gets the
         // same priority as the thread that reads the key.
-        swaypplet_base_core::priority::raise_thread_soon(
+        posture_base_core::priority::raise_thread_soon(
             "gtk main",
-            swaypplet_base_core::priority::this_tid(),
+            posture_base_core::priority::this_tid(),
         );
-        let rx = swaypplet_base_core::sway::ipc::watch_panel_bindings();
+        let rx = posture_base_core::sway::ipc::watch_panel_bindings();
         let app = app.downgrade();
         let state = state_bindings.clone();
         let store = store_bindings.clone();
         glib::spawn_future_local(async move {
             while let Ok(words) = rx.recv().await {
                 let Some(app) = app.upgrade() else { return };
-                log::debug!(target: "swaypplet::metrics", "sway binding: swaypplet {}", words.join(" "));
+                log::debug!(target: "posture::metrics", "sway binding: posture {}", words.join(" "));
                 dispatch(&app, &state, &store, PanelCommand::parse(&words), None);
             }
         });
     });
 
     app.connect_shutdown(|_| {
-        let _ = fs::remove_file(swaypplet_base_core::pid::file_path());
+        let _ = fs::remove_file(posture_base_core::pid::file_path());
     });
 
     app.run();

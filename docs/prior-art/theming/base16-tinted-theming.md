@@ -23,7 +23,7 @@ A scheme format of 16 named colours (base00–base07 a dark-to-light neutral ram
 - The original project stalled for years before the community fork; spec versions and builders diverged.
 - No contrast rules; light schemes invert the ramp inconsistently.
 
-## Lessons for swaypplet
+## Lessons for posture
 - A base16 export is the widest-reach format for other apps (Stylix, tinty, editors). Map neutral steps 1–12 onto base00–07 and the categorical slots onto base08–0F.
 
 ## Sources

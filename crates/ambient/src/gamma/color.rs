@@ -2,7 +2,7 @@
 //! white point, the white point to a gamma ramp, and the sun's elevation to
 //! a temperature.
 
-use swaypplet_model::store::{NightLight, NightSchedule};
+use posture_model::store::{NightLight, NightSchedule};
 
 /// Above this elevation it is day: the same +3° the automatic mode switches
 /// to light at (`theme::sun::BAND`).

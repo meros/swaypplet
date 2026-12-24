@@ -22,8 +22,8 @@ Materials are semantic, not parameters: an app asks for `.regularMaterial` and t
 - Liquid Glass launched with legibility complaints; iOS 26.1 added a Clear/Tinted toggle.
 - Vibrancy's colour blending makes contrast hard to guarantee.
 
-## Lessons for swaypplet
-- Take (in place): named materials per namespace, rendered once in the compositor, is the swaypplet architecture.
+## Lessons for posture
+- Take (in place): named materials per namespace, rendered once in the compositor, is the posture architecture.
 - Take: "Reduce Transparency" as a user setting mapping every glass namespace to its solid twin, reused by battery mode.
 
 ## Sources

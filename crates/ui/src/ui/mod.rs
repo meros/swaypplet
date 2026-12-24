@@ -136,6 +136,6 @@ pub use viewfinder::{
 // ── Cairo ───────────────────────────────────────────────────────────────
 
 /// Set `c` as the Cairo source, at `alpha`.
-pub fn set_source(cr: &gtk4::cairo::Context, c: swaypplet_tokens::Rgb, alpha: f64) {
+pub fn set_source(cr: &gtk4::cairo::Context, c: posture_tokens::Rgb, alpha: f64) {
     cr.set_source_rgba(c.0, c.1, c.2, alpha);
 }

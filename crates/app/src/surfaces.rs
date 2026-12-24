@@ -15,7 +15,7 @@
 //! and opening again at once finds it as it was left. Past the grace the
 //! tree goes (`Surface::teardown`) and the next open builds a new one.
 //!
-//! `SWAYPPLET_DROP_AFTER_MS` drops the Helm too, after that long closed:
+//! `POSTURE_DROP_AFTER_MS` drops the Helm too, after that long closed:
 //! the leak soak sets it so that every open is a fresh build.
 //!
 //! The services they read are started once, here, and handed to every
@@ -29,14 +29,14 @@ use std::time::{Duration, Instant};
 use gtk4::glib;
 use gtk4::prelude::*;
 
-use swaypplet_notifyd::store::NotificationStore;
-use swaypplet_panel::{HelmServices, Panel};
-use swaypplet_settings::Open;
-use swaypplet_settings::window::SettingsWindow;
+use posture_notifyd::store::NotificationStore;
+use posture_panel::{HelmServices, Panel};
+use posture_settings::Open;
+use posture_settings::window::SettingsWindow;
 
-/// `SWAYPPLET_DROP_AFTER_MS`, when it is set: the leak soak's.
+/// `POSTURE_DROP_AFTER_MS`, when it is set: the leak soak's.
 fn drop_after_env() -> Option<Duration> {
-    std::env::var("SWAYPPLET_DROP_AFTER_MS")
+    std::env::var("POSTURE_DROP_AFTER_MS")
         .ok()
         .and_then(|v| v.parse().ok())
         .map(Duration::from_millis)
@@ -134,7 +134,7 @@ impl Surfaces {
         let started = Instant::now();
         let panel = Rc::new(self.build_panel());
         log::info!(
-            target: "swaypplet::metrics",
+            target: "posture::metrics",
             "surfaces: built the Helm in {} ms",
             started.elapsed().as_millis()
         );
@@ -188,7 +188,7 @@ impl Surfaces {
     }
 
     fn build_panel(&self) -> Panel {
-        let on_settings: swaypplet_panel::OnSettings = {
+        let on_settings: posture_panel::OnSettings = {
             let me = self.me.clone();
             Rc::new(move |open| {
                 if let Some(me) = me.upgrade() {
@@ -311,7 +311,7 @@ impl Surfaces {
             log::info!("surfaces: dropped the closed {which:?}");
             // What the tree freed lies scattered through the heap, and
             // stays resident until it is given back.
-            swaypplet_base_core::process_tune::trim_soon();
+            posture_base_core::process_tune::trim_soon();
         }
     }
 }
@@ -328,7 +328,7 @@ fn log_first_frame(window: &gtk4::Window, asked: Instant) {
         let handler = handler.clone();
         clock.connect_after_paint(move |clock| {
             log::info!(
-                target: "swaypplet::metrics",
+                target: "posture::metrics",
                 "helm: open to first frame {} ms",
                 asked.elapsed().as_millis()
             );
@@ -337,7 +337,7 @@ fn log_first_frame(window: &gtk4::Window, asked: Instant) {
             let at = std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
                 .map_or(0, |d| d.as_millis());
-            log::info!(target: "swaypplet::metrics", "helm: first frame painted at {at}");
+            log::info!(target: "posture::metrics", "helm: first frame painted at {at}");
             if let Some(id) = handler.take() {
                 clock.disconnect(id);
             }
@@ -363,7 +363,7 @@ fn warm(panel: &Panel) {
     let (_, w, _, _) = window.measure(gtk4::Orientation::Horizontal, -1);
     let _ = window.measure(gtk4::Orientation::Vertical, w);
     log::info!(
-        target: "swaypplet::metrics",
+        target: "posture::metrics",
         "surfaces: warmed the Helm in {} ms",
         started.elapsed().as_millis()
     );

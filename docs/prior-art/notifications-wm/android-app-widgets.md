@@ -20,7 +20,7 @@ Widgets rendered by the host from a description the app sends, so an app cannot 
 ## What went wrong / limits
 Many apps' widgets went unmaintained for years; the RemoteViews toolkit is limited; updates are rate-limited for battery, so data goes stale.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take: host-rendered, description-based content (like MPRIS for media) is the safe way to show another app's state in the shell.
 
 ## Sources

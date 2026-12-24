@@ -40,7 +40,7 @@ Research, 2026-09-26. **[src]** verified in source or at the link; **[judgement]
 
 **Matching** **[judgement]**. Each profile output carries one criterion: `{make, model, serial?}` with an optional serial, or `{name}` for a connector. A glob covers the `Unknown` case. Keep kanshi's rules: all heads claimed, first profile in order wins, and the current profile stays while it still matches. Re-match only when the *set of head identities* changes, never on every `done`, because the panel's own applies and the Disable button in `display.rs` also emit `done`. If nothing matches, leave outputs alone.
 
-**Hotplug and lid.** **[src]** Hotplug arrives as `head` or `head.finished` followed by `done`, so no poll is needed. The lid stays with `bindswitch` as it is today: power off, then lock. **[judgement]** Clamshell (external screen only, lid shut) is not a feature today. If it becomes one, add an optional per-profile `lid: open|closed` condition, fed by `bindswitch lid:on exec swaypplet display lid closed`. logind's `LidClosed` ([org.freedesktop.login1](https://www.freedesktop.org/software/systemd/man/latest/org.freedesktop.login1.html)) is the fallback, if it emits `PropertiesChanged`.
+**Hotplug and lid.** **[src]** Hotplug arrives as `head` or `head.finished` followed by `done`, so no poll is needed. The lid stays with `bindswitch` as it is today: power off, then lock. **[judgement]** Clamshell (external screen only, lid shut) is not a feature today. If it becomes one, add an optional per-profile `lid: open|closed` condition, fed by `bindswitch lid:on exec posture display lid closed`. logind's `LidClosed` ([org.freedesktop.login1](https://www.freedesktop.org/software/systemd/man/latest/org.freedesktop.login1.html)) is the fallback, if it emits `PropertiesChanged`.
 
 **Workspaces** **[judgement]**. Sway's own assignments cover the case this setup has. A per-profile workspace map (IPC `move workspace to output`, then refocus) waits until a profile needs it.
 
@@ -78,7 +78,7 @@ The section replaces the Nix default whole, per the two-layer rule. The first "S
 
 ## 6. Steps
 
-1. Add `displays` to `schema.rs`, regenerate the defaults, and add a `swaypplet settings` round trip.
+1. Add `displays` to `schema.rs`, regenerate the defaults, and add a `posture settings` round trip.
 2. Write the matcher as a pure module, with unit tests.
 3. Write the wayland thread: bind the manager, keep a head/mode model, handle `done`, apply, and retry on `cancelled`.
 4. Wire it to the panel: apply at start, on a change in the head set, and on reload; notify on failure.

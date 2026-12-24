@@ -20,7 +20,7 @@ Removal as a design decision: unify launching around search.
 ## What went wrong / limits
 Users who launched by spatial memory (this icon, top left of page 2) lost their arrangement and folders; automatic categories cannot be edited. Third-party grids (AppGrid, Launchie, LaunchOS) appeared within weeks. Search-first works for people who know names, not for people who recognise icons.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take: a launcher needs both paths, type-to-search and a stable spatial layout the user arranges; keep the start menu's pinned grid even as search improves (relevant to the `launcher` branch).
 - Avoid: automatic reordering or categorisation of things the user arranged.
 

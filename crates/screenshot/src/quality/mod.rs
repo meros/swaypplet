@@ -1,8 +1,8 @@
 //! Quality: reports, crashes, and the fixes an agent prepares for them.
 //!
 //! ```text
-//!   swaypplet report ──→ card ──→ issue [report]
-//!   OnFailure=swaypplet-crash-report ──→ issue [crash], or "seen again"
+//!   posture report ──→ card ──→ issue [report]
+//!   OnFailure=posture-crash-report ──→ issue [crash], or "seen again"
 //!                                        on the open one
 //!   Settings → Quality: every open issue
 //!        Auto-fix ──→ systemd-run dev/autofix/run.sh --issue n
@@ -12,7 +12,7 @@
 //! ```
 //!
 //! Everything talks to GitHub through `gh` (`gh.rs`), so there is one
-//! credential and one place a dry run is decided: `SWAYPPLET_DRY_RUN=1`
+//! credential and one place a dry run is decided: `POSTURE_DRY_RUN=1`
 //! prints every write instead of sending it. Reads still go out.
 //!
 //! The repository is public and anyone can file an issue on it. Issue text
@@ -29,15 +29,15 @@ pub mod status;
 
 use std::path::PathBuf;
 
-use swaypplet_base_core::paths;
+use posture_base_core::paths;
 
-/// Where reports and crashes go. `SWAYPPLET_QUALITY_REPO` points a test at
+/// Where reports and crashes go. `POSTURE_QUALITY_REPO` points a test at
 /// a fork.
 pub fn repo() -> String {
-    std::env::var("SWAYPPLET_QUALITY_REPO")
+    std::env::var("POSTURE_QUALITY_REPO")
         .ok()
         .filter(|r| r.contains('/'))
-        .unwrap_or_else(|| "meros/swaypplet".into())
+        .unwrap_or_else(|| "meros/posture".into())
 }
 
 /// The only author whose issues the fixer acts on: the repository's owner.
@@ -46,16 +46,16 @@ pub fn owner() -> String {
     repo.split('/').next().unwrap_or_default().to_string()
 }
 
-/// `SWAYPPLET_DRY_RUN=1`: print every write to GitHub instead of sending it.
+/// `POSTURE_DRY_RUN=1`: print every write to GitHub instead of sending it.
 pub fn dry_run() -> bool {
-    std::env::var_os("SWAYPPLET_DRY_RUN").is_some_and(|v| !v.is_empty() && v != "0")
+    std::env::var_os("POSTURE_DRY_RUN").is_some_and(|v| !v.is_empty() && v != "0")
 }
 
 /// The git revision this binary was built from, as a short hash: the
-/// flake passes the full one (`swaypplet_base_core::build::rev`, which the System
+/// flake passes the full one (`posture_base_core::build::rev`, which the System
 /// tab reads too); a `cargo build` has none.
 pub fn rev() -> &'static str {
-    swaypplet_base_core::build::short_rev()
+    posture_base_core::build::short_rev()
 }
 
 /// The labels a report and a crash are filed with.
@@ -68,16 +68,16 @@ pub const ASSET_BRANCH: &str = "report-assets";
 /// How many log lines a report or a crash carries.
 pub const LOG_LINES: usize = 80;
 
-/// `$XDG_STATE_HOME/swaypplet/<leaf>`; under `/tmp` without a home.
+/// `$XDG_STATE_HOME/posture/<leaf>`; under `/tmp` without a home.
 pub fn state_dir(leaf: &str) -> PathBuf {
     paths::app_state_dir(leaf)
 }
 
-/// `$XDG_CACHE_HOME/swaypplet/<leaf>`; under `/tmp` without a home.
+/// `$XDG_CACHE_HOME/posture/<leaf>`; under `/tmp` without a home.
 pub fn cache_dir(leaf: &str) -> PathBuf {
     paths::cache_dir()
         .unwrap_or_else(|| PathBuf::from("/tmp/.cache"))
-        .join("swaypplet")
+        .join("posture")
         .join(leaf)
 }
 
@@ -174,9 +174,9 @@ mod tests {
 
     #[test]
     fn the_owner_is_the_repository_owner() {
-        // The default; SWAYPPLET_QUALITY_REPO is not set under cargo test.
-        if std::env::var_os("SWAYPPLET_QUALITY_REPO").is_none() {
-            assert_eq!(repo(), "meros/swaypplet");
+        // The default; POSTURE_QUALITY_REPO is not set under cargo test.
+        if std::env::var_os("POSTURE_QUALITY_REPO").is_none() {
+            assert_eq!(repo(), "meros/posture");
             assert_eq!(owner(), "meros");
         }
     }

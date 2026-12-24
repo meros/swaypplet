@@ -22,9 +22,9 @@ A Jetpack library that drives a real app build through scripted interactions (st
 ## What went wrong / limits
 Google discourages emulators; numbers are only representative on real devices, which is costly in CI. Low battery and thermal throttling add noise.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take: add P90/P99 of work and of overrun to frame-bench, not only p50/p95/max. Max is one outlier; P99 over six rounds is steadier.
-- Adapt: the headless sway backend is swaypplet's emulator. Keep gating relative differences on it and run an occasional real-hardware pass on the laptop for absolutes.
+- Adapt: the headless sway backend is posture's emulator. Keep gating relative differences on it and run an occasional real-hardware pass on the laptop for absolutes.
 
 ## Sources
 - https://developer.android.com/topic/performance/benchmarking/macrobenchmark-overview — FrameTimingMetric, CompilationMode, CI, emulator caveat [verified]

@@ -23,7 +23,7 @@ A full Android build that runs the car's own head unit (Polestar 2, 2020, first 
 - Fragmentation: every OEM ships its own version and updates slowly.
 - GM dropping CarPlay and Android Auto in favour of it (from 2024 electric models) drew strong criticism from buyers.
 
-## Lessons for swaypplet
+## Lessons for posture
 - **Take "data from the source, drawing by the host"**: any future plugin or segment source should hand over data, never widgets, so tokens and contrast rules always apply (design-system §7 enforcement).
 - **Adapt state-based restrictions**: surfaces could reduce what they show while screen sharing, the same trigger roadmap item 3 uses.
 

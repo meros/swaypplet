@@ -21,7 +21,7 @@ Brought Alfred's plugin-with-keyword model to Windows with a public plugin regis
 - Development stalled around 2018–2020; pull requests sat, and the community forked it into Flow Launcher while Microsoft took the code into PowerToys.
 - A later ground-up rewrite (Go core, Flutter UI) split attention again.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Avoid rewrites that strand the plugin ecosystem; keep the provider contract stable across UI rewrites (the launcher UI changes, elephant's protocol does not).
 
 ## Sources
