@@ -614,6 +614,37 @@ enum Ended {
     Gone,
 }
 
+/// The attention readings between two changes of presence, for the log. A
+/// "gone" while someone sits reading and one from an empty chair look alike
+/// in the presence bit; this is kept to learn whether attention tells them
+/// apart.
+#[derive(Default)]
+struct Attentions(Option<(i32, i32)>);
+
+impl Attentions {
+    fn add(&mut self, value: i32) {
+        let (low, high) = self.0.unwrap_or((value, value));
+        self.0 = Some((low.min(value), high.max(value)));
+    }
+
+    /// Say what `present` came with, `now` being the reading of that same
+    /// moment, and start over from it.
+    fn change(&mut self, present: bool, now: Option<i32>) -> String {
+        let state = if present { "back" } else { "gone" };
+        let before = std::mem::take(self).0;
+        let Some(now) = now else {
+            return format!("{state}, attention not known");
+        };
+        self.add(now);
+        match before {
+            Some((low, high)) => {
+                format!("{state}, attention {now}, {low} to {high} since the last change")
+            }
+            None => format!("{state}, attention {now}"),
+        }
+    }
+}
+
 /// Read the sensor at `cadence` and hand every change to `emit`, until
 /// nobody is listening or the sensor is gone.
 fn sample(
@@ -623,15 +654,23 @@ fn sample(
     mut emit: impl FnMut(Event) -> bool,
 ) -> Ended {
     let mut last_attention = attention;
+    let mut attentions = Attentions::default();
     let mut tick: u32 = 0;
     loop {
         cadence.sleep();
         tick = tick.wrapping_add(1);
 
-        if let Some(present) = sensor.poll()
-            && !emit(Event::Changed(present))
-        {
-            return Ended::Unheard;
+        let changed = sensor.poll();
+        // What rode along with the sample just polled. Never a read of its
+        // own: without the buffer that would be another trip to the hub.
+        let now = sensor.last_attention;
+        if let Some(present) = changed {
+            log::info!("presence: sensor says {}", attentions.change(present, now));
+            if !emit(Event::Changed(present)) {
+                return Ended::Unheard;
+            }
+        } else if let Some(now) = now {
+            attentions.add(now);
         }
         if sensor.gone() {
             return Ended::Gone;
@@ -766,6 +805,25 @@ fn fallback(events: &async_channel::Sender<Event>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_change_is_logged_with_the_attention_around_it() {
+        let mut seen = Attentions::default();
+        assert_eq!(seen.change(true, Some(80)), "back, attention 80");
+        seen.add(100);
+        seen.add(95);
+        assert_eq!(
+            seen.change(false, Some(60)),
+            "gone, attention 60, 80 to 100 since the last change"
+        );
+        // Nothing from before the last change is counted twice.
+        seen.add(0);
+        assert_eq!(
+            seen.change(true, Some(100)),
+            "back, attention 100, 0 to 60 since the last change"
+        );
+        assert_eq!(seen.change(false, None), "gone, attention not known");
+    }
 
     /// Unbinding the driver removes the IIO directory under the owner.
     #[test]
