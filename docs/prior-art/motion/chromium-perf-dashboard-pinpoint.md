@@ -20,7 +20,7 @@ Perf is gated after merge rather than before: noisy metrics cannot block every C
 ## What went wrong / limits
 Needs a large dedicated device fleet; alert noise is a constant cost and sheriffs close many alerts as noise.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take: keep a history of frame-bench outputs per commit (a CSV in the repo or a git note) so a slow drift that stays under the gate's fixed limits still shows.
 - Take: a tiny Pinpoint: `git bisect run dev/frame-bench.sh --gate` works once the gate is stable enough to be bisectable.
 

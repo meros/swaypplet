@@ -25,7 +25,7 @@ A Rust compositor on Smithay with scrollable tiling: each workspace is an infini
 - Blur was the most requested feature for about two years; users waited for a protocol rather than a niri-specific hack.
 - Scrollable layout confuses apps that assume a fixed screen size; floating windows arrived late.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take x-ray blur as a cheap tier: a pre-blurred wallpaper texture behind bar and panel costs almost nothing per frame and never smears moving windows.
 - Take the overview interaction: zoom out from the real frame, keep keyboard focus semantics.
 - Interruptible animations matter more than their curves.

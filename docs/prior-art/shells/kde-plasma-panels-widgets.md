@@ -22,9 +22,9 @@ Everything is a widget in a container, so the default layout is one configuratio
 - Third-party widgets from the KDE Store can break at major versions (Plasma 6 required ports).
 - Default experience is Windows-like, and the flexibility is rarely used by most users.
 
-## Lessons for swaypplet
-- Avoid: generic widget containers. swaypplet's fixed slots (BAR_VISION P4) are a deliberate refusal of this model, and the cost Plasma pays in QA supports that.
-- Take: global theme as one bundle (layout + colours + material) matches swaypplet's single-input token set.
+## Lessons for posture
+- Avoid: generic widget containers. posture's fixed slots (BAR_VISION P4) are a deliberate refusal of this model, and the cost Plasma pays in QA supports that.
+- Take: global theme as one bundle (layout + colours + material) matches posture's single-input token set.
 
 ## Sources
 - https://kde.org/announcements/megarelease/6/ — Plasma 6 release [verified]

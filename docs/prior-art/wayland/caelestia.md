@@ -22,8 +22,8 @@ relevance: high
 - Hyprland-first; niri and sway support lag.
 - Heavy motion everywhere conflicts with a still-at-rest principle; every open and close animates.
 
-## Lessons for swaypplet
-- The morph is exactly swaypplet's rejected "bar-to-panel morph"; Caelestia shows it works visually, but the owner's rejection stands. Note it as evidence, not a reopen.
+## Lessons for posture
+- The morph is exactly posture's rejected "bar-to-panel morph"; Caelestia shows it works visually, but the owner's rejection stands. Note it as evidence, not a reopen.
 - Take: shared-edge geometry (panel corners continuing the bar's) as a cheaper cue than a full morph.
 
 ## Sources

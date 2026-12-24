@@ -21,8 +21,8 @@ System76's GNOME Shell extension adding keyboard-driven auto-tiling (toggle per 
 ## What went wrong / limits
 - The vendor abandoned it for its own desktop; community ports for GNOME 46+ exist on a branch with minimal QA.
 
-## Lessons for swaypplet
-- Take: a launcher backend as a separate service with plugins (pop-launcher) is reusable across frontends; swaypplet's elephant integration is the same idea.
+## Lessons for posture
+- Take: a launcher backend as a separate service with plugins (pop-launcher) is reusable across frontends; posture's elephant integration is the same idea.
 
 ## Sources
 - https://github.com/pop-os/shell/discussions/1728 — "Pop Shell Future" [verified via search summary]

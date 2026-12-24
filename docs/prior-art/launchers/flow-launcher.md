@@ -23,9 +23,9 @@ A community fork of Wox for Windows, written in C#. It searches apps, files (thr
 - C# plugins share the process; no sandbox. Quality varies across the store.
 - Visual integration with Windows 11 is theme-based rather than native.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take "reuse the best index, do not build one": elephant's `files` provider and a locate-style backend beat a new crawler.
-- A fork with a fresh maintainer group saved a stalled project: keep swaypplet's launcher backend swappable behind `services::elephant`.
+- A fork with a fresh maintainer group saved a stalled project: keep posture's launcher backend swappable behind `services::elephant`.
 
 ## Sources
 - https://github.com/Flow-Launcher/Flow.Launcher — plugins, Everything, JSON-RPC [memory]

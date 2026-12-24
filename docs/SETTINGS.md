@@ -18,11 +18,11 @@ ribbon and the deck.
 The sidebar has search over every pane's rows (below), then the panes in two
 groups, `crates/settings/src/`:
 
-| pane | edits | sections of `~/.config/swaypplet/settings.json` |
+| pane | edits | sections of `~/.config/posture/settings.json` |
 |---|---|---|
 | **Settings** | | |
 | Appearance | `output * bg` on the compositor; whether the theme takes its colours from it; how much the shell animates; when day and night are; the night light and its warmth | `wallpaper`, `look`, `daylight`, `night_light` |
-| Glass | the liquid-glass material | `~/.config/swaypplet/glass.json` |
+| Glass | the liquid-glass material | `~/.config/posture/glass.json` |
 | Idle & Lock | the idle manager's timers; the night window; walk-away lock; face unlock; what sudo and pkexec may ask for | `idle`, `elevate` |
 | Bar | clock format, segments, OSD placement; pins and previews: size, frame rate, corner | `bar`, `pins` |
 | Input | keyboard layouts, layout switch, Caps Lock, key repeat; touchpad and mouse; key steps, volume boost; the connected devices | `input`, `keys` |
@@ -74,14 +74,14 @@ what `nx status` prints, directly: the `configurationRevision` in each
 generation's `sw/bin/nixos-version`, a staged generation as
 `/nix/var/nix/profiles/system` differing from `/run/current-system`,
 origin/main by `git ls-remote` (the local ref when the network does not
-answer), and the swaypplet each commit ships from its `flake.lock`; the
-running swaypplet is `SWAYPPLET_REV`, which the flake sets at build time
+answer), and the posture each commit ships from its `flake.lock`; the
+running posture is `POSTURE_REV`, which the flake sets at build time
 (`system_info.rs`, pure and tested). It reads when shown, every 30 s while
 it stays on screen and on Refresh, and holds no timer when hidden. Apply
 now and Update run `nx apply` and `nx` in a transient user unit
-(`systemd-run --user` as `swaypplet-nx`, `swaypplet_system::nx`), because
+(`systemd-run --user` as `posture-nx`, `posture_system::nx`), because
 the switch restarts the panel; the log goes to
-`$XDG_RUNTIME_DIR/swaypplet/nx.log`, which a restarted panel reads back for
+`$XDG_RUNTIME_DIR/posture/nx.log`, which a restarted panel reads back for
 the result. The Quality tab's Merge & apply runs its nx through the same
 unit and log, so either tab shows the other's run and neither starts a
 second one. Both are off while the screen is
@@ -130,7 +130,7 @@ marks nothing. Glass and Displays carry no keys.
 ## Two layers, one shape
 
 ```
-binary defaults  <  /etc/swaypplet/settings.json  <  ~/.config/swaypplet/settings.json
+binary defaults  <  /etc/posture/settings.json  <  ~/.config/posture/settings.json
 (schema.rs)         (Nix: theme/settings.nix)        (the pane)
 ```
 
@@ -148,7 +148,7 @@ value is an override.
 
 A choice is never dropped by accident. The file is replaced whole, through a
 rename. A user file that is there and cannot be read or parsed is not the
-same as none: the panel keeps what it has, `swaypplet settings set` and
+same as none: the panel keeps what it has, `posture settings set` and
 `reset` refuse, and a save first moves the file to
 `settings.json.unreadable`.
 
@@ -160,17 +160,17 @@ ships, with a Nix export; see `glass.rs`.
 
 ## The CLI
 
-`swaypplet settings` edits the same user file from a keybind or a script.
+`posture settings` edits the same user file from a keybind or a script.
 Every reader follows the file on its own, so nothing is signalled.
 
 ```
-swaypplet settings                       the settings in force, as JSON
-swaypplet settings get idle.lock_after_s
-swaypplet settings set bar.osd_in_bar true
-swaypplet settings set wallpaper.path ~/Pictures/wallpapers/pluto-4k.jpg
-swaypplet settings reset [section]
-swaypplet settings nix idle              the section as theme/settings.nix holds it
-swaypplet settings apply                 re-apply the saved wallpaper
+posture settings                       the settings in force, as JSON
+posture settings get idle.lock_after_s
+posture settings set bar.osd_in_bar true
+posture settings set wallpaper.path ~/Pictures/wallpapers/pluto-4k.jpg
+posture settings reset [section]
+posture settings nix idle              the section as theme/settings.nix holds it
+posture settings apply                 re-apply the saved wallpaper
 ```
 
 `set` takes the section from what is in force, so a first `set` on a fresh
@@ -206,7 +206,7 @@ and Bar tabs is `nix <section>` into the clipboard.
   (docs/design-system.md §2.2). The one part of it that is not a setting,
   the wallpaper's hue, is sampled by the panel alone
   (`crates/ui/src/theme/wallpaper.rs`) into
-  `$XDG_CACHE_HOME/swaypplet/wallpaper-source`; every process reads that
+  `$XDG_CACHE_HOME/posture/wallpaper-source`; every process reads that
   one line in `theme::inputs`, and the long-lived ones follow it on
   `theme::watch`'s tick. A bare file read, so the lock screen's startup
   never pays for a 100 ms JPEG decode. The watching process also puts the
@@ -238,7 +238,7 @@ and Bar tabs is `nix <section>` into the clipboard.
   replaced whole by the user's copy, so the first "Save current layout"
   copies the Nix profiles into the user file, and later Nix edits do not
   reach that account until Reset. From the command line,
-  `swaypplet settings set displays.profiles '<json list>'`.
+  `posture settings set displays.profiles '<json list>'`.
 - **Night light** (`night_light`: `enabled`, `schedule` sun | always,
   `night_k` 1700–6500) is read in this process by `services::gamma`, which
   holds the compositor's gamma tables over `zwlr_gamma_control_v1` in place
@@ -278,7 +278,7 @@ and Bar tabs is `nix <section>` into the clipboard.
   only virtual outputs has no extra screen. `alerts.on_extra_screens`, the
   first of these switches, is moved here when a file is read
   (`schema::migrate`). In the nested harness every output is headless;
-  `SWAYPPLET_SCREENS=HEADLESS-1,HEADLESS-2` counts those as screens, so a
+  `POSTURE_SCREENS=HEADLESS-1,HEADLESS-2` counts those as screens, so a
   further one is an extra screen.
 - **Alerts**: a popup reads linger, corner and depth as it is created and
   keeps them (`notifications/stack.rs`), and whether it may land on an
@@ -296,7 +296,7 @@ and Bar tabs is `nix <section>` into the clipboard.
   shot (`screenshot/deliver.rs`, `screenshot/mod.rs`).
 - **Launcher** is read on every query (`launcher::sources`), so a switch
   applies to the next key typed. The ranking history is not a setting: it
-  lives in `$XDG_STATE_HOME/swaypplet/launcher-frecency.json`, and Forget
+  lives in `$XDG_STATE_HOME/posture/launcher-frecency.json`, and Forget
   history deletes it (docs/LAUNCHER.md).
 - **Keys** are read per press by the OSD; the panel's volume rail takes
   the ceiling when it refreshes.
@@ -319,19 +319,19 @@ and Bar tabs is `nix <section>` into the clipboard.
   line whole. The tab shows the value the devices report (`get_inputs`,
   read when the panel opens) for a row that has no override; the layout
   picker lists xkeyboard-config's `rules/evdev.lst` (`settings/xkb.rs`;
-  the package build names the file in `SWAYPPLET_XKB_RULES`).
+  the package build names the file in `POSTURE_XKB_RULES`).
 - **Wallpaper** is one `output * bg` command over sway IPC.
   `wallpaper::apply_saved` replays it at panel start, and
-  `swaypplet settings apply` from the config's `exec_always` replays it on
+  `posture settings apply` from the config's `exec_always` replays it on
   reload.
-- **Elevate** is read by the polkit agent (`swaypplet polkit-agent`, a
+- **Elevate** is read by the polkit agent (`posture polkit-agent`, a
   third process) per request: `polkit/mod.rs` calls `store::current()` on
   every `sudo` or `pkexec`, and `store::watch` keeps its live copy following
   the file. `face` is handed to pam_race as the answer to its `begin`, so
   the camera never opens when it is off; `terminal_card` declines the card
   for a terminal `sudo` (pam_race keeps the prompt); `cue` and
   `typing_abandons_face` are read when the camera reports.
-- **Idle** is another process (`swaypplet idle`) with no channel to the
+- **Idle** is another process (`posture idle`) with no channel to the
   panel. It stats the user file once a second (`idle/mod.rs`,
   `SETTINGS_POLL`) and, when the mtime moves, reloads and hands the wayland
   thread new timeouts, which destroys its `ext_idle_notification` objects
@@ -423,35 +423,35 @@ The Launcher pane's "Pages and settings" switch turns the rows off.
 
 ## Trying it without a rebuild
 
-- `SWAYPPLET_PANEL_QUERY=:idle SWAYPPLET_PANEL_ACTIVATE=900 dev/render.sh
+- `POSTURE_PANEL_QUERY=:idle POSTURE_PANEL_ACTIVATE=900 dev/render.sh
   --mode panel --res 1440x900` opens settings on a pane, as Enter on a
-  pane's prefix does; `SWAYPPLET_SETTINGS_QUERY=dark` also types into its
+  pane's prefix does; `POSTURE_SETTINGS_QUERY=dark` also types into its
   search, for the hits.
 - `dev/render.sh --mode preview:settings.idle` renders one pane (`look`,
   `glass`, `idle`, `bar`, `input`, `alerts`, `launcher`, `displays`,
   `system`, `quality`). `settings.input` sends the saved `input` section to
   the nested compositor and lists its devices;
-  `SWAYPPLET_SYSTEM_FIXTURE=behind|staged|in-sync|applying` gives the System
+  `POSTURE_SYSTEM_FIXTURE=behind|staged|in-sync|applying` gives the System
   pane a canned state, and its buttons play a canned log instead of running
-  nx; `SWAYPPLET_QUALITY_FIXTURE=<dir>` gives Quality its issues.
-- `SWPP_SETTLE=4 SWAYPPLET_PANEL_QUERY=dark dev/render.sh --mode launcher`
-  shows the search results; `SWAYPPLET_PANEL_ACTIVATE=1` also presses
+  nx; `POSTURE_QUALITY_FIXTURE=<dir>` gives Quality its issues.
+- `PSTR_SETTLE=4 POSTURE_PANEL_QUERY=dark dev/render.sh --mode launcher`
+  shows the search results; `POSTURE_PANEL_ACTIVATE=1` also presses
   Enter, for the row lit on its pane (a larger number is the delay in
   milliseconds). The light holds 1.2 s and the harness's first shot comes
   a few seconds after it opens the panel, so add
-  `SWAYPPLET_HIGHLIGHT_HOLD_MS=10000` to catch it.
+  `POSTURE_HIGHLIGHT_HOLD_MS=10000` to catch it.
   `settings.displays` drives the nested compositor's outputs;
-  `SWAYPPLET_PREVIEW_DISPLAYS_APPLY=1` moves one and applies it after two
+  `POSTURE_PREVIEW_DISPLAYS_APPLY=1` moves one and applies it after two
   seconds (the keep question, then the revert), `=leave` also hides the
-  page three seconds later. `SWAYPPLET_DEMO_DISPLAYS_DRAG=1` carries the
+  page three seconds later. `POSTURE_DEMO_DISPLAYS_DRAG=1` carries the
   first output's tile past the last through the canvas's own drag steps
-  (a headless seat has no pointer), held `SWAYPPLET_DEMO_DRAG_HOLD_MS`
-  before the drop; `SWPP_STEPS='shot:/tmp/a.png | nop | shot:/tmp/b.png'`
+  (a headless seat has no pointer), held `POSTURE_DEMO_DRAG_HOLD_MS`
+  before the drop; `PSTR_STEPS='shot:/tmp/a.png | nop | shot:/tmp/b.png'`
   shoots it mid-way, e.g. with `--mode panel` and
-  `SWAYPPLET_PANEL_QUERY=:displays SWAYPPLET_PANEL_ACTIVATE=900`.
-- `SWAYPPLET_SETTINGS_CONFIG=/path/to/defaults.json` points the system
-  layer somewhere else, as `SWAYPPLET_GLASS_CONFIG` does for glass.
-- `journalctl -t swaypplet-idle -f` shows the re-arm as
+  `POSTURE_PANEL_QUERY=:displays POSTURE_PANEL_ACTIVATE=900`.
+- `POSTURE_SETTINGS_CONFIG=/path/to/defaults.json` points the system
+  layer somewhere else, as `POSTURE_GLASS_CONFIG` does for glass.
+- `journalctl -t posture-idle -f` shows the re-arm as
   `idle: settings changed — …` followed by `idle: watching N timeouts …`.
   A night-window boundary logs the same line with `night window open` or
   `night window closed` in place of `settings changed`.

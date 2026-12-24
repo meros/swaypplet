@@ -12,9 +12,9 @@ use std::rc::Rc;
 
 use gtk4::prelude::*;
 
-use swaypplet_base_core::spawn::spawn_work;
-use swaypplet_system::{backup, backup::BackupStatusService};
-use swaypplet_ui::ui;
+use posture_base_core::spawn::spawn_work;
+use posture_system::{backup, backup::BackupStatusService};
+use posture_ui::ui;
 
 pub struct BackupSection {
     root: gtk4::Box,
@@ -130,8 +130,8 @@ fn draw(
             target.set_visible(true);
             target.set_label(&format!(
                 "meros-server   {} used · {} free",
-                swaypplet_base_core::fmt::bytes(job.repo_bytes),
-                swaypplet_base_core::fmt::bytes(job.target_avail_bytes)
+                posture_base_core::fmt::bytes(job.repo_bytes),
+                posture_base_core::fmt::bytes(job.target_avail_bytes)
             ));
         }
         _ => target.set_visible(false),
@@ -141,7 +141,7 @@ fn draw(
         !snapshot
             .jobs
             .iter()
-            .any(swaypplet_system::backup::Job::running),
+            .any(posture_system::backup::Job::running),
     );
 }
 
@@ -183,13 +183,13 @@ mod tests {
     /// old ones must go.
     #[test]
     fn job_rows_the_section_drops_are_freed() {
-        swaypplet_ui::gtk_test::run("backup rows freed", || {
+        posture_ui::gtk_test::run("backup rows freed", || {
             let section = BackupSection::new(&BackupStatusService::start());
             section.rows.append(&job_row("home", "an hour ago"));
             let mut rows = Vec::new();
             let mut c = section.rows.first_child();
             while let Some(w) = c {
-                rows.push(swaypplet_ui::gtk_test::watch(&w));
+                rows.push(posture_ui::gtk_test::watch(&w));
                 c = w.next_sibling();
             }
             section.refresh();

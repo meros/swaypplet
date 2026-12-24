@@ -21,8 +21,8 @@ Blur cost became nearly independent of radius: strength is chosen by the number 
 - The blurred region must be expanded by the kernel's reach, and any change underneath forces the whole region to be re-blurred; damage tracking helps less.
 - The result is not a true Gaussian; at some strengths it shows block or diamond artefacts that need noise to hide.
 
-## Lessons for swaypplet
-- Take: swaypplet's glass already keeps two frost levels (`tex_frost`, `tex_frost_wide`); producing them with dual Kawase down/up passes rather than wide Gaussian taps is the known cheap route.
+## Lessons for posture
+- Take: posture's glass already keeps two frost levels (`tex_frost`, `tex_frost_wide`); producing them with dual Kawase down/up passes rather than wide Gaussian taps is the known cheap route.
 - Take: frame-bench should run with the real glass settings, not `blur_passes 1, blur_radius 5`, or the compositor side of the gate measures a cheaper material than the one shipped.
 
 ## Sources

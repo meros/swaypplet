@@ -1,6 +1,6 @@
 //! Clipboard history section.
 //!
-//! The rows come from [`swaypplet_system::clipboard`], which watches the selection over
+//! The rows come from [`posture_system::clipboard`], which watches the selection over
 //! `ext-data-control-v1` in this process. This used to shell out to
 //! `cliphist list` on every open, against a database no daemon was filling —
 //! see that module's header for what that cost.
@@ -9,9 +9,9 @@ use std::rc::Rc;
 
 use gtk4::prelude::*;
 
-use swaypplet_system::clipboard::{ClipboardService, EntryView};
-use swaypplet_ui::ui;
-use swaypplet_ui::ui::icons;
+use posture_system::clipboard::{ClipboardService, EntryView};
+use posture_ui::ui;
+use posture_ui::ui::icons;
 
 // ── ClipboardSection ──────────────────────────────────────────────────────────
 
@@ -56,7 +56,7 @@ impl Widgets {
 impl ClipboardSection {
     pub fn new() -> Self {
         let widgets = Widgets::new();
-        let service = swaypplet_system::clipboard::service();
+        let service = posture_system::clipboard::service();
 
         if let Some(svc) = &service {
             {
@@ -144,7 +144,7 @@ impl ClipboardSection {
         let id = entry.id;
         let w = Rc::downgrade(&w);
         btn.connect_clicked(move |_| {
-            if let Some(svc) = swaypplet_system::clipboard::service() {
+            if let Some(svc) = posture_system::clipboard::service() {
                 svc.restore(id);
             }
             if let Some(w) = w.upgrade()
@@ -205,15 +205,15 @@ mod tests {
     /// sits in).
     #[test]
     fn clipboard_rows_and_section_are_freed() {
-        swaypplet_ui::gtk_test::run("clipboard rows freed", || {
+        posture_ui::gtk_test::run("clipboard rows freed", || {
             let w = Widgets::new();
             ClipboardSection::render(&w, Some(&[entry(1), entry(2)]));
-            let first = swaypplet_ui::gtk_test::watch(&w.entry_list.first_child().expect("a row"));
+            let first = posture_ui::gtk_test::watch(&w.entry_list.first_child().expect("a row"));
             ClipboardSection::render(&w, Some(&[entry(3)]));
             first.assert_gone("the row the redraw let go of");
             let root = w.section.root.clone();
             drop(w);
-            swaypplet_ui::gtk_test::assert_freed("clipboard section", root);
+            posture_ui::gtk_test::assert_freed("clipboard section", root);
         });
     }
 }

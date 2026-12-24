@@ -25,8 +25,8 @@ The ways launchers let third parties add results, ordered from least to most iso
 - None of them sandbox filesystem or network access in practice; review is the real control, and side-loading bypasses it.
 - Unreviewed registries (Cerebro on npm) are an open supply-chain path.
 
-## Lessons for swaypplet
-- Keep the rule: no third-party code in the swaypplet process. Sources are elephant providers or D-Bus services.
+## Lessons for posture
+- Keep the rule: no third-party code in the posture process. Sources are elephant providers or D-Bus services.
 - If a script source is ever added, run it as the dmenu chassis does, as a child process with a timeout, never in the GTK thread.
 
 ## Sources

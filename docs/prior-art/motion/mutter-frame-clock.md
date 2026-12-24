@@ -21,8 +21,8 @@ GNOME 3.38 (2020) replaced Clutter's global master clock with a `ClutterFrameClo
 ## What went wrong / limits
 The estimate is fragile on GPUs that downclock under light load: an idle-ish desktop renders slowly *because* it is idle, misses the late deadline, and stutters. That problem led to the triple-buffering work.
 
-## Lessons for swaypplet
-- Take: sway's `max_render_time` and swaypplet's frame work together set the latency; a gate that only checks swaypplet's work cannot see a compositor render deadline miss. Record both on the same frame.
+## Lessons for posture
+- Take: sway's `max_render_time` and posture's frame work together set the latency; a gate that only checks posture's work cannot see a compositor render deadline miss. Record both on the same frame.
 - Take: Sysprof-style marks (`GDK_DEBUG=frames` is already used) are the right primitive; export them as spans so a trace viewer shows animation, snapshot and present on one timeline.
 
 ## Sources

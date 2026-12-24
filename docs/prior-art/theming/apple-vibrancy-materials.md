@@ -24,9 +24,9 @@ OS X Yosemite (2014) introduced `NSVisualEffectView`: a view that blurs what is 
 - Blending modes are private; third parties (Electron, Qt) approximate them poorly.
 - Early Yosemite translucency was criticised as costing performance on older Macs.
 
-## Lessons for swaypplet
-- Take: name materials by role. swaypplet already has "thin" and "card" glass namespaces; a role name per namespace (bar, card, menu, OSD) documents why their values differ.
-- Adapt: vibrancy is Apple's answer to swaypplet's principle 7 ("states are overlays of the content's own colour"); a compositor-side vibrancy for secondary text is a possible next step but costs the APCA guarantee, so measure first.
+## Lessons for posture
+- Take: name materials by role. posture already has "thin" and "card" glass namespaces; a role name per namespace (bar, card, menu, OSD) documents why their values differ.
+- Adapt: vibrancy is Apple's answer to posture's principle 7 ("states are overlays of the content's own colour"); a compositor-side vibrancy for secondary text is a possible next step but costs the APCA guarantee, so measure first.
 
 ## Sources
 - https://mackuba.eu/2018/07/04/dark-side-mac-1/ — materials and appearances [verified via search summary]

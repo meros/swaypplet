@@ -15,12 +15,12 @@ use gtk4::glib;
 use gtk4::prelude::*;
 
 use super::capture::Image;
-use swaypplet_jump::jump::{
+use posture_jump::jump::{
     card,
     card::{Live, LivePicture},
 };
-use swaypplet_jump::jump::{live, scene};
-use swaypplet_ui::shell::{Namespace, Surface};
+use posture_jump::jump::{live, scene};
+use posture_ui::shell::{Namespace, Surface};
 
 /// A window's picture in the grid, at most this box, keeping its shape.
 const TILE_W: i32 = 240;
@@ -59,9 +59,9 @@ pub fn pick(app: &gtk4::Application, done: impl FnOnce(Option<Image>) + 'static)
         done(image);
     };
     let app = app.clone();
-    swaypplet_base_core::spawn::spawn_work(
+    posture_base_core::spawn::spawn_work(
         || {
-            let tree = swaypplet_base_core::sway::ipc::connect()
+            let tree = posture_base_core::sway::ipc::connect()
                 .ok()?
                 .get_tree()
                 .ok()?;
@@ -86,18 +86,18 @@ fn show(app: &gtk4::Application, windows: Vec<(scene::Window, String, String)>, 
     let surface = Surface::builder(app, Namespace::WindowPicker)
         // It is driven by the keyboard, so it takes it.
         .keyboard(gtk4_layer_shell::KeyboardMode::Exclusive)
-        .card(swaypplet_ui::ui::Card::Floating)
+        .card(posture_ui::ui::Card::Floating)
         .build();
     let window = surface.window().clone();
 
     let card = surface.card();
-    card.set_spacing(swaypplet_tokens::space(3));
+    card.set_spacing(posture_tokens::space(3));
     card.set_halign(gtk4::Align::Center);
     card.set_valign(gtk4::Align::Center);
     card.add_css_class("window-picker");
-    card.append(&swaypplet_ui::ui::overline(
+    card.append(&posture_ui::ui::overline(
         "Screenshot a window",
-        swaypplet_ui::ui::Tone::Muted,
+        posture_ui::ui::Tone::Muted,
     ));
 
     let grid = gtk4::FlowBox::builder()
@@ -109,10 +109,10 @@ fn show(app: &gtk4::Application, windows: Vec<(scene::Window, String, String)>, 
         .selection_mode(gtk4::SelectionMode::Single)
         .activate_on_single_click(true)
         .homogeneous(true)
-        .row_spacing(swaypplet_tokens::space(3) as u32)
-        .column_spacing(swaypplet_tokens::space(3) as u32)
+        .row_spacing(posture_tokens::space(3) as u32)
+        .column_spacing(posture_tokens::space(3) as u32)
         .build();
-    swaypplet_ui::ui::choice_grid::adopt(&grid);
+    posture_ui::ui::choice_grid::adopt(&grid);
     let scroller = gtk4::ScrolledWindow::builder()
         .hscrollbar_policy(gtk4::PolicyType::Never)
         .propagate_natural_height(true)
@@ -200,9 +200,9 @@ fn show(app: &gtk4::Application, windows: Vec<(scene::Window, String, String)>, 
     }
 
     // Harness hook: the nested session in dev/render.sh has no keyboard, so
-    // `SWAYPPLET_PICK_FIRST=1` takes the first window on its own, down the
+    // `POSTURE_PICK_FIRST=1` takes the first window on its own, down the
     // same path Enter takes.
-    if std::env::var("SWAYPPLET_PICK_FIRST").is_ok_and(|v| !v.is_empty()) {
+    if std::env::var("POSTURE_PICK_FIRST").is_ok_and(|v| !v.is_empty()) {
         let grid = grid.clone();
         glib::timeout_add_local_once(std::time::Duration::from_millis(1500), move || {
             if let Some(first) = grid.child_at_index(0) {
@@ -214,7 +214,7 @@ fn show(app: &gtk4::Application, windows: Vec<(scene::Window, String, String)>, 
 
 /// One window's tile: its live picture over its title and where it is.
 fn tile(win: &scene::Window, workspace: &str, name: &str, id: &str, live: &mut Live) -> gtk4::Box {
-    let b = swaypplet_ui::ui::vbox(2);
+    let b = posture_ui::ui::vbox(2);
 
     let (s, _, _) = scene::fit(win.w, win.h, TILE_W, TILE_H);
     let picture = LivePicture::new();
@@ -225,25 +225,25 @@ fn tile(win: &scene::Window, workspace: &str, name: &str, id: &str, live: &mut L
     picture.set_halign(gtk4::Align::Center);
     picture.set_valign(gtk4::Align::Center);
     // The box keeps every tile one size whatever the window's shape.
-    let frame = swaypplet_ui::ui::vbox(0);
+    let frame = posture_ui::ui::vbox(0);
     frame.set_size_request(TILE_W, TILE_H);
     frame.append(&picture);
     picture.set_vexpand(true);
     b.append(&frame);
     live.add(id.to_string(), picture);
 
-    let title = swaypplet_ui::ui::text(
+    let title = posture_ui::ui::text(
         if name.is_empty() { &win.app } else { name },
-        swaypplet_ui::ui::Text::Body,
-        swaypplet_ui::ui::Tone::Fg,
+        posture_ui::ui::Text::Body,
+        posture_ui::ui::Tone::Fg,
     );
     title.set_max_width_chars(28);
     title.set_ellipsize(gtk4::pango::EllipsizeMode::End);
     b.append(&title);
-    let place = swaypplet_ui::ui::text(
+    let place = posture_ui::ui::text(
         &format!("{} \u{00b7} {}", win.app, workspace),
-        swaypplet_ui::ui::Text::Caption,
-        swaypplet_ui::ui::Tone::Muted,
+        posture_ui::ui::Text::Caption,
+        posture_ui::ui::Tone::Muted,
     );
     place.set_max_width_chars(28);
     place.set_ellipsize(gtk4::pango::EllipsizeMode::End);
@@ -262,7 +262,7 @@ fn take(picker: &Rc<Picker>, id: String) {
     // The window at its own resolution, straight from the compositor: a
     // shot is a copy, never scaled.
     let picker = picker.clone();
-    swaypplet_base_core::spawn::spawn_work(
+    posture_base_core::spawn::spawn_work(
         move || super::capture::window(&id),
         move |shot| {
             match shot {

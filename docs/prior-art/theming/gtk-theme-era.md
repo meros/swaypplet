@@ -23,8 +23,8 @@ GTK2 themes were `gtkrc` files plus C "engines" (Clearlooks, Murrine). GTK3 (201
 - No test suite: themes shipped unreadable combinations (dark text on dark header bars) that apps inherited.
 - Led directly to the 2019 letter and libadwaita's locked stylesheet.
 
-## Lessons for swaypplet
-- Avoid: a stylesheet that is the extension point. swaypplet's lint (semantic tier only) and the APCA test are the two things the theme era lacked.
+## Lessons for posture
+- Avoid: a stylesheet that is the extension point. posture's lint (semantic tier only) and the APCA test are the two things the theme era lacked.
 - The named-colour vocabulary survived its themes; stable token names matter more than any single palette.
 
 ## Sources

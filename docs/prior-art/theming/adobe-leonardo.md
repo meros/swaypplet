@@ -23,8 +23,8 @@ An open-source generator (`@adobe/leonardo-contrast-colors`, leonardocolor.io) t
 - Solving per ratio gives uneven perceptual steps between roles.
 - Spectrum still ships fixed palettes for engineering simplicity; the adaptive runtime was never the default.
 
-## Lessons for swaypplet
-- Closest prior art to what swaypplet could become: make the glass-aware APCA function the solver. Instead of fixed alphas for `--fg-muted` and `--fg-faint`, solve the lowest alpha that meets Lc 60/45 through the material per input set; the test then can never fail.
+## Lessons for posture
+- Closest prior art to what posture could become: make the glass-aware APCA function the solver. Instead of fixed alphas for `--fg-muted` and `--fg-faint`, solve the lowest alpha that meets Lc 60/45 through the material per input set; the test then can never fail.
 - Leonardo's "contrast" slider as a continuous user parameter is the upgrade path from standard/high.
 
 ## Sources

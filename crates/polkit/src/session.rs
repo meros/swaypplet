@@ -12,7 +12,7 @@
 
 use std::collections::HashMap;
 
-use swaypplet_base_core::logind;
+use posture_base_core::logind;
 use zbus::zvariant::{OwnedValue, Value};
 
 /// The session polkitd will see this process in, right now.

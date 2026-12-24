@@ -183,8 +183,8 @@ pub mod corners {
         /// the same corners.
         pub fn px(self) -> f32 {
             match self {
-                Radius::Tile => swaypplet_tokens::radius("tile") as f32,
-                Radius::Mark => swaypplet_tokens::radius("mark") as f32,
+                Radius::Tile => posture_tokens::radius("tile") as f32,
+                Radius::Mark => posture_tokens::radius("mark") as f32,
             }
         }
 

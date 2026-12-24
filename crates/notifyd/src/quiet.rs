@@ -3,7 +3,7 @@
 //! Edge-triggered, not level-triggered. Entering the window arms DND and
 //! leaving it disarms DND; inside the window the tile is the user's, so a
 //! manual toggle is not fought at every check. The schedule and the
-//! switch come from the Alerts tab (`swaypplet_model::store::Alerts`), and a
+//! switch come from the Alerts tab (`posture_model::store::Alerts`), and a
 //! change there re-evaluates at once: turning the switch on inside the
 //! window arms now, turning it off inside the window disarms now.
 
@@ -12,7 +12,7 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use super::store::NotificationStore;
-use swaypplet_model::store;
+use posture_model::store;
 
 /// The longest the clock goes unchecked. A window starts and ends on a
 /// whole hour, so the check is aimed at the next one; but GLib's timers run

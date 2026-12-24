@@ -1,12 +1,12 @@
 [package]
-name = "swaypplet-model"
+name = "posture-model"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 
 [dependencies]
-swaypplet-base-core.workspace = true
-swaypplet-tokens.workspace = true
+posture-base-core.workspace = true
+posture-tokens.workspace = true
 glib.workspace = true
 serde.workspace = true
 serde_json.workspace = true

@@ -24,9 +24,9 @@ Since GNOME 43 (2022) the system menu at the top-right is a grid of pill-shaped 
 - Submenus cover the grid; only one open at a time.
 - Accent colour for "on" was the only state cue at first; low-contrast themes made off and on hard to tell.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take: split toggle (body toggles, chevron opens detail), with "on" shown by shape or fill plus colour, not colour alone (BAR_VISION P3).
-- Take: a background-apps row; swaypplet's panel could list the tray's `Passive` items there.
+- Take: a background-apps row; posture's panel could list the tray's `Passive` items there.
 
 ## Sources
 - https://release.gnome.org/43/ — quick settings introduced [verified]

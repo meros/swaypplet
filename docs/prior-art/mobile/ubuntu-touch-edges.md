@@ -23,7 +23,7 @@ Ubuntu Touch (Canonical, 2013; community-run by UBports since 2017) gave each sc
 - Convergence was never finished; Canonical dropped Unity 8 and the phone in April 2017, citing no return on the investment.
 - Four edges with two speeds each is a lot to learn; some gestures clash with in-app swipes.
 
-## Lessons for swaypplet
+## Lessons for posture
 - **Take "open one indicator, slide to its neighbour"**: clicking a bar segment opens its panel section, and left/right moves to the next section without closing. That fits the panel as one surface of sections.
 - **Avoid distance-coded gestures** as the only way to reach something (P8).
 

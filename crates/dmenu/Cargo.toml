@@ -1,12 +1,12 @@
 [package]
-name = "swaypplet-dmenu"
+name = "posture-dmenu"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 
 [dependencies]
-swaypplet-base-core.workspace = true
-swaypplet-ui.workspace = true
+posture-base-core.workspace = true
+posture-ui.workspace = true
 gtk4.workspace = true
 gtk4-layer-shell.workspace = true
 glib.workspace = true

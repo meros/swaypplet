@@ -21,8 +21,8 @@ Animations are *data*, not per-frame callbacks. Once `opacity` or `position` ani
 - Anything the server cannot interpolate (layout, text, custom drawing) falls back to the app's main thread, and a hitch there still shows up as a skipped commit. Apple's hitch guidance splits "commit hitches" from "render hitches" for that reason.
 - Offscreen passes (masks, shadows without a `shadowPath`, group opacity) are the classic cost; Instruments' "Color Offscreen-Rendered" exists because of them.
 
-## Lessons for swaypplet
-- Adapt: GTK4 has no out-of-process animation evaluator. swaypplet already gets the nearest equivalent for layer surfaces: `anim::Reveal` hands surface alpha and slide to the patched swayfx through the alpha modifier. But the per-frame values still come from swaypplet's tick, so a stalled main thread still stalls the motion. Committing (from, to, curve, start, duration) once and letting swayfx evaluate it would be the full Core Animation model.
+## Lessons for posture
+- Adapt: GTK4 has no out-of-process animation evaluator. posture already gets the nearest equivalent for layer surfaces: `anim::Reveal` hands surface alpha and slide to the patched swayfx through the alpha modifier. But the per-frame values still come from posture's tick, so a stalled main thread still stalls the motion. Committing (from, to, curve, start, duration) once and letting swayfx evaluate it would be the full Core Animation model.
 - Take: separate "commit" cost (style, layout, snapshot) from "render" cost (compositor GPU) in the frame gate; frame-bench already measures the first, not the second.
 
 ## Sources

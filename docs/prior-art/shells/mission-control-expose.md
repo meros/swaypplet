@@ -23,7 +23,7 @@ Exposé (Panther, 2003) scaled all windows down so none overlapped, animating fr
 - The Spaces row shows only names on hover in later versions; thumbnails are small.
 - Performance with many windows and multiple displays was uneven for years.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take: ROADMAP item 4 is this exact idea; the first frame must equal the screen (the capture) and every window must move from its real rect.
 - Take: tie the transition to input (Super hold, or a gesture) so it can be cancelled midway.
 - Avoid: regrouping windows by app; keep workspace layout recognizable.

@@ -23,8 +23,8 @@ Fluent's frosted-glass material (Windows 10 Fall Creators Update, 2017). A recip
 - Windows 10 applied acrylic widely and it was GPU/battery costly; it disables on battery saver.
 - `TintLuminosityOpacity` is derived from the tint, not the content, so busy backdrops still bleed through.
 
-## Lessons for swaypplet
-- swaypplet's glass already has grain and a photochromic term that plays the luminosity layer's role.
+## Lessons for posture
+- posture's glass already has grain and a photochromic term that plays the luminosity layer's role.
 - Adapt the placement rule: live glass for transient surfaces (launcher, notifications, OSD), a cheaper Mica-like tint for long-lived ones, if GPU cost ever matters.
 
 ## Sources

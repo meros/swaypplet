@@ -1,4 +1,4 @@
-//! Pure picker logic for `swaypplet switch-user`: who is logged in, which
+//! Pure picker logic for `posture switch-user`: who is logged in, which
 //! greeter to reuse, which VT is free, where the cycle goes next.
 //!
 //! Everything here is a function of a session snapshot plus static config, so

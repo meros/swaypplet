@@ -20,7 +20,7 @@ A separate layer for glanceable mini-apps, out of the window stack, summoned and
 ## What went wrong / limits
 A layer you must summon is a layer you forget; usage faded as the phone took over weather and stocks. Widgets were out of date between summons. It stayed on 32-bit WebKit plumbing and died with 32-bit support.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Avoid: a summoned "glance layer" of information; if information is worth a glance it belongs in the panel section already opened for other reasons.
 - Note: supports the roadmap's rejection of weather/agenda surfaces opened twice a day.
 

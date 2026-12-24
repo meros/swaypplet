@@ -38,7 +38,7 @@
 
 **Common causes:** the vendor's goal outranked the user's attention (feeds, ads, assistants: also [Windows 11 Widgets](windows-11-widgets.md), [Cortana](cortana.md), [Copilot key](copilot-key.md)); surfaces whose meaning moves (Touch Bar, [Stage Manager](stage-manager.md), [Activities](kde-activities.md)' unclear scope); and trust spent faster than it was earned (Recall, summaries, UAC).
 
-## Ideas for swaypplet (ranked)
+## Ideas for posture (ranked)
 
 | # | Idea | Size | Source |
 |---|---|---|---|

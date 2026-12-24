@@ -22,7 +22,7 @@ When nothing (or little) matches, the launcher shows a short, user-ordered list 
 ## What went wrong / limits
 - Nothing notable; the main failure is the opposite design (web results by default, see [windows-start-search](windows-start-search.md)).
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take it: when the result list would be empty or below three rows, append "Search the web for 'q'", "Run 'q'" (the `>` row), and "Search files for 'q'". S.
 
 ## Sources

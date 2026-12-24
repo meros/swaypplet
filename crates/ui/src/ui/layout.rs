@@ -4,7 +4,7 @@
 use gtk4::Orientation;
 use gtk4::prelude::*;
 
-use swaypplet_tokens::space;
+use posture_tokens::space;
 
 /// Take every child out of `parent`, through the container's own `remove`
 /// where it has one: a list or flow box keeps bookkeeping (its rows, the

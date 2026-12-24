@@ -23,7 +23,7 @@ The multitasking model of Palm's webOS (Palm Pre, January 2009), designed under 
 - The UI was not what failed: the Pre's hardware was weak and the webOS apps (HTML/JS) were slow. HP bought Palm in 2010 for 1.2 billion dollars and dropped the TouchPad after 49 days in August 2011.
 - Many live cards on 2009 hardware meant memory pressure, and a "too many cards" error.
 
-## Lessons for swaypplet
+## Lessons for posture
 - **Take "the switcher tile is the thing"**: roadmap item 1's workspace-tile-to-workspace morph is webOS's zoom in and out. The overview (item 4) should start from a real capture, which is exactly what made webOS feel continuous.
 - **Adapt stacks**: grouping windows by task rather than app matches the task-workspace model (task colours on the bar).
 - Flick to close in the switcher is cheap and well understood; offer it next to the keyboard close.

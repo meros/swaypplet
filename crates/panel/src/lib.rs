@@ -36,23 +36,23 @@ use cinemascope::CinemaScope;
 use grading::GradingRail;
 use monolith::Monolith;
 use phase::{Phase, PhaseController, QuerySignals, StageGeometry};
-use quake::QuakeCurtain;
-use search_sheet::{QuickHost, SearchSheet};
-use swaypplet_launcher::route::{self, Route};
-use swaypplet_launcher::{LauncherView, Ran, SearchSnapshot, WINDOW_PROVIDER};
-use swaypplet_notifyd::store::NotificationStore;
-use swaypplet_settings::Open;
-use swaypplet_ui::anim;
-use swaypplet_ui::shell::Surface;
-use swaypplet_ui::ui::{self, Kind, Pose, SpatialStage, Text, Tone};
-use swaypplet_widgets::PageDefault;
-use swaypplet_widgets::backup::BackupSection;
-use swaypplet_widgets::{
+use posture_launcher::route::{self, Route};
+use posture_launcher::{LauncherView, Ran, SearchSnapshot, WINDOW_PROVIDER};
+use posture_notifyd::store::NotificationStore;
+use posture_settings::Open;
+use posture_ui::anim;
+use posture_ui::shell::Surface;
+use posture_ui::ui::{self, Kind, Pose, SpatialStage, Text, Tone};
+use posture_widgets::PageDefault;
+use posture_widgets::backup::BackupSection;
+use posture_widgets::{
     audio::AudioSection, bluetooth::BluetoothSection, brightness::BrightnessSection,
     clipboard::ClipboardSection, display::DisplaySection, media::MediaSection,
     network::NetworkSection, notifications::NotificationsSection, power, power::PowerSection,
     tiles, users::UserSection,
 };
+use quake::QuakeCurtain;
+use search_sheet::{QuickHost, SearchSheet};
 use veil::StageVeil;
 
 /// A page of the Helm: its stack name, its title, and the omnibox prefixes that
@@ -136,7 +136,7 @@ const DECKS: [(&[&str], &str); ROUTED] = {
 
 /// Where `text` goes, against this surface's pages and settings' panes.
 fn resolve(text: &str) -> Route<'_> {
-    route::resolve(text, &DECKS, &swaypplet_settings::PANE_PREFIXES)
+    route::resolve(text, &DECKS, &posture_settings::PANE_PREFIXES)
 }
 
 /// What settings opens for `route`, if it is one of settings' own.
@@ -149,7 +149,7 @@ fn settings_open(route: Route<'_>) -> Option<Open> {
 }
 
 /// What settings opens for typed `text` (`:glass`, `:set`), if it is a
-/// settings prefix: for `swaypplet page`, which opens settings for one
+/// settings prefix: for `posture page`, which opens settings for one
 /// without building the Helm.
 pub fn settings_route(text: &str) -> Option<Open> {
     settings_open(resolve(text))
@@ -162,19 +162,19 @@ pub type OnSettings = Rc<dyn Fn(Open)>;
 /// Helm it builds.
 #[derive(Clone)]
 pub struct HelmServices {
-    pub audio: Rc<swaypplet_audio::AudioService>,
-    pub bluetooth: Rc<swaypplet_devices::bluetooth::BluetoothService>,
-    pub mpris: Rc<swaypplet_system::mpris::MprisService>,
-    pub backup: Rc<swaypplet_system::backup::BackupStatusService>,
+    pub audio: Rc<posture_audio::AudioService>,
+    pub bluetooth: Rc<posture_devices::bluetooth::BluetoothService>,
+    pub mpris: Rc<posture_system::mpris::MprisService>,
+    pub backup: Rc<posture_system::backup::BackupStatusService>,
 }
 
 impl HelmServices {
-    pub fn start(audio: Rc<swaypplet_audio::AudioService>) -> Self {
+    pub fn start(audio: Rc<posture_audio::AudioService>) -> Self {
         HelmServices {
             audio,
-            bluetooth: swaypplet_devices::bluetooth::BluetoothService::start(),
-            mpris: swaypplet_system::mpris::MprisService::start(),
-            backup: swaypplet_system::backup::BackupStatusService::start(),
+            bluetooth: posture_devices::bluetooth::BluetoothService::start(),
+            mpris: posture_system::mpris::MprisService::start(),
+            backup: posture_system::backup::BackupStatusService::start(),
         }
     }
 }
@@ -206,7 +206,7 @@ impl SwitchEntry {
         let read = self.spec.read_state.clone();
         let on_state = self.spec.on_state.clone();
         let weak = Rc::downgrade(self);
-        swaypplet_base_core::spawn::spawn_work(
+        posture_base_core::spawn::spawn_work(
             move || read(),
             move |state| {
                 let Some(entry) = weak.upgrade() else { return };
@@ -224,7 +224,7 @@ impl SwitchEntry {
             Some(tiles::Status::Worker(f)) => {
                 let f = f.clone();
                 let weak = Rc::downgrade(self);
-                swaypplet_base_core::spawn::spawn_work(
+                posture_base_core::spawn::spawn_work(
                     move || f(),
                     move |text| {
                         if let Some(entry) = weak.upgrade() {
@@ -243,7 +243,7 @@ impl SwitchEntry {
         let action = self.spec.action.clone();
         let on_state = self.spec.on_state.clone();
         let weak = Rc::downgrade(self);
-        swaypplet_base_core::spawn::spawn_work(
+        posture_base_core::spawn::spawn_work(
             move || action(next),
             move |ok| {
                 if let Some(entry) = weak.upgrade() {
@@ -397,10 +397,10 @@ impl Panel {
         launcher.set_pages(
             PAGES[..ROUTED]
                 .iter()
-                .map(|p| swaypplet_launcher::Page::new(p.title, p.prefixes))
+                .map(|p| posture_launcher::Page::new(p.title, p.prefixes))
                 .chain(
-                    swaypplet_settings::prefixes()
-                        .map(|(prefixes, title)| swaypplet_launcher::Page::new(&title, prefixes)),
+                    posture_settings::prefixes()
+                        .map(|(prefixes, title)| posture_launcher::Page::new(&title, prefixes)),
                 )
                 .collect(),
         );
@@ -435,7 +435,7 @@ impl Panel {
         let veil = StageVeil::new(&window);
         {
             let veil = veil.clone();
-            swaypplet_ui::theme::watch_reloads(&stage, move |_| {
+            posture_ui::theme::watch_reloads(&stage, move |_| {
                 veil.refresh_theme();
             });
         }
@@ -506,7 +506,7 @@ impl Panel {
                     return;
                 }
                 let entering = opened.get().is_some_and(|t| {
-                    t.elapsed().as_secs_f64() * 1000.0 < anim::ms(swaypplet_tokens::motion::ENTER)
+                    t.elapsed().as_secs_f64() * 1000.0 < anim::ms(posture_tokens::motion::ENTER)
                 });
                 // When arriving from Rest ("launcher"), SpatialStage already
                 // glides the page slab upward; only run the inner settle when
@@ -519,7 +519,7 @@ impl Panel {
                     return;
                 }
                 settle.jump_to(PAGE_SETTLE);
-                settle.slide_to_with(0.0, swaypplet_tokens::motion::ENTER, anim::decelerate);
+                settle.slide_to_with(0.0, posture_tokens::motion::ENTER, anim::decelerate);
             });
         }
 
@@ -642,7 +642,7 @@ impl Panel {
                 let sec = Rc::downgrade(&sections);
                 let hide = hide_for_inhibitor.clone();
                 Rc::new(move |label: &str, minutes: Option<u32>| {
-                    let which = swaypplet_system::inhibit::Inhibitor::ALL
+                    let which = posture_system::inhibit::Inhibitor::ALL
                         .into_iter()
                         .find(|w| w.label() == label);
                     if let Some(which) = which {
@@ -651,7 +651,7 @@ impl Panel {
                         {
                             sw.active.set(true);
                         }
-                        swaypplet_base_core::spawn::spawn_work(
+                        posture_base_core::spawn::spawn_work(
                             move || which.arm_for(true, minutes),
                             |_| {},
                         );
@@ -991,7 +991,7 @@ impl Panel {
 
                 let clear_setting = grading::has_clear_control(snap);
                 let any_setting = grading::has_any_control(snap);
-                let natural_calc = swaypplet_launcher::looks_like_arithmetic(text);
+                let natural_calc = posture_launcher::looks_like_arithmetic(text);
                 let calc_like = phase::looks_calc_like(text);
                 let trimmed_start = text.trim_start();
                 let is_calc_prefix = trimmed_start.starts_with('=');
@@ -1187,16 +1187,16 @@ impl Panel {
             self.launcher.focus_entry();
 
             // Harness hooks for dev/render.sh visual verification.
-            if let Ok(v) = std::env::var("SWAYPPLET_PANEL_CINEMASCOPE")
+            if let Ok(v) = std::env::var("POSTURE_PANEL_CINEMASCOPE")
                 && !v.is_empty()
             {
                 let cinemascope = self.cinemascope.clone();
-                let q = std::env::var("SWAYPPLET_PANEL_QUERY").unwrap_or_default();
+                let q = std::env::var("POSTURE_PANEL_QUERY").unwrap_or_default();
                 glib::timeout_add_local_once(std::time::Duration::from_millis(350), move || {
                     cinemascope.open_all(q);
                 });
             }
-            if let Ok(spec) = std::env::var("SWAYPPLET_PANEL_DOOR")
+            if let Ok(spec) = std::env::var("POSTURE_PANEL_DOOR")
                 && let Some((door, prefix)) = spec.split_once(':')
                 && let Route::Deck(page) = resolve(prefix)
             {
@@ -1210,14 +1210,14 @@ impl Panel {
                     pager.show(page, door)
                 });
             }
-            if let Ok(query) = std::env::var("SWAYPPLET_PANEL_QUERY")
+            if let Ok(query) = std::env::var("POSTURE_PANEL_QUERY")
                 && !query.is_empty()
             {
                 let entry = self.launcher.entry().clone();
                 glib::timeout_add_local_once(std::time::Duration::from_millis(300), move || {
                     entry.set_text(&query)
                 });
-                if let Ok(v) = std::env::var("SWAYPPLET_PANEL_ACTIVATE")
+                if let Ok(v) = std::env::var("POSTURE_PANEL_ACTIVATE")
                     && !v.is_empty()
                 {
                     let ms = v.parse::<u64>().ok().filter(|ms| *ms > 1).unwrap_or(1800);
@@ -1242,7 +1242,7 @@ impl Panel {
                         }
                     });
                 }
-                if let Ok(v) = std::env::var("SWAYPPLET_PANEL_STREAM")
+                if let Ok(v) = std::env::var("POSTURE_PANEL_STREAM")
                     && !v.is_empty()
                 {
                     let quake = self.quake.clone();
@@ -1253,7 +1253,7 @@ impl Panel {
                         },
                     );
                 }
-                if let Ok(v) = std::env::var("SWAYPPLET_PANEL_COMPARE")
+                if let Ok(v) = std::env::var("POSTURE_PANEL_COMPARE")
                     && !v.is_empty()
                 {
                     let grading = self.grading.clone();
@@ -1271,7 +1271,7 @@ impl Panel {
             let pager = Rc::downgrade(&self.pager);
             glib::timeout_add_local_once(
                 std::time::Duration::from_millis(
-                    (anim::ms(swaypplet_tokens::motion::ENTER) + 60.0) as u64,
+                    (anim::ms(posture_tokens::motion::ENTER) + 60.0) as u64,
                 ),
                 move || {
                     if let Some(sections) = sections.upgrade() {
@@ -1392,7 +1392,7 @@ fn build_prefix_list() -> gtk4::Box {
     let rows: Vec<(String, String)> = PAGES[..ROUTED]
         .iter()
         .map(|p| (p.prefixes.join("  "), p.title.to_string()))
-        .chain(swaypplet_settings::prefixes().map(|(prefixes, title)| (prefixes.join("  "), title)))
+        .chain(posture_settings::prefixes().map(|(prefixes, title)| (prefixes.join("  "), title)))
         .chain(std::iter::once((
             route::SETTINGS.join("  "),
             "Settings, as it was".to_string(),
@@ -1456,8 +1456,8 @@ fn build_page(
     (container, back_btn)
 }
 
-fn inhibitor_of(spec: &tiles::TileSpec) -> Option<swaypplet_system::inhibit::Inhibitor> {
-    swaypplet_system::inhibit::Inhibitor::ALL
+fn inhibitor_of(spec: &tiles::TileSpec) -> Option<posture_system::inhibit::Inhibitor> {
+    posture_system::inhibit::Inhibitor::ALL
         .into_iter()
         .find(|w| w.label() == spec.label)
 }
@@ -1517,8 +1517,8 @@ fn duration_shorthand(minutes: u32) -> &'static str {
     }
 }
 
-fn deck_actions(sections: &Sections, query: &str) -> Vec<swaypplet_launcher::Action> {
-    use swaypplet_launcher::Action;
+fn deck_actions(sections: &Sections, query: &str) -> Vec<posture_launcher::Action> {
+    use posture_launcher::Action;
     let emit_durations = query_mentions_duration(query);
     let mut out = Vec::new();
     for sw in &sections.switches {
@@ -1642,7 +1642,7 @@ fn run_deck_action(
     launcher: &Rc<LauncherView>,
     id: &str,
 ) -> Ran {
-    use swaypplet_system::session::Session;
+    use posture_system::session::Session;
     log::debug!("helm: action {id}");
     if let Some(label) = id.strip_prefix("tile:") {
         if let Some(sw) = sections.switches.iter().find(|s| s.spec.label == label) {
@@ -1651,11 +1651,11 @@ fn run_deck_action(
         return Ran::Hide;
     }
     if let Some((label, minutes)) = id.strip_prefix("for:").and_then(|r| r.rsplit_once(':')) {
-        let which = swaypplet_system::inhibit::Inhibitor::ALL
+        let which = posture_system::inhibit::Inhibitor::ALL
             .into_iter()
             .find(|w| w.label() == label);
         if let (Some(which), Ok(m)) = (which, minutes.parse::<u32>()) {
-            swaypplet_base_core::spawn::spawn_work(move || which.arm_for(true, Some(m)), |_| {});
+            posture_base_core::spawn::spawn_work(move || which.arm_for(true, Some(m)), |_| {});
         }
         return Ran::Hide;
     }
@@ -1685,10 +1685,10 @@ fn run_deck_action(
             st.set_dnd(!now);
             Ran::Hide
         }
-        "shot:region" => shot_of(swaypplet_screenshot::screenshot::Shot::Region),
-        "shot:window" => shot_of(swaypplet_screenshot::screenshot::Shot::Window),
-        "shot:pick" => shot_of(swaypplet_screenshot::screenshot::Shot::Pick),
-        "shot:record" => shot_of(swaypplet_screenshot::screenshot::Shot::Record),
+        "shot:region" => shot_of(posture_screenshot::screenshot::Shot::Region),
+        "shot:window" => shot_of(posture_screenshot::screenshot::Shot::Window),
+        "shot:pick" => shot_of(posture_screenshot::screenshot::Shot::Pick),
+        "shot:record" => shot_of(posture_screenshot::screenshot::Shot::Record),
         "session:lock" => {
             Session::Lock.run();
             Ran::Hide
@@ -1710,7 +1710,7 @@ fn run_deck_action(
 fn shot(
     window: &gtk4::Window,
     store: &Rc<RefCell<NotificationStore>>,
-    shot: swaypplet_screenshot::screenshot::Shot,
+    shot: posture_screenshot::screenshot::Shot,
 ) {
     let Some(app) = window.application() else {
         return;
@@ -1718,7 +1718,7 @@ fn shot(
     window.set_visible(false);
     let store = store.clone();
     glib::timeout_add_local_once(std::time::Duration::from_millis(120), move || {
-        swaypplet_screenshot::screenshot::take(&app, &store, shot);
+        posture_screenshot::screenshot::take(&app, &store, shot);
     });
 }
 
@@ -2493,11 +2493,11 @@ fn install_keys(
 
     // Focus trace for headless render harness (`dev/render.sh`).
     window.connect_focus_widget_notify(|w| {
-        if !log::log_enabled!(target: "swaypplet::focus", log::Level::Debug) {
+        if !log::log_enabled!(target: "posture::focus", log::Level::Debug) {
             return;
         }
         let Some(f) = gtk4::prelude::GtkWindowExt::focus(w) else {
-            log::debug!(target: "swaypplet::focus", "Helm: focus → none");
+            log::debug!(target: "posture::focus", "Helm: focus → none");
             return;
         };
         let mut name = None;
@@ -2514,7 +2514,7 @@ fn install_keys(
             up = x.parent();
         }
         log::debug!(
-            target: "swaypplet::focus",
+            target: "posture::focus",
             "Helm: focus → {} {:?} {}",
             f.type_(),
             f.css_classes(),
@@ -2562,21 +2562,19 @@ mod tests {
     /// and every shared service subscription returns to its baseline.
     #[test]
     fn a_dropped_helm_is_freed() {
-        use swaypplet_ui::gtk_test::{settle, wait_until};
-        swaypplet_ui::gtk_test::run("helm freed", || {
-            swaypplet_settings::install_search();
+        use posture_ui::gtk_test::{settle, wait_until};
+        posture_ui::gtk_test::run("helm freed", || {
+            posture_settings::install_search();
             let app = gtk4::Application::builder()
-                .application_id("dev.swaypplet.test.helm")
+                .application_id("dev.posture.test.helm")
                 .flags(gtk4::gio::ApplicationFlags::NON_UNIQUE)
                 .build();
             let _ = app.register(gtk4::gio::Cancellable::NONE);
             let services = HelmServices {
-                audio: swaypplet_audio::AudioService::fixture(Default::default()),
-                bluetooth: swaypplet_devices::bluetooth::BluetoothService::fixture(
-                    Default::default(),
-                ),
-                mpris: swaypplet_system::mpris::MprisService::fixture(None),
-                backup: swaypplet_system::backup::BackupStatusService::start(),
+                audio: posture_audio::AudioService::fixture(Default::default()),
+                bluetooth: posture_devices::bluetooth::BluetoothService::fixture(Default::default()),
+                mpris: posture_system::mpris::MprisService::fixture(None),
+                backup: posture_system::backup::BackupStatusService::start(),
             };
             let store = Rc::new(RefCell::new(NotificationStore::new()));
             let slots = |s: &HelmServices| {
@@ -2591,7 +2589,7 @@ mod tests {
             };
             let before = slots(&services);
             let surface =
-                swaypplet_ui::shell::Surface::builder(&app, swaypplet_ui::shell::Namespace::Panel)
+                posture_ui::shell::Surface::builder(&app, posture_ui::shell::Namespace::Panel)
                     .fill()
                     .over_exclusive_zones()
                     .multi_card()
@@ -2634,7 +2632,7 @@ mod tests {
             // Past the dwell that would latch GradingRail: it must not.
             settle(250);
             assert_eq!(panel.phase_ctrl.phase(), Phase::Search);
-            assert!(!swaypplet_ui::theme::is_preview_instant());
+            assert!(!posture_ui::theme::is_preview_instant());
             assert!(!panel.search_sheet.is_tray_visible_for_test());
 
             // Folded inhibitor ("no sleep") shows a single row + Docked Context Tray
@@ -2657,7 +2655,7 @@ mod tests {
             panel.launcher.entry().set_text("dark");
             wait_until("\"dark\" opens GradingRail", || {
                 panel.phase_ctrl.phase() == Phase::GradingRail
-                    && swaypplet_ui::theme::is_preview_instant()
+                    && posture_ui::theme::is_preview_instant()
                     && panel.grading.pod_count_for_test() >= 3
             });
             panel.grading.step_pod(1);
@@ -2685,18 +2683,18 @@ mod tests {
             panel.cinemascope.load_fixture_for_test(
                 vec!["1".into(), "2".into()],
                 vec![
-                    swaypplet_launcher::WindowEntry {
+                    posture_launcher::WindowEntry {
                         con_id: 101,
                         toplevel_id: None,
                         app_id: "firefox".into(),
                         app_name: "Firefox".into(),
-                        title: "Swaypplet PR #81".into(),
+                        title: "Posture PR #81".into(),
                         workspace: "1".into(),
                         output: "HEADLESS-1".into(),
                         local_rect: (0, 30, 720, 870),
                         output_size: (1440, 900),
                     },
-                    swaypplet_launcher::WindowEntry {
+                    posture_launcher::WindowEntry {
                         con_id: 102,
                         toplevel_id: None,
                         app_id: "Alacritty".into(),
@@ -2758,7 +2756,7 @@ mod tests {
                 panel.phase_ctrl.phase() == Phase::QuakeCurtain
                     && panel.quake.ghost_for_test().is_some()
             });
-            let card_r = f64::from(swaypplet_tokens::radius("card"));
+            let card_r = f64::from(posture_tokens::radius("card"));
             assert_eq!(
                 panel.quake.glass_radius_for_test(),
                 Some([0.0, 0.0, card_r, card_r])
@@ -2782,7 +2780,7 @@ mod tests {
             let first_pid = started_pid();
             panel.launcher.entry().set_text(">sleep 60 # replaced");
             wait_until("a new query kills the stream before it", || {
-                !swaypplet_base_core::process::is_alive(first_pid)
+                !posture_base_core::process::is_alive(first_pid)
             });
 
             // Clear query back to Rest, verify PreviewGuard released cleanly,
@@ -2793,34 +2791,34 @@ mod tests {
             });
             settle(600);
             assert_eq!(panel.phase_ctrl.phase(), Phase::Rest);
-            assert!(!swaypplet_ui::theme::is_preview_instant());
-            assert_eq!(swaypplet_ambient::gamma::active_preview_kelvin(), None);
+            assert!(!posture_ui::theme::is_preview_instant());
+            assert_eq!(posture_ambient::gamma::active_preview_kelvin(), None);
 
             // Also verify dropping Panel while inside GradingRail cleans up
             // PreviewGuard without leaking instant-preview state.
             panel.launcher.entry().set_text("night light");
             wait_until("\"night light\" opens GradingRail", || {
                 panel.phase_ctrl.phase() == Phase::GradingRail
-                    && swaypplet_ui::theme::is_preview_instant()
+                    && posture_ui::theme::is_preview_instant()
             });
 
             // And verify dropping Panel with an active QuakeCurtain stream
             // auto-kills the child process and frees every widget.
             panel.launcher.entry().set_text(">sleep 60");
             run_once_typed("sleep 60");
-            assert!(!swaypplet_ui::theme::is_preview_instant());
+            assert!(!posture_ui::theme::is_preview_instant());
             let dropped_pid = started_pid();
 
-            let watched = swaypplet_ui::gtk_test::watch(panel.window());
+            let watched = posture_ui::gtk_test::watch(panel.window());
             let veil = panel.veil.clone();
             drop(panel);
             assert!(!veil.is_up_for_test(), "the veil goes with the Helm");
             watched.assert_gone_within("the Helm", 10_000);
             wait_until("dropping the Helm kills its stream", || {
-                !swaypplet_base_core::process::is_alive(dropped_pid)
+                !posture_base_core::process::is_alive(dropped_pid)
             });
-            assert!(!swaypplet_ui::theme::is_preview_instant());
-            assert_eq!(swaypplet_ambient::gamma::active_preview_kelvin(), None);
+            assert!(!posture_ui::theme::is_preview_instant());
+            assert_eq!(posture_ambient::gamma::active_preview_kelvin(), None);
             assert_eq!(slots(&services), before, "the services' subscriptions");
         });
     }
@@ -2979,7 +2977,7 @@ mod tests {
                 assert_eq!(resolve(p), Route::Deck(page.name), "{p}");
             }
         }
-        for (prefixes, pane) in swaypplet_settings::PANE_PREFIXES {
+        for (prefixes, pane) in posture_settings::PANE_PREFIXES {
             for p in prefixes {
                 assert_eq!(resolve(p), Route::Pane(pane), "{p}");
             }
@@ -2988,7 +2986,7 @@ mod tests {
 
     #[test]
     fn every_quick_search_result_opens_a_page() {
-        for q in swaypplet_settings_kit::search::QUICK {
+        for q in posture_settings_kit::search::QUICK {
             assert!(
                 matches!(resolve(q.prefix), Route::Deck(_)),
                 "{} routes nowhere",
@@ -3005,7 +3003,7 @@ mod tests {
                 assert!(seen.insert(*p), "{p} is claimed twice");
             }
         }
-        for (prefixes, _) in swaypplet_settings::prefixes() {
+        for (prefixes, _) in posture_settings::prefixes() {
             for p in prefixes {
                 assert!(seen.insert(*p), "{p} is claimed by a page and a tab");
             }

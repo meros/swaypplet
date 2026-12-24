@@ -1,25 +1,25 @@
-//! What a `swaypplet <word> …` client asks the running panel for.
+//! What a `posture <word> …` client asks the running panel for.
 //!
 //! Every invocation of the binary that is not one of `main.rs`'s own
 //! subcommands reaches the panel process as a command line, over D-Bus. A
-//! sway binding `nop swaypplet <words>` brings the same words with no
+//! sway binding `nop posture <words>` brings the same words with no
 //! process at all (`sway::ipc::watch_panel_bindings`).
 //! This reads it; `run` does what it says.
 
-use swaypplet_osd::OsdCommand;
+use posture_osd::OsdCommand;
 
 /// One request to the panel.
 #[derive(Debug, Clone, PartialEq)]
 pub enum PanelCommand {
     /// No word: activate, which shows or hides the panel.
     Activate,
-    /// `toggle`: Super+Space (the nixos repo's sway.nix, as `nop swaypplet
+    /// `toggle`: Super+Space (the nixos repo's sway.nix, as `nop posture
     /// toggle`, which reaches the panel as a sway binding event with no
     /// process started). The same as [`PanelCommand::Activate`], named.
     Toggle,
     Launcher,
     Jump(JumpAction),
-    /// `label …`: the rest of the words, for `swaypplet_label`.
+    /// `label …`: the rest of the words, for `posture_label`.
     Label(Vec<String>),
     Pin(PinAction),
     /// `screenshot [kind]`, for `Shot::parse`.
@@ -27,12 +27,12 @@ pub enum PanelCommand {
     /// `report [area]`, for `Area::parse`.
     Report(Option<String>),
     /// Print the live GObject count per type to the caller
-    /// (`swaypplet census`, crates/base-gtk/src/census.rs).
+    /// (`posture census`, crates/base-gtk/src/census.rs).
     /// `census windows`: per toplevel window instead of per type.
     Census {
         windows: bool,
     },
-    /// Open the Helm on a page by its omnibox prefix (`swaypplet page :bt`):
+    /// Open the Helm on a page by its omnibox prefix (`posture page :bt`):
     /// a door for scripts, which `dev/leak-soak.sh` walks every page through.
     Page(String),
     Keybinds(KeybindsAction),
@@ -43,7 +43,7 @@ pub enum PanelCommand {
     Unknown(String),
 }
 
-/// `jump …`: Super+Tab and the keys of sway's `swaypplet-jump` mode.
+/// `jump …`: Super+Tab and the keys of sway's `posture-jump` mode.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum JumpAction {
     Step,

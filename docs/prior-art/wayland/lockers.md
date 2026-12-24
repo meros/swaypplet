@@ -24,9 +24,9 @@ swaylock-effects is a swaylock fork that adds a blurred screenshot background, v
 - Screenshot backgrounds leak what was on screen into the lock surface (and into memory) by design; blur softens but does not hide large text.
 - hyprlock widgets polling commands contradict a still lock screen.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take the grace period if not present: a few seconds after an idle lock in which motion unlocks.
-- swaypplet's cross-fade already follows the fade-in idea; keep the blur heavy enough that text is unreadable.
+- posture's cross-fade already follows the fade-in idea; keep the blur heavy enough that text is unreadable.
 
 ## Sources
 - https://github.com/hyprwm/hyprlock — features [verified via search summary]

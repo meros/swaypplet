@@ -20,7 +20,7 @@ An assistant integrated with the OS's search box and reminders, with a "notebook
 ## What went wrong / limits
 Few people talk to a desktop; the taskbar box took space and routed searches to Bing. Windows Phone died, taking the mobile half of the assistant. It was repeatedly repositioned instead of improved.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Avoid: taking permanent bar space for an assistant. Voice on the desktop is a niche.
 - Take: the editable "notebook" of what the system knows is the right transparency model for anything that learns.
 

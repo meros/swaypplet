@@ -81,7 +81,7 @@ pub fn label_for_name(name: &str) -> String {
 }
 
 /// Each name mapped to the label the bar draws for it, as one JSON object. Behind
-/// `swaypplet workspace-labels NAME...`, which the laptop-companion agent calls so
+/// `posture workspace-labels NAME...`, which the laptop-companion agent calls so
 /// the phone lists workspaces under the names the bar shows.
 pub fn labels_json(names: impl IntoIterator<Item = String>) -> serde_json::Value {
     serde_json::Value::Object(
@@ -95,7 +95,7 @@ pub fn labels_json(names: impl IntoIterator<Item = String>) -> serde_json::Value
     )
 }
 
-/// `swaypplet workspace-labels NAME...`: standalone, no GTK.
+/// `posture workspace-labels NAME...`: standalone, no GTK.
 pub fn labels_cli(args: impl Iterator<Item = String>) {
     println!("{}", labels_json(args));
 }

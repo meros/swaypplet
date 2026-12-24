@@ -21,9 +21,9 @@ A GNOME Shell extension that replaced GNOME's UI with a left-edge panel of works
 - Every GNOME release broke it; the author concluded an extension cannot deliver the workflow reliably and left GNOME entirely (the letter).
 - Last release around GNOME 43/44; users were stranded.
 
-## Lessons for swaypplet
-- Another case against building on a host's internals. swaypplet's position (own compositor patch, own shell) is the lesson applied.
-- The "workspace as a named, tabbed group" is close to swaypplet's task workspaces; the tab strip is worth studying for the bar's workspace map.
+## Lessons for posture
+- Another case against building on a host's internals. posture's position (own compositor patch, own shell) is the lesson applied.
+- The "workspace as a named, tabbed group" is close to posture's task workspaces; the tab strip is worth studying for the bar's workspace map.
 
 ## Sources
 - https://github.com/material-shell/material-shell/blob/main/documentation/letter_for_material_shell_users.md — the letter [verified via search summary]

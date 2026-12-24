@@ -1,7 +1,7 @@
-//! The canned nx run the tab plays under `SWAYPPLET_SYSTEM_FIXTURE`, which
-//! never starts the real one (`swaypplet_system::nx`).
+//! The canned nx run the tab plays under `POSTURE_SYSTEM_FIXTURE`, which
+//! never starts the real one (`posture_system::nx`).
 
-use swaypplet_system::nx::{Action, EXIT, START};
+use posture_system::nx::{Action, EXIT, START};
 
 /// The canned run, one line per tick.
 pub const FIXTURE_LINES: &[&str] = &[
@@ -14,7 +14,7 @@ pub const FIXTURE_LINES: &[&str] = &[
     "<<< /nix/var/nix/profiles/system-1149-link",
     ">>> /nix/var/nix/profiles/system-1150-link",
     "Version changes:",
-    "[U*]  #1  swaypplet  0.1.0 (3a815c4) -> 0.1.0 (7374675)",
+    "[U*]  #1  posture  0.1.0 (3a815c4) -> 0.1.0 (7374675)",
 ];
 
 /// The fixture's log after `ticks` ticks of `action`; it ends with exit 0.
@@ -34,7 +34,7 @@ pub fn fixture_log(action: Action, ticks: usize) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use swaypplet_system::nx::parse_log;
+    use posture_system::nx::parse_log;
 
     #[test]
     fn the_fixture_plays_to_a_success() {

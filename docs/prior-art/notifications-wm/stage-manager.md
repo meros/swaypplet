@@ -20,7 +20,7 @@ Window groups as a first-class, user-made unit between "a window" and "a Space",
 ## What went wrong / limits
 Reviews were mixed to negative: no keyboard shortcuts or automation, the desktop hidden, clicking the wallpaper exits the stage, groups clumsy to build, and a busy animated strip. Users spent time managing Stage Manager instead of working. It overlaps with Spaces without replacing them.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Note: sway workspaces already are user-made groups, keyboard-first; Stage Manager shows what happens when grouping is pointer-only.
 - Avoid: an always-visible strip of live thumbnails; live previews belong in the transient Super+Tab surface.
 

@@ -13,12 +13,12 @@ use std::rc::Rc;
 use gtk4::prelude::*;
 
 use super::location_map::LocationMap;
-use swaypplet_model::{store, store::Daylight};
-use swaypplet_settings_kit::{
+use posture_model::{store, store::Daylight};
+use posture_settings_kit::{
     form,
     form::{kind_row, scale_row, section_box, switch_row, time_row},
 };
-use swaypplet_tokens::Mode;
+use posture_tokens::Mode;
 
 /// One clock time: its two dropdowns and the minute rungs the second was
 /// built from.
@@ -84,7 +84,7 @@ fn describe_today(d: &Daylight) -> String {
     if !d.fixed_times && d.place().is_none() {
         return "Pick your place on the map: until then the automatic mode stays dark and the night light off".into();
     }
-    let switches = swaypplet_ui::theme::sun::switches_today(d);
+    let switches = posture_ui::theme::sun::switches_today(d);
     if switches.is_empty() {
         return "No switch today: the sun does not cross the horizon here".into();
     }
@@ -158,7 +158,7 @@ pub fn build() -> gtk4::Box {
             d.longitude = Some(lon);
         });
     });
-    map.widget().set_margin_top(swaypplet_tokens::space(2));
+    map.widget().set_margin_top(posture_tokens::space(2));
     let place_row = kind_row("Place", map.caption());
     place_row.set_tooltip_text(Some(
         "Where the sun is computed for. Click the map to move it; within a degree or two is plenty.",
@@ -179,7 +179,7 @@ pub fn build() -> gtk4::Box {
     // The offsets read as words ("30 min earlier"), not a number in place.
     for row in [&rise_row, &set_row] {
         if let Some(value) = row.last_child().and_downcast::<gtk4::Label>() {
-            swaypplet_ui::ui::set_mono(&value, false);
+            posture_ui::ui::set_mono(&value, false);
             value.set_width_chars(13);
         }
     }

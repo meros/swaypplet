@@ -23,7 +23,7 @@ In webOS, typing on the hardware keyboard from the home screen or card view star
 - It needed a hardware keyboard to shine; the TouchPad's on-screen keyboard made it a two-step action again.
 - The platform ended in 2011, so the extension ecosystem stayed small.
 
-## Lessons for swaypplet
+## Lessons for posture
 - **Take "text first, verb second"**: the launcher could offer actions on typed text (new note, search the web, type as emoji, run as command) below app results, and roadmap item 5's picker could live there.
 - **Adapt verb registration**: freedesktop `.desktop` `Actions=` and the D-Bus search providers GNOME uses are an existing way for apps to add results.
 

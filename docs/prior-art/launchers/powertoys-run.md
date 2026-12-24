@@ -22,8 +22,8 @@ The Alt+Space launcher in Microsoft's open-source PowerToys (v0.18, 2020), deriv
 - Third-party plugins are .NET assemblies loaded in process: one bad plugin crashes or slows the launcher, and there is no sandbox or store.
 - Microsoft froze it in favour of Command Palette in 2025 rather than retrofit isolation.
 
-## Lessons for swaypplet
-- Take the per-source switch "in the plain query / only behind its prefix"; swaypplet's Launcher settings could offer both states per source.
+## Lessons for posture
+- Take the per-source switch "in the plain query / only behind its prefix"; posture's Launcher settings could offer both states per source.
 - Avoid in-process plugins (see [plugin-security-models](plugin-security-models.md)).
 
 ## Sources

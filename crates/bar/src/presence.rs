@@ -8,7 +8,7 @@
 //!
 //! Pushed, not polled. This used to read the sensor itself on a 1 Hz timer,
 //! twice a tick for the value and the tooltip, and those reads run on the GTK
-//! main thread for 250–400 ms apiece (see `swaypplet_system::presence`). A readout was
+//! main thread for 250–400 ms apiece (see `posture_system::presence`). A readout was
 //! parking the main loop for roughly half of every second, and every keypress
 //! that arrived in that window queued behind it. Nothing here touches the
 //! device now; the idle manager owns it and this listens.
@@ -18,7 +18,7 @@
 
 use gtk4::prelude::*;
 
-use swaypplet_system::{presence, presence::Event};
+use posture_system::{presence, presence::Event};
 
 // Nerd Font: md-eye / md-eye_off.
 const ICON_PRESENT: &str = "󰈈";
@@ -32,16 +32,16 @@ pub fn build() -> Option<gtk4::Button> {
     }
 
     let label = gtk4::Label::new(Some(ICON_PRESENT));
-    swaypplet_ui::ui::glyph::adopt(
+    posture_ui::ui::glyph::adopt(
         &label,
-        swaypplet_ui::ui::Text::Body,
-        swaypplet_ui::ui::Tone::Muted,
+        posture_ui::ui::Text::Body,
+        posture_ui::ui::Tone::Muted,
     );
     let btn = gtk4::Button::builder()
         .child(&label)
         .css_classes(["bar-seg"])
         .build();
-    swaypplet_ui::ui::segment::adopt(&btn, false);
+    posture_ui::ui::segment::adopt(&btn, false);
 
     let events = presence::subscribe();
 
@@ -79,11 +79,11 @@ fn draw(btn: &gtk4::Button, label: &gtk4::Label, present: Option<bool>, attentio
     // Present sits muted with the rest of the passive instrument cluster
     // (brightening to ink under the pointer); away steps back to faint.
     let tone = if present == Some(true) {
-        swaypplet_ui::ui::Tone::Muted
+        posture_ui::ui::Tone::Muted
     } else {
-        swaypplet_ui::ui::Tone::Faint
+        posture_ui::ui::Tone::Faint
     };
-    swaypplet_ui::ui::set_tone(label, tone);
+    posture_ui::ui::set_tone(label, tone);
 
     let attention = attention
         .map(|a| format!(", attention {a}"))

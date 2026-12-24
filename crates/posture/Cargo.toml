@@ -1,0 +1,31 @@
+[package]
+name = "posture"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+default-run = "posture"
+
+[dependencies]
+posture-base-core.workspace = true
+posture-model.workspace = true
+posture-cast.workspace = true
+posture-screenshot.workspace = true
+posture-fp.workspace = true
+posture-switch-user.workspace = true
+posture-lock.workspace = true
+posture-greet.workspace = true
+posture-idle.workspace = true
+posture-polkit.workspace = true
+posture-bar.workspace = true
+posture-dmenu.workspace = true
+posture-app.workspace = true
+log.workspace = true
+
+[dev-dependencies]
+# tests/layering.rs reads every crate's manifest.
+toml = "1"
+# tests/fp_verify_orphan.rs builds the pipe pam_race would.
+libc.workspace = true
+
+[lints]
+workspace = true

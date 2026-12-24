@@ -30,7 +30,7 @@ use wayland_protocols::ext::idle_notify::v1::client::{
 };
 
 use super::Ev;
-use swaypplet_model::store::Idle;
+use posture_model::store::Idle;
 
 /// How long after input stops the activity detector reports idle.
 ///

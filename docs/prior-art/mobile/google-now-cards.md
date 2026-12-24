@@ -23,7 +23,7 @@ Launched with Android 4.1 (2012), Google Now showed **cards** predicted from tim
 - It needed very broad access to personal data (email, location history).
 - Predictions were uneven; a card that is wrong half the time teaches users to ignore all of them.
 
-## Lessons for swaypplet
+## Lessons for posture
 - **Avoid prediction in the shell's chrome**: the one-person, local shell has no data to predict from, and a wrong guess costs attention (P1).
 - **Adapt "right card at the right moment" only with hard triggers**: a card after screen sharing ends (item 3) is a certain event, not a guess, and that is the version worth building.
 

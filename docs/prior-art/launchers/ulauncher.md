@@ -22,7 +22,7 @@ A GTK launcher for Linux written in Python with a public extension gallery. Exte
 - v6, a large rewrite with a new extension API, has been in beta for years (beta34 in July 2026) while v5 only gets fixes; extension authors wait on an unstable API.
 - X11 heritage: global hotkeys and positioning are awkward on Wayland.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Avoid long-lived rewrite branches that freeze the provider API; change the contract in small compatible steps.
 
 ## Sources

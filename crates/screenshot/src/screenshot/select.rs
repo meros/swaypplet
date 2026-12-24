@@ -13,7 +13,7 @@
 //!
 //! One surface per output, each showing its own capture. The surface is the
 //! only one in the shell that must *not* be frosted — the whole point is
-//! seeing the screen — so `swaypplet-screenshot` is deliberately absent from
+//! seeing the screen — so `posture-screenshot` is deliberately absent from
 //! the compositor's `layer_effects` list rather than disabled at map.
 //!
 //! Opened for a shot (`shot`), the selector also records: a switch at the
@@ -32,8 +32,8 @@ use gtk4::prelude::*;
 use gtk4::{gdk, graphene, gsk, pango};
 use gtk4_layer_shell::KeyboardMode;
 
-use swaypplet_tokens::Rgb;
-use swaypplet_ui::shell::{Namespace, Surface};
+use posture_tokens::Rgb;
+use posture_ui::shell::{Namespace, Surface};
 
 use super::capture::Image;
 use super::veil::Veil;
@@ -186,7 +186,7 @@ fn open(
         let app = app.clone();
         let for_thread = name.clone();
 
-        swaypplet_base_core::spawn::spawn_work(
+        posture_base_core::spawn::spawn_work(
             move || {
                 let started = std::time::Instant::now();
                 let image = super::capture::output(&for_thread);
@@ -333,12 +333,12 @@ fn log_first_frame(window: &gtk4::Window, asked: std::time::Instant) {
     *handler.borrow_mut() = Some(id);
 }
 
-/// Dev hook: `SWPP_SELECT_RECT=x,y,w,h` starts the selector with a rectangle
+/// Dev hook: `PSTR_SELECT_RECT=x,y,w,h` starts the selector with a rectangle
 /// already drawn, so the headless harness can screenshot the selection chrome
 /// it has no pointer to drag out. Ignored when unset, which is always in a
 /// real session.
 fn seed_rect(sheet: &Sheet) {
-    let Ok(spec) = std::env::var("SWPP_SELECT_RECT") else {
+    let Ok(spec) = std::env::var("PSTR_SELECT_RECT") else {
         return;
     };
     let parts: Vec<f64> = spec
@@ -351,10 +351,10 @@ fn seed_rect(sheet: &Sheet) {
     }
 }
 
-/// Dev hook: `SWPP_SELECT_MODE=record` opens a switchable selector on the
+/// Dev hook: `PSTR_SELECT_MODE=record` opens a switchable selector on the
 /// Record side, for the headless harness, which has no Tab key to press.
 fn seed_mode(mode: Mode, switchable: bool) -> Mode {
-    match std::env::var("SWPP_SELECT_MODE").as_deref() {
+    match std::env::var("PSTR_SELECT_MODE").as_deref() {
         Ok("record") if switchable => Mode::Record,
         _ => mode,
     }
@@ -461,7 +461,7 @@ fn wire(session: &Rc<Session>, index: usize) {
     let buffer = (f64::from(sheet.image.width), f64::from(sheet.image.height));
     let context = sheet.area.pango_context();
     // The token colours, in the mode the selector opened in.
-    let paint = swaypplet_ui::theme::paint();
+    let paint = posture_ui::theme::paint();
     let mode_now = session.mode.clone();
     sheet.area.set_draw_func(move |snapshot, w, h| {
         let mode = mode_now.get();
@@ -628,7 +628,7 @@ fn wire(session: &Rc<Session>, index: usize) {
 fn draw_color_loupe(
     snapshot: &gtk4::Snapshot,
     context: &pango::Context,
-    paint: &swaypplet_ui::theme::Paint,
+    paint: &posture_ui::theme::Paint,
     image: &Image,
     (sx, sy): (f64, f64),
     px: f64,
@@ -781,7 +781,7 @@ fn normalized(rect: &Option<Rect>, max_w: f64, max_h: f64) -> Option<Rect> {
 fn draw_size_chip(
     snapshot: &gtk4::Snapshot,
     context: &pango::Context,
-    paint: &swaypplet_ui::theme::Paint,
+    paint: &posture_ui::theme::Paint,
     mode: Mode,
     (sx, sy): (f64, f64),
     x: f64,
@@ -872,7 +872,7 @@ fn switch_hit(context: &pango::Context, width: f64, x: f64, y: f64) -> Option<Mo
 fn draw_switch(
     snapshot: &gtk4::Snapshot,
     context: &pango::Context,
-    paint: &swaypplet_ui::theme::Paint,
+    paint: &posture_ui::theme::Paint,
     mode: Mode,
     width: f64,
     dragging: bool,
@@ -978,7 +978,7 @@ impl Session {
                         widget.remove_controller(&controller);
                     }
                 }
-                swaypplet_ui::ui::clear_children(&root);
+                posture_ui::ui::clear_children(&root);
             });
             // The window itself goes with the Surface, when the session
             // drops: the cycle above is what used to keep it.

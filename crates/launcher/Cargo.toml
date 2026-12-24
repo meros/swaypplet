@@ -1,18 +1,18 @@
 [package]
-name = "swaypplet-launcher"
+name = "posture-launcher"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 build = "build.rs"
 
 [dependencies]
-swaypplet-base-core.workspace = true
-swaypplet-base-gtk.workspace = true
-swaypplet-model.workspace = true
-swaypplet-ui.workspace = true
-swaypplet-system.workspace = true
-swaypplet-jump.workspace = true
-swaypplet-settings-kit.workspace = true
+posture-base-core.workspace = true
+posture-base-gtk.workspace = true
+posture-model.workspace = true
+posture-ui.workspace = true
+posture-system.workspace = true
+posture-jump.workspace = true
+posture-settings-kit.workspace = true
 gtk4.workspace = true
 gtk4-layer-shell.workspace = true
 glib.workspace = true

@@ -20,7 +20,7 @@ It targeted one specific jank class: the first time an effect is drawn, Skia had
 ## What went wrong / limits
 Years of migration with rendering differences and regressions; some effects were slower than Skia at first. Web still uses Skia.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take: the liquid-glass shader and every GTK/GSK pipeline should be compiled and warmed at compositor or app start, not on the first glass surface. The gate's "first frame up to 270 ms" is where this jank lives.
 - Take: add a cold-start gate case (fresh compositor, first panel open) separate from warm rounds.
 

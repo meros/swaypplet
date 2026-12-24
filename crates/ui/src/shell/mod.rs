@@ -1,4 +1,4 @@
-//! What every swaypplet surface is made of (docs/design-system.md §6.1,
+//! What every posture surface is made of (docs/design-system.md §6.1,
 //! Surfaces).
 //!
 //! - [`Namespace`]: the layer-shell namespace, which is also the key the

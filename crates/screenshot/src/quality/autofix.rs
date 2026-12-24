@@ -3,23 +3,23 @@
 //! fix, and the merge and deploy. Settings → Quality draws all of it.
 //!
 //! A job is `dev/autofix/run.sh --issue <n>` as a transient user unit
-//! (`swaypplet-autofix-<n>`), not a child of the panel, so it survives the
+//! (`posture-autofix-<n>`), not a child of the panel, so it survives the
 //! panel restarting; jobs queue on the runner's lock. The runner's files
 //! (`status::Job`) are what the tab follows.
 //!
 //! Merge & apply squash-merges the PR and runs `nx` through the one nx
-//! runner (`swaypplet_system::nx`), which the System tab uses too: one unit,
+//! runner (`posture_system::nx`), which the System tab uses too: one unit,
 //! one log, so neither tab starts a second deploy while the other's runs.
 //!
-//! `SWAYPPLET_QUALITY_FIXTURE=<dir>` reads `issues.json`, `prs.json`, the
+//! `POSTURE_QUALITY_FIXTURE=<dir>` reads `issues.json`, `prs.json`, the
 //! jobs (`jobs/<n>/`) and the pictures from a directory, for the harness.
-//! Under `SWAYPPLET_DRY_RUN` a job runs as a plain child with `--dry-run`
+//! Under `POSTURE_DRY_RUN` a job runs as a plain child with `--dry-run`
 //! and a deploy plays a canned log, so the user's systemd is left alone.
 
 use std::path::{Path, PathBuf};
 
-use swaypplet_system::nx;
-use swaypplet_system::systemd::{Transient, Unit, Verb};
+use posture_system::nx;
+use posture_system::systemd::{Transient, Unit, Verb};
 
 use super::status::{Issue, Job, Pr};
 use super::{body, gh};
@@ -84,7 +84,7 @@ fn job_args(n: u64, allow: Option<&str>, dry: bool) -> Vec<String> {
 }
 
 fn unit(n: u64) -> String {
-    format!("swaypplet-autofix-{n}")
+    format!("posture-autofix-{n}")
 }
 
 /// The unit a job for issue `n` runs in.
@@ -100,14 +100,14 @@ fn job_unit(n: u64, script: &Path, args: Vec<String>) -> Transient {
         "USER",
         "SSH_AUTH_SOCK",
         "NIX_PATH",
-        "SWAYPPLET_SWAY",
+        "POSTURE_SWAY",
     ])
 }
 
 // ── Where things are ────────────────────────────────────────────────────
 
 pub fn fixture() -> Option<PathBuf> {
-    std::env::var_os("SWAYPPLET_QUALITY_FIXTURE").map(PathBuf::from)
+    std::env::var_os("POSTURE_QUALITY_FIXTURE").map(PathBuf::from)
 }
 
 /// The runner's state folder (run.sh's `STATE`).
@@ -118,9 +118,9 @@ fn runner_state() -> PathBuf {
     std::env::var_os("AUTOFIX_STATE")
         .map(PathBuf::from)
         .unwrap_or_else(|| {
-            swaypplet_base_core::paths::state_dir()
+            posture_base_core::paths::state_dir()
                 .unwrap_or_else(|| PathBuf::from(".local/state"))
-                .join("swaypplet-autofix")
+                .join("posture-autofix")
         })
 }
 
@@ -158,13 +158,14 @@ pub fn read_job(n: u64) -> Option<Job> {
     })
 }
 
-/// The runner script: `SWAYPPLET_AUTOFIX_RUNNER`, or the clone nx builds
+/// The runner script: `POSTURE_AUTOFIX_RUNNER`, or the clone nx builds
 /// from.
 fn runner() -> PathBuf {
-    std::env::var_os("SWAYPPLET_AUTOFIX_RUNNER")
+    std::env::var_os("POSTURE_AUTOFIX_RUNNER")
         .map(PathBuf::from)
         .unwrap_or_else(|| {
-            Path::new(&super::home()).join("git/personal/swaypplet/dev/autofix/run.sh")
+            posture_base_core::paths::clone_dir(Path::new(&super::home()))
+                .join("dev/autofix/run.sh")
         })
 }
 
@@ -414,7 +415,7 @@ mod tests {
             ["--issue", "7", "--allow-author", "ada", "--dry-run"]
         );
         let args = job_unit(7, Path::new("/r/run.sh"), job_args(7, None, false)).args();
-        assert!(args.contains(&"--unit=swaypplet-autofix-7".to_string()));
+        assert!(args.contains(&"--unit=posture-autofix-7".to_string()));
         let argv = &args[args.iter().position(|a| a == "--").unwrap() + 1..];
         assert_eq!(argv, ["/r/run.sh", "--issue", "7"]);
     }

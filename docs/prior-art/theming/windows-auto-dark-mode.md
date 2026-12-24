@@ -23,7 +23,7 @@ An open-source app filling Windows' missing scheduled dark mode. It switches app
 - Windows has no native schedule, so behaviour depends on a background service; some apps (Explorer, Office) only partly follow at runtime.
 - The switch is visible (Explorer repaints) when postponement is off.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take "pause until next switch": a manual dark/light choice in the panel could hold until the next sunset/sunrise and then return to auto, instead of staying until the user picks auto again (§2.1). Many users forget to switch back.
 - Take the bundle: switch wallpaper with the mode when the user has set a pair.
 

@@ -23,7 +23,7 @@ Little: a glanceable dashboard one click from the taskbar, with third-party widg
 - Taskbar weather and badges put changing content in the bar at rest.
 - Microsoft reversed the defaults after five years.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Avoid: a feed or weather panel. The roadmap's rejection of weather and agenda (BAR_VISION P7) is confirmed by this history.
 - Avoid: hover-to-open panels and changing content at rest in the bar.
 

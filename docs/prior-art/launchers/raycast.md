@@ -25,7 +25,7 @@ A launcher that became a platform: apps, commands, clipboard history, snippets, 
 - AI and cloud sync are behind a subscription; the free/paid line moves, which users notice.
 - Node runtime adds memory and a cold start per extension.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take the action panel pattern; Tab-for-windows is one instance of it (see [action-panel](action-panel.md)).
 - Take the declarative row model: providers return data, the shell owns the look; this keeps the design system intact.
 - Avoid a JS runtime in the shell process; if a plugin API ever exists, keep it out of process.

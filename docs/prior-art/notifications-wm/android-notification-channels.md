@@ -20,7 +20,7 @@ The unit of user control became a category inside an app, not the app. The app p
 ## What went wrong / limits
 Apps create dozens of badly named channels, or put marketing in the same channel as transactional messages, so the control depends on developer honesty. Settings depth grew; many users never discover channels.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Adapt: freedesktop has no channels, but `category` plus `app_name` is a workable key; allow silencing "this app's `email.arrived`" from the notification's menu.
 - Take: a silencing action on the notification itself is how users discover control; a settings pane alone is not.
 - Take: once the user sets a level, the sender cannot raise it.

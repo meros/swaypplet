@@ -21,7 +21,7 @@ User-built "configurations": nested menus of any items, each with its own abbrev
 - Tried to be everything at once; its configuration window was notoriously dense.
 - One-person product that stopped being updated as Quicksilver, then Alfred, took its audience; it was withdrawn rather than modernised.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Avoid feature accretion without a single model; every added source should fit the same row/action shape.
 
 ## Sources

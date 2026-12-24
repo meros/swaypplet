@@ -22,8 +22,8 @@ wl-clipboard (`wl-copy`, `wl-paste --watch`) is the CLI over the data-control pr
 - `wl-paste --watch` receives only the data, not the offer's MIME list, so cliphist cannot see the password hint; secrets end up in a history file on disk.
 - History persisted as plain files; images cost disk and memory without caps.
 
-## Lessons for swaypplet
-- swaypplet already honours the hint and keeps history in memory (its Rejected list explains why); that is the right answer. Document it as a selling point.
+## Lessons for posture
+- posture already honours the hint and keeps history in memory (its Rejected list explains why); that is the right answer. Document it as a selling point.
 
 ## Sources
 - https://github.com/sentriz/cliphist — cliphist [verified via search summary]

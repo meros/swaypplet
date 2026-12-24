@@ -1,24 +1,24 @@
 [package]
-name = "swaypplet-settings"
+name = "posture-settings"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 
 [dependencies]
-swaypplet-tokens.workspace = true
-swaypplet-model.workspace = true
-swaypplet-ui.workspace = true
-swaypplet-settings-kit.workspace = true
-swaypplet-settings-alerts.workspace = true
-swaypplet-settings-bar.workspace = true
-swaypplet-settings-displays.workspace = true
-swaypplet-settings-glass.workspace = true
-swaypplet-settings-idle.workspace = true
-swaypplet-settings-input.workspace = true
-swaypplet-settings-launcher.workspace = true
-swaypplet-settings-look.workspace = true
-swaypplet-settings-quality.workspace = true
-swaypplet-settings-system.workspace = true
+posture-tokens.workspace = true
+posture-model.workspace = true
+posture-ui.workspace = true
+posture-settings-kit.workspace = true
+posture-settings-alerts.workspace = true
+posture-settings-bar.workspace = true
+posture-settings-displays.workspace = true
+posture-settings-glass.workspace = true
+posture-settings-idle.workspace = true
+posture-settings-input.workspace = true
+posture-settings-launcher.workspace = true
+posture-settings-look.workspace = true
+posture-settings-quality.workspace = true
+posture-settings-system.workspace = true
 gtk4.workspace = true
 gtk4-layer-shell.workspace = true
 glib.workspace = true

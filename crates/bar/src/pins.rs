@@ -22,9 +22,9 @@ use gtk4::glib;
 use gtk4::prelude::*;
 
 use super::popover;
-use swaypplet_jump::jump::{card, card::Live};
-use swaypplet_jump::jump::{feed, pin};
-use swaypplet_ui::ui;
+use posture_jump::jump::{card, card::Live};
+use posture_jump::jump::{feed, pin};
+use posture_ui::ui;
 
 const PIN: &str = "\u{f0403}";
 const PIN_OUTLINE: &str = "\u{f0931}";
@@ -61,9 +61,9 @@ pub fn build() -> gtk4::Widget {
     let btn = ui::mark(&inner, false);
     btn.add_css_class("bar-pinmark");
     btn.set_tooltip_text(Some("Pinned workspaces"));
-    let revealer = swaypplet_ui::ui::revealer(
+    let revealer = posture_ui::ui::revealer(
         gtk4::RevealerTransitionType::SlideLeft,
-        swaypplet_tokens::motion::EXPAND,
+        posture_tokens::motion::EXPAND,
     );
     revealer.set_child(Some(&btn));
 
@@ -116,9 +116,9 @@ pub fn build() -> gtk4::Widget {
     update(&ui);
 
     // Harness hook: the nested session in dev/render.sh has no pointer, so
-    // `SWAYPPLET_PINS_OPEN=1` opens the popover on its own once pins exist,
+    // `POSTURE_PINS_OPEN=1` opens the popover on its own once pins exist,
     // down the same path a click takes.
-    if std::env::var("SWAYPPLET_PINS_OPEN").is_ok_and(|v| !v.is_empty()) {
+    if std::env::var("POSTURE_PINS_OPEN").is_ok_and(|v| !v.is_empty()) {
         let weak = Rc::downgrade(&ui);
         let opened = std::cell::Cell::new(false);
         pin::watch(&revealer, move |_| {
@@ -156,9 +156,9 @@ fn update(ui: &Ui) {
 fn fill(ui: &Rc<Ui>) {
     let names = pin::pinned();
     let ui = ui.clone();
-    swaypplet_base_core::spawn::spawn_work(
+    posture_base_core::spawn::spawn_work(
         move || {
-            let tree = swaypplet_base_core::sway::ipc::connect()
+            let tree = posture_base_core::sway::ipc::connect()
                 .ok()?
                 .get_tree()
                 .ok()?;
@@ -166,7 +166,7 @@ fn fill(ui: &Rc<Ui>) {
                 names
                     .into_iter()
                     .map(|n| {
-                        let s = swaypplet_jump::jump::scene::scene(&tree, &n);
+                        let s = posture_jump::jump::scene::scene(&tree, &n);
                         (n, s)
                     })
                     .collect::<Vec<_>>(),
@@ -179,7 +179,7 @@ fn fill(ui: &Rc<Ui>) {
     );
 }
 
-fn rows(ui: &Rc<Ui>, scenes: &[(String, Option<swaypplet_jump::jump::scene::Scene>)]) {
+fn rows(ui: &Rc<Ui>, scenes: &[(String, Option<posture_jump::jump::scene::Scene>)]) {
     let Some(btn) = ui.btn.upgrade() else {
         return;
     };
@@ -203,11 +203,11 @@ fn rows(ui: &Rc<Ui>, scenes: &[(String, Option<swaypplet_jump::jump::scene::Scen
         let side = ui::vbox(3);
         side.set_valign(gtk4::Align::Center);
         let label = ui::text(
-            &swaypplet_base_core::sway::workspace::label_for_name(name),
+            &posture_base_core::sway::workspace::label_for_name(name),
             ui::Text::Body,
             ui::Tone::Fg,
         );
-        swaypplet_ui::ui::set_weight(&label, swaypplet_ui::ui::Weight::Strong);
+        posture_ui::ui::set_weight(&label, posture_ui::ui::Weight::Strong);
         side.append(&label);
         let go = ui::button_with(
             ui::Face::Label("Go there"),
@@ -291,8 +291,8 @@ mod tests {
     /// pin mark, popover and all, must be freed.
     #[test]
     fn a_dropped_pin_mark_is_freed() {
-        swaypplet_ui::gtk_test::run("pin mark freed", || {
-            swaypplet_ui::gtk_test::assert_freed("pin mark", build());
+        posture_ui::gtk_test::run("pin mark freed", || {
+            posture_ui::gtk_test::assert_freed("pin mark", build());
         });
     }
 }

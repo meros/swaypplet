@@ -22,8 +22,8 @@ AGS v1 was a GJS (GNOME's JavaScript) shell framework. v2 (Nov 2024) moved the c
 - The v1 to v2 rewrite broke every config; HyprPanel and end-4 had to port or leave. end-4 left for Quickshell.
 - GJS is not a systems language: memory growth and GC pauses in long-running bars [memory]; HyprPanel's author cited it when leaving.
 
-## Lessons for swaypplet
-- Take: service code with no widget dependency, testable on its own. swaypplet's `services/` is already shaped this way; keep it so.
+## Lessons for posture
+- Take: service code with no widget dependency, testable on its own. posture's `services/` is already shaped this way; keep it so.
 - Avoid framework rewrites that break every downstream at once.
 
 ## Sources

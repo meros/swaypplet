@@ -23,7 +23,7 @@ Since iOS 14, the page after the last home screen lists every app in automatic c
 - Categories cannot be edited or renamed, and apps land in odd folders.
 - Folder previews show only three icons plus a cluster, so the fourth app takes a second tap.
 
-## Lessons for swaypplet
+## Lessons for posture
 - **Take "dynamic groups on top, stable below"** for the launcher: recent and suggested first, then a stable list, so the dynamic part never shifts what is under the user's muscle memory.
 - **Adapt categories**: `.desktop` `Categories=` gives the freedesktop grouping for free, but allow an override, the thing Apple's version lacks.
 

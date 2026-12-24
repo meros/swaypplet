@@ -5,12 +5,12 @@
 # to reach the clipboard, the disk and the card.
 #
 # It boots a nested headless sway (never the session's) at a laptop-like
-# resolution and scale, runs swaypplet with SWAYPPLET_FRAME_STATS and the
+# resolution and scale, runs posture with POSTURE_FRAME_STATS and the
 # screenshot module's debug log, and drives the pointer with
 # a virtual pointer.
 #
-#   cargo build --release -p swaypplet-displays --example fake-pointer
-#   dev/screenshot-bench.sh --bin target/release/swaypplet --sway "$(command -v sway)"
+#   cargo build --release -p posture-displays --example fake-pointer
+#   dev/screenshot-bench.sh --bin target/release/posture --sway "$(command -v sway)"
 #
 # A headless sway has no input device, so `swaymsg seat - cursor` moves a
 # cursor no client hears; the pointer here is a virtual one
@@ -23,9 +23,9 @@ set -uo pipefail
 # A session of its own: runtime directory, bus, cache and state.
 . "$(dirname "$0")/private-session.sh"
 
-BIN="target/release/swaypplet"
-POINTER="${SWPP_FAKE_POINTER:-target/release/examples/fake-pointer}"
-SWAY_BIN="${SWAYPPLET_SWAY:-sway}"
+BIN="target/release/posture"
+POINTER="${PSTR_FAKE_POINTER:-target/release/examples/fake-pointer}"
+SWAY_BIN="${POSTURE_SWAY:-sway}"
 ROUNDS=3
 RES="3840x2160"
 SCALE="1.5"
@@ -42,11 +42,11 @@ W="${RES%x*}"; H="${RES#*x}"
 LW="$(awk -v w="$W" -v s="$SCALE" 'BEGIN { printf "%d", w / s }')"
 LH="$(awk -v h="$H" -v s="$SCALE" 'BEGIN { printf "%d", h / s }')"
 RUNTIME="$XDG_RUNTIME_DIR"
-CFG="$(mktemp /tmp/swpp-sbench-XXXX.conf)"
-LOG="$(mktemp /tmp/swpp-sbench-XXXX.log)"
-APP="$(mktemp /tmp/swpp-sbench-XXXX.app)"
-STATS="$(mktemp /tmp/swpp-sbench-XXXX.stats)"
-SHOTS="$(mktemp -d /tmp/swpp-sbench-shots-XXXX)"
+CFG="$(mktemp /tmp/pstr-sbench-XXXX.conf)"
+LOG="$(mktemp /tmp/pstr-sbench-XXXX.log)"
+APP="$(mktemp /tmp/pstr-sbench-XXXX.app)"
+STATS="$(mktemp /tmp/pstr-sbench-XXXX.stats)"
+SHOTS="$(mktemp -d /tmp/pstr-sbench-shots-XXXX)"
 SOCK="$RUNTIME/sway-sbench-$$.sock"
 FIFO="$RUNTIME/sbench-pointer-$$"
 
@@ -56,15 +56,15 @@ FIFO="$RUNTIME/sbench-pointer-$$"
   printf 'default_border none\nxwayland disable\n'
 } > "$CFG"
 
-PIDFILE="$RUNTIME/swaypplet.pid"
+PIDFILE="$RUNTIME/posture.pid"
 cleanup() {
   exec 7>&- 2>/dev/null
   [ -n "${PTR_PID:-}" ] && kill "$PTR_PID" 2>/dev/null
   [ -n "${APP_PID:-}" ] && kill "$APP_PID" 2>/dev/null
   [ -n "${SWAY_PID:-}" ] && kill "$SWAY_PID" 2>/dev/null
-  [ -n "${SWPP_BENCH_APPLOG:-}" ] && cp "$APP" "$SWPP_BENCH_APPLOG"
-  [ -n "${SWPP_BENCH_KEEP:-}" ] && cp "$STATS" "$SWPP_BENCH_KEEP"
-  [ -n "${SWPP_BENCH_SHOTS:-}" ] && cp -r "$SHOTS" "$SWPP_BENCH_SHOTS"
+  [ -n "${PSTR_BENCH_APPLOG:-}" ] && cp "$APP" "$PSTR_BENCH_APPLOG"
+  [ -n "${PSTR_BENCH_KEEP:-}" ] && cp "$STATS" "$PSTR_BENCH_KEEP"
+  [ -n "${PSTR_BENCH_SHOTS:-}" ] && cp -r "$SHOTS" "$PSTR_BENCH_SHOTS"
   rm -rf "$CFG" "$LOG" "$APP" "$STATS" "$SHOTS" "$FIFO"
   return 0
 }
@@ -85,9 +85,9 @@ done
 [ -n "$WD" ] || { echo "no WAYLAND_DISPLAY"; exit 1; }
 export WAYLAND_DISPLAY="$WD"
 
-export GTK_A11Y=none NO_AT_BRIDGE=1 SWAYPPLET_DRY_SESSION=1 SWAYPPLET_SCREENS=HEADLESS-1
+export GTK_A11Y=none NO_AT_BRIDGE=1 POSTURE_DRY_SESSION=1 POSTURE_SCREENS=HEADLESS-1
 # Shots land in a throwaway home, not ~/Pictures, with default settings.
-HOME="$SHOTS" RUST_LOG="warn,swaypplet_screenshot=debug" SWAYPPLET_FRAME_STATS="$STATS" \
+HOME="$SHOTS" RUST_LOG="warn,posture_screenshot=debug" POSTURE_FRAME_STATS="$STATS" \
   "$BIN" >"$APP" 2>&1 &
 APP_PID=$!
 p=""

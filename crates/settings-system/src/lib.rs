@@ -2,7 +2,7 @@
 //! new, the two nx actions with their progress, and the machine's facts.
 //!
 //! The facts come from `system_info.rs` and the actions from
-//! `swaypplet_system::nx`, both on worker threads. The tab reads only while it is
+//! `posture_system::nx`, both on worker threads. The tab reads only while it is
 //! on screen: once when it is shown, every [`POLL`] after that, and on
 //! Refresh; a running action's log is read every second. Hidden, it holds
 //! no timer and does no work. Neither action ever starts on its own.
@@ -19,14 +19,14 @@ use crate::{
     system_info as info,
     system_info::{OriginSource, Snapshot, Verdict},
 };
-use swaypplet_base_core::fmt;
-use swaypplet_base_core::spawn::{Timeout, spawn_work};
-use swaypplet_settings_kit::{form, form::section_box};
-use swaypplet_system::{
+use posture_base_core::fmt;
+use posture_base_core::spawn::{Timeout, spawn_work};
+use posture_settings_kit::{form, form::section_box};
+use posture_system::{
     nx as job,
     nx::{Action, Job},
 };
-use swaypplet_ui::{
+use posture_ui::{
     ui,
     ui::{Kind, Status, Text, Tone},
 };
@@ -171,7 +171,7 @@ impl SystemPane {
         let (_, origin) = value_row(&build, "origin/main");
         let (staged_row, staged) = value_row(&build, "Staged");
         staged_row.set_visible(false);
-        let (_, shell) = value_row(&build, "swaypplet");
+        let (_, shell) = value_row(&build, "posture");
 
         // ── What's new ──
         let new_group = section_box(
@@ -598,7 +598,7 @@ impl Pane {
         }
         for (name, list) in [
             ("nixos-config", &s.new_commits),
-            ("swaypplet", &s.shell_commits),
+            ("posture", &s.shell_commits),
         ] {
             if list.is_empty() {
                 continue;
@@ -632,8 +632,8 @@ impl Pane {
 
 // What the launcher's settings search finds (`settings::search`): no
 // settings rows here, only the page's groups.
-pub const SEARCH: &[swaypplet_settings_kit::search::Entry] = &[
-    swaypplet_settings_kit::search::row(
+pub const SEARCH: &[posture_settings_kit::search::Entry] = &[
+    posture_settings_kit::search::row(
         "NixOS build",
         "",
         "The build this machine runs, and whether a newer one waits",
@@ -648,19 +648,19 @@ pub const SEARCH: &[swaypplet_settings_kit::search::Entry] = &[
             "staged",
         ],
     ),
-    swaypplet_settings_kit::search::row(
+    posture_settings_kit::search::row(
         "What's new",
         "",
         "Commits this machine does not run yet",
         &["changelog", "changes", "commits", "news"],
     ),
-    swaypplet_settings_kit::search::row(
+    posture_settings_kit::search::row(
         "Update this host",
         "",
         "Apply the newest build now",
         &["apply", "switch", "nx apply", "install update", "reboot"],
     ),
-    swaypplet_settings_kit::search::row(
+    posture_settings_kit::search::row(
         "This machine",
         "",
         "Host, kernel, uptime, disk and memory",
@@ -684,7 +684,7 @@ mod tests {
     /// go. They carry no handlers today; this keeps it that way.
     #[test]
     fn rebuilt_commit_rows_are_freed() {
-        swaypplet_ui::gtk_test::run("system news freed", || {
+        posture_ui::gtk_test::run("system news freed", || {
             let pane = SystemPane::new().pane;
             let s = Snapshot {
                 new_commits: vec![info::Commit {
@@ -694,7 +694,7 @@ mod tests {
                 ..Default::default()
             };
             pane.show_news(&s);
-            let rows = swaypplet_ui::gtk_test::watch_children(&pane.news);
+            let rows = posture_ui::gtk_test::watch_children(&pane.news);
             assert!(!rows.is_empty());
             pane.show_news(&s);
             rows.assert_gone("replaced commit rows");
@@ -708,7 +708,7 @@ mod search_anchors {
     /// it builds has an entry.
     #[test]
     fn the_search_table_matches_the_rows() {
-        swaypplet_settings_kit::search::anchors::check(
+        posture_settings_kit::search::anchors::check(
             "system",
             super::SEARCH,
             &[include_str!("lib.rs")],

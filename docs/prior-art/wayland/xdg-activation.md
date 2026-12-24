@@ -22,7 +22,7 @@ A staging protocol for passing focus between clients. A launcher (or notificatio
 - Every link in the chain must forward the token: launchers, `gtk-launch`, D-Bus activation, Flatpak portals. One link that drops it and the window opens unfocused or the compositor marks it urgent instead.
 - Compositors differ on what they do with an invalid token (sway marks urgent) [memory].
 
-## Lessons for swaypplet
+## Lessons for posture
 - Check that the launcher, pins and notification actions hand a token to what they start or raise; GTK's `GdkAppLaunchContext` does it for `GAppInfo` launches, but raw `spawn` paths do not. A notification's default action should pass `activation-token` (FDO notifications 1.2).
 
 ## Sources

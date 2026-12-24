@@ -1,4 +1,4 @@
-//! `swaypplet fp-verify <user>` — one fingerprint verification, for pam_race.
+//! `posture fp-verify <user>` — one fingerprint verification, for pam_race.
 //!
 //! The `sudo` and `polkit-1` PAM stacks no longer contain pam_fprintd. It
 //! blocks: while it waits on the reader the stack has not reached the password
@@ -52,7 +52,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use tokio::sync::watch;
 
-use swaypplet_base_core::logind::watch_sleep;
+use posture_base_core::logind::watch_sleep;
 
 use super::{EngineEvent, Flow, verify_engine};
 
@@ -107,7 +107,7 @@ fn say_ready(pipe: &mut impl Write, said: &mut bool) {
 
 pub fn run(mut args: impl Iterator<Item = String>) -> ! {
     let Some(user) = args.next().filter(|u| !u.is_empty()) else {
-        eprintln!("usage: swaypplet fp-verify <user>");
+        eprintln!("usage: posture fp-verify <user>");
         std::process::exit(EXIT_USAGE);
     };
     let rt = match tokio::runtime::Builder::new_current_thread()
@@ -116,7 +116,7 @@ pub fn run(mut args: impl Iterator<Item = String>) -> ! {
     {
         Ok(rt) => rt,
         Err(e) => {
-            eprintln!("swaypplet fp-verify: tokio runtime: {e}");
+            eprintln!("posture fp-verify: tokio runtime: {e}");
             std::process::exit(EXIT_NO_READER);
         }
     };

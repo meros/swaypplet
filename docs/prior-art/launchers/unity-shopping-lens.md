@@ -21,7 +21,7 @@ Nothing to copy. It is the canonical case of a local launcher leaking queries.
 - EFF and Richard Stallman called it spyware; users found product ads next to their files. Canonical added an opt-out, and in 14.04 (2014) online scopes were turned off by default.
 - The trust damage outlived the feature and fed the move away from Unity.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Avoid: no query leaves the machine unless the user picked a row that says so ("Search the web for ...").
 
 ## Sources

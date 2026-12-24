@@ -421,9 +421,9 @@ fn format_hours(h: f64) -> Option<String> {
         return Some("24h+".to_owned());
     }
     let total_mins = (h * 60.0).round() as u64;
-    Some(swaypplet_base_core::fmt::hm(
+    Some(posture_base_core::fmt::hm(
         total_mins * 60,
-        swaypplet_base_core::fmt::Hm::Clock,
+        posture_base_core::fmt::Hm::Clock,
     ))
 }
 
@@ -650,7 +650,7 @@ mod tests {
     /// for a supply without an `online` file.
     fn supplies(name: &str, entries: &[(&str, &str, Option<&str>)]) -> Supplies {
         let root =
-            std::env::temp_dir().join(format!("swaypplet-supplies-{name}-{}", std::process::id()));
+            std::env::temp_dir().join(format!("posture-supplies-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
         fs::create_dir_all(&root).unwrap();
         for (dir, kind, online) in entries {

@@ -11,7 +11,7 @@
 //! ends. The camera is a `Video/Source` node from a device API (`libcamera`,
 //! `v4l2`) whose state is `running`.
 //!
-//! libpipewire itself cannot be linked here (`swaypplet_audio` explains the
+//! libpipewire itself cannot be linked here (`posture_audio` explains the
 //! bindgen collision), and the PulseAudio protocol that the audio service
 //! uses carries no video. `pw-dump --monitor` is PipeWire's own client
 //! printing the graph as JSON and then each change as it happens, so this is
@@ -30,11 +30,11 @@
 //! thread wakes for each one to find nothing about video in it (five times a
 //! second on a locked laptop, more while audio clients come and go). Nobody
 //! sees the marks while the session is locked, so the child and the thread
-//! end with the lock ([`swaypplet_base_core::locked`]) and start again with the
+//! end with the lock ([`posture_base_core::locked`]) and start again with the
 //! unlock, whose first dump is the whole graph: the state is right again
 //! with the first batch. While locked the last state stays as it was.
 //!
-//! `SWAYPPLET_PW_DUMP` names another program to run instead, for the
+//! `POSTURE_PW_DUMP` names another program to run instead, for the
 //! harness: a script that prints a portal stream and later its removal
 //! drives the whole path without a real cast.
 
@@ -47,8 +47,8 @@ use std::sync::{Arc, Mutex};
 
 use serde_json::Value;
 
-use swaypplet_base_core::service::{Changes, Observed, Subscription, reconnect};
-use swaypplet_base_core::wayland::lock;
+use posture_base_core::service::{Changes, Observed, Subscription, reconnect};
+use posture_base_core::wayland::lock;
 
 /// The two things the graph says.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -74,9 +74,9 @@ impl CaptureService {
             gate: RefCell::new(None),
             _locked: RefCell::new(None),
         });
-        swaypplet_base_core::locked::follow();
+        posture_base_core::locked::follow();
         let weak = Rc::downgrade(&service);
-        *service._locked.borrow_mut() = Some(swaypplet_base_core::locked::subscribe(move || {
+        *service._locked.borrow_mut() = Some(posture_base_core::locked::subscribe(move || {
             if let Some(service) = weak.upgrade() {
                 service.follow_lock();
             }
@@ -87,7 +87,7 @@ impl CaptureService {
 
     /// Run the monitor exactly while the session is unlocked.
     fn follow_lock(&self) {
-        let locked = swaypplet_base_core::locked::is_locked();
+        let locked = posture_base_core::locked::is_locked();
         let mut gate = self.gate.borrow_mut();
         match (locked, gate.is_some()) {
             (true, true) => {
@@ -107,7 +107,7 @@ impl CaptureService {
         let gate = Gate::default();
         let (tx, rx) = async_channel::unbounded::<CaptureState>();
         let for_thread = gate.clone();
-        swaypplet_base_core::spawn::spawn_thread("capture", move || run(&tx, &for_thread));
+        posture_base_core::spawn::spawn_thread("capture", move || run(&tx, &for_thread));
         self.state.follow_with(rx, |current, state| {
             if current.set_if_changed(state) {
                 log::info!("capture: {state:?}");
@@ -181,7 +181,7 @@ fn kill(pid: u32) {
 }
 
 fn run(tx: &async_channel::Sender<CaptureState>, gate: &Gate) {
-    let program = std::env::var("SWAYPPLET_PW_DUMP").unwrap_or_else(|_| "pw-dump".into());
+    let program = std::env::var("POSTURE_PW_DUMP").unwrap_or_else(|_| "pw-dump".into());
     reconnect(
         "capture",
         || session(&program, tx, gate),
@@ -395,7 +395,7 @@ mod tests {
 
     #[test]
     fn closing_the_gate_ends_the_child_and_the_thread() {
-        let dir = std::env::temp_dir().join(format!("swpp-capture-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("pstr-capture-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let program = still_monitor(&dir);
         let (tx, rx) = async_channel::unbounded();

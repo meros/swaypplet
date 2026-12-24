@@ -15,7 +15,7 @@ relevance: high
 Plasma 5.25 (June 2022) added "From current wallpaper" as an accent colour option, updating with slideshow wallpapers, and a colour-scheme option "Tint all colors with the accent color" with a tint strength slider.
 
 ## What was new
-- Two separate knobs: which accent (wallpaper or picked) and how much the neutrals take it (tint strength), the same split as swaypplet's `accents` vs `full`.
+- Two separate knobs: which accent (wallpaper or picked) and how much the neutrals take it (tint strength), the same split as posture's `accents` vs `full`.
 - Tinting is applied to any existing scheme, so it composes with community schemes.
 - Also "Accent-coloured title bar" option.
 
@@ -23,8 +23,8 @@ Plasma 5.25 (June 2022) added "From current wallpaper" as an accent colour optio
 - The extracted accent sometimes has poor contrast for text on it; there is no generator guarantee.
 - Tint strength is a free slider, so high values produce unreadable, heavily coloured UIs.
 
-## Lessons for swaypplet
-- swaypplet's `full` tint holds neutral chroma in 0.010–0.025, which is what KDE's slider lacks: a bounded cast. Keep it bounded.
+## Lessons for posture
+- posture's `full` tint holds neutral chroma in 0.010–0.025, which is what KDE's slider lacks: a bounded cast. Keep it bounded.
 - Worth copying: live update on slideshow change without a user action.
 
 ## Sources

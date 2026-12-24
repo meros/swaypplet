@@ -45,7 +45,7 @@ pub fn run() {
         .build()
         .expect("tokio runtime");
     if let Err(e) = rt.block_on(serve()) {
-        eprintln!("swaypplet gdm-shim: {e}");
+        eprintln!("posture gdm-shim: {e}");
         std::process::exit(1);
     }
 }

@@ -23,8 +23,8 @@ The composable screenshot chain. grim captures an output or region; slurp draws 
 - The pipeline has visible seams: a frame of delay between slurp closing and grim capturing, and no window-snap selection unless the script queries the compositor tree.
 - No shared UX; every user builds their own script.
 
-## Lessons for swaypplet
-- swaypplet's in-process screenshot already removes the seams; take satty's single-key tool switching and "copy and close" as the annotation defaults, and freeze-before-select as the default capture mode.
+## Lessons for posture
+- posture's in-process screenshot already removes the seams; take satty's single-key tool switching and "copy and close" as the annotation defaults, and freeze-before-select as the default capture mode.
 
 ## Sources
 - https://sr.ht/~emersion/grim/ — grim [memory]

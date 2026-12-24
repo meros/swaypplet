@@ -22,8 +22,8 @@ A Wayland "KRunner-like" runner in Rust and GTK4 whose plugins are shared librar
 - `.so` plugins in `~/.config/anyrun/plugins/` run in process with the user's rights: a crash or a malicious plugin takes the launcher, and there is no review.
 - Configuration in RON; the project changed maintainers.
 
-## Lessons for swaypplet
-- Avoid dlopen plugins in the shell process; swaypplet runs the bar, lock-adjacent UI and notifications in the same process.
+## Lessons for posture
+- Avoid dlopen plugins in the shell process; posture runs the bar, lock-adjacent UI and notifications in the same process.
 - Take rink for units: a Rust library, no process per query, which could replace the qalc fallback.
 
 ## Sources

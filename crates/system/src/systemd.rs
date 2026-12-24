@@ -8,7 +8,7 @@
 //!
 //! # Test runs
 //!
-//! `dev/render.sh` and the other harnesses set `SWAYPPLET_DRY_SESSION`: the
+//! `dev/render.sh` and the other harnesses set `POSTURE_DRY_SESSION`: the
 //! binary runs as the real user, and `systemctl --user` reaches the real
 //! user manager whatever display it is nested in. A harness run that picked
 //! a wallpaper used to stop the video playing on the person's own desktop,
@@ -25,7 +25,7 @@ use std::process::{Command, Stdio};
 
 /// A test run: see the module docs.
 pub fn dry_session() -> bool {
-    std::env::var_os("SWAYPPLET_DRY_SESSION").is_some()
+    std::env::var_os("POSTURE_DRY_SESSION").is_some()
 }
 
 /// Which manager a unit belongs to.
@@ -358,25 +358,22 @@ mod tests {
 
     #[test]
     fn a_transient_unit_carries_its_log_env_and_argv() {
-        let t = Transient::new(
-            "swaypplet-nx",
-            ["/bin/sh", "-c", "nx \"$1\"", "sh", "apply"],
-        )
-        .description("swaypplet: nx apply")
-        .output(
-            std::path::Path::new("/run/user/1/swaypplet/nx.log"),
-            Output::Truncate,
-        )
-        .env("PATH", "/bin");
+        let t = Transient::new("posture-nx", ["/bin/sh", "-c", "nx \"$1\"", "sh", "apply"])
+            .description("posture: nx apply")
+            .output(
+                std::path::Path::new("/run/user/1/posture/nx.log"),
+                Output::Truncate,
+            )
+            .env("PATH", "/bin");
         assert_eq!(
             t.args(),
             [
                 "--user",
                 "--quiet",
                 "--collect",
-                "--unit=swaypplet-nx",
-                "--description=swaypplet: nx apply",
-                "--property=StandardOutput=truncate:/run/user/1/swaypplet/nx.log",
+                "--unit=posture-nx",
+                "--description=posture: nx apply",
+                "--property=StandardOutput=truncate:/run/user/1/posture/nx.log",
                 "--setenv=PATH=/bin",
                 "--",
                 "/bin/sh",
@@ -386,7 +383,7 @@ mod tests {
                 "apply",
             ]
         );
-        assert_eq!(t.unit(), "swaypplet-nx");
+        assert_eq!(t.unit(), "posture-nx");
     }
 
     #[test]

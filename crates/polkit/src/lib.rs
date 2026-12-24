@@ -1,6 +1,6 @@
 //! The elevation agent: one card for `pkexec`, `sudo` and face elevation.
 //!
-//! Run via `swaypplet polkit-agent`. It owns every surface that can
+//! Run via `posture polkit-agent`. It owns every surface that can
 //! authorise something as root, because one process drawing one card is the
 //! whole point: two processes meant two cards with two Cancel buttons and no
 //! way to tell which one a press answered.
@@ -80,9 +80,9 @@ use gio::prelude::*;
 use gtk4::Application;
 use tokio::sync::oneshot;
 
-use swaypplet_model::{store, store::Elevate, store::Settings};
-use swaypplet_ui::auth_field::Tone;
-use swaypplet_ui::theme;
+use posture_model::{store, store::Elevate, store::Settings};
+use posture_ui::auth_field::Tone;
+use posture_ui::theme;
 
 use agent::{AgentEvent, AuthOutcome, AuthRequest, ResolvedIdentity};
 use cue::Cue;
@@ -90,7 +90,7 @@ use dialog::{Callbacks, Card, Methods, PolkitDialog};
 use face::FaceSession;
 use helper::{Helper, HelperEvent};
 
-const APP_ID: &str = "dev.swaypplet.polkit";
+const APP_ID: &str = "dev.posture.polkit";
 
 /// How long after the last card the process drops GTK by re-executing.
 /// Long enough that a run of prompts (a script that `pkexec`s twice, a
@@ -106,7 +106,7 @@ type SourceHandle = Rc<Cell<Option<glib::SourceId>>>;
 
 fn cancel_fd_source(handle: &SourceHandle) {
     if let Some(id) = handle.take() {
-        swaypplet_base_core::spawn::remove_source(id);
+        posture_base_core::spawn::remove_source(id);
     }
 }
 
@@ -266,7 +266,7 @@ fn reexec_when_idle(state: &Rc<RefCell<PolkitState>>) {
 fn reexec() {
     use std::os::unix::process::CommandExt;
     let mut args = std::env::args_os();
-    let argv0 = args.next().unwrap_or_else(|| "swaypplet".into());
+    let argv0 = args.next().unwrap_or_else(|| "posture".into());
     log::info!(
         "polkit: no card for {}s; re-executing to drop GTK",
         REEXEC_AFTER.as_secs()
@@ -340,7 +340,7 @@ pub fn run() {
         });
     }
 
-    log::info!("swaypplet elevation agent ready (no GTK until a card is wanted)");
+    log::info!("posture elevation agent ready (no GTK until a card is wanted)");
     glib::MainLoop::new(None, false).run();
 }
 
@@ -527,7 +527,7 @@ fn install_fd_watch(state: &Rc<RefCell<PolkitState>>, fd: RawFd) {
     let state_weak = Rc::downgrade(state);
     let handle: SourceHandle = Rc::new(Cell::new(None));
     let handle_cb = handle.clone();
-    let source = swaypplet_base_core::glib_unix::fd_add_local(
+    let source = posture_base_core::glib_unix::fd_add_local(
         fd,
         glib::IOCondition::IN | glib::IOCondition::HUP | glib::IOCondition::ERR,
         move |_fd, _cond| {

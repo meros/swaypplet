@@ -1,5 +1,5 @@
 {
-  description = "Swaypplet – a beautiful control center for Sway";
+  description = "Posture – a beautiful control center for Sway";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
@@ -44,7 +44,7 @@
     in
     {
       overlays.default = final: prev: {
-        swaypplet = self.packages.${final.stdenv.hostPlatform.system}.swaypplet;
+        posture = self.packages.${final.stdenv.hostPlatform.system}.posture;
       };
 
       packages = forAllSystems (
@@ -53,14 +53,14 @@
           pkgs = pkgsFor system;
           # One derivation per crate (nix/package.nix): a rebuild compiles
           # only what changed.
-          swayppletPkg = pkgs.callPackage ./nix/package.nix {
+          posturePkg = pkgs.callPackage ./nix/package.nix {
             runtimeDeps = runtimeDepsFor pkgs;
             rev = self.rev or self.dirtyRev or "";
           };
         in
         {
-          default = swayppletPkg;
-          swaypplet = swayppletPkg;
+          default = posturePkg;
+          posture = posturePkg;
         }
       );
 
@@ -97,7 +97,7 @@
               # need the session's swayfx for the frost, and a plain sway on
               # PATH would shadow it and quietly render everything unblurred.
               grim
-              # dev/render.sh's SWPP_KEYS: keys typed into the nested
+              # dev/render.sh's PSTR_KEYS: keys typed into the nested
               # compositor through its virtual keyboard.
               wtype
               imagemagick
@@ -127,7 +127,7 @@
               if [ -d /run/opengl-driver ]; then
                 unset __EGL_VENDOR_LIBRARY_FILENAMES
               fi
-              export SCCACHE_DIR="''${XDG_CACHE_HOME:-$HOME/.cache}/sccache-swaypplet"
+              export SCCACHE_DIR="''${XDG_CACHE_HOME:-$HOME/.cache}/sccache-posture"
             '';
           };
         }
@@ -154,12 +154,12 @@
               || (pkgs.lib.hasPrefix "crates/" rel && builtins.baseNameOf rel != "target")
               || rel == "docs"
               || rel == "docs/design-system.md"
-              # The layer table crates/swaypplet/tests/layering.rs checks.
-              || rel == "README.md";
+              # The layer table crates/posture/tests/layering.rs checks.
+              || rel == "docs/DEVELOPMENT.md";
           };
           commonArgs = {
             inherit src;
-            pname = "swaypplet";
+            pname = "posture";
             version = "0.1.0";
             strictDeps = true;
             nativeBuildInputs = with pkgs; [
@@ -179,11 +179,11 @@
           fontsConf = pkgs.makeFontsConf { fontDirectories = [ pkgs.dejavu_fonts ]; };
         in
         {
-          build = self.packages.${system}.swaypplet;
+          build = self.packages.${system}.posture;
 
           # Every `#[test]` in the workspace, the way `cargo test` runs them,
           # inside a headless sway (nix/headless-session.sh) with
-          # SWAYPPLET_REQUIRE_DISPLAY set: the widget tests build real
+          # POSTURE_REQUIRE_DISPLAY set: the widget tests build real
           # widgets, and one that cannot reach the compositor fails instead
           # of passing without running (docs/ARCHITECTURE.md finding 12).
           # The crates.io dependencies build once into their own derivation
@@ -219,11 +219,11 @@
           # with the repetitions fails the check (docs/LEAKS.md). Software
           # rendering, like `tests`.
           soak =
-            pkgs.runCommand "swaypplet-soak"
+            pkgs.runCommand "posture-soak"
               {
                 nativeBuildInputs = headlessInputs ++ [
                   pkgs.libnotify
-                  self.packages.${system}.swaypplet
+                  self.packages.${system}.posture
                 ];
                 FONTCONFIG_FILE = fontsConf;
                 HEADLESS_ENV_ONLY = 1;
@@ -236,13 +236,13 @@
                 install -m755 ${./dev/leak-soak.sh} soak.sh
                 install -m644 ${./dev/private-session.sh} private-session.sh
                 patchShebangs soak.sh
-                ./soak.sh --bin swaypplet --reps 10
+                ./soak.sh --bin posture --reps 10
                 touch $out
               '';
 
           fmt = craneLib.cargoFmt {
             inherit src;
-            pname = "swaypplet";
+            pname = "posture";
             version = "0.1.0";
           };
         }

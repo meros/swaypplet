@@ -343,11 +343,11 @@ Render each state and diff the card's bounding box; only paint may differ.
 
 ```sh
 for st in "" fp fp-hint fp,error face face-ok; do
-  SWAYPPLET_PREVIEW_LOCK_STATE="$st" dev/render.sh --mode preview:lock --out /tmp/lock-$st.png
+  POSTURE_PREVIEW_LOCK_STATE="$st" dev/render.sh --mode preview:lock --out /tmp/lock-$st.png
 done
-SWAYPPLET_PREVIEW_CAPS=1 SWAYPPLET_PREVIEW_LOCK_STATE=fp,error dev/render.sh --mode preview:lock
-SWAYPPLET_GREET_USERS=a,b dev/render.sh --mode preview:lock
-SWAYPPLET_PREVIEW_POLKIT_STATE=fp,prompt,error dev/render.sh --mode preview:polkit
+POSTURE_PREVIEW_CAPS=1 POSTURE_PREVIEW_LOCK_STATE=fp,error dev/render.sh --mode preview:lock
+POSTURE_GREET_USERS=a,b dev/render.sh --mode preview:lock
+POSTURE_PREVIEW_POLKIT_STATE=fp,prompt,error dev/render.sh --mode preview:polkit
 ```
 
 Required: identical bounding boxes within each surface, including the long-PAM

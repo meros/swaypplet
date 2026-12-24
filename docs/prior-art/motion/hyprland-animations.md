@@ -21,8 +21,8 @@ Inheritance: set `windows` once and every child follows unless overridden, which
 - Deciseconds are coarse; 150 ms needs `1.5`, and many published configs use overshooting Béziers (`0.05, 0.9, 0.1, 1.05`) that bounce everything.
 - The community "rice" culture spreads configs tuned for screenshots, not use; long bouncy animations are the norm in shared dotfiles.
 
-## Lessons for swaypplet
-- Take: the tree-with-inheritance shape for any user-facing motion setting (surface class, then surface), if swaypplet ever exposes one.
+## Lessons for posture
+- Take: the tree-with-inheritance shape for any user-facing motion setting (surface class, then surface), if posture ever exposes one.
 - Avoid: exposing raw Bézier control points to users; expose the token names.
 
 ## Sources

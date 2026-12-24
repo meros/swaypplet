@@ -6,10 +6,10 @@
 //! auto exclusive zone so tiled windows sit above the bar + margins, while
 //! the Overlay panel/OSD/launcher surfaces still stack over it.
 //!
-//! The default swaypplet process hosts the bar (`swaypplet_app`); `swaypplet bar`
+//! The default posture process hosts the bar (`posture_app`); `posture bar`
 //! (own GApplication id) still runs it standalone for development next to
-//! a live panel, and `SWAYPPLET_NO_BAR=1` keeps the hosted bar off while
-//! an external bar owns the strip (see `swaypplet_app`).
+//! a live panel, and `POSTURE_NO_BAR=1` keeps the hosted bar off while
+//! an external bar owns the strip (see `posture_app`).
 
 mod backup;
 mod battery;
@@ -39,13 +39,13 @@ use gtk4::gdk;
 use gtk4::prelude::*;
 use gtk4_layer_shell::{Edge, Layer};
 
-use swaypplet_base_core::sway::ipc::SwayService;
-use swaypplet_system::task_state::TaskStateService;
-use swaypplet_ui::anim;
-use swaypplet_ui::shell::{Namespace, PerMonitor, Surface};
-use swaypplet_ui::theme;
+use posture_base_core::sway::ipc::SwayService;
+use posture_system::task_state::TaskStateService;
+use posture_ui::anim;
+use posture_ui::shell::{Namespace, PerMonitor, Surface};
+use posture_ui::theme;
 
-const APP_ID: &str = "dev.swaypplet.bar";
+const APP_ID: &str = "dev.posture.bar";
 
 /// One output's bar. Dropping it (its monitor left) destroys the surface.
 struct BarWindow {
@@ -62,21 +62,21 @@ pub struct BarManager {
     sway: Rc<SwayService>,
     /// One sound-server connection per bar process; the hazard lane's
     /// microphone glyph is its only reader here.
-    audio: Rc<swaypplet_audio::AudioService>,
+    audio: Rc<posture_audio::AudioService>,
     tasks: Rc<TaskStateService>,
     /// One status watcher per bar process; every output's backup segment
     /// reads the same snapshot.
-    backup: Rc<swaypplet_system::backup::BackupStatusService>,
+    backup: Rc<posture_system::backup::BackupStatusService>,
     /// One MPRIS connection per bar process; every output's media mark
     /// reads the same snapshot.
-    mpris: Rc<swaypplet_system::mpris::MprisService>,
-    tray: Rc<swaypplet_system::tray::TrayService>,
+    mpris: Rc<posture_system::mpris::MprisService>,
+    tray: Rc<posture_system::tray::TrayService>,
     /// One watcher on `/run/nx` per bar process; every output's update
     /// segment reads the same snapshot.
-    prebuilt: Rc<swaypplet_system::nx_prebuilt::PrebuiltService>,
+    prebuilt: Rc<posture_system::nx_prebuilt::PrebuiltService>,
     /// Where the update segment says a refused switch. `None` in the
     /// standalone bar, which has no notification daemon: it only logs.
-    notifications: Option<swaypplet_notifyd::store::StoreRef>,
+    notifications: Option<posture_notifyd::store::StoreRef>,
     /// What the Messages cluster shows, one model for every output's bar: a
     /// per-window subscription would count each notification once per screen.
     messages: Rc<messages::Messages>,
@@ -94,13 +94,13 @@ impl BarManager {
     pub fn new(
         app: &gtk4::Application,
         sway: Rc<SwayService>,
-        audio: Rc<swaypplet_audio::AudioService>,
-        notifications: Option<swaypplet_notifyd::store::StoreRef>,
+        audio: Rc<posture_audio::AudioService>,
+        notifications: Option<posture_notifyd::store::StoreRef>,
         toggle_panel: Rc<dyn Fn()>,
         open_displays: Option<Rc<dyn Fn()>>,
     ) -> Rc<Self> {
         let tasks = TaskStateService::start(&sway);
-        let tray = swaypplet_system::tray::TrayService::start();
+        let tray = posture_system::tray::TrayService::start();
         let messages = messages::Messages::start(&sway, &tray, notifications.as_ref());
         let manager = Rc::new(Self {
             app: app.clone(),
@@ -108,10 +108,10 @@ impl BarManager {
             sway,
             audio,
             tasks,
-            backup: swaypplet_system::backup::BackupStatusService::start(),
-            mpris: swaypplet_system::mpris::MprisService::start(),
+            backup: posture_system::backup::BackupStatusService::start(),
+            mpris: posture_system::mpris::MprisService::start(),
             tray,
-            prebuilt: swaypplet_system::nx_prebuilt::PrebuiltService::start(),
+            prebuilt: posture_system::nx_prebuilt::PrebuiltService::start(),
             notifications,
             messages,
             toggle_panel,
@@ -122,7 +122,7 @@ impl BarManager {
         // the set, and the set's build must not own the manager.
         // None on an extra screen unless switched on (`shell::extra`); the
         // extra-screen hazard lives on the bars of the person's own screens.
-        swaypplet_ui::shell::extra::follow(&manager.windows, swaypplet_ui::shell::extra::Kind::Bar);
+        posture_ui::shell::extra::follow(&manager.windows, posture_ui::shell::extra::Kind::Bar);
         let weak = Rc::downgrade(&manager);
         manager.windows.watch(move |monitor| {
             let manager = weak.upgrade().expect("the bar manager outlives its bars");
@@ -175,9 +175,9 @@ fn build_bar_window(bar: &BarManager, monitor: &gdk::Monitor) -> (Surface, decis
         .margin(Edge::Right, 4)
         .margin(Edge::Bottom, 4)
         .margin(Edge::Left, 4)
-        .height(swaypplet_tokens::BAR_HEIGHT as i32)
+        .height(posture_tokens::BAR_HEIGHT as i32)
         .exclusive()
-        .card(swaypplet_ui::ui::Card::Thin)
+        .card(posture_ui::ui::Card::Thin)
         // Enter: fade + short settle up from below the surface edge, per bar
         // window (so hotplugged outputs get it too).
         .slide(gtk4::Orientation::Vertical, anim::SLIDE_PX)
@@ -235,7 +235,7 @@ fn build_bar_window(bar: &BarManager, monitor: &gdk::Monitor) -> (Surface, decis
     // Battery + board + status instruments + clock sit in one unified glass
     // tray, separated only at true semantic boundaries by subtle inset
     // hairlines rather than per-icon table fences.
-    let track = swaypplet_ui::ui::segmented();
+    let track = posture_ui::ui::segmented();
     track.add_css_class("bar-track");
     if let Some(bat) = battery::build({
         // The decision slot's battery occupant rides this segment's 30 s
@@ -256,11 +256,11 @@ fn build_bar_window(bar: &BarManager, monitor: &gdk::Monitor) -> (Surface, decis
     // width, but the instrument may come back, and an invisible child costs
     // one layout skip. GTK gives no clicks to a hidden widget, so the bay
     // popovers are unreachable too.
-    track.append(&follow_setting(swaypplet_ui::ui::bar_divider(), |bar| {
+    track.append(&follow_setting(posture_ui::ui::bar_divider(), |bar| {
         bar.board
     }));
     track.append(&follow_setting(board, |bar| bar.board));
-    track.append(&follow_setting(swaypplet_ui::ui::bar_divider(), |bar| {
+    track.append(&follow_setting(posture_ui::ui::bar_divider(), |bar| {
         bar.board
     }));
     if let Some(presence) = presence::build() {
@@ -272,7 +272,7 @@ fn build_bar_window(bar: &BarManager, monitor: &gdk::Monitor) -> (Surface, decis
     track.append(&fyr::build());
     track.append(&follow_setting(backup::build(backup), |bar| bar.backup));
     track.append(&follow_setting(look_mode::build(), |bar| bar.look_mode));
-    track.append(&swaypplet_ui::ui::bar_divider());
+    track.append(&posture_ui::ui::bar_divider());
     track.append(&clock::build());
     right.append(&track);
 
@@ -313,11 +313,11 @@ fn build_bar_window(bar: &BarManager, monitor: &gdk::Monitor) -> (Surface, decis
 /// for as long as `widget` lives.
 fn follow_setting<W: IsA<gtk4::Widget> + IsA<glib::Object>>(
     widget: W,
-    wanted: fn(&swaypplet_model::store::Bar) -> bool,
+    wanted: fn(&posture_model::store::Bar) -> bool,
 ) -> W {
-    let shown = move || swaypplet_model::store::with(|s| wanted(&s.bar()));
+    let shown = move || posture_model::store::with(|s| wanted(&s.bar()));
     widget.set_visible(shown());
-    swaypplet_model::store::watch(&widget, move |widget| widget.set_visible(shown()));
+    posture_model::store::watch(&widget, move |widget| widget.set_visible(shown()));
     widget
 }
 
@@ -340,7 +340,7 @@ pub fn run() {
         // Next to a live panel, which owns the theme and sends the glass:
         // this bar draws the panel's answer and follows it.
         theme::follow();
-        swaypplet_model::store::init();
+        posture_model::store::init();
         // Keeps itself alive through its main-context event loop.
         let sway = SwayService::start();
         // The standalone bar starts its own sound-server connection: the
@@ -349,7 +349,7 @@ pub fn run() {
         *slot = Some(BarManager::new(
             app,
             sway,
-            swaypplet_audio::AudioService::start(),
+            posture_audio::AudioService::start(),
             // The standalone bar has no notification daemon of its own.
             None,
             Rc::new(start::toggle_panel_fallback),

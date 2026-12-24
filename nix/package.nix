@@ -1,4 +1,4 @@
-# swaypplet, one derivation per crate (crate2nix's Cargo.nix on nixpkgs'
+# posture, one derivation per crate (crate2nix's Cargo.nix on nixpkgs'
 # buildRustCrate). An edit rebuilds the crate it is in, the crates that
 # depend on it and the small binary crate; every other crate, ours and
 # crates.io's, comes from the store. Each workspace crate's source is only
@@ -59,7 +59,7 @@ let
     buildInputs = (attrs.buildInputs or [ ]) ++ runtimeDeps;
   };
 
-  isOwn = name: lib.hasPrefix "swaypplet-" name;
+  isOwn = name: lib.hasPrefix "posture-" name;
 
   # The binary crate: main.rs alone, so the per-commit inputs below
   # recompile only it.
@@ -73,21 +73,21 @@ let
     buildInputs = (attrs.buildInputs or [ ]) ++ runtimeDeps;
     # The commit the Settings · System tab says is running and a crash report
     # names (crates/base-core/src/build.rs).
-    SWAYPPLET_REV = rev;
+    POSTURE_REV = rev;
     # Installed after the fixup phase, so wrapGAppsHook wraps only the
     # binary. The scripts exec it; wrapping each of them too cost 0.8 s
     # apiece (9 s of a 16 s rebuild).
     postFixup = ''
       ${attrs.postFixup or ""}
-      install -Dm755 scripts/swaypplet-toggle.sh $out/bin/swaypplet-toggle
-      install -Dm755 scripts/swaypplet-launcher.sh $out/bin/swaypplet-launcher
+      install -Dm755 scripts/posture-toggle.sh $out/bin/posture-toggle
+      install -Dm755 scripts/posture-launcher.sh $out/bin/posture-launcher
       # A command per verb that sway binds or another program calls
-      # (crates/swaypplet/src/main.rs): the OSD client, the polkit agent,
+      # (crates/posture/src/main.rs): the OSD client, the polkit agent,
       # screenshots, Jump (Super+Tab), naming a workspace, pinning one, the
       # keybinding sheet and the session locker.
       for verb in osd polkit-agent screenshot jump label pin keybinds lock; do
-        printf '#!/bin/sh\nexec %s %s "$@"\n' "$out/bin/swaypplet" "$verb" > "$out/bin/swaypplet-$verb"
-        chmod +x "$out/bin/swaypplet-$verb"
+        printf '#!/bin/sh\nexec %s %s "$@"\n' "$out/bin/posture" "$verb" > "$out/bin/posture-$verb"
+        chmod +x "$out/bin/posture-$verb"
       done
       patchShebangs $out/bin
     '';
@@ -102,13 +102,13 @@ let
     in
     base
     // (
-      if name == "swaypplet" then
+      if name == "posture" then
         bin merged
-      else if name == "swaypplet-model" then
+      else if name == "posture-model" then
         opts ownOpts
         // {
           # The xkb layout list the Input tab offers (crates/model/src/xkb.rs).
-          SWAYPPLET_XKB_RULES = "${xkeyboard_config}/share/X11/xkb/rules/evdev.lst";
+          POSTURE_XKB_RULES = "${xkeyboard_config}/share/X11/xkb/rules/evdev.lst";
         }
       else if isOwn name then
         opts ownOpts
@@ -129,6 +129,6 @@ let
   };
 in
 if fresh then
-  cargoNix.workspaceMembers.swaypplet.build
+  cargoNix.workspaceMembers.posture.build
 else
-  throw "swaypplet: Cargo.nix is older than Cargo.toml or Cargo.lock. Run dev/cargo-nix.sh and commit Cargo.nix and nix/cargo-nix.stamp."
+  throw "posture: Cargo.nix is older than Cargo.toml or Cargo.lock. Run dev/cargo-nix.sh and commit Cargo.nix and nix/cargo-nix.stamp."

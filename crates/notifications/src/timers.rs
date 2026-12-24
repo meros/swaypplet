@@ -6,9 +6,9 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use super::stack::{State, alerts};
-use swaypplet_base_core::spawn::Timeout;
-use swaypplet_notifyd::{CloseReason, Notification, Urgency};
-use swaypplet_notifyd::{store, store::NotificationStore};
+use posture_base_core::spawn::Timeout;
+use posture_notifyd::{CloseReason, Notification, Urgency};
+use posture_notifyd::{store, store::NotificationStore};
 
 pub(super) enum Timer {
     None,

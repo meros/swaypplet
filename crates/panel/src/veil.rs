@@ -24,9 +24,9 @@ use std::time::Duration;
 use gtk4::prelude::*;
 use gtk4::{gdk, glib};
 
-use swaypplet_base_core::spawn::Timeout;
-use swaypplet_ui::anim;
-use swaypplet_ui::shell::{FlatSheet, Namespace};
+use posture_base_core::spawn::Timeout;
+use posture_ui::anim;
+use posture_ui::shell::{FlatSheet, Namespace};
 
 use crate::phase::Phase;
 
@@ -183,7 +183,7 @@ impl StageVeil {
         inner.phase.set(phase);
         inner.active.set(shown);
         let target = if shown {
-            phase.veil_alpha(swaypplet_ui::theme::shown().mode)
+            phase.veil_alpha(posture_ui::theme::shown().mode)
         } else {
             0.0
         };
@@ -200,7 +200,7 @@ impl StageVeil {
         let target = inner
             .phase
             .get()
-            .veil_alpha(swaypplet_ui::theme::shown().mode);
+            .veil_alpha(posture_ui::theme::shown().mode);
         inner.drive_to(target, true);
     }
 
@@ -234,8 +234,8 @@ impl Inner {
             return;
         }
         let animate = animate && anim::scale() > 0.0;
-        let enter_ms = anim::ms(swaypplet_tokens::motion::ENTER);
-        let exit_ms = anim::ms(swaypplet_tokens::motion::EXIT);
+        let enter_ms = anim::ms(posture_tokens::motion::ENTER);
+        let exit_ms = anim::ms(posture_tokens::motion::EXIT);
         self.run.set(self.run.get().toward(
             glib::monotonic_time(),
             target,

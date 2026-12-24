@@ -3,8 +3,8 @@
 #
 # Boots a nested headless sway in a session of its own
 # (dev/private-session.sh), starts the panel in it with a Bluetooth scan that never settles
-# (SWAYPPLET_FAKE_BLUETOOTH), and runs each scenario below N times between
-# two censuses (`swaypplet census`, crates/base-gtk/src/census.rs: live widgets
+# (POSTURE_FAKE_BLUETOOTH), and runs each scenario below N times between
+# two censuses (`posture census`, crates/base-gtk/src/census.rs: live widgets
 # per type), with a third census halfway. A type that grows by N/2 or more
 # over N repetitions, in both halves, while the total grows by N/2 or more
 # as well, grows with the repetitions: that is a leak, it is named, and the
@@ -31,7 +31,7 @@ if [ "${1:-}" = --list ]; then printf '%s\n' "${SCENARIOS[@]}"; exit 0; fi
 # A session of its own: runtime directory, bus, cache and state.
 . "$(dirname "$0")/private-session.sh"
 
-BIN="${SWAYPPLET_BIN:-swaypplet}"; REPS=20; ONLY=""
+BIN="${POSTURE_BIN:-posture}"; REPS=20; ONLY=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --bin) BIN="$2"; shift 2;; --reps) REPS="$2"; shift 2;;
@@ -41,7 +41,7 @@ while [ $# -gt 0 ]; do
 done
 
 RUNTIME="$XDG_RUNTIME_DIR"
-WORK="$(mktemp -d "${TMPDIR:-/tmp}/swpp-soak-XXXX")"
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/pstr-soak-XXXX")"
 SOCK="$RUNTIME/sway-soak-$$.sock"
 printf 'output HEADLESS-1 resolution 1600x1000 position 0 0 scale 1\nxwayland disable\n' > "$WORK/sway.conf"
 
@@ -67,8 +67,8 @@ done
 export WAYLAND_DISPLAY="$WD"
 
 # Never the real thing (see dev/render.sh), and the one output is a screen.
-export SWAYPPLET_DRY_SESSION=1 SWAYPPLET_SCREENS=HEADLESS-1
-export SWAYPPLET_FAKE_BLUETOOTH=1
+export POSTURE_DRY_SESSION=1 POSTURE_SCREENS=HEADLESS-1
+export POSTURE_FAKE_BLUETOOTH=1
 # Settings of its own: the user's would decide what the pages show, and the
 # pages can write them.
 mkdir -p "$WORK/conf"
@@ -77,7 +77,7 @@ export XDG_CONFIG_HOME="$WORK/conf"
 # surfaces.rs). Here after 300 ms rather than 45 s, so every open in a
 # scenario builds them again, and a tree that a close does not free shows
 # as growth.
-export SWAYPPLET_DROP_AFTER_MS=300
+export POSTURE_DROP_AFTER_MS=300
 # Never the host's elephant either: what the omnibox shows would depend on
 # the host's daemon, its index and its load. Its replies race the next query
 # (the local pass narrows the last remote rows), and under load a reply that
@@ -86,7 +86,7 @@ export SWAYPPLET_DROP_AFTER_MS=300
 # Down, it answers at once; the rows still come from frecency, apps,
 # settings and actions. A late fill can still come from elsewhere, which is
 # what the halves below are for.
-export SWAYPPLET_ELEPHANT_SOCKET="$WORK/no-elephant.sock"
+export POSTURE_ELEPHANT_SOCKET="$WORK/no-elephant.sock"
 # No screen reader here, and the a11y bus would only time out.
 export GTK_A11Y=none
 "$BIN" >"$WORK/app.log" 2>&1 &
@@ -95,7 +95,7 @@ for _ in $(seq 100); do "$BIN" census >/dev/null 2>&1 && break; sleep 0.2; done
 "$BIN" census >/dev/null 2>&1 || { echo "the panel never answered" >&2; tail -20 "$WORK/app.log" >&2; exit 2; }
 
 # Once the panel has taken its settled baseline (a minute or more in, on a
-# loaded host well into the run), `swaypplet census` starts with a
+# loaded host well into the run), `posture census` starts with a
 # `grown since start: +N (was -> is): …` line (crates/base-gtk/src/census.rs,
 # `since_start`). That line is the panel's own growth since then, not this
 # scenario's: read the census without it, so the first line is always the
@@ -116,7 +116,7 @@ PAGES=(:wifi :bt :disp :audio :clip :notif :power :media
 step() {
   case "$1" in
     helm) quiet toggle; sleep 0.4; quiet toggle; sleep 0.8 ;;
-    # The settings prefixes among them open settings (`swaypplet page`),
+    # The settings prefixes among them open settings (`posture page`),
     # and the Helm prefix after them puts it away; the last one is
     # settings', which the closing toggle puts away.
     pages) for p in "${PAGES[@]}"; do quiet page "$p"; sleep 0.25; done

@@ -23,8 +23,8 @@ A Zig wlroots compositor that, from 0.4, contains no window manager. The WM is a
 - Every WM author now writes and maintains a Wayland client with non-trivial state; the ecosystem is small.
 - The 0.3 to 0.4 break forced users to pick a new WM.
 
-## Lessons for swaypplet
-- The shell-as-separate-process model with atomic, protocol-level commits is the right shape; swaypplet should push any swayfx behaviour it needs into a small protocol rather than IPC string commands.
+## Lessons for posture
+- The shell-as-separate-process model with atomic, protocol-level commits is the right shape; posture should push any swayfx behaviour it needs into a small protocol rather than IPC string commands.
 - A crash of the shell must never take down the session (already true; keep it).
 
 ## Sources

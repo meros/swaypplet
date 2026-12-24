@@ -29,9 +29,9 @@ use std::time::{Duration, Instant};
 use gtk4::glib;
 use gtk4::prelude::*;
 
-use swaypplet_base_gtk::alpha::SurfaceAlpha;
+use posture_base_gtk::alpha::SurfaceAlpha;
 
-use swaypplet_tokens::motion::{ENTER, EXIT};
+use posture_tokens::motion::{ENTER, EXIT};
 
 /// Ramp tick. Faster than any refresh rate this machine has, so the value
 /// GTK picks up when it paints is at most one tick stale.
@@ -94,20 +94,20 @@ pub struct LockFade {
 impl LockFade {
     /// Decide once, before any surface exists.
     ///
-    /// `SWAYPPLET_LOCK_FADE=0` is set by the supervisor on the paths where a
+    /// `POSTURE_LOCK_FADE=0` is set by the supervisor on the paths where a
     /// fade is wrong (see locker.rs); reduced motion skips it because
     /// collapsing a fade to `duration()`'s 1 ms would present exactly one
     /// see-through frame of an already-locked session; and the `lock_fade`
     /// IPC both tells the compositor to start the backdrop see-through and
-    /// acts as the version gate — swaypplet is rebuilt and restarted in place
+    /// acts as the version gate — posture is rebuilt and restarted in place
     /// while swayfx only changes on session restart, so an unpatched
     /// compositor answering "Unknown/invalid command" is the normal state for
     /// hours after a rebuild and must degrade to a hard cut, not to a lock
     /// screen fading up out of black.
     pub fn new() -> Rc<Self> {
         let enabled = !crate::fade_suppressed()
-            && swaypplet_ui::anim::animations_enabled()
-            && swaypplet_base_gtk::alpha::preload()
+            && posture_ui::anim::animations_enabled()
+            && posture_base_gtk::alpha::preload()
             && arm_compositor();
         if !enabled {
             log::info!("lock: cross-fade off, cutting to the lock screen");
@@ -264,7 +264,7 @@ impl LockFade {
 
     fn cancel(&self) {
         if let Some(id) = self.ramp.borrow_mut().take() {
-            swaypplet_base_core::spawn::remove_source(id);
+            posture_base_core::spawn::remove_source(id);
         }
     }
 
@@ -315,7 +315,7 @@ impl LockFade {
         let hold = self.frames_ms(WARMUP_FRAMES, WARMUP_MIN_MS, WARMUP_MAX_MS);
         // The lock arriving: an entrance. Not `page`: the lock has to be up
         // before a lid-close suspend, so it may not be slower than before.
-        let span = swaypplet_ui::anim::ms(ENTER);
+        let span = posture_ui::anim::ms(ENTER);
         let start = Instant::now();
         let cadence = RefCell::new(Some(Cadence::start(self)));
         let this = self.clone();
@@ -384,7 +384,7 @@ impl LockFade {
         let hold = self.frames_ms(WAKE_HOLD_FRAMES, WAKE_HOLD_MIN_MS, WAKE_HOLD_MAX_MS);
         // Unlocking: an exit, the short direction. Waiting to get back to
         // work is dead time.
-        let span = swaypplet_ui::anim::ms(EXIT);
+        let span = posture_ui::anim::ms(EXIT);
         let start = Instant::now();
         let cadence = RefCell::new(Some(Cadence::start(self)));
         let this = self.clone();
@@ -517,13 +517,13 @@ impl Cadence {
 ///
 /// One-shot and expiring on the compositor side, so a locker that arms and
 /// then dies cannot leave the next one see-through. The deadline scales with
-/// `SWAYPPLET_ANIM_SCALE`, which is what makes
-/// `SWAYPPLET_ANIM_SCALE=20 swaypplet lock` a usable way to look at frames —
+/// `POSTURE_ANIM_SCALE`, which is what makes
+/// `POSTURE_ANIM_SCALE=20 posture lock` a usable way to look at frames —
 /// the compositor stretches with the client, no second variable and no
 /// session restart.
 fn arm_compositor() -> bool {
-    let deadline = (swaypplet_ui::anim::ms(ENTER) * 3.0 + 400.0).clamp(800.0, 60_000.0) as i64;
-    let result = swaypplet_base_core::sway::ipc::connect()
+    let deadline = (posture_ui::anim::ms(ENTER) * 3.0 + 400.0).clamp(800.0, 60_000.0) as i64;
+    let result = posture_base_core::sway::ipc::connect()
         .and_then(|mut c| c.run_command(format!("lock_fade on {deadline}")));
     match result {
         Ok(outcome) => {

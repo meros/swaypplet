@@ -20,7 +20,7 @@ They brought "dynamic" animation, with no fixed duration, to mainstream app code
 ## What went wrong / limits
 Both are archived. Integrating per frame on the main thread gave up Core Animation's off-thread evaluation, so a busy main thread stalled them. Platform springs (UIKit 2014, SwiftUI, Jetpack `SpringAnimation`) replaced them.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Adapt: a spring in `anim.rs` is a few lines (semi-implicit Euler or the closed-form damped solution), keeps position and velocity as state, and gives retargeting for free.
 - Avoid: fixed-step integration tied to frame count; step on the frame clock's timestamp so a dropped frame does not slow the motion.
 

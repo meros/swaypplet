@@ -24,9 +24,9 @@ The 2025 update to Material Design, shipped with Android 16 QPR1 and Wear OS 6. 
 - The "4× faster" figure is Google's own, from its own studies, and has no independent replication.
 - A spring has no fixed duration, which makes frame budgets and filmstrip tests harder to state than with a fixed ms token.
 
-## Lessons for swaypplet
+## Lessons for posture
 - **Adapt the split between spatial and effects motion**: overshoot is allowed on position and never on colour or opacity. That fits on top of the existing `move`/`travel`/`page` tokens as a rule, not a new system.
-- **Avoid springs as the token primitive**: swaypplet's tokens name durations with meanings, and `dev/frame-bench.sh --gate` needs a bounded duration. Keep durations and allow a spring-shaped easing inside them.
+- **Avoid springs as the token primitive**: posture's tokens name durations with meanings, and `dev/frame-bench.sh --gate` needs a bounded duration. Keep durations and allow a spring-shaped easing inside them.
 - "Size and weight before colour" (design-system principle 3) matches M3E's own research result.
 
 ## Sources

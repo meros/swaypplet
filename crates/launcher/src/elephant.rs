@@ -49,11 +49,11 @@ pub struct SearchResult {
 
 fn socket_path() -> PathBuf {
     // The render harness points this at nothing for a shot of the Helm
-    // with elephant down (`SWAYPPLET_ELEPHANT_SOCKET=/nonexistent`).
-    if let Some(p) = std::env::var_os("SWAYPPLET_ELEPHANT_SOCKET") {
+    // with elephant down (`POSTURE_ELEPHANT_SOCKET=/nonexistent`).
+    if let Some(p) = std::env::var_os("POSTURE_ELEPHANT_SOCKET") {
         return PathBuf::from(p);
     }
-    swaypplet_base_core::paths::runtime_dir()
+    posture_base_core::paths::runtime_dir()
         .unwrap_or_else(|| PathBuf::from("/tmp"))
         .join("elephant/elephant.sock")
 }

@@ -24,7 +24,7 @@ The X11-era bar lineage. lemonbar reads formatted text on stdin. i3bar reads a J
 - i3status polls every interval for everything.
 - polybar never got Wayland support; its users migrated to Waybar.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take "refresh on signal" as the model for segments: a change pushes, no interval.
 - The `urgent` bit maps to BAR_VISION's act-now tier; the lineage never had a "data invalid" state, which P9 adds.
 

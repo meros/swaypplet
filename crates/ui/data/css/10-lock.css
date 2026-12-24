@@ -1,5 +1,5 @@
 /* ════════════════════════════════════════════════════════════════════
-   Lock screen (`swaypplet lock`) and greeter (`swaypplet greet`, same
+   Lock screen (`posture lock`) and greeter (`posture greet`, same
    widgets): the full-screen chrome around the auth card in 08-auth.css. One
    session-lock surface per monitor on the lock, one layer surface on the
    greeter, all mirroring the same state.
@@ -7,7 +7,7 @@
    The window stays transparent (01-base.css) on both: the compositor draws
    the wallpaper and the glass, into the lock's own scene tree for
    `layer_effects "session-lock"` and behind the layer surface for
-   `layer_effects "swaypplet-greeter"`. The clock and date stand on the
+   `layer_effects "posture-greeter"`. The clock and date stand on the
    wallpaper over a soft shade (`.lock-stamp`, `ui::on_shade`); the
    switch-user button and the greeter's users stand on bare wallpaper
    (`ui::on_wallpaper`).

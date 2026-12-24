@@ -22,8 +22,8 @@ Reused GNOME Shell's compositor and JavaScript shell to rebuild a GNOME 2-style 
 - Wayland lags years behind; the stack was designed around X11.
 - Little new interaction design; its value is continuity.
 
-## Lessons for swaypplet
-- Note: the 2011 GNOME Shell reaction shows that users punish removal of a working layout more than they reward novelty; swaypplet's own layout should change only with a reason written down (as ROADMAP does).
+## Lessons for posture
+- Note: the 2011 GNOME Shell reaction shows that users punish removal of a working layout more than they reward novelty; posture's own layout should change only with a reason written down (as ROADMAP does).
 
 ## Sources
 - https://en.wikipedia.org/wiki/Cinnamon_(desktop_environment) — history, Spices, Wayland status [memory]

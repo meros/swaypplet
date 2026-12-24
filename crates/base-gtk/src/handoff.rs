@@ -91,7 +91,7 @@ impl Placement {
 /// The output's usable area: the rect sway gives the workspace shown there.
 /// Blocking; runs on a worker.
 fn usable_area(connector: &str) -> Option<Rect> {
-    let workspaces = swaypplet_base_core::sway::ipc::connect()
+    let workspaces = posture_base_core::sway::ipc::connect()
         .ok()?
         .get_workspaces()
         .ok()?;
@@ -138,11 +138,11 @@ pub fn open_from(widget: &impl IsA<gtk4::Widget>) {
     let Some((placement, (x, y, w, h))) = widget_box(widget) else {
         return;
     };
-    swaypplet_base_core::spawn::spawn_work(
+    posture_base_core::spawn::spawn_work(
         move || {
             let usable = placement.connector.as_deref().and_then(usable_area);
             let (ox, oy) = placement.origin(usable);
-            swaypplet_base_core::sway::ipc::run_command_blocking(&format!(
+            posture_base_core::sway::ipc::run_command_blocking(&format!(
                 "handoff open {}",
                 fmt((ox + x, oy + y, w, h))
             ))

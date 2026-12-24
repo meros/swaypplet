@@ -24,7 +24,7 @@ use std::rc::{Rc, Weak};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
-use swaypplet_model::{
+use posture_model::{
     store,
     store::{NightLight, NightSchedule},
 };
@@ -71,7 +71,7 @@ pub fn preview_kelvin(kelvin: Option<u32>) {
         None => {
             engine.preview_timer.cancel();
             engine.pending_preview.set(None);
-            if swaypplet_ui::theme::is_preview_instant() {
+            if posture_ui::theme::is_preview_instant() {
                 engine.preview_step(engine.target());
             } else {
                 engine.retarget(MANUAL);
@@ -139,13 +139,13 @@ struct Engine {
     shown: Cell<f64>,
     /// Where the running ramp started and ends, in mired.
     ramp: RefCell<Option<Ramp>>,
-    tick: swaypplet_base_core::spawn::Timeout,
-    minute: swaypplet_base_core::spawn::Timeout,
+    tick: posture_base_core::spawn::Timeout,
+    minute: posture_base_core::spawn::Timeout,
     settings: Cell<NightLight>,
     /// Last direct preview write timestamp (20 Hz throttle).
     last_preview: Cell<Option<Instant>>,
     /// Trailing-edge timer ensuring the final slider value always lands.
-    preview_timer: swaypplet_base_core::spawn::Timeout,
+    preview_timer: posture_base_core::spawn::Timeout,
     pending_preview: Cell<Option<f64>>,
 }
 
@@ -153,7 +153,7 @@ impl Engine {
     fn target(&self) -> f64 {
         let settings = self.settings.get();
         let elevation = match settings.schedule {
-            NightSchedule::Sun => swaypplet_ui::theme::sun::daylight_now(),
+            NightSchedule::Sun => posture_ui::theme::sun::daylight_now(),
             NightSchedule::Always => None,
         };
         color::target_kelvin(settings, elevation)
@@ -268,11 +268,11 @@ pub fn follow_settings() {
         gamma,
         shown: Cell::new(f64::from(NightLight::DAY_K)),
         ramp: RefCell::new(None),
-        tick: swaypplet_base_core::spawn::Timeout::new(),
-        minute: swaypplet_base_core::spawn::Timeout::new(),
+        tick: posture_base_core::spawn::Timeout::new(),
+        minute: posture_base_core::spawn::Timeout::new(),
         settings: Cell::new(settings),
         last_preview: Cell::new(None),
-        preview_timer: swaypplet_base_core::spawn::Timeout::new(),
+        preview_timer: posture_base_core::spawn::Timeout::new(),
         pending_preview: Cell::new(None),
     });
     ENGINE.with(|e| *e.borrow_mut() = Rc::downgrade(&engine));
@@ -287,7 +287,7 @@ pub fn follow_settings() {
             if PREVIEW_OVERRIDE.with(Cell::get).is_some() {
                 return;
             }
-            if swaypplet_ui::theme::is_preview_instant() {
+            if posture_ui::theme::is_preview_instant() {
                 engine.preview_step(engine.target());
             } else {
                 engine.retarget(MANUAL);

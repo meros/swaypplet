@@ -6,9 +6,9 @@
 //! `users/modules/sway.nix` sets the dark gruvbox ones in the config, which
 //! is what a session shows before the panel is up.
 
-use swaypplet_base_core::sway::ipc::OrderedQueue;
-use swaypplet_tokens as tokens;
-use swaypplet_tokens::{Inputs, Rgb};
+use posture_base_core::sway::ipc::OrderedQueue;
+use posture_tokens as tokens;
+use posture_tokens::{Inputs, Rgb};
 
 /// The four `client.*` lines, mapped by meaning:
 ///

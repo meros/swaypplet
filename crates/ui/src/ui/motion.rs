@@ -23,7 +23,7 @@ use std::cell::{Cell, RefCell};
 use gtk4::prelude::*;
 
 use super::class::toggle;
-use swaypplet_tokens::motion::Motion;
+use posture_tokens::motion::Motion;
 
 /// A GTK transition length for a motion token, through `anim::ms`, so a
 /// revealer or a stack follows Look → Motion and reduced motion like every
@@ -159,9 +159,9 @@ pub fn highlight(w: &impl IsA<gtk4::Widget>) {
         move || w.add_css_class("lit")
     });
     // Harness hook: dev/render.sh starts its shots a few seconds after it
-    // opens the panel, give or take, so `SWAYPPLET_HIGHLIGHT_HOLD_MS` holds
+    // opens the panel, give or take, so `POSTURE_HIGHLIGHT_HOLD_MS` holds
     // the light long enough for a shot to land on it.
-    let hold = std::env::var("SWAYPPLET_HIGHLIGHT_HOLD_MS")
+    let hold = std::env::var("POSTURE_HIGHLIGHT_HOLD_MS")
         .ok()
         .and_then(|v| v.parse().ok())
         .unwrap_or(HIGHLIGHT_HOLD_MS);
@@ -185,7 +185,7 @@ mod tests {
     use std::rc::{Rc, Weak};
 
     use super::*;
-    use swaypplet_tokens::motion::{ENTER, EXPAND};
+    use posture_tokens::motion::{ENTER, EXPAND};
 
     /// A stand-in for a widget: its length, held weakly as GTK's would be.
     fn entry(motion: Motion, target: &Rc<Cell<u32>>) -> Entry {

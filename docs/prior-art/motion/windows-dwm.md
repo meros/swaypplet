@@ -22,7 +22,7 @@ Composition made whole-desktop effects cheap enough to ship on by default: Aero 
 - Windows 8 removed Aero Glass blur entirely; Windows 10 and 11 brought it back as Acrylic and Mica with explicit fallbacks.
 - DWM always composited from Windows 8 on, adding a frame of latency that game players fought with fullscreen exclusive and later independent flip.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Avoid: shipping a material that silently needs hardware not everyone has; name the minimum GPU and define the fallback.
 - Take: direct scanout / independent flip for fullscreen clients is the latency escape hatch; swayfx should never apply glass paths when a fullscreen client could scan out.
 

@@ -1,5 +1,5 @@
-//! `swaypplet-idle` must not link GTK: it is why it is a binary of its own
-//! (src/bin/swaypplet-idle.rs). layering.rs checks the manifests; this
+//! `posture-idle` must not link GTK: it is why it is a binary of its own
+//! (src/bin/posture-idle.rs). layering.rs checks the manifests; this
 //! checks what the linker made of them.
 
 #[test]
@@ -10,8 +10,8 @@ fn the_idle_manager_does_not_link_gtk() {
     };
     let gtk = "libgtk-4.so";
     // The panel does link it, so the search itself works.
-    assert!(has(env!("CARGO_BIN_EXE_swaypplet"), gtk));
+    assert!(has(env!("CARGO_BIN_EXE_posture"), gtk));
     for lib in [gtk, "libgtk4-layer-shell.so"] {
-        assert!(!has(env!("CARGO_BIN_EXE_swaypplet-idle"), lib), "{lib}");
+        assert!(!has(env!("CARGO_BIN_EXE_posture-idle"), lib), "{lib}");
     }
 }

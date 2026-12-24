@@ -71,7 +71,7 @@ impl Gamma {
     /// Connect and start dispatching. `None` off Wayland, or on a
     /// compositor without `zwlr_gamma_control_manager_v1`.
     pub fn start() -> Option<Gamma> {
-        let conn = swaypplet_base_core::wayland::connect("night light")?;
+        let conn = posture_base_core::wayland::connect("night light")?;
         let mut queue = conn.new_event_queue::<State>();
         let qh = queue.handle();
         let shared = Arc::new(Shared {
@@ -99,8 +99,8 @@ impl Gamma {
             "night light: gamma control offered, {} output(s)",
             shared.lock().outputs.len()
         );
-        swaypplet_base_core::wayland::dispatch_on_thread(
-            "swaypplet-gamma",
+        posture_base_core::wayland::dispatch_on_thread(
+            "posture-gamma",
             "night light",
             queue,
             state,
@@ -122,7 +122,7 @@ impl Gamma {
 
 impl Shared {
     fn lock(&self) -> std::sync::MutexGuard<'_, Inner> {
-        swaypplet_base_core::wayland::lock(&self.inner)
+        posture_base_core::wayland::lock(&self.inner)
     }
 
     /// Bring every output in line with `inner.white`: controls released at
@@ -176,7 +176,7 @@ fn write(control: &ZwlrGammaControlV1, size: u32, white: [f64; 3]) {
 }
 
 fn memfd() -> Option<OwnedFd> {
-    let fd = unsafe { libc::memfd_create(c"swaypplet-gamma".as_ptr(), libc::MFD_CLOEXEC) };
+    let fd = unsafe { libc::memfd_create(c"posture-gamma".as_ptr(), libc::MFD_CLOEXEC) };
     if fd < 0 {
         log::warn!(
             "night light: memfd_create: {}",

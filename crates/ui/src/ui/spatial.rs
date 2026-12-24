@@ -275,7 +275,7 @@ mod imp {
 
     #[glib::object_subclass]
     impl ObjectSubclass for SpatialStage {
-        const NAME: &'static str = "SwayppletSpatialStage";
+        const NAME: &'static str = "PostureSpatialStage";
         type Type = super::SpatialStage;
         type ParentType = gtk4::Widget;
         // No GtkLayoutManager: GTK delegates allocation to a layout manager
@@ -501,7 +501,7 @@ impl SpatialStage {
         &self,
         child: &impl IsA<gtk4::Widget>,
         target_rect: (f64, f64, f64, f64),
-        motion: swaypplet_tokens::motion::Motion,
+        motion: posture_tokens::motion::Motion,
     ) {
         let duration_secs = if anim::scale() <= 0.0 {
             0.0
@@ -777,7 +777,7 @@ mod tests {
 
             // Fly to a left-half tiled window rect (0, 30, 720, 870).
             let target = (0.0, 30.0, 720.0, 870.0);
-            stage.fly_to_rect(&card, target, swaypplet_tokens::motion::EXIT);
+            stage.fly_to_rect(&card, target, posture_tokens::motion::EXIT);
             // Advance past the 200 ms exit duration.
             for _ in 0..30 {
                 if stage.advance(1.0 / 60.0, 1.0) {

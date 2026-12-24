@@ -20,7 +20,7 @@ Attenuation instead of a binary mute: the first message still gets through, the 
 ## What went wrong / limits
 Shipped late and was briefly removed; how-to sites reported the setting disappearing on some builds. Only covers sound and vibration, not visual popups.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take: apply the same decay to popups. The first notification from an app pops; further ones within N seconds update the existing group popup in place (count, latest line) rather than stacking new cards. S-sized and addresses the chat-flood case directly.
 - Take: reset after a quiet interval, so nothing important is lost for long.
 

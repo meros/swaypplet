@@ -22,7 +22,7 @@ Context triggers instead of only a manual toggle, with presentation (display dup
 - Duplicate-display is a proxy for presenting; screen sharing in a video call is not detected.
 - The Windows 11 version dropped the end-of-session summary for a plain badge.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take: ROADMAP item 3 matches this closely; add the triggers Windows lacks (screen capture active via the privacy indicator), keep the end summary Windows dropped.
 - Take: rules on by default for presenting and fullscreen, since the cost of a missed toast is low and the cost of one shown to an audience is high.
 

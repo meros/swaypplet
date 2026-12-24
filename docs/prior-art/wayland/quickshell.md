@@ -24,7 +24,7 @@ A toolkit for building bars, panels, lock screens and widgets in QML on Qt6/QtQu
 - Shells written in it are large QML trees with ad-hoc JS; quality varies and startup memory is high (hundreds of MB for big shells) [memory].
 - Forks of the toolkit itself (noctalia-qs) show the fragmentation starting again.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take hot reload for CSS and design tokens at least: live token edits would speed zoo work.
 - Take `ScreencopyView` as a concept: a widget that is a live capture of a toplevel, which is what pins and Super+Tab tiles are.
 

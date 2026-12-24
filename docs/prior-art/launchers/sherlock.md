@@ -21,7 +21,7 @@ A Rust/GTK4 launcher for Wayland configured by `fallback.json`, a list of "launc
 ## What went wrong / limits
 - JSON configuration for everything; ordering by hand-set priority rather than use.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take "prefix becomes a visible chip": after `=` or `>` is typed, show the scope as a chip with Backspace to leave it.
 - Avoid live network tiles in the launcher (the Rejected list already bans weather polling).
 

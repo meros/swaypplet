@@ -23,9 +23,9 @@ A library of CSS custom properties: colours, sizes, radii, shadows, easings, gra
 - Numbered scales (`--size-3`) carry no meaning; teams still need a semantic layer on top.
 - Niche adoption compared with Tailwind.
 
-## Lessons for swaypplet
-- swaypplet's motion tokens named by meaning (`--motion-enter`) are ahead of Open Props' numbered easings; keep them.
-- Adaptive props are what swaypplet's semantic tier already is.
+## Lessons for posture
+- posture's motion tokens named by meaning (`--motion-enter`) are ahead of Open Props' numbered easings; keep them.
+- Adaptive props are what posture's semantic tier already is.
 
 ## Sources
 - https://open-props.style/ — library [verified via search summary]

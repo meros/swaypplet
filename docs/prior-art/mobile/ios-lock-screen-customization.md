@@ -25,7 +25,7 @@ iOS 16 made the lock screen a set of editable "posters": a wallpaper plus a cloc
 - The rolled-up notification count at the bottom hid notifications; many users switched back to list view.
 - Editing takes a long press and several screens, and is hard to discover.
 
-## Lessons for swaypplet
+## Lessons for posture
 - **Adapt "clock colour from the wallpaper, with legibility locked"**: the lock clock could take the tint's primary hue at a fixed tone, the same rule as §2.2.
 - **Take the bottom count as an option only**: the summary row planned for the lock screen (roadmap item 3) is the right size of that idea.
 

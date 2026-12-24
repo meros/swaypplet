@@ -1,11 +1,11 @@
 //! Naming a workspace, in the bar.
 //!
-//! Right-click a workspace's segment (or press the label key, `swaypplet
+//! Right-click a workspace's segment (or press the label key, `posture
 //! label`) and a card opens under it with a text field. Enter or a click
 //! away saves, Escape drops the change, and Remove clears the name. The
 //! name then shows in that segment while a screen is on the workspace
 //! (`workspaces.rs`), and a toast says it when you arrive
-//! (`swaypplet-label`). The editor holds the pop-up's switch too, so the one
+//! (`posture-label`). The editor holds the pop-up's switch too, so the one
 //! card changes everything the feature does.
 //!
 //! The bar's window takes no keys, so the field could not be typed in. While
@@ -20,9 +20,9 @@ use gtk4::prelude::*;
 use gtk4_layer_shell::{KeyboardMode, LayerShell as _};
 
 use super::popover::{self, close_card};
-use swaypplet_base_core::sway::workspace::label_for_name;
-use swaypplet_label::Mode;
-use swaypplet_ui::ui;
+use posture_base_core::sway::workspace::label_for_name;
+use posture_label::Mode;
+use posture_ui::ui;
 
 thread_local! {
     /// Every workspace segment that can open an editor, for the label key.
@@ -67,7 +67,7 @@ fn ensure_request_handler() {
         return;
     }
     // For good: one handler per process.
-    swaypplet_label::connect_edit(|output, workspace| {
+    posture_label::connect_edit(|output, workspace| {
         let editors: Vec<_> = EDITORS.with(|all| {
             let mut all = all.borrow_mut();
             all.retain(|e| e.upgrade().is_some());
@@ -167,7 +167,7 @@ impl Editor {
         }
         {
             self.pop_up.connect_active_notify(move |switch| {
-                swaypplet_label::set_mode(if switch.is_active() {
+                posture_label::set_mode(if switch.is_active() {
                     Mode::Auto
                 } else {
                     Mode::Hidden
@@ -206,7 +206,7 @@ impl Editor {
         self.popover.connect_closed(move |_| {
             let dropped = flag.replace(false);
             if !dropped {
-                swaypplet_label::set_name(&workspace, entry.text().as_str());
+                posture_label::set_name(&workspace, entry.text().as_str());
             }
             if let Some(button) = button.upgrade() {
                 restore_keyboard(&button);
@@ -231,11 +231,10 @@ impl Editor {
         };
         let mark = label_for_name(&self.workspace);
         self.title.set_label(&format!("Name workspace {mark}"));
-        let current = swaypplet_label::name_of(&self.workspace).unwrap_or_default();
+        let current = posture_label::name_of(&self.workspace).unwrap_or_default();
         self.entry.set_text(&current);
         self.remove.set_visible(!current.is_empty());
-        self.pop_up
-            .set_active(swaypplet_label::mode() == Mode::Auto);
+        self.pop_up.set_active(posture_label::mode() == Mode::Auto);
         if let Some(window) = button.root().and_downcast::<gtk4::Window>()
             && window.is_layer_window()
         {
@@ -270,10 +269,10 @@ mod tests {
     /// editor's card with it.
     #[test]
     fn a_dropped_segment_frees_its_editor() {
-        swaypplet_ui::gtk_test::run("name editor freed", || {
+        posture_ui::gtk_test::run("name editor freed", || {
             let button = gtk4::Button::with_label("1");
             attach(&button, "1", 1);
-            swaypplet_ui::gtk_test::assert_freed("segment with a name editor", button);
+            posture_ui::gtk_test::assert_freed("segment with a name editor", button);
         });
     }
 }

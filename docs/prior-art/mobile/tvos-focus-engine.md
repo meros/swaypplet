@@ -23,7 +23,7 @@ tvOS has no pointer: a **focus engine** moves focus between elements by directio
 - Directional guessing fails on irregular layouts; developers add invisible focus guides.
 - The motion only makes sense at 10 feet; up close, parallax is decoration.
 
-## Lessons for swaypplet
+## Lessons for posture
 - **Take directional focus for keyboard-first surfaces**: the panel, launcher and Super+Tab grid should move focus by arrow keys geometrically, with a defined default on open (P8).
 - **Adapt focus as lift**: a focused tile shown by a state overlay plus a small scale (not a colour change) fits principle 7, which makes states overlays of the content's own colour.
 

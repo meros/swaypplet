@@ -1,5 +1,5 @@
 //! Host side of fast user switching: the logind/systemd/fprintd calls behind
-//! `swaypplet switch-user`.
+//! `posture switch-user`.
 //!
 //! This replaces `switchUserCmd` and `gotoGreeterCmd` in
 //! `modules/nixos/desktop/wayland.nix`, which shelled out to `loginctl`,
@@ -20,8 +20,8 @@ use zbus::Connection;
 use zbus::names::InterfaceName;
 use zbus::zvariant::OwnedValue;
 
-use swaypplet_base_core::logind::{self, ManagerProxy as LogindProxy};
-use swaypplet_base_core::systemd::ManagerProxy as SystemdProxy;
+use posture_base_core::logind::{self, ManagerProxy as LogindProxy};
+use posture_base_core::systemd::ManagerProxy as SystemdProxy;
 
 use super::SwitchUser;
 use super::rows::{self, Session};
@@ -53,8 +53,8 @@ pub struct Config {
 
 /// Read the host config, or `None` when this host has no switching set up.
 pub fn config() -> Option<Config> {
-    let path = std::env::var("SWAYPPLET_SWITCH_USER_CONFIG")
-        .unwrap_or_else(|_| "/etc/swaypplet/switch-user.json".into());
+    let path = std::env::var("POSTURE_SWITCH_USER_CONFIG")
+        .unwrap_or_else(|_| "/etc/posture/switch-user.json".into());
     let raw = std::fs::read(&path).ok()?;
     match serde_json::from_slice(&raw) {
         Ok(cfg) => Some(cfg),
@@ -119,9 +119,9 @@ async fn fingerprints(conn: &Connection, users: &[String]) -> HashMap<String, Op
     let mut out: HashMap<String, Option<bool>> = users.iter().map(|u| (u.clone(), None)).collect();
 
     let device = async {
-        let mgr = swaypplet_fp::ManagerProxy::new(conn).await.ok()?;
+        let mgr = posture_fp::ManagerProxy::new(conn).await.ok()?;
         let path = mgr.get_default_device().await.ok()?;
-        swaypplet_fp::DeviceProxy::builder(conn)
+        posture_fp::DeviceProxy::builder(conn)
             .path(path)
             .ok()?
             .build()
@@ -137,7 +137,7 @@ async fn fingerprints(conn: &Connection, users: &[String]) -> HashMap<String, Op
     for user in users {
         let verdict = match device.list_enrolled_fingers(user).await {
             Ok(fingers) => Some(!fingers.is_empty()),
-            Err(e) if swaypplet_fp::is_no_enrolled_prints(&e) => Some(false),
+            Err(e) if posture_fp::is_no_enrolled_prints(&e) => Some(false),
             Err(e) => {
                 log::debug!("switch-user: enrollment for {user} unknown: {e}");
                 None
@@ -160,7 +160,7 @@ fn icon_for(user: &str) -> Option<String> {
 pub async fn list(conn: &Connection, cfg: &Config) -> zbus::Result<Vec<SwitchUser>> {
     let sessions = snapshot(conn).await?;
     let fp = fingerprints(conn, &cfg.users).await;
-    let current = swaypplet_base_core::user::current().unwrap_or_default();
+    let current = posture_base_core::user::current().unwrap_or_default();
     Ok(cfg
         .users
         .iter()
@@ -267,7 +267,7 @@ pub async fn switch_to(conn: &Connection, cfg: &Config, target: &str) -> Result<
         return Err(format!("unknown user: {target}"));
     }
     // Switching to yourself is a no-op — the picker shows the current user too.
-    if swaypplet_base_core::user::current().as_deref() == Some(target) {
+    if posture_base_core::user::current().as_deref() == Some(target) {
         return Ok(());
     }
     let sessions = snapshot(conn).await.map_err(|e| e.to_string())?;
@@ -305,7 +305,7 @@ pub enum Resumed {
 /// Stopping a switch greeter's unit here instead would need a polkit rule
 /// for inactive sessions, and that unit also hosts the sessions it started.
 pub async fn resume(conn: &Connection) -> Result<Resumed, String> {
-    let user = swaypplet_base_core::user::current().ok_or("cannot tell who is running this")?;
+    let user = posture_base_core::user::current().ok_or("cannot tell who is running this")?;
     let own = std::env::var("XDG_SESSION_ID").unwrap_or_default();
     let sessions = snapshot(conn).await.map_err(|e| e.to_string())?;
     let Some(target) = rows::resume_target(&sessions, &user, &own) else {

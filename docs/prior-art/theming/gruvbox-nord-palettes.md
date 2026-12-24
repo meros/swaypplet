@@ -23,8 +23,8 @@ Hand-made palettes that spread from editors to whole desktops. Solarized (2011) 
 - Fixed palettes cannot adapt to wallpaper or contrast needs; light variants are often afterthoughts (gruvbox light's cream reads as yellowed).
 - Solarized's low-contrast body text is a known criticism.
 
-## Lessons for swaypplet
-- swaypplet already inherits gruvbox's per-hue bright/neutral/faded tones for categorical text/fill, and deliberately cut its cream for light glass; that is the right use of a community palette: anchors, not a dictionary.
+## Lessons for posture
+- posture already inherits gruvbox's per-hue bright/neutral/faded tones for categorical text/fill, and deliberately cut its cream for light glass; that is the right use of a community palette: anchors, not a dictionary.
 - Nord's job-grouping mirrors the semantic tier; a "nord" neutral preset is cheap.
 
 ## Sources

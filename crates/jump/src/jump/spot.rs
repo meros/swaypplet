@@ -11,7 +11,7 @@
 //! is margins from the edges it is anchored to, and a drag inside it loses
 //! track of the pointer as soon as the surface moves under it. So the move
 //! is a placement instead, the way the region selector picks a rectangle
-//! (`swaypplet_screenshot::screenshot::select`): one sheet per screen, with
+//! (`posture_screenshot::screenshot::select`): one sheet per screen, with
 //! no glass (`Namespace::PinSpot`), where pointer coordinates are the
 //! screen's own and stay put. The outline follows the pointer, kept a margin
 //! from the edges and snapped to that margin when it is close, and a click
@@ -28,14 +28,14 @@ use gtk4::prelude::*;
 use gtk4::{gdk, glib};
 use gtk4_layer_shell::KeyboardMode;
 
-use swaypplet_model::store::Corner;
-use swaypplet_ui::shell::{Namespace, Surface, layer};
-use swaypplet_ui::ui;
+use posture_model::store::Corner;
+use posture_ui::shell::{Namespace, Surface, layer};
+use posture_ui::ui;
 
 /// The least gap between the outline and a screen's edge.
-pub const EDGE: i32 = swaypplet_tokens::space(5);
+pub const EDGE: i32 = posture_tokens::space(5);
 /// How close to [`EDGE`] counts as against it.
-const SNAP: i32 = swaypplet_tokens::space(7);
+const SNAP: i32 = posture_tokens::space(7);
 
 /// A fixed pin's place: the screen, the corner nearest it, and the gaps from
 /// that corner's side edge (`x`) and top or bottom edge (`y`) to the card.
@@ -99,10 +99,10 @@ pub fn choose(
         return;
     }
     let connected = layer::connectors();
-    let allowed = swaypplet_ui::shell::extra::Kind::Pins.allowed();
+    let allowed = posture_ui::shell::extra::Kind::Pins.allowed();
     let mut sheets = Vec::new();
     for output in &connected {
-        if !swaypplet_ui::shell::extra::shows(allowed, output, &connected) {
+        if !posture_ui::shell::extra::shows(allowed, output, &connected) {
             continue;
         }
         let monitor = layer::monitor_by_connector(output);
@@ -176,7 +176,7 @@ fn hint(label: &str, fixed: bool) -> gtk4::Widget {
     ui::pad(&card, 4);
     card.set_halign(gtk4::Align::Center);
     card.set_valign(gtk4::Align::Start);
-    card.set_margin_top(swaypplet_tokens::space(7));
+    card.set_margin_top(posture_tokens::space(7));
     let title = ui::text(&format!("Move {label}"), ui::Text::Body, ui::Tone::Fg);
     ui::set_weight(&title, ui::Weight::Strong);
     title.set_xalign(0.5);
@@ -215,11 +215,11 @@ fn wire(session: &Rc<Session>, index: usize) {
     let size = session.size;
 
     let ghost = sheet.ghost.clone();
-    let paint = swaypplet_ui::theme::paint();
+    let paint = posture_ui::theme::paint();
     sheet.area.set_draw_func(move |_, cr, w, h| {
         // Dim the screen, and clear the outline back to it: where the pin
         // will stand is the one bright place.
-        ui::set_source(cr, swaypplet_tokens::Rgb::BLACK, 0.42);
+        ui::set_source(cr, posture_tokens::Rgb::BLACK, 0.42);
         cr.rectangle(0.0, 0.0, f64::from(w), f64::from(h));
         if let Some((x, y)) = ghost.get() {
             cr.rectangle(x, y + size.1, size.0, -size.1);
@@ -300,10 +300,10 @@ fn wire(session: &Rc<Session>, index: usize) {
 }
 
 /// Harness hook: the nested session in `dev/render.sh` has no pointer, so
-/// `SWPP_PIN_SPOT=x,y` draws the outline as if the pointer were there on the
-/// first screen, and `SWPP_PIN_SPOT_DROP=1` clicks there a moment later.
+/// `PSTR_PIN_SPOT=x,y` draws the outline as if the pointer were there on the
+/// first screen, and `PSTR_PIN_SPOT_DROP=1` clicks there a moment later.
 fn seed(session: &Rc<Session>) {
-    let Ok(spec) = std::env::var("SWPP_PIN_SPOT") else {
+    let Ok(spec) = std::env::var("PSTR_PIN_SPOT") else {
         return;
     };
     let v: Vec<f64> = spec
@@ -323,7 +323,7 @@ fn seed(session: &Rc<Session>) {
         let at = ghost_at((px, py), size, screen);
         ghost.set(Some(at));
         area.queue_draw();
-        if std::env::var("SWPP_PIN_SPOT_DROP").is_ok_and(|v| !v.is_empty()) {
+        if std::env::var("PSTR_PIN_SPOT_DROP").is_ok_and(|v| !v.is_empty()) {
             glib::timeout_add_local_once(std::time::Duration::from_millis(1200), move || {
                 let (corner, x, y) = spot_for(at, size, screen);
                 finish(Choice::Here(Spot {
@@ -377,7 +377,7 @@ pub fn spot_for(at: (f64, f64), size: (f64, f64), screen: (f64, f64)) -> (Corner
 #[cfg(test)]
 mod tests {
     use super::{EDGE, SNAP, ghost_at, spot_for};
-    use swaypplet_model::store::Corner;
+    use posture_model::store::Corner;
 
     const SCREEN: (f64, f64) = (1920.0, 1080.0);
     const CARD: (f64, f64) = (424.0, 314.0);

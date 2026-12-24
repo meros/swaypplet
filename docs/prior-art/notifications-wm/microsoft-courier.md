@@ -20,8 +20,8 @@ A "hinge" as a drag target: carry content across by holding it in a shared gutte
 ## What went wrong / limits
 It ran a custom Windows and did not fit the plan to make Windows the one platform everywhere; it was never a product, so its interaction ideas are untested at scale.
 
-## Lessons for swaypplet
-- Note: a visible, spatial clipboard (drop zone) is an interesting idea, but swaypplet's clipboard history already serves the need with a keyboard path.
+## Lessons for posture
+- Note: a visible, spatial clipboard (drop zone) is an interesting idea, but posture's clipboard history already serves the need with a keyboard path.
 
 ## Sources
 - https://en.wikipedia.org/wiki/Microsoft_Courier — cancellation, reasons. [verified via search summary]

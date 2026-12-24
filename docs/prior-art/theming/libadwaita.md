@@ -23,9 +23,9 @@ GNOME's platform library for GTK4 apps, carrying the Adwaita stylesheet and widg
 - No public theme API; restyling is officially unsupported, which frustrated the theming community.
 - GTK4 CSS custom properties arrived only in 4.16, so libadwaita < 1.6 used `@define-color`, which apps then depended on.
 
-## Lessons for swaypplet
-- swaypplet's `--accent` (text) vs `--accent-bg` split mirrors libadwaita's; keep the naming close enough that a libadwaita export is a straight mapping.
-- Idea: write a `gtk-4.0/gtk.css` that sets libadwaita's public variables from swaypplet's tokens, so native GTK apps share the accent and neutrals without "theming" them.
+## Lessons for posture
+- posture's `--accent` (text) vs `--accent-bg` split mirrors libadwaita's; keep the naming close enough that a libadwaita export is a straight mapping.
+- Idea: write a `gtk-4.0/gtk.css` that sets libadwaita's public variables from posture's tokens, so native GTK apps share the accent and neutrals without "theming" them.
 
 ## Sources
 - https://gnome.pages.gitlab.gnome.org/libadwaita/doc/main/css-variables.html — CSS variables [memory]

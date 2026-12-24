@@ -20,7 +20,7 @@ Piles as a casual organisation primitive between "loose" and "folder", with gest
 ## What went wrong / limits
 It organised the desktop icon layer, which most users cover with windows. The novelty of physics wore off; messy desks are messy on screen too. It became a talent acquisition for Android's home screen.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Note: physics feels good in short gestures (a fling that settles), which MOTION.md's springs already cover; it does not make a better organiser.
 
 ## Sources

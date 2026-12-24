@@ -1,6 +1,6 @@
 # Prior art: Wayland, tiling and custom shells
 
-**50 entries on the compositors, shell toolkits, riced shells, protocols and small daemons that swaypplet sits among.** Sources are marked per entry; "verified via search summary" means read through a search result, not the full page. Written 2026-09-26.
+**50 entries on the compositors, shell toolkits, riced shells, protocols and small daemons that posture sits among.** Sources are marked per entry; "verified via search summary" means read through a search result, not the full page. Written 2026-09-26.
 
 ## Landscape
 
@@ -21,7 +21,7 @@ Three layers, each fragmenting on its own schedule.
 7. **Notification modes with rules** rather than a DND bit ([mako](mako-dunst-fnott.md)); inline reply and a visible "who is inhibiting" row ([swaync](swaync.md)).
 8. **Grace period after an idle lock** ([lockers](lockers.md)).
 9. **Policy out of process, commits atomic** ([river](river.md)).
-10. **Sensitive-MIME skip for clipboard history** ([clipboard-managers](clipboard-managers.md)); swaypplet already does it.
+10. **Sensitive-MIME skip for clipboard history** ([clipboard-managers](clipboard-managers.md)); posture already does it.
 
 ## 8 instructive failures
 
@@ -34,11 +34,11 @@ Three layers, each fragmenting on its own schedule.
 7. **Half protocols**: ext-foreign-toplevel-list cannot activate or close; tools still need the wlr protocol ([foreign-toplevel](foreign-toplevel.md)).
 8. **Effects-first compositor lost its biggest user on performance**: Raspberry Pi left Wayfire for labwc ([wayfire](wayfire.md)).
 
-## Ideas for swaypplet, ranked
+## Ideas for posture, ranked
 
 | # | Idea | Size | Source |
 |---|---|---|---|
-| 1 | Implement `ext-background-effect-v1` in the swayfx patch; swaypplet sets per-card blur regions, fixing binary frost on transparent gaps and giving GTK apps blur | L | [ext-background-effect](ext-background-effect.md), [swayfx](swayfx.md) |
+| 1 | Implement `ext-background-effect-v1` in the swayfx patch; posture sets per-card blur regions, fixing binary frost on transparent gaps and giving GTK apps blur | L | [ext-background-effect](ext-background-effect.md), [swayfx](swayfx.md) |
 | 2 | Display profiles: `test` before `apply`, shikane-style ranking, "save current layout" as the way to create a profile, DPI-derived default scale | fits roadmap item 2 (M) | [wlr-output-management](wlr-output-management.md), [output-profile-tools](output-profile-tools.md) |
 | 3 | Quiet mode as rule-based modes ("presenting" still pops calls and critical), plus a "who is inhibiting" row | fits item 3 (M) | [mako-dunst-fnott](mako-dunst-fnott.md), [swaync](swaync.md) |
 | 4 | x-ray tier: a pre-blurred wallpaper texture as the glass backdrop for the bar at rest (cheap, no smear) | M | [niri](niri.md) |
@@ -52,13 +52,13 @@ Three layers, each fragmenting on its own schedule.
 
 Rejected here: Caelestia's morph shows the bar-to-panel morph can look right, but the owner's 2026-09-26 rejection stands ([caelestia](caelestia.md)).
 
-## Protocols swaypplet does not use yet
+## Protocols posture does not use yet
 
-swaypplet binds ext-foreign-toplevel-list, ext-image-copy-capture (output and toplevel), ext-session-lock, ext-idle-notify, ext-data-control, wlr-gamma-control, wp-alpha-modifier and ext-transient-seat. Worth adding:
+posture binds ext-foreign-toplevel-list, ext-image-copy-capture (output and toplevel), ext-session-lock, ext-idle-notify, ext-data-control, wlr-gamma-control, wp-alpha-modifier and ext-transient-seat. Worth adding:
 
 - **`ext-background-effect-v1`**: needs the swayfx side first; biggest visual payoff.
 - **`zwlr_output_manager_v1`**: planned (roadmap item 2).
-- **`xdg-activation-v1`**: correct focus for everything swaypplet launches or raises.
+- **`xdg-activation-v1`**: correct focus for everything posture launches or raises.
 - **`zwlr_foreign_toplevel_manager_v1`**: activate, close and minimise from pins and the switcher without sway IPC strings; optional while IPC works.
 - **`ext-workspace-v1`**: once swayfx is on wlroots 0.20; portability, low urgency.
 - **`zwp_input_method_v2` / `zwp_virtual_keyboard_v1`**: planned for the emoji picker (item 5).

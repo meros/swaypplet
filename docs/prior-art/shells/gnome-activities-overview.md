@@ -23,8 +23,8 @@ GNOME Shell's central surface, opened with Super, the Activities button or a hot
 - Every task goes through a full-screen mode change; for frequent app switching it is heavier than a taskbar.
 - Multi-monitor: workspaces only on the primary display by default.
 
-## Lessons for swaypplet
-- Take: a single spatial map where every gesture and key moves along a stated axis; for swaypplet, Super+Tab strip and overview should share one geometry.
+## Lessons for posture
+- Take: a single spatial map where every gesture and key moves along a stated axis; for posture, Super+Tab strip and overview should share one geometry.
 - Take: type-to-search from the overview, so the overview and launcher are one surface.
 - Avoid: making the overview the only way to switch; sway keybinds stay primary.
 

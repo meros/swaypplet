@@ -21,7 +21,7 @@ The bar's shape responds to the window layout: floating when there is space arou
 - Floating wastes a strip of pixels and breaks the infinite-edge target while floating (the gap under the panel is not clickable in early versions).
 - The margin plus a maximized window's own gap can look inconsistent across apps.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Adapt: on a tiling WM windows almost always touch the bar, so the attached state is the norm; a floating state makes sense only on an empty workspace. That is a possible state change on the bar that happens rarely (workspace empty/non-empty), compatible with P1.
 - Take: whatever the float state, clicks in the edge gap should land on the bar.
 

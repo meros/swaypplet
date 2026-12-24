@@ -14,7 +14,7 @@ Tags:
 
 ## 1. What the Helm is
 
-swaypplet is a desktop shell for the Wayland compositor swayfx. It has a bar along the bottom edge, a lock screen, notification popups, an OSD, a settings window, a screenshot tool and **the Helm**.
+posture is a desktop shell for the Wayland compositor swayfx. It has a bar along the bottom edge, a lock screen, notification popups, an OSD, a settings window, a screenshot tool and **the Helm**.
 
 The Helm is a single floating glass card that opens on top of everything:
 - with **Super+Space**,

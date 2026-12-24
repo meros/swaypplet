@@ -25,7 +25,7 @@
 //! the next presentation is quiet again.
 //!
 //! No timer and no poll: the sway snapshot, the PipeWire graph
-//! (`swaypplet_system::capture`), the sound server and the settings file
+//! (`posture_system::capture`), the sound server and the settings file
 //! all push, and [`install`] re-evaluates on each push. The app wires the
 //! services in ([`Sources`]), so this crate depends on none of them.
 
@@ -33,7 +33,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use super::{Notification, Urgency, group};
-use swaypplet_model::store::Alerts;
+use posture_model::store::Alerts;
 
 /// Why it is quiet. Declared strongest first: when several hold, the tile
 /// names the first, and the summary names the strongest of the stretch.
@@ -388,11 +388,11 @@ pub fn install(store: StoreRef, sources: Sources) {
     {
         let store = store.clone();
         let apply = move || {
-            let switches = Switches::from_alerts(&swaypplet_model::store::current().alerts());
+            let switches = Switches::from_alerts(&posture_model::store::current().alerts());
             update(&store, |c| c.set_switches(switches));
         };
         apply();
-        swaypplet_model::store::observe_forever(apply);
+        posture_model::store::observe_forever(apply);
     }
     evaluate();
 }

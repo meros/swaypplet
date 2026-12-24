@@ -2,7 +2,7 @@
 //! on each, the fix's progress, and Merge & apply for one that is ready.
 //!
 //! Nothing works on an issue until Auto-fix is pressed. The press starts
-//! the runner for it (`swaypplet_screenshot::quality::autofix`, which holds
+//! the runner for it (`posture_screenshot::quality::autofix`, which holds
 //! everything here that is not drawing). The runner's files
 //! (`status::Job`) are read every two seconds while the tab is open, which
 //! is what the phase line, the log tail and Stop follow.
@@ -16,12 +16,12 @@
 //! agent's input, and anyone can write one on a public repository.
 //!
 //! Merge & apply squash-merges the PR and runs `nx` as its own unit, the
-//! one the System tab's actions run in too (`swaypplet_system::nx`),
+//! one the System tab's actions run in too (`posture_system::nx`),
 //! because nx switches home-manager, which restarts this process; its log
 //! is followed here, and a reopened tab shows how it ended. "Try locally" is not offered: `nx dev` rebuilds the system with
 //! sudo, which prompts for a password that nothing here can answer.
 //!
-//! `SWAYPPLET_QUALITY_FIXTURE=<dir>` (`autofix::fixture`) plays the tab
+//! `POSTURE_QUALITY_FIXTURE=<dir>` (`autofix::fixture`) plays the tab
 //! from a directory, for the harness.
 
 use std::cell::{Cell, RefCell};
@@ -31,14 +31,14 @@ use std::time::{Duration, Instant};
 
 use gtk4::prelude::*;
 
-use swaypplet_screenshot::quality::{autofix, autofix::Pair, body};
-use swaypplet_screenshot::quality::{
+use posture_screenshot::quality::{autofix, autofix::Pair, body};
+use posture_screenshot::quality::{
     status,
     status::{Fix, Issue, Job, Pr},
 };
-use swaypplet_settings_kit::{form, form::section_box};
-use swaypplet_system::nx;
-use swaypplet_ui::{
+use posture_settings_kit::{form, form::section_box};
+use posture_system::nx;
+use posture_ui::{
     ui,
     ui::{Text, Tone},
 };
@@ -70,9 +70,9 @@ pub fn tone(f: &Fix) -> ui::Status {
 
 /// "3 min ago", "5 h ago", "2 d ago" from two Unix times.
 pub fn age(now: i64, then: i64) -> String {
-    swaypplet_base_core::fmt::ago(
+    posture_base_core::fmt::ago(
         (now - then).max(0) as u64,
-        swaypplet_base_core::fmt::Ago::Floored,
+        posture_base_core::fmt::Ago::Floored,
     )
 }
 
@@ -118,9 +118,9 @@ struct State {
     deploy_bar: gtk4::ProgressBar,
     last_fetch: Cell<Option<Instant>>,
     fetching: Cell<bool>,
-    poll: swaypplet_base_core::spawn::Timeout,
-    tick: swaypplet_base_core::spawn::Timeout,
-    follow: swaypplet_base_core::spawn::Timeout,
+    poll: posture_base_core::spawn::Timeout,
+    tick: posture_base_core::spawn::Timeout,
+    follow: posture_base_core::spawn::Timeout,
     deploying: Cell<bool>,
     /// Whether every program a job needs was found at the last fetch.
     tools_ok: Cell<bool>,
@@ -139,7 +139,7 @@ impl QualityPane {
             "Issues",
             &format!(
                 "The open issues on {}. Auto-fix starts an agent on this machine for one issue: it reproduces the problem in the nested harness, fixes it, runs the tests and the frame gate, and opens a PR.",
-                swaypplet_screenshot::quality::repo()
+                posture_screenshot::quality::repo()
             ),
         );
         let list = ui::vbox(0);
@@ -179,9 +179,9 @@ impl QualityPane {
             deploy_bar,
             last_fetch: Cell::new(None),
             fetching: Cell::new(false),
-            poll: swaypplet_base_core::spawn::Timeout::new(),
-            tick: swaypplet_base_core::spawn::Timeout::new(),
-            follow: swaypplet_base_core::spawn::Timeout::new(),
+            poll: posture_base_core::spawn::Timeout::new(),
+            tick: posture_base_core::spawn::Timeout::new(),
+            follow: posture_base_core::spawn::Timeout::new(),
             deploying: Cell::new(false),
             tools_ok: Cell::new(true),
         });
@@ -201,7 +201,7 @@ impl QualityPane {
                 libc::raise(libc::SIGUSR1);
             }
             glib::timeout_add_local_once(Duration::from_millis(400), || {
-                let exe = std::env::current_exe().unwrap_or_else(|_| "swaypplet".into());
+                let exe = std::env::current_exe().unwrap_or_else(|_| "posture".into());
                 if let Err(e) = std::process::Command::new(exe).arg("report").spawn() {
                     log::warn!("quality: could not start a report: {e}");
                 }
@@ -239,10 +239,10 @@ impl QualityPane {
         }
 
         // Harness hook: the nested session has no pointer, so
-        // `SWAYPPLET_QUALITY_APPLY=<pr>` presses Merge & apply for that PR
+        // `POSTURE_QUALITY_APPLY=<pr>` presses Merge & apply for that PR
         // two seconds in. Only in a dry run: it must never merge for real.
-        if swaypplet_screenshot::quality::dry_run()
-            && let Some(pr) = std::env::var("SWAYPPLET_QUALITY_APPLY")
+        if posture_screenshot::quality::dry_run()
+            && let Some(pr) = std::env::var("POSTURE_QUALITY_APPLY")
                 .ok()
                 .and_then(|v| v.parse::<u64>().ok())
         {
@@ -270,7 +270,7 @@ fn fetch_now(state: &Rc<State>) {
     }
     state.status.set_text("Asking GitHub\u{2026}");
     let state = state.clone();
-    swaypplet_base_core::spawn::spawn_work(autofix::fetch, move |result| {
+    posture_base_core::spawn::spawn_work(autofix::fetch, move |result| {
         state.fetching.set(false);
         state.last_fetch.set(Some(Instant::now()));
         let when = glib::DateTime::now_local()
@@ -363,7 +363,7 @@ fn entry_widget(issue: Issue, pr: Option<Pr>, now: i64) -> (gtk4::Box, Rc<Entry>
     open.set_tooltip_text(Some("Open the issue on GitHub"));
     {
         let url = issue.url.clone();
-        open.connect_clicked(move |_| swaypplet_screenshot::quality::report::open_uri(&url));
+        open.connect_clicked(move |_| posture_screenshot::quality::report::open_uri(&url));
     }
     head.append(&open);
     b.append(&head);
@@ -376,9 +376,9 @@ fn entry_widget(issue: Issue, pr: Option<Pr>, now: i64) -> (gtk4::Box, Rc<Entry>
     if !labels.is_empty() {
         facts.push(labels.join(", "));
     }
-    facts.push(swaypplet_base_core::fmt::ago(
+    facts.push(posture_base_core::fmt::ago(
         now.saturating_sub(created).max(0) as u64,
-        swaypplet_base_core::fmt::Ago::Floored,
+        posture_base_core::fmt::Ago::Floored,
     ));
     if let Some(pr) = &pr {
         facts.push(format!("PR #{}", pr.number));
@@ -495,9 +495,7 @@ fn build_detail(state: &Rc<State>, entry: &Rc<Entry>, fix: &Fix, job: Option<&Jo
                 .or_else(|| job.and_then(status::ready_url).map(str::to_string));
             if let Some(url) = url {
                 let view = ui::button("View PR", ui::Kind::Secondary);
-                view.connect_clicked(move |_| {
-                    swaypplet_screenshot::quality::report::open_uri(&url)
-                });
+                view.connect_clicked(move |_| posture_screenshot::quality::report::open_uri(&url));
                 actions.append(&view);
             }
             if let Some(pr) = entry.pr.as_ref().map(|p| p.number) {
@@ -508,8 +506,8 @@ fn build_detail(state: &Rc<State>, entry: &Rc<Entry>, fix: &Fix, job: Option<&Jo
                     ui::arm(&close, "Close the PR?", move |b| {
                         b.set_sensitive(false);
                         let state = state.clone();
-                        swaypplet_base_core::spawn::spawn_work(
-                            move || swaypplet_screenshot::quality::gh::close_pr(pr),
+                        posture_base_core::spawn::spawn_work(
+                            move || posture_screenshot::quality::gh::close_pr(pr),
                             move |r| {
                                 if let Err(e) = r {
                                     log::warn!("quality: {e}");
@@ -544,7 +542,7 @@ fn build_detail(state: &Rc<State>, entry: &Rc<Entry>, fix: &Fix, job: Option<&Jo
         }
         Fix::Merged => {}
         Fix::None | Fix::Stopped | Fix::DryRun | Fix::Closed => {
-            if status::needs_confirm(&entry.issue, &swaypplet_screenshot::quality::owner()) {
+            if status::needs_confirm(&entry.issue, &posture_screenshot::quality::owner()) {
                 let note = caption(
                     &format!(
                         "Filed by @{}, not you: its text becomes the agent's input, so Auto-fix asks first.",
@@ -582,7 +580,7 @@ fn autofix_button(state: &Rc<State>, entry: &Rc<Entry>, label: &str) -> gtk4::Bu
     }
     let n = entry.issue.number;
     let author = entry.issue.author.login.clone();
-    let stranger = status::needs_confirm(&entry.issue, &swaypplet_screenshot::quality::owner());
+    let stranger = status::needs_confirm(&entry.issue, &posture_screenshot::quality::owner());
     button.set_tooltip_text(Some(&if stranger {
         format!("Filed by @{author}, not you: its text becomes the agent's input. Asks first.")
     } else {
@@ -633,7 +631,7 @@ fn thumb_local(label: &str, file: &Path) -> gtk4::Box {
 fn thumb_remote(label: &str, path: &str) -> gtk4::Box {
     let (b, pic) = thumb_frame(label);
     let path = path.to_string();
-    swaypplet_base_core::spawn::spawn_work(
+    posture_base_core::spawn::spawn_work(
         move || autofix::download(&path),
         move |got| match got {
             Ok(file) => show_thumb(&pic, &file),
@@ -680,7 +678,7 @@ fn apply_fix(state: &Rc<State>, pr: u64) {
         .set_text(&format!("Merging PR #{pr}\u{2026}"));
     ui::set_progress_status(&state.deploy_bar, None);
     let state = state.clone();
-    swaypplet_base_core::spawn::spawn_work(
+    posture_base_core::spawn::spawn_work(
         move || autofix::merge_and_deploy(pr),
         move |result| match result {
             Ok(()) => follow_deploy(&state),
@@ -757,9 +755,9 @@ fn follow_deploy(state: &Rc<State>) {
 /// The tab in the settings search (`search.rs`): its groups, which have no
 /// settings rows of their own.
 #[rustfmt::skip]
-pub const SEARCH: &[swaypplet_settings_kit::search::Entry] = &[
-    swaypplet_settings_kit::search::row("Issues", "", "The open issues, and Auto-fix: an agent that prepares a PR for one", &["bug", "report", "crash", "auto-fix", "autofix", "fix", "issue", "github", "quality", "pr", "pull request", "agent", "claude"]),
-    swaypplet_settings_kit::search::row("Deploy", "", "Merge a ready fix and run nx: build, switch, push", &["merge", "apply", "nx", "deploy", "rebuild"]),
+pub const SEARCH: &[posture_settings_kit::search::Entry] = &[
+    posture_settings_kit::search::row("Issues", "", "The open issues, and Auto-fix: an agent that prepares a PR for one", &["bug", "report", "crash", "auto-fix", "autofix", "fix", "issue", "github", "quality", "pr", "pull request", "agent", "claude"]),
+    posture_settings_kit::search::row("Deploy", "", "Merge a ready fix and run nx: build, switch, push", &["merge", "apply", "nx", "deploy", "rebuild"]),
 ];
 
 #[cfg(test)]
@@ -798,18 +796,18 @@ mod tests {
     #[test]
     fn the_deploy_log_ends_with_its_exit() {
         let (last, code) =
-            deploy_state("swaypplet-nx: start sync\n\u{1b}[1m── build\u{1b}[0m\nbuilding x\n");
+            deploy_state("posture-nx: start sync\n\u{1b}[1m── build\u{1b}[0m\nbuilding x\n");
         assert_eq!((last.as_str(), code), ("building x", None));
-        let (last, code) = deploy_state("── switch\nswitched\nswaypplet-nx: exit 0\n");
+        let (last, code) = deploy_state("── switch\nswitched\nposture-nx: exit 0\n");
         assert_eq!((last.as_str(), code), ("switched", Some(0)));
-        assert_eq!(deploy_state("swaypplet-nx: exit 1").1, Some(1));
+        assert_eq!(deploy_state("posture-nx: exit 1").1, Some(1));
     }
 
     /// The issue list is built again on every fetch, a minute apart while
     /// the tab is open: the entries it replaces, and their details, go.
     #[test]
     fn refilled_issue_entries_are_freed() {
-        swaypplet_ui::gtk_test::run("quality entries freed", || {
+        posture_ui::gtk_test::run("quality entries freed", || {
             let pane = QualityPane::new();
             let state = pane.state.clone();
             let issues = || -> Vec<Issue> {
@@ -820,7 +818,7 @@ mod tests {
                 .expect("issues")
             };
             fill(&state, issues(), &[]);
-            let rows = swaypplet_ui::gtk_test::watch_children(&state.list);
+            let rows = posture_ui::gtk_test::watch_children(&state.list);
             assert!(!rows.is_empty());
             fill(&state, issues(), &[]);
             rows.assert_gone("replaced issue entries");
@@ -834,7 +832,7 @@ mod search_anchors {
     /// it builds has an entry.
     #[test]
     fn the_search_table_matches_the_rows() {
-        swaypplet_settings_kit::search::anchors::check(
+        posture_settings_kit::search::anchors::check(
             "quality",
             super::SEARCH,
             &[include_str!("lib.rs")],

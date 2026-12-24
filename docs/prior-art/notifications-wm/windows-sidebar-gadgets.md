@@ -20,7 +20,7 @@ Persistent, always-visible mini-apps beside windows, with a gallery of third-par
 ## What went wrong / limits
 Gadgets ran with the user's full rights and many did not follow secure coding practices, so the platform became an attack surface Microsoft chose to remove rather than fix. The docked Sidebar ate screen width on the 4:3 and 16:10 screens of the time. Always-on feeds and meters are motion and change at rest.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Avoid: a third-party widget API executing untrusted code in the shell process.
 - Avoid: permanent sidebars of information; BAR_VISION's still bar is the stronger design.
 

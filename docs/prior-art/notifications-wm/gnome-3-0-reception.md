@@ -20,9 +20,9 @@ The overview as the single hub for switching, launching and searching; keyboard-
 ## What went wrong / limits
 Removed customisation and familiar controls at once, with extensions as the only escape hatch, which then broke every release. Users with established workflows felt told they were wrong.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take: the Super-to-overview-and-type model works; it is the reference for the long-Super overview (roadmap item 4).
-- Note: swaypplet has one user, so paradigm shifts cost less, but a change that removes a habit should arrive with its replacement, not before.
+- Note: posture has one user, so paradigm shifts cost less, but a change that removes a habit should arrive with its replacement, not before.
 
 ## Sources
 - https://linux.slashdot.org/story/11/08/04/0115232/linus-torvalds-ditches-gnome-3-for-xfce — Torvalds. [verified via search summary]

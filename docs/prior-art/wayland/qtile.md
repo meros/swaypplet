@@ -22,7 +22,7 @@ A tiling window manager written and configured in Python, with the bar and widge
 - The Wayland backend depended on pywlroots bindings that lagged wlroots releases; Wayland support stayed second-class for years [memory].
 - Python in the compositor process means GIL stalls stall the display.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Avoid scripting in the frame path; a typed Rust shell outside the compositor is the right split.
 
 ## Sources

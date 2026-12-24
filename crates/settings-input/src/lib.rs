@@ -1,7 +1,7 @@
 //! The Input tab: the keyboard, the touchpad and the mouse, and what the
 //! volume and brightness keys do.
 //!
-//! Two sections: `input`, which `swaypplet_devices::input` sends to sway by device
+//! Two sections: `input`, which `posture_devices::input` sends to sway by device
 //! type the moment it changes, and `keys`, read per press by the OSD. Every
 //! `input` field is optional, and a row nobody touched stays as the sway
 //! config sets it: the row shows the value the devices report
@@ -17,17 +17,17 @@ use std::rc::Rc;
 
 use gtk4::prelude::*;
 
-use swaypplet_devices as devices;
-use swaypplet_devices::DeviceKey;
-use swaypplet_devices::{input as service, input::Device};
-use swaypplet_model::schema::{AccelProfile, ClickMethod, Input, ScrollMethod};
-use swaypplet_model::xkb;
-use swaypplet_model::{store, store::Keys};
-use swaypplet_settings_kit::{
+use posture_devices as devices;
+use posture_devices::DeviceKey;
+use posture_devices::{input as service, input::Device};
+use posture_model::schema::{AccelProfile, ClickMethod, Input, ScrollMethod};
+use posture_model::xkb;
+use posture_model::{store, store::Keys};
+use posture_settings_kit::{
     form,
     form::{dropdown_row, scale_row, section_box, switch_row},
 };
-use swaypplet_ui::ui;
+use posture_ui::ui;
 
 const PROFILES: [(&str, AccelProfile); 2] = [
     ("Adaptive", AccelProfile::Adaptive),
@@ -425,7 +425,7 @@ impl State {
             name.set_xalign(0.0);
             name.set_ellipsize(gtk4::pango::EllipsizeMode::End);
             row.append(&name);
-            row.append(&swaypplet_widgets::rename::button(
+            row.append(&posture_widgets::rename::button(
                 &name,
                 move || shown.clone(),
                 &auto,
@@ -491,7 +491,7 @@ impl InputPane {
         picker_body.append(&hits_scroll);
         let picker = ui::revealer(
             gtk4::RevealerTransitionType::SlideDown,
-            swaypplet_tokens::motion::EXPAND,
+            posture_tokens::motion::EXPAND,
         );
         picker.set_child(Some(&picker_body));
         keyboard.append(&picker);
@@ -889,8 +889,8 @@ impl InputPane {
     }
 }
 
-// The rows the launcher's settings search finds (`swaypplet_settings_kit::search`).
-use swaypplet_settings_kit::search::{Entry, row};
+// The rows the launcher's settings search finds (`posture_settings_kit::search`).
+use posture_settings_kit::search::{Entry, row};
 
 pub const SEARCH: &[Entry] = &[
     row(
@@ -1091,12 +1091,12 @@ mod tests {
     /// and every device report: the rows they replace must go.
     #[test]
     fn rebuilt_layout_and_device_rows_are_freed() {
-        swaypplet_ui::gtk_test::run("input rows freed", || {
+        posture_ui::gtk_test::run("input rows freed", || {
             let pane = InputPane::new();
             let state = pane.state.clone();
             let codes = ["us".to_string(), "se".to_string()];
             state.fill_layouts(&codes);
-            let layouts = swaypplet_ui::gtk_test::watch_children(&state.layouts);
+            let layouts = posture_ui::gtk_test::watch_children(&state.layouts);
             assert!(!layouts.is_empty());
             state.fill_layouts(&codes);
             layouts.assert_gone("replaced layout rows");
@@ -1108,7 +1108,7 @@ mod tests {
                 ..Device::default()
             }];
             state.take_devices(devices.clone());
-            let rows = swaypplet_ui::gtk_test::watch_children(&state.devices);
+            let rows = posture_ui::gtk_test::watch_children(&state.devices);
             assert!(!rows.is_empty());
             state.take_devices(devices);
             rows.assert_gone("replaced device rows");
@@ -1122,7 +1122,7 @@ mod search_anchors {
     /// it builds has an entry.
     #[test]
     fn the_search_table_matches_the_rows() {
-        swaypplet_settings_kit::search::anchors::check(
+        posture_settings_kit::search::anchors::check(
             "input",
             super::SEARCH,
             &[include_str!("lib.rs")],

@@ -20,7 +20,7 @@ The move from a manual presenter switch to inference from signals: output mirror
 ## What went wrong / limits
 Each platform uses one proxy and misses the others: mirroring misses a Zoom share on an extended display; fullscreen misses a windowed slide deck being shared. macOS Tahoe's version spread DND to the user's iPhone and Watch through Focus sync, which users reported as a bug.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take: combine three signals (mirrored outputs, active screen capture from the privacy indicator, fullscreen on the focused output) with OR, and name which one triggered in the panel.
 - Take: scope it to this machine; never propagate.
 - Take: also inhibit OSD popups that would appear in a capture, not only notifications.

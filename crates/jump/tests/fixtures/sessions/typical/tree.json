@@ -1427,7 +1427,7 @@
      }
     },
     {
-     "namespace": "swaypplet-bar",
+     "namespace": "posture-bar",
      "layer": "top",
      "extent": {
       "width": 1432,

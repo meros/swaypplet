@@ -567,7 +567,7 @@ Drift elsewhere:
 Every slice is one reviewable PR (R3-16). Common acceptance for every slice:
 - `cargo test`, including the design lint and contrast tests;
 - `dev/frame-bench.sh --gate` before the push;
-- named renders through `dev/render.sh` (`SWAYPPLET_PANEL_QUERY`, `SWPP_KEYS`, `SWAYPPLET_NET_FIXTURE`, `SWPP_THEME=light`);
+- named renders through `dev/render.sh` (`POSTURE_PANEL_QUERY`, `PSTR_KEYS`, `POSTURE_NET_FIXTURE`, `PSTR_THEME=light`);
 - `dev/render-all.sh compare BEFORE AFTER` for a slice that should move no pixel.
 
 Order:
@@ -582,49 +582,49 @@ Order:
 - Goal: the omnibox keys work only while the field has focus (H-K2).
 - Scope: move the capture key controller from the window to the entry; `install_key_controller(on_escape)` takes no widget. Add one bubble-phase window controller with `escape_step` (§6.3, with the disarm step) and Ctrl ↓ / F6. Search-entry key capture, or the 15-line forward fallback. On a page, Enter never runs the hidden search row. Slider ↑ ↓ pass-through.
 - Files: `crates/launcher/src/lib.rs`, `crates/panel/src/lib.rs`, `crates/ui/src/ui/slider.rs`.
-- Accept: `SWPP_KEYS=":wifi -k Tab -k Tab"` moves the ring; the password field submits on Return; Rename commits on Return; Esc in Rename closes Rename only; `--mode launcher` with `SWPP_KEYS="fire -k Down -k Return"` behaves as before; unit tests for `escape_step`.
+- Accept: `PSTR_KEYS=":wifi -k Tab -k Tab"` moves the ring; the password field submits on Return; Rename commits on Return; Esc in Rename closes Rename only; `--mode launcher` with `PSTR_KEYS="fire -k Down -k Return"` behaves as before; unit tests for `escape_step`.
 - Depends on: nothing.
 
 **A2. Clipboard restore keeps the page.**
 - Goal: a restore no longer blanks the page; "Unavailable" is visible.
 - Scope: skip `set_open(false)` when the section is shown as a page (`Section::is_page()`).
 - Files: `crates/widgets/src/clipboard.rs`, `crates/ui/src/ui/expander.rs`.
-- Accept: `SWPP_SEED_CLIPBOARD=1 SWAYPPLET_PANEL_QUERY=:clip`, restore an entry, the rows stay.
+- Accept: `PSTR_SEED_CLIPBOARD=1 POSTURE_PANEL_QUERY=:clip`, restore an entry, the rows stay.
 - Depends on: nothing.
 
 **A3. One confirm.**
 - Goal: one 3 s arm everywhere; Log out asks (R3-7).
 - Scope: `ui::ARMED` = 3 s and the stale-timer fix; `ui::arm` replaces `power::wire_confirm`; Log out armed on the face and the typed path ("Press Enter again to log out"); Bluetooth Forget through `ui::arm`; the `CONFIRM_FOR` docs and H-D3 test strings.
 - Files: `crates/ui/src/ui/button.rs`, `crates/widgets/src/power.rs`, `crates/widgets/src/bluetooth.rs`, `crates/panel/src/lib.rs`.
-- Accept: `SWPP_KEYS="'log out' -k Return"` renders the armed row; with `-s 3500 -k Return` the arm has lapsed; settings' asks checked in `swaypplet --preview components.controls`.
+- Accept: `PSTR_KEYS="'log out' -k Return"` renders the armed row; with `-s 3500 -k Return` the arm has lapsed; settings' asks checked in `posture --preview components.controls`.
 - Depends on: nothing.
 
 **A4. Media: no tick while hidden; Nothing playing.**
 - Goal: no timer at rest (R3-10, requirements §8.8).
 - Scope: the 500 ms progress tick lives between the media root's `map` and `unmap`; the empty state replaces `set_visible(false)`.
 - Files: `crates/widgets/src/media.rs`.
-- Accept: `SWAYPPLET_PANEL_QUERY=:media` with no player shows "Nothing playing"; no tick after close.
+- Accept: `POSTURE_PANEL_QUERY=:media` with no player shows "Nothing playing"; no tick after close.
 - Depends on: nothing.
 
 **A5. Search correctness.**
 - Goal: requirements §5.5 defects and R3-15.
 - Scope: no path as a subtitle; measure GTK's search delay and set `search_delay(0)` if it is 150 ms; no-results rows; a quiet backend-down row, with `Result` plumbed out of `elephant.rs`.
 - Files: `crates/launcher/src/sources.rs`, `crates/launcher/src/lib.rs`, `crates/launcher/src/elephant.rs`.
-- Accept: the `ghostty` render has no `/nix/store`; `SWAYPPLET_PANEL_QUERY=zzzz` shows the ways forward; unit tests in `sources.rs`; the frame gate with an unthrottled local pass.
+- Accept: the `ghostty` render has no `/nix/store`; `POSTURE_PANEL_QUERY=zzzz` shows the ways forward; unit tests in `sources.rs`; the frame gate with an unthrottled local pass.
 - Depends on: nothing.
 
 **A6. Empty and unavailable states.**
 - Goal: every page and tile can say what is missing.
 - Scope: Bluetooth unavailable and nothing found; Wi-Fi network service down and hard-blocked radio; Clear all insensitive when empty; tile `unavailable` stays focusable with a reason; `loading` stops fading opacity; brightness exposes "no backlight".
 - Files: `crates/widgets/src/{bluetooth,network/mod,notifications,tiles,brightness}.rs`, `crates/ui/data/css/components/tile.css`.
-- Accept: fixture renders (`SWAYPPLET_NET_FIXTURE`, a Bluetooth fixture or `BluetoothService::fixture` in the preview).
+- Accept: fixture renders (`POSTURE_NET_FIXTURE`, a Bluetooth fixture or `BluetoothService::fixture` in the preview).
 - Depends on: nothing. It may split per page.
 
 **A7. Routing.**
 - Goal: `:quiet` and `:dnd` open Notifications (R3-8).
 - Scope: add them to the notifications row of `ROUTES`; drop `:quiet` from the Alerts pane; keep `:shot` and `:capture`.
 - Files: `crates/panel/src/lib.rs`, `crates/settings/src/lib.rs`, `crates/launcher/src/route.rs`.
-- Accept: `cargo test -p swaypplet-panel -p swaypplet-launcher -p swaypplet-settings`; `resolve(":dnd")` and `resolve(":quiet")` are `Route::Deck("notifications")`; `SWAYPPLET_PANEL_QUERY=:quiet` renders Notifications.
+- Accept: `cargo test -p posture-panel -p posture-launcher -p posture-settings`; `resolve(":dnd")` and `resolve(":quiet")` are `Route::Deck("notifications")`; `POSTURE_PANEL_QUERY=:quiet` renders Notifications.
 - Depends on: nothing.
 
 **A8. Names and tooltips.**
@@ -652,7 +652,7 @@ Order:
 - Goal: one card height per output, from measured chrome (§2, R3-2).
 - Scope: `CardSize { height: Height::Stage(StageRule) }` with `StageRule { list_full: 280, list_short: 232, short_below: 950, list_min: 80, compact_under: 120 }`; avail = usable − 24; the 16 top margin; `top_stage()`; `on_compact` becomes `Fn(StageFit { compact, narrow })`; Helm scrollers vexpand from small minima; `elastic_lists` and `COMPACT_LIST_HEIGHT` go; the launcher keeps `top_offset`.
 - Files: `crates/ui/src/shell/fit.rs`, `crates/panel/src/lib.rs`, the page sections' `expand_for_page`.
-- Accept: unit tests reproduce the table in §2.4 with a 61 px bar; renders at 2560 × 1440, 1920 × 1080, `SWPP_SCALE=2 --res 2880x1800` and 1200 × 480 show the same card height on search and on `:wifi`, `:notif`, `:media`; no "layout continuously requested"; the frame gate.
+- Accept: unit tests reproduce the table in §2.4 with a 61 px bar; renders at 2560 × 1440, 1920 × 1080, `PSTR_SCALE=2 --res 2880x1800` and 1200 × 480 show the same card height on search and on `:wifi`, `:notif`, `:media`; no "layout continuously requested"; the frame gate.
 - Depends on: B0.
 
 **B2. A page takes the stage; page motion.**
@@ -666,7 +666,7 @@ Order:
 - Goal: §4.1 and §6.3–§6.4 (R2-6, R2-13, R3-5, R3-12).
 - Scope: `Door`; `show_page(name, door)` replaces `flip()`, and `open_page` and `show_notifications` stop typing text; `PageDef::default` with `acts_on_enter`, including the "only Join or Connect acts" rule; the typed door's selection fill; pointer and outside doors grab focus with `focus-visible` off; `ui::entry::set_ghost`; the ladder reads `door`; the first typed character resets it; Power's fallback to the field.
 - Files: `crates/panel/src/lib.rs`, `crates/ui/src/ui/field.rs` (`ui::entry`), `crates/ui/data/css/components/field.css`, `crates/app/src/lib.rs`.
-- Accept: `SWAYPPLET_PANEL_QUERY=:power` shows the field ring and the fill on the mode; a new `SWAYPPLET_PANEL_DOOR=outside::disp` shows the ghost and closes on one Esc; `SWPP_KEYS=":wifi -k Return"` does not turn Wi-Fi off (fixture); outside door then `:wifi` then Esc returns to search.
+- Accept: `POSTURE_PANEL_QUERY=:power` shows the field ring and the fill on the mode; a new `POSTURE_PANEL_DOOR=outside::disp` shows the ghost and closes on one Esc; `PSTR_KEYS=":wifi -k Return"` does not turn Wi-Fi off (fixture); outside door then `:wifi` then Esc returns to search.
 - Depends on: A1, B2.
 
 ### Phase C: the resting card
@@ -696,14 +696,14 @@ Order:
 - Goal: R3-4.
 - Scope: `DurationFold` moves into the band ↔ fold stack (`OverDown`, `UnderUp`, `expand`); the anchor at `--fill-3`; Esc closes; it closes before the band collapses.
 - Files: `crates/widgets/src/tiles.rs`, `crates/panel/src/lib.rs`.
-- Accept: `SWAYPPLET_PANEL_FOLD=no-sleep`: the tiles do not move, the band is covered, the card height is unchanged.
+- Accept: `POSTURE_PANEL_FOLD=no-sleep`: the tiles do not move, the band is covered, the card height is unchanged.
 - Depends on: C1, C2.
 
 **C5. Actions line; enders to Power.**
 - Goal: R1-7, R2-3, R2-18, R3-13.
 - Scope: the actions line with no fill; Suspend, Log out, Restart and Shut down on Power, armed and neutral at rest; power voice strings; two lines under 720; a filmstrip of Lock and Suspend for the black frame.
 - Files: `crates/panel/src/lib.rs`, `crates/widgets/src/power.rs`.
-- Accept: a resting render; `:power` shows the enders; `SWPP_KEYS="'restart' -k Return"` shows the armed row; the narrow render shows two lines; the Lock and Suspend filmstrips have no black frame, or the risk is written down.
+- Accept: a resting render; `:power` shows the enders; `PSTR_KEYS="'restart' -k Return"` shows the armed row; the narrow render shows two lines; the Lock and Suspend filmstrips have no black frame, or the risk is written down.
 - Depends on: A3, B3, C1.
 
 **C6. Now-playing line.**
@@ -724,7 +724,7 @@ Order:
 - Goal: R2-5.
 - Scope: the band collapses while the query is non-empty, only on empty ↔ non-empty changes; the foot and the Now-playing line are dropped; compact pads.
 - Files: `crates/panel/src/lib.rs`, `crates/ui/data/css/09-helm.css`.
-- Accept: 1200 × 480 at rest (everything on screen) and with `SWAYPPLET_PANEL_QUERY=fire` (list 99 → 195, card 379).
+- Accept: 1200 × 480 at rest (everything on screen) and with `POSTURE_PANEL_QUERY=fire` (list 99 → 195, card 379).
 - Depends on: B1, C1–C7.
 
 ### Phase D: search and page content

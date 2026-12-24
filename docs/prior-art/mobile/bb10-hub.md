@@ -23,7 +23,7 @@ BlackBerry 10 (January 2013, BlackBerry Z10) put one unified inbox, the **Hub**,
 - The platform failed commercially: few apps, a late launch against iOS and Android, and loyal users lost to the keyboard-less Z10. BlackBerry moved to Android phones in 2015 and ended BB10 support.
 - Mixing everything into one list makes it long; filtering takes taps.
 
-## Lessons for swaypplet
+## Lessons for posture
 - **Adapt the Hub as a notification centre that acts**: reply and act inline, grouped by account or task, reached by one key from anywhere.
 - The failure was the ecosystem, not the interaction; the idea is still sound for a shell that owns the notification flow.
 

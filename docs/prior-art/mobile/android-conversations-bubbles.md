@@ -23,7 +23,7 @@ Android 11 split the shade into sections, with a **Conversations** section on to
 - Bubbles saw little adoption outside Google Messages and Telegram; Facebook's Chat Heads had covered this ground since 2013.
 - The floating dot gets in the way; many users turn bubbles off.
 
-## Lessons for swaypplet
+## Lessons for posture
 - **Take sections in the notification centre**: people or waiting tasks first, then system, then silent. The centre could group by *what it asks of you*, not by arrival.
 - **Avoid floating bubbles** on a tiling desktop: a floating dot is a window that belongs to no workspace, and it violates the bar's fixed spatial grammar (P4).
 

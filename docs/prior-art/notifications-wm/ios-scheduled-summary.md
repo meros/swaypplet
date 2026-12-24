@@ -20,7 +20,7 @@ Batching as a user-level policy per app, with the most relevant items ranked at 
 ## What went wrong / limits
 Adoption is modest; users who most need it rarely configure it. Picking apps and times is up-front work. Some users missed time-bound items that apps did not mark Time Sensitive.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Adapt: the catch-up card after a quiet period (roadmap item 3) is a digest triggered by context instead of by clock; reuse the same rendering for both if a scheduled digest is ever wanted.
 - Avoid: a clock schedule as the first version; the context trigger needs no setup.
 

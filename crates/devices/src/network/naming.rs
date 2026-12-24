@@ -28,7 +28,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use swaypplet_base_core::naming::short_vendor;
+use posture_base_core::naming::short_vendor;
 
 /// `NM_DEVICE_TYPE_ETHERNET` and `NM_DEVICE_TYPE_WIFI`.
 const ETHERNET: u32 = 1;
@@ -298,8 +298,8 @@ mod tests {
 
     impl Tree {
         fn new(name: &str) -> Tree {
-            let dir = std::env::temp_dir()
-                .join(format!("swaypplet-naming-{}-{name}", std::process::id()));
+            let dir =
+                std::env::temp_dir().join(format!("posture-naming-{}-{name}", std::process::id()));
             let _ = fs::remove_dir_all(&dir);
             fs::create_dir_all(&dir).unwrap();
             Tree(dir)

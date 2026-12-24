@@ -11,7 +11,7 @@
 //! more than a connector, which says more than `*`. Order breaks a tie, so
 //! kanshi's "first match wins" still holds between equals.
 
-use swaypplet_model::store::{
+use posture_model::store::{
     DisplayOutput, DisplayProfile, ExtraScreenLayout, OutputMatch, OutputTransform,
 };
 
@@ -173,7 +173,7 @@ pub fn choose(
 /// The second list is the extra screens left out, for the Displays tab and
 /// a profile's `extra_screen`.
 pub fn split(heads: Vec<HeadState>) -> (Vec<HeadState>, Vec<HeadState>) {
-    let virtual_ = |h: &HeadState| swaypplet_base_core::naming::display::is_virtual(&h.name);
+    let virtual_ = |h: &HeadState| posture_base_core::naming::display::is_virtual(&h.name);
     if heads.iter().all(virtual_) {
         return (heads, Vec::new());
     }

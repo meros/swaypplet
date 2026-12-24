@@ -11,8 +11,8 @@
 use std::collections::HashMap;
 
 use greetd_ipc::AuthMessageType;
-use swaypplet_fp::agent::{Cmd as FpCmd, Ev as FpEv};
-use swaypplet_ui::auth_field::Tone;
+use posture_fp::agent::{Cmd as FpCmd, Ev as FpEv};
+use posture_ui::auth_field::Tone;
 
 use crate::ipc;
 
@@ -63,7 +63,7 @@ pub struct Conversation {
     /// The user the card is for.
     selected: String,
     session_cmd: String,
-    /// KEY=VALUE pairs for start_session (SWAYPPLET_GREET_ENV).
+    /// KEY=VALUE pairs for start_session (POSTURE_GREET_ENV).
     session_env: Vec<String>,
     /// User the live greetd session was created for.
     session_user: Option<String>,

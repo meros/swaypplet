@@ -1,7 +1,7 @@
 //! Fingerprint core: fprintd D-Bus proxies and the shared claim/verify state
 //! machine (`verify_engine`) that both the lock screen and the greeter's
 //! `fp-agent` drive. The logind gates it runs behind (session active, system
-//! awake) are `swaypplet_base_core::logind`'s.
+//! awake) are `posture_base_core::logind`'s.
 //!
 //! Everything fingerprint-shaped that isn't UI lives here so the two consumers
 //! stay in lock-step:
@@ -32,7 +32,7 @@ use std::time::Duration;
 use zbus::export::futures_util::{FutureExt, StreamExt};
 use zbus::proxy;
 
-use swaypplet_base_core::logind::take_sleep_inhibitor;
+use posture_base_core::logind::take_sleep_inhibitor;
 
 // --- fprintd proxies -------------------------------------------------------
 
@@ -147,7 +147,7 @@ fn is_device_resetting(err: &str) -> bool {
 /// retrying — no worse than before.
 async fn restart_fprintd(conn: &zbus::Connection) {
     let restart = async {
-        swaypplet_base_core::systemd::ManagerProxy::new(conn)
+        posture_base_core::systemd::ManagerProxy::new(conn)
             .await?
             .restart_unit("fprintd.service", "replace")
             .await
@@ -187,7 +187,7 @@ pub enum EngineEvent {
     /// fingerprint engine never emits this: fprintd reports nothing between
     /// touch and verdict, whereas faced reports every frame, and the lock
     /// screen would otherwise sit inert for the whole attempt.
-    Progress(swaypplet_base_core::face::Progress),
+    Progress(posture_base_core::face::Progress),
     /// No usable reader right now — hide the pill. `Ready` may follow later.
     Unavailable(String),
     /// `user`'s finger matched. The sink performs the terminal action (unlock
@@ -454,7 +454,7 @@ pub async fn verify_engine(
                 if inhibitor.is_none() {
                     inhibitor = take_sleep_inhibitor(
                         &conn,
-                        "swaypplet-fp",
+                        "posture-fp",
                         "release fingerprint reader before sleep",
                     )
                     .await;

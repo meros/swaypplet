@@ -10,7 +10,7 @@
 //! What is left here is the choreography: which card sits where, which one
 //! gives way when the stack is full, and when each one expires.
 //!
-//! One card per sender (`swaypplet_notifyd::group`). A notification
+//! One card per sender (`posture_notifyd::group`). A notification
 //! from a sender that already has a card joins it: the card shows the newest,
 //! counts the rest, and moves to the newest slot, all on the surface it
 //! already has, so a burst is one card updating in place rather than a
@@ -21,7 +21,7 @@
 //! `card_surface::CardSurface`.
 //!
 //! One column per output, not one column. A card is pinned to the focused
-//! output when it is created (`swaypplet_base_core::sway::ipc::focused_output_from`: the panel's
+//! output when it is created (`posture_base_core::sway::ipc::focused_output_from`: the panel's
 //! `SwayService` when it runs one, else a round trip), and both the
 //! layout and the depth cap are per pinned output. They used to be global
 //! while the surfaces were placed by the compositor: a notification arriving
@@ -39,18 +39,18 @@ use gtk4_layer_shell::Edge;
 use super::card::{age_label, populate_card, set_critical_class};
 use super::card_surface::CardSurface;
 use super::timers::{Timer, cancel_timer, make_timer, pause_timers, resume_timers};
-use swaypplet_base_core::naming::display::is_virtual;
-use swaypplet_base_core::sway::ipc::SwayService;
-use swaypplet_model::store::{Alerts, Corner};
-use swaypplet_notifyd::group;
-use swaypplet_notifyd::{CloseReason, Notification};
-use swaypplet_notifyd::{store, store::NotificationStore};
-use swaypplet_ui::anim;
+use posture_base_core::naming::display::is_virtual;
+use posture_base_core::sway::ipc::SwayService;
+use posture_model::store::{Alerts, Corner};
+use posture_notifyd::group;
+use posture_notifyd::{CloseReason, Notification};
+use posture_notifyd::{store, store::NotificationStore};
+use posture_ui::anim;
 
 // ── Stack geometry ──
 pub(super) const CARD_WIDTH: i32 = 360;
 // Offset of the card column from the screen's top/right corner
-const EDGE_MARGIN: i32 = swaypplet_tokens::space(4);
+const EDGE_MARGIN: i32 = posture_tokens::space(4);
 // Every card spans the whole column and is placed inside it, so the surface
 // never has to move: layer-shell margins are protocol state and animating a
 // slot by moving the surface would be a configure round trip per frame.
@@ -61,7 +61,7 @@ const WINDOW_HEIGHT: i32 = 720;
 // oldest is evicted.
 const COLLAPSED_TAIL: usize = 2;
 // Vertical gap between fully visible cards — matches EDGE_MARGIN for a crisp grid
-const GAP: f64 = swaypplet_tokens::space(4) as f64;
+const GAP: f64 = posture_tokens::space(4) as f64;
 // Collapsed cards peek out below the last full card by this much per level
 const PEEK: f64 = 10.0;
 const PEEK_SCALE_STEP: f64 = 0.06;
@@ -71,7 +71,7 @@ const PEEK_SCALE_STEP: f64 = 0.06;
 /// The stack depth is read again on every reflow and eviction, so a new
 /// depth applies to the cards on screen at the next arrival or departure.
 pub(super) fn alerts() -> Alerts {
-    swaypplet_model::store::with(|s| s.alerts())
+    posture_model::store::with(|s| s.alerts())
 }
 
 /// One column per corner. Anchors are protocol state on the surface, so a
@@ -243,12 +243,12 @@ fn show(st: &Rc<RefCell<State>>, notif: &Notification) {
     // notification arriving on one display pushed the other display's cards
     // down. Ask sway, pin the surface, and keep the name for `reflow`.
     let sway = st.borrow().sway.clone();
-    let focused = swaypplet_base_core::sway::ipc::focused_output_from(sway.as_deref());
+    let focused = posture_base_core::sway::ipc::focused_output_from(sway.as_deref());
     // Not on an extra screen unless switched on (`shell::extra`).
-    let output = swaypplet_ui::shell::extra::place(
+    let output = posture_ui::shell::extra::place(
         focused.as_deref(),
-        &swaypplet_ui::shell::layer::connectors(),
-        swaypplet_ui::shell::extra::Kind::Notifications.allowed(),
+        &posture_ui::shell::layer::connectors(),
+        posture_ui::shell::extra::Kind::Notifications.allowed(),
         st.borrow().last_screen.as_deref(),
     );
     if let Some(o) = output.as_deref().filter(|o| !is_virtual(o)) {
@@ -256,7 +256,7 @@ fn show(st: &Rc<RefCell<State>>, notif: &Notification) {
     }
     let monitor = output
         .as_deref()
-        .and_then(swaypplet_ui::shell::layer::monitor_by_connector);
+        .and_then(posture_ui::shell::layer::monitor_by_connector);
     if output.is_some() && monitor.is_none() {
         // Sway named an output GDK does not have. Letting the compositor
         // place the surface is still correct, so this is a note rather than
@@ -421,7 +421,7 @@ fn ensure_age_timer(st: &Rc<RefCell<State>>) {
         return;
     }
     let st_c = st.clone();
-    let delay = swaypplet_base_core::time::until_next_minute(swaypplet_base_core::time::now());
+    let delay = posture_base_core::time::until_next_minute(posture_base_core::time::now());
     let source = glib::timeout_add_local_once(delay, move || {
         {
             let mut s = st_c.borrow_mut();
@@ -652,7 +652,7 @@ pub(super) fn reflow(st: &Rc<RefCell<State>>) {
         for (card, &rank) in showing.iter().zip(&ranks) {
             let collapsed = rank >= full;
             let pane = card.surface.pane();
-            swaypplet_ui::ui::set_card_tint(pane, swaypplet_ui::ui::CardTint::Recessed, collapsed);
+            posture_ui::ui::set_card_tint(pane, posture_ui::ui::CardTint::Recessed, collapsed);
             if let Some(content) = pane.first_child() {
                 content.set_visible(!collapsed);
             }
@@ -684,7 +684,7 @@ pub(super) fn reflow(st: &Rc<RefCell<State>>) {
         // A card that has not been shown yet is placed outright: it should
         // fade in where it belongs, not travel there.
         let ms = if surface.is_shown() {
-            anim::ms(swaypplet_tokens::motion::MOVE)
+            anim::ms(posture_tokens::motion::MOVE)
         } else {
             0.0
         };

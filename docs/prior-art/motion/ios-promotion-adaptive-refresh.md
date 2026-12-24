@@ -22,7 +22,7 @@ Frame rate became a per-animation request instead of a global constant. Fast, la
 - Mixed rates in one scene pace badly: 24 fps content on a 120 Hz panel is fine, 50 fps is not.
 - Low Power Mode caps at 60 Hz, and users on ProMotion report it as feeling worse than a native 60 Hz phone.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Adapt: an animation's frame budget is 1/refresh, not 16.7 ms. The frame gate's fixed 25 ms "late" threshold is 1.5 frames at 60 Hz but 3 frames at 120 Hz; make it refresh-relative.
 - Take: slow ambient loops (2 s breathing, 0.8 s pulse) need far fewer than 60 fps; a lower frame rate for them is a direct power saving.
 

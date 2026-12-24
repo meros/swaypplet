@@ -20,9 +20,9 @@ Concrete budgets tied to perception: respond to input within 100 ms (process the
 ## What went wrong / limits
 The 16 ms figure assumes 60 Hz. Google later moved emphasis to Core Web Vitals (INP), and RAIL pages are no longer actively maintained.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take: split the frame into an app share and a compositor share. A work p95 gate of "10 ms at 60 Hz" (about 60 % of the interval) leaves swayfx room for the glass pass; say it as a fraction of the interval so it scales to 120 Hz.
-- Take: the 50 ms idle chunk rule for anything swaypplet does on the main thread outside animation (icon loading, search indexing in the launcher).
+- Take: the 50 ms idle chunk rule for anything posture does on the main thread outside animation (icon loading, search indexing in the launcher).
 
 ## Sources
 - https://web.dev/articles/rail — budgets for response, animation, idle, load [verified]

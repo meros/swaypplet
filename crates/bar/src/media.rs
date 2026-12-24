@@ -5,19 +5,19 @@
 //! (`ui::set_receded`). No title text and no ambient progress — the mark is
 //! ambient; prose (art + title/artist) and the play-pause action live in
 //! the click-opened read-layer popover (`popover.rs`). State comes from
-//! `swaypplet_system::mpris`, which the players push over D-Bus: nothing is
+//! `posture_system::mpris`, which the players push over D-Bus: nothing is
 //! polled, and a mark whose state did not change is not touched.
 
+use posture_system::mpris::Control;
 use std::cell::RefCell;
 use std::rc::Rc;
-use swaypplet_system::mpris::Control;
 
 use gtk4::prelude::*;
 
 use super::popover;
-use swaypplet_system::mpris::{MediaState, PlaybackStatus};
-use swaypplet_ui::ui;
-use swaypplet_ui::ui::icons;
+use posture_system::mpris::{MediaState, PlaybackStatus};
+use posture_ui::ui;
+use posture_ui::ui::icons;
 
 /// The mark, its popover and the last known player state. The mark's click
 /// owns it; the player service, which outlives the bar, holds it weakly.
@@ -32,10 +32,10 @@ struct Ui {
     body: gtk4::Box,
     state: Rc<RefCell<Option<MediaState>>>,
     /// "Play on": the output picker, kept across renders
-    /// (`swaypplet_widgets::audio::output_picker`).
+    /// (`posture_widgets::audio::output_picker`).
     outputs: gtk4::Box,
     /// Where the transport keys go: the player the bar shows.
-    mpris: Rc<swaypplet_system::mpris::MprisService>,
+    mpris: Rc<posture_system::mpris::MprisService>,
 }
 
 /// A transport key: a mark, muted, ink under the pointer.
@@ -50,8 +50,8 @@ fn control_button(face: &gtk4::Label) -> gtk4::Button {
 const ART_PX: i32 = 18;
 
 pub fn build(
-    mpris: &Rc<swaypplet_system::mpris::MprisService>,
-    audio: &Rc<swaypplet_audio::AudioService>,
+    mpris: &Rc<posture_system::mpris::MprisService>,
+    audio: &Rc<posture_audio::AudioService>,
 ) -> gtk4::Box {
     // Art + title/artist open the popover; the transport keys are siblings,
     // not children, because GTK4 gives a Button's clicks to the Button and a
@@ -95,14 +95,14 @@ pub fn build(
         pop,
         body,
         state: Rc::new(RefCell::new(None)),
-        outputs: swaypplet_widgets::audio::output_picker(audio),
+        outputs: posture_widgets::audio::output_picker(audio),
         mpris: mpris.clone(),
     });
 
-    // Pushed by the players themselves (`swaypplet_system::mpris`): no poll,
+    // Pushed by the players themselves (`posture_system::mpris`): no poll,
     // and nothing runs while nothing changes. The bar shows no position, so
     // a read that only moved it is the state already on screen.
-    let snapshot = |mpris: &swaypplet_system::mpris::MprisService| {
+    let snapshot = |mpris: &posture_system::mpris::MprisService| {
         mpris.snapshot().map(MediaState::without_position)
     };
     apply(&ui, snapshot(mpris));
@@ -117,7 +117,7 @@ pub fn build(
     }
     {
         let weak = Rc::downgrade(&ui);
-        swaypplet_model::store::watch(&root, move |_| {
+        posture_model::store::watch(&root, move |_| {
             if let Some(ui) = weak.upgrade() {
                 sync_visibility(&ui);
             }
@@ -148,7 +148,7 @@ fn sync_visibility(ui: &Ui) {
     let Some(root) = ui.root.upgrade() else {
         return;
     };
-    let wanted = swaypplet_model::store::with(|s| s.bar().media);
+    let wanted = posture_model::store::with(|s| s.bar().media);
     let present = ui.state.borrow().is_some();
     root.set_visible(wanted && present);
 }
@@ -157,7 +157,7 @@ fn apply(ui: &Ui, state: Option<MediaState>) {
     let Some(root) = ui.root.upgrade() else {
         return;
     };
-    let wanted = swaypplet_model::store::with(|s| s.bar().media);
+    let wanted = posture_model::store::with(|s| s.bar().media);
     // Nothing to redraw for a state already on screen. Setting the art again
     // decodes the image from disk and lays the bar out anew.
     if *ui.state.borrow() == state && root.is_visible() == (wanted && state.is_some()) {
@@ -238,7 +238,7 @@ fn render(ui: &Ui) {
     let info = ui::vbox(1);
     info.set_valign(gtk4::Align::Center);
     let title = ui::text(ms.display_title(), ui::Text::Body, ui::Tone::Fg);
-    swaypplet_ui::ui::set_weight(&title, swaypplet_ui::ui::Weight::Strong);
+    posture_ui::ui::set_weight(&title, posture_ui::ui::Weight::Strong);
     title.set_ellipsize(gtk4::pango::EllipsizeMode::End);
     title.set_max_width_chars(28);
     info.append(&title);
@@ -280,12 +280,12 @@ mod tests {
     /// The service is the real one, which only reads the session bus.
     #[test]
     fn a_dropped_media_mark_is_freed() {
-        swaypplet_ui::gtk_test::run("media mark freed", || {
-            let mpris = swaypplet_system::mpris::MprisService::start();
-            let audio = swaypplet_audio::AudioService::fixture(Default::default());
+        posture_ui::gtk_test::run("media mark freed", || {
+            let mpris = posture_system::mpris::MprisService::start();
+            let audio = posture_audio::AudioService::fixture(Default::default());
             let before = (mpris.changes().len(), audio.changes().len());
             let mark = build(&mpris, &audio);
-            swaypplet_ui::gtk_test::assert_freed("media mark", mark);
+            posture_ui::gtk_test::assert_freed("media mark", mark);
             // The output picker inside follows the sound server too.
             assert_eq!((mpris.changes().len(), audio.changes().len()), before);
         });

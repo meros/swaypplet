@@ -26,7 +26,7 @@ use std::time::{Duration, Instant};
 
 use zbus::zvariant::OwnedValue;
 
-use swaypplet_base_core::service::{Changes, Observed};
+use posture_base_core::service::{Changes, Observed};
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum PlaybackStatus {
@@ -173,7 +173,7 @@ impl MprisService {
             read_at: Cell::new(Instant::now()),
         });
         let (tx, rx) = async_channel::unbounded::<Option<MediaState>>();
-        swaypplet_base_core::spawn::spawn_tokio("mpris", async move {
+        posture_base_core::spawn::spawn_tokio("mpris", async move {
             if let Err(e) = follow(&tx, &control_rx).await {
                 log::warn!("mpris: {e}");
             }

@@ -6,7 +6,7 @@
 //! pane sees the run the other started.
 //!
 //! It has to outlive the panel: a switch restarts every home-manager unit
-//! whose store path moved, swaypplet included, and a child of the panel
+//! whose store path moved, posture included, and a child of the panel
 //! would die with it halfway through `nx`'s last steps. So the job is
 //! `systemd-run --user`, its output goes to a file in `$XDG_RUNTIME_DIR`,
 //! and the panes read that file back, which also gives a restarted panel the
@@ -14,19 +14,19 @@
 //! with two marker lines, the action and the exit status, so the file alone
 //! says what ran and how it ended.
 //!
-//! `SWAYPPLET_DEPLOY` (a shell command line) runs in nx's place, for a test
+//! `POSTURE_DEPLOY` (a shell command line) runs in nx's place, for a test
 //! of the panes that must not switch the host. Under
-//! `SWAYPPLET_DRY_SESSION` nothing starts at all (`systemd::Transient`).
+//! `POSTURE_DRY_SESSION` nothing starts at all (`systemd::Transient`).
 
 use std::path::PathBuf;
 
 use crate::systemd::{Output, Transient, Unit};
 
 /// The unit every nx run is.
-pub const UNIT: &str = "swaypplet-nx";
+pub const UNIT: &str = "posture-nx";
 /// The marker lines the script writes around nx's output.
-pub const START: &str = "swaypplet-nx: start ";
-pub const EXIT: &str = "swaypplet-nx: exit ";
+pub const START: &str = "posture-nx: start ";
+pub const EXIT: &str = "posture-nx: exit ";
 
 /// How many lines of the log a [`Log`] keeps.
 pub const TAIL: usize = 10;
@@ -145,11 +145,11 @@ pub fn job(log: Option<Log>, active: bool) -> Job {
     }
 }
 
-/// `$XDG_RUNTIME_DIR/swaypplet/nx.log`.
+/// `$XDG_RUNTIME_DIR/posture/nx.log`.
 pub fn log_path() -> PathBuf {
-    swaypplet_base_core::paths::runtime_dir()
+    posture_base_core::paths::runtime_dir()
         .unwrap_or_else(std::env::temp_dir)
-        .join("swaypplet/nx.log")
+        .join("posture/nx.log")
 }
 
 /// The job as it stands. A file read and one `systemctl`; call it off the
@@ -192,13 +192,13 @@ fn with_profile(path: Option<&str>, user: &str, home: &str) -> String {
 
 /// The unit for `action`, its output into `log`.
 fn unit(action: Action, log: &std::path::Path) -> Transient {
-    let deploy = std::env::var("SWAYPPLET_DEPLOY")
+    let deploy = std::env::var("POSTURE_DEPLOY")
         .ok()
         .filter(|c| !c.trim().is_empty());
     let path = with_profile(
         std::env::var("PATH").ok().as_deref(),
-        &swaypplet_base_core::user::current().unwrap_or_default(),
-        &swaypplet_base_core::paths::home()
+        &posture_base_core::user::current().unwrap_or_default(),
+        &posture_base_core::paths::home()
             .map(|h| h.display().to_string())
             .unwrap_or_default(),
     );
@@ -212,7 +212,7 @@ fn unit(action: Action, log: &std::path::Path) -> Transient {
             action.arg().into(),
         ],
     )
-    .description(format!("swaypplet: {}", action.command()))
+    .description(format!("posture: {}", action.command()))
     .output(log, Output::Truncate)
     .env("PATH", path)
     // The rest of what nx needs from the session: the home, the SSH agent
@@ -249,7 +249,7 @@ mod tests {
 
     #[test]
     fn the_markers_say_what_ran_and_how_it_ended() {
-        let text = "swaypplet-nx: start sync\n\n\u{1b}[1m── build\u{1b}[0m\nnx: building meros-laptop\nswaypplet-nx: exit 1\n";
+        let text = "posture-nx: start sync\n\n\u{1b}[1m── build\u{1b}[0m\nnx: building meros-laptop\nposture-nx: exit 1\n";
         let log = parse_log(text);
         assert_eq!(log.action, Some(Action::Update));
         assert_eq!(log.step.as_deref(), Some("build"));
@@ -271,10 +271,10 @@ mod tests {
     fn the_file_and_the_unit_make_the_state() {
         assert_eq!(job(None, false), Job::Idle);
         assert!(job(None, true).running());
-        let running = parse_log("swaypplet-nx: start apply\n── apply\n");
+        let running = parse_log("posture-nx: start apply\n── apply\n");
         assert!(job(Some(running.clone()), true).running());
         assert_eq!(job(Some(running.clone()), false), Job::Lost(running));
-        let done = parse_log("swaypplet-nx: start apply\nswaypplet-nx: exit 0\n");
+        let done = parse_log("posture-nx: start apply\nposture-nx: exit 0\n");
         assert_eq!(job(Some(done.clone()), true), Job::Done(done));
     }
 
@@ -283,11 +283,11 @@ mod tests {
     fn the_script_brackets_nx_or_its_stand_in() {
         assert_eq!(
             script(None),
-            r#"echo "swaypplet-nx: start $1"; nx "$1"; echo "swaypplet-nx: exit $?""#
+            r#"echo "posture-nx: start $1"; nx "$1"; echo "posture-nx: exit $?""#
         );
         assert_eq!(
             script(Some("sleep 1")),
-            r#"echo "swaypplet-nx: start $1"; sleep 1; echo "swaypplet-nx: exit $?""#
+            r#"echo "posture-nx: start $1"; sleep 1; echo "posture-nx: exit $?""#
         );
     }
 
@@ -310,12 +310,12 @@ mod tests {
     /// Both panes' runs are this one unit, whatever the action.
     #[test]
     fn every_action_runs_in_the_one_unit() {
-        let log = std::path::Path::new("/run/user/1/swaypplet/nx.log");
+        let log = std::path::Path::new("/run/user/1/posture/nx.log");
         for action in [Action::Apply, Action::Update] {
             let args = unit(action, log).args();
-            assert!(args.contains(&"--unit=swaypplet-nx".to_string()));
+            assert!(args.contains(&"--unit=posture-nx".to_string()));
             assert!(args.contains(
-                &"--property=StandardOutput=truncate:/run/user/1/swaypplet/nx.log".to_string()
+                &"--property=StandardOutput=truncate:/run/user/1/posture/nx.log".to_string()
             ));
             assert_eq!(args.last().map(String::as_str), Some(action.arg()));
         }

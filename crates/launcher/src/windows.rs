@@ -4,7 +4,7 @@
 //! Both read sway's tree over IPC, so both run on a worker (`run_search`,
 //! `show_windows_of`), never on a keystroke's frame.
 
-use swaypplet_jump::jump::scene::{WindowTarget, window_targets, workspaces_in_order};
+use posture_jump::jump::scene::{WindowTarget, window_targets, workspaces_in_order};
 
 use crate::elephant::SearchResult;
 
@@ -57,13 +57,13 @@ pub(super) fn running_windows(query: &str, results: &[SearchResult]) -> Vec<Sear
     if names.is_empty() && words.is_empty() {
         return Vec::new();
     }
-    let Some(tree) = swaypplet_base_core::sway::ipc::connect()
+    let Some(tree) = posture_base_core::sway::ipc::connect()
         .ok()
         .and_then(|mut c| c.get_tree().ok())
     else {
         return Vec::new();
     };
-    let windows: Vec<_> = swaypplet_jump::jump::scene::all_windows(&tree)
+    let windows: Vec<_> = posture_jump::jump::scene::all_windows(&tree)
         .into_iter()
         .filter(|(w, _, _)| w.id.is_some())
         .collect();
@@ -131,13 +131,13 @@ fn same_app(name: &str, app_id: &str) -> bool {
 /// The app ids of every window open now, read once per open on a worker
 /// (spec §11): what the foot's Tab hint is decided from, without a count.
 pub(super) fn open_app_ids() -> Vec<String> {
-    let Some(tree) = swaypplet_base_core::sway::ipc::connect()
+    let Some(tree) = posture_base_core::sway::ipc::connect()
         .ok()
         .and_then(|mut c| c.get_tree().ok())
     else {
         return Vec::new();
     };
-    swaypplet_jump::jump::scene::all_windows(&tree)
+    posture_jump::jump::scene::all_windows(&tree)
         .into_iter()
         .filter(|(w, _, _)| w.id.is_some())
         .map(|(w, _, _)| w.app)
@@ -167,13 +167,13 @@ pub(super) fn windows_of_app(app: &SearchResult) -> Vec<SearchResult> {
     if names.is_empty() {
         return Vec::new();
     }
-    let Some(tree) = swaypplet_base_core::sway::ipc::connect()
+    let Some(tree) = posture_base_core::sway::ipc::connect()
         .ok()
         .and_then(|mut c| c.get_tree().ok())
     else {
         return Vec::new();
     };
-    swaypplet_jump::jump::scene::all_windows(&tree)
+    posture_jump::jump::scene::all_windows(&tree)
         .into_iter()
         .filter(|(w, _, _)| w.id.is_some() && names.iter().any(|n| same_app(n, &w.app)))
         .map(|(w, ws, title)| window_result(&w, &ws, &title, &app.text))
@@ -187,7 +187,7 @@ pub(super) fn windows_of_app_entries(app: &SearchResult) -> (Vec<String>, Vec<Wi
     if names.is_empty() {
         return (Vec::new(), Vec::new());
     }
-    let Some(tree) = swaypplet_base_core::sway::ipc::connect()
+    let Some(tree) = posture_base_core::sway::ipc::connect()
         .ok()
         .and_then(|mut c| c.get_tree().ok())
     else {
@@ -209,7 +209,7 @@ pub(super) fn all_window_entries(
     query: &str,
     focus_con_id: Option<i64>,
 ) -> (Vec<String>, Vec<WindowEntry>) {
-    let Some(tree) = swaypplet_base_core::sway::ipc::connect()
+    let Some(tree) = posture_base_core::sway::ipc::connect()
         .ok()
         .and_then(|mut c| c.get_tree().ok())
     else {
@@ -257,7 +257,7 @@ pub(super) fn all_window_entries(
 }
 
 fn window_result(
-    w: &swaypplet_jump::jump::scene::Window,
+    w: &posture_jump::jump::scene::Window,
     ws: &str,
     title: &str,
     app_name: &str,

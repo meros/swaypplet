@@ -1,4 +1,4 @@
-//! `swaypplet fp-agent` / `swaypplet fp-check` — out-of-band fingerprint
+//! `posture fp-agent` / `posture fp-check` — out-of-band fingerprint
 //! auth for the greeter.
 //!
 //! greetd's PAM conversation is strictly synchronous: with pam_fprintd in
@@ -7,7 +7,7 @@
 //! cancels, user switches and parallel password entry all hang. So the
 //! greetd stack is password-only and fingerprint runs beside it:
 //!
-//! * `fp-agent` (root daemon, socket in `/run/swaypplet-fp` reachable by the
+//! * `fp-agent` (root daemon, socket in `/run/posture-fp` reachable by the
 //!   `greeter` group) claims the fprintd device *as the target user* and
 //!   verifies, exactly like the lock screen does for its own user. On a
 //!   match it mints a single-use, short-lived random token into a root-only
@@ -26,7 +26,7 @@
 //!
 //! The greeter's end of the socket is [`client`].
 //!
-//! Env (both ends): SWAYPPLET_FP_SOCK, SWAYPPLET_FP_TOKEN override the
+//! Env (both ends): POSTURE_FP_SOCK, POSTURE_FP_TOKEN override the
 //! socket and token paths (tests / dev boxes).
 
 pub mod client;
@@ -41,12 +41,12 @@ use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{UnixListener, UnixStream};
 use tokio::sync::{Semaphore, mpsc, watch};
 
-use swaypplet_base_core::logind::{SessionGate, watch_session_active, watch_sleep};
+use posture_base_core::logind::{SessionGate, watch_session_active, watch_sleep};
 
 use super::{EngineEvent, Flow, verify_engine};
 
-const DEFAULT_SOCK: &str = "/run/swaypplet-fp/agent.sock";
-const DEFAULT_TOKEN: &str = "/run/swaypplet-fp/token.json";
+const DEFAULT_SOCK: &str = "/run/posture-fp/agent.sock";
+const DEFAULT_TOKEN: &str = "/run/posture-fp/token.json";
 const TOKEN_TTL_SECS: u64 = 20;
 /// Cap on concurrent client connections. The only legitimate client is the
 /// single on-screen greeter; this bounds a misbehaving/hostile peer on the
@@ -57,14 +57,14 @@ const MAX_CLIENTS: usize = 8;
 const MAX_CLIENT_BYTES: u64 = 64 * 1024;
 
 pub fn sock_path() -> String {
-    std::env::var("SWAYPPLET_FP_SOCK")
+    std::env::var("POSTURE_FP_SOCK")
         .ok()
         .filter(|p| !p.is_empty())
         .unwrap_or_else(|| DEFAULT_SOCK.into())
 }
 
 fn token_path() -> String {
-    std::env::var("SWAYPPLET_FP_TOKEN")
+    std::env::var("POSTURE_FP_TOKEN")
         .ok()
         .filter(|p| !p.is_empty())
         .unwrap_or_else(|| DEFAULT_TOKEN.into())
@@ -103,7 +103,7 @@ pub fn run_agent() -> ! {
     {
         Ok(rt) => rt,
         Err(e) => {
-            eprintln!("swaypplet fp-agent: tokio runtime: {e}");
+            eprintln!("posture fp-agent: tokio runtime: {e}");
             std::process::exit(1);
         }
     };
@@ -120,14 +120,14 @@ async fn serve() -> i32 {
     let listener = match UnixListener::bind(&path) {
         Ok(l) => l,
         Err(e) => {
-            eprintln!("swaypplet fp-agent: bind {path}: {e}");
+            eprintln!("posture fp-agent: bind {path}: {e}");
             return 1;
         }
     };
     let conn = match zbus::Connection::system().await {
         Ok(c) => c,
         Err(e) => {
-            eprintln!("swaypplet fp-agent: system bus: {e}");
+            eprintln!("posture fp-agent: system bus: {e}");
             return 1;
         }
     };
@@ -349,7 +349,7 @@ fn mint_token(user: &str) -> Result<String, String> {
 
 // --- pam_exec check helper ------------------------------------------------
 
-/// `swaypplet fp-check`: pam_exec (expose_authtok) helper. Exit 0 ⇔ the
+/// `posture fp-check`: pam_exec (expose_authtok) helper. Exit 0 ⇔ the
 /// authtok on stdin is the current, unexpired token for $PAM_USER. Consumes
 /// the token on success (single use) and on expiry.
 pub fn run_check() -> ! {

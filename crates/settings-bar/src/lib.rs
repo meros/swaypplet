@@ -1,6 +1,6 @@
 //! The Bar tab: what the bar does that is a matter of taste, where a volume
 //! or brightness press draws, and the pins and peeks the bar keeps. How far
-//! a press goes is on the Input tab (`swaypplet_settings_input`), with the
+//! a press goes is on the Input tab (`posture_settings_input`), with the
 //! rest of the keys.
 //!
 //! Two sections, `bar` and `pins`, on one tab with one footer, the way
@@ -10,8 +10,8 @@
 //!
 //! Every row here is read live by something in this process — the clock
 //! (`crates/bar/src/clock.rs`), the segments (`crates/bar/src/lib.rs`), the
-//! OSD and its route (`swaypplet_osd`, `swaypplet_app`), the panel's volume
-//! rail (`swaypplet_widgets::audio`), the pins
+//! OSD and its route (`posture_osd`, `posture_app`), the panel's volume
+//! rail (`posture_widgets::audio`), the pins
 //! (`crates/jump/src/jump/pin.rs`) and the peek (`crates/bar/src/peek.rs`) — through
 //! `store::observe` or per use, so a switch takes effect on release and the
 //! file is only there for the next start.
@@ -20,11 +20,11 @@ use std::rc::Rc;
 
 use gtk4::prelude::*;
 
-use swaypplet_model::{
+use posture_model::{
     store,
     store::{Bar, Corner, PinSize, Pins},
 };
-use swaypplet_settings_kit::{
+use posture_settings_kit::{
     form,
     form::{dropdown_row, section_box, switch_row},
 };
@@ -397,7 +397,7 @@ impl BarPane {
 
 // ── Search ──────────────────────────────────────────────────────────────
 
-use swaypplet_settings_kit::search::{Entry, row};
+use posture_settings_kit::search::{Entry, row};
 
 /// This tab's rows as the launcher finds them (`search.rs`). A row added
 /// to the tab gets a line here; the test there fails until it does.
@@ -478,7 +478,7 @@ mod search_anchors {
     /// it builds has an entry.
     #[test]
     fn the_search_table_matches_the_rows() {
-        swaypplet_settings_kit::search::anchors::check(
+        posture_settings_kit::search::anchors::check(
             "bar",
             super::SEARCH,
             &[include_str!("lib.rs")],

@@ -10,7 +10,7 @@ use std::process::Command;
 /// says something this does not read.
 pub fn read() -> Option<u32> {
     // Harness hook: a shot of a desktop without one, on a laptop.
-    if std::env::var_os("SWAYPPLET_NO_BACKLIGHT").is_some() {
+    if std::env::var_os("POSTURE_NO_BACKLIGHT").is_some() {
         return None;
     }
     let out = Command::new("brightnessctl")

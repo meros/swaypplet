@@ -2,7 +2,7 @@
 //!
 //! [`ALL`] is the row of buttons on the Glass tab, after the "System" one the
 //! pane draws first. System is the shipped material read back from
-//! `/etc/swaypplet/glass.json`, which is what Reset returns to; these are
+//! `/etc/posture/glass.json`, which is what Reset returns to; these are
 //! points you can go to and come back from.
 //!
 //! Each is moved as a whole rather than one knob at a time: `glass.nix`'s
@@ -94,7 +94,7 @@ fn base() -> Material {
         tail: 0.25,
         tail_length: 0.15,
         // The same in every preset: a preset that set its own fill would be
-        // changing swaypplet's colours under the guise of picking a
+        // changing posture's colours under the guise of picking a
         // material. Clear (`fill_alpha` 0), as glass.nix ships it since
         // 2026-10-05; the mode replaces it in `glass::for_mode` either way.
         fill_color: "none".to_string(),
@@ -380,12 +380,12 @@ mod tests {
     /// anything: the row is judged by looking at it, and this is what makes
     /// looking at it one command.
     ///
-    ///   SWPP_PRESET_OUT=/tmp/p cargo test -- --ignored write_preset_tunings
+    ///   PSTR_PRESET_OUT=/tmp/p cargo test -- --ignored write_preset_tunings
     #[test]
     #[ignore]
     fn write_preset_tunings() {
-        let dir = std::env::var("SWPP_PRESET_OUT")
-            .expect("set SWPP_PRESET_OUT to the directory to write into");
+        let dir = std::env::var("PSTR_PRESET_OUT")
+            .expect("set PSTR_PRESET_OUT to the directory to write into");
         for p in &ALL {
             let tuning = p.tuning();
             let path = std::path::Path::new(&dir).join(format!("{}.json", p.name.to_lowercase()));

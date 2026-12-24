@@ -22,10 +22,10 @@ use std::rc::Rc;
 use gtk4::glib;
 use gtk4::prelude::*;
 
-use swaypplet_base_core::spawn::{Timeout, spawn_work};
-use swaypplet_model::store;
-use swaypplet_system::systemd::{Unit, Verb};
-use swaypplet_ui::ui;
+use posture_base_core::spawn::{Timeout, spawn_work};
+use posture_model::store;
+use posture_system::systemd::{Unit, Verb};
+use posture_ui::ui;
 
 const UNIT: &str = "fyr.service";
 const POLL_SECONDS: u32 = 10;
@@ -208,7 +208,7 @@ pub fn build() -> gtk4::Button {
     let follow = {
         let poll = poll.clone();
         move || {
-            let want = wanted() && !swaypplet_base_core::locked::is_locked();
+            let want = wanted() && !posture_base_core::locked::is_locked();
             if want == poll.is_armed() {
                 return;
             }
@@ -224,11 +224,11 @@ pub fn build() -> gtk4::Button {
             }
         }
     };
-    swaypplet_base_core::locked::follow();
+    posture_base_core::locked::follow();
     let follow = Rc::new(follow);
     {
         let follow = follow.clone();
-        swaypplet_base_core::locked::watch(&btn, move |_| follow());
+        posture_base_core::locked::watch(&btn, move |_| follow());
     }
     {
         let follow = follow.clone();

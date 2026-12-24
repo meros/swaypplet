@@ -21,7 +21,7 @@ One effect with several zoom levels that the same gesture moves through, rather 
 - Performance with many windows on weaker GPUs; the effect is QML inside the compositor.
 - Earlier Plasma had Present Windows, Desktop Grid and Overview as three overlapping effects; consolidating them took three years.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take: overview and workspace grid as states of one surface on one gesture axis (ROADMAP item 4); do not build a separate grid later.
 - Take: embed the launcher search in the overview.
 - Avoid: parallel near-duplicate surfaces (Present Windows vs Overview) that users must learn separately.

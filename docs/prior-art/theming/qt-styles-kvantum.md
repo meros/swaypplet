@@ -23,7 +23,7 @@ Qt draws widgets through a `QStyle` plugin (Fusion, Breeze, Windows) and reads c
 - `QPalette` has no accent-vs-text-accent split or status roles; colour schemes flatten into it.
 - QML/Quick apps ignore QStyle, fragmenting again.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Qt apps are the weak link of any Wayland shell theme. A generated Kvantum or qt6ct palette from the tokens (like Stylix does) is the cheapest way to cover them.
 
 ## Sources

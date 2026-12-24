@@ -17,7 +17,7 @@ pub const NOTIFICATION_CLEAR: &str = "󰂛";
 pub const CLOSE: &str = "󰅖";
 
 // Bar
-/// Start button logo — the same glyph waybar's custom/swaypplet used.
+/// Start button logo — the same glyph waybar's custom/posture used.
 pub const START: &str = "\u{f313}";
 
 // Display / monitor

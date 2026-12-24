@@ -33,7 +33,7 @@ pub fn spawn(mut cmd: Command) -> std::io::Result<Child> {
 fn start() -> Sender<Request> {
     let (tx, rx) = channel::<Request>();
     let spawned = std::thread::Builder::new()
-        .name("swaypplet-children".into())
+        .name("posture-children".into())
         .spawn(move || {
             for (mut cmd, reply) in rx {
                 let _ = reply.send(cmd.spawn());

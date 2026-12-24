@@ -23,7 +23,7 @@ iPadOS 16 (2022) added Stage Manager: up to four overlapping windows in a centra
 - It needed an M1 iPad at launch, and features kept changing between releases.
 - Reports on iPadOS 26 still mention windows that minimise unexpectedly when another one moves.
 
-## Lessons for swaypplet
+## Lessons for posture
 - **Avoid a window manager that "helps" by moving windows**: sway's deterministic tiling is the right base; auto-arrangement cost Apple credibility.
 - **Take the left-edge strip of sets**: the Super+Tab strip of workspace tiles is the same idea, and task workspaces are Stage Manager sets with names and colours.
 

@@ -32,7 +32,7 @@ use zbus::export::futures_util::StreamExt;
 use zbus::zvariant::{ObjectPath, OwnedObjectPath};
 use zbus::{Connection, MatchRule, MessageStream, Proxy};
 
-use swaypplet_base_core::service::{Changes, Observed, reconnect_async};
+use posture_base_core::service::{Changes, Observed, reconnect_async};
 
 pub mod blocking;
 use blocking::{Device, Managed, Snapshot};
@@ -43,7 +43,7 @@ const IFACE_DEVICE: &str = "org.bluez.Device1";
 const IFACE_BATTERY: &str = "org.bluez.Battery1";
 const IFACE_AGENT_MANAGER: &str = "org.bluez.AgentManager1";
 const IFACE_OBJECT_MANAGER: &str = "org.freedesktop.DBus.ObjectManager";
-const AGENT_PATH: &str = "/dev/swaypplet/bluetooth/agent";
+const AGENT_PATH: &str = "/dev/posture/bluetooth/agent";
 
 /// How long a burst of BlueZ signals settles before the one re-read.
 const SETTLE: Duration = Duration::from_millis(80);
@@ -112,12 +112,12 @@ impl BluetoothService {
     pub fn start() -> Rc<Self> {
         // dev/leak-soak.sh: a scan that never settles, so the section
         // rebuilds its rows as it does beside a busy street.
-        if std::env::var_os("SWAYPPLET_FAKE_BLUETOOTH").is_some() {
+        if std::env::var_os("POSTURE_FAKE_BLUETOOTH").is_some() {
             return Self::churning();
         }
         let (state_tx, state_rx) = async_channel::unbounded::<BtState>();
         let (cmd_tx, cmd_rx) = async_channel::unbounded::<Command>();
-        swaypplet_base_core::spawn::spawn_tokio("bluetooth", run(state_tx, cmd_rx));
+        posture_base_core::spawn::spawn_tokio("bluetooth", run(state_tx, cmd_rx));
         let service = Rc::new(BluetoothService {
             state: Rc::new(Observed::new(BtState::default())),
             commands: Some(cmd_tx),

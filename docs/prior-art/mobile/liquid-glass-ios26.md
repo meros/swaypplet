@@ -25,8 +25,8 @@ Apple's cross-platform material, announced at WWDC on 9 June 2025 and shipped in
 - According to Wikipedia, at WWDC 2026 iOS 27 lowered the default transparency and added a slider between clear and tinted. Apple shipped the maximum-effect version first and backed off afterwards.
 - Glass on glass (controls on sheets on content) stacks the problem. Apple's own guidance is to keep glass to the navigation layer.
 
-## Lessons for swaypplet
-- **Take the lesson, not the look.** Contrast has to be a hard floor that the material gives way to. swaypplet's rule "one glass layer per surface; nothing on it is glass" and the §5 contrast tests are the exact defence Apple added later.
+## Lessons for posture
+- **Take the lesson, not the look.** Contrast has to be a hard floor that the material gives way to. posture's rule "one glass layer per surface; nothing on it is glass" and the §5 contrast tests are the exact defence Apple added later.
 - **Ship a tinted/opaque dial from day one**, bound to `contrast: high` and `prefers-contrast`, rather than as an accessibility afterthought.
 - The busyness term in `research/adaptive-glass.md` is the right answer to Apple's legibility problem over a busy backdrop. Liquid Glass is evidence that the problem is real.
 

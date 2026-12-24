@@ -20,7 +20,7 @@ Windows as objects with depth and a back side; spines as a compact parked state.
 ## What went wrong / limits
 Required Java 3D and hardware few had; apps were ordinary 2D windows, so 3D added navigation without adding information. No path from demo to daily use; Sun's decline ended funding.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Avoid: a spatial dimension that holds no information. The parked-window "spine" survives as a good idea for pins: a compact, still representation of something set aside.
 
 ## Sources

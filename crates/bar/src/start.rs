@@ -1,10 +1,10 @@
-//! Start button — the swaypplet logo glyph at the bar's far left, opening
+//! Start button — the posture logo glyph at the bar's far left, opening
 //! the start-menu panel.
 //!
 //! Hosted in-process (bar inside the panel app) the caller hands a direct
-//! `panel.toggle()` hook. Standalone (`swaypplet bar` during the waybar
+//! `panel.toggle()` hook. Standalone (`posture bar` during the waybar
 //! migration) the panel is another process, so [`toggle_panel_fallback`]
-//! replicates the `swaypplet-toggle` wrapper (package.nix): SIGUSR1 at the
+//! replicates the `posture-toggle` wrapper (package.nix): SIGUSR1 at the
 //! pid from the panel's pid file, guarded by a /proc comm check so a
 //! recycled pid never gets a default-fatal USR1, else launch the panel.
 
@@ -12,8 +12,8 @@ use std::rc::Rc;
 
 use gtk4::prelude::*;
 
-use swaypplet_ui::ui;
-use swaypplet_ui::ui::icons;
+use posture_ui::ui;
+use posture_ui::ui::icons;
 
 pub fn build(toggle_panel: Rc<dyn Fn()>) -> gtk4::Button {
     // A segment of its own, the glyph faint: the resting bar carries no
@@ -38,30 +38,30 @@ pub fn toggle_panel_fallback() {
         unsafe { libc::kill(pid, libc::SIGUSR1) };
         return;
     }
-    // No live panel — launch one, like swaypplet-toggle does. Same binary,
+    // No live panel — launch one, like posture-toggle does. Same binary,
     // no args: argv routing falls through to app::run.
-    let exe = std::env::current_exe().unwrap_or_else(|_| "swaypplet".into());
+    let exe = std::env::current_exe().unwrap_or_else(|_| "posture".into());
     if let Err(e) = std::process::Command::new(&exe).spawn() {
         log::warn!("start button: launching panel {exe:?} failed: {e}");
     }
 }
 
-/// The panel's pid, only if that pid still belongs to a live swaypplet
+/// The panel's pid, only if that pid still belongs to a live posture
 /// process (comm check — the pid file can outlive a crashed panel and the
 /// pid can be recycled by an unrelated process).
 fn read_panel_pid() -> Option<i32> {
-    let pid = std::fs::read_to_string(swaypplet_base_core::pid::file_path())
+    let pid = std::fs::read_to_string(posture_base_core::pid::file_path())
         .ok()?
         .trim()
         .parse::<i32>()
         .ok()?;
     let comm = std::fs::read_to_string(format!("/proc/{pid}/comm")).ok()?;
     // The installed binary is wrapped by makeBinaryWrapper, so the running
-    // panel's executable is .swaypplet-wrapped and comm, which is the
-    // executable filename cut to 15 characters, reads ".swaypplet-wrap".
+    // panel's executable is .posture-wrapped and comm, which is the
+    // executable filename cut to 15 characters, reads ".posture-wrappe".
     // Requiring the bare name rejected every real panel. Accepting the
     // wrapper prefix as well stays narrow enough that an unrelated process
     // holding a recycled pid still fails the check and is spared the signal.
     let comm = comm.trim();
-    (comm == "swaypplet" || comm.starts_with(".swaypplet")).then_some(pid)
+    (comm == "posture" || comm.starts_with(".posture")).then_some(pid)
 }

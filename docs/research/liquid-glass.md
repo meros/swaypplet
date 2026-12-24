@@ -6,7 +6,7 @@
 
 # Liquid glass on swayfx + GTK4: findings
 
-**Bottom line.** Real refraction is possible in both contexts, and both already have working prior art you can read. Compositor-side it is a solved problem with a shipping implementation for swayfx specifically (`swayfx-enhanced` + `scenefx-enhanced`), which handles layer-shell surfaces. Client-side, the picture changed in GTK 4.22: `GskGLShader` is dead, but GTK 4.22 shipped a `backdrop-filter` CSS property and a full SVG-filter pipeline including `feDisplacementMap` backed by a new `GSK_DISPLACEMENT_NODE`. That gives you displacement-map refraction with zero custom GL. The Wayland boundary still holds (a client cannot sample the desktop), but for the lock screen that boundary does not bite, because swaypplet already owns the wallpaper texture itself.
+**Bottom line.** Real refraction is possible in both contexts, and both already have working prior art you can read. Compositor-side it is a solved problem with a shipping implementation for swayfx specifically (`swayfx-enhanced` + `scenefx-enhanced`), which handles layer-shell surfaces. Client-side, the picture changed in GTK 4.22: `GskGLShader` is dead, but GTK 4.22 shipped a `backdrop-filter` CSS property and a full SVG-filter pipeline including `feDisplacementMap` backed by a new `GSK_DISPLACEMENT_NODE`. That gives you displacement-map refraction with zero custom GL. The Wayland boundary still holds (a client cannot sample the desktop), but for the lock screen that boundary does not bite, because posture already owns the wallpaper texture itself.
 
 ---
 
@@ -56,12 +56,12 @@ Since `backdrop-filter` and `filter` share one parser, `backdrop-filter: url("da
 
 **The Wayland boundary, precisely.** A GTK4 client on Wayland cannot read the desktop content behind its own surface. There is no protocol that hands a client the backdrop, and `ext-background-effect-v1` was designed specifically to avoid it (see §4). So `backdrop-filter` on a layer-shell surface with a transparent background refracts nothing, because nothing was painted beneath it *in that surface*. What it can refract is anything the client painted below the widget in its own node tree.
 
-**Which is exactly the lock screen's situation.** `/home/meros/git/personal/swaypplet/src/lock/glass.rs` already documents the workaround: the ext-session-lock surface paints the wallpaper itself as a crisp `Picture`, and `GlassPane` re-draws the same `gdk::Texture` blurred and scrim-dimmed, clipped to the card. The texture comes from `wallpaper_texture()` at `/home/meros/git/personal/swaypplet/src/lock/ui.rs:818`. Because the client holds the pixels, refraction of that wallpaper is unrestricted. Two routes:
+**Which is exactly the lock screen's situation.** `/home/meros/git/personal/posture/src/lock/glass.rs` already documents the workaround: the ext-session-lock surface paints the wallpaper itself as a crisp `Picture`, and `GlassPane` re-draws the same `gdk::Texture` blurred and scrim-dimmed, clipped to the card. The texture comes from `wallpaper_texture()` at `/home/meros/git/personal/posture/src/lock/ui.rs:818`. Because the client holds the pixels, refraction of that wallpaper is unrestricted. Two routes:
 
 - **CSS:** put `backdrop-filter: url("data:…#glass")` on `.lock-card` and drop the manual `GlassPane`. GTK copies the wallpaper `Picture` beneath and displaces it.
 - **Manual snapshot:** keep `GlassPane`, but the displacement node is private API, so you would be limited to `push_blur` plus whatever you can express with public nodes. The CSS route is the one that gets you displacement.
 
-For the bar, panel, notifications and polkit dialog (layer-shell, transparent, compositor-blurred, see `/home/meros/git/personal/swaypplet/src/anim.rs`), client-side refraction of the desktop is impossible. That has to be compositor-side.
+For the bar, panel, notifications and polkit dialog (layer-shell, transparent, compositor-blurred, see `/home/meros/git/personal/posture/src/anim.rs`), client-side refraction of the desktop is impossible. That has to be compositor-side.
 
 ---
 
@@ -91,7 +91,7 @@ fx_renderer_read_to_buffer(pass, &capture_region,
 
 It copies the already-composited output (plus a bezel-width margin so refracted samples stay inside captured pixels) into an effects buffer, then draws the glass quad sampling that copy. Public API is `fx_render_pass_add_liquid_glass()` in `include/scenefx/render/pass.h`, config struct in `include/scenefx/types/fx/liquid_glass_data.h`.
 
-**It covers layer-shell.** `sway/desktop/layer_shell.c:108-143` creates a `liquid_glass_node` per layer surface, lowered to the bottom of the surface's tree (`:551`), so the client's own GTK content composites on top. It auto-disables when the surface's opaque region covers ≥95% of it. Per-layer control exists via `layer_criteria` (`include/sway/layer_criteria.h` has both `blur_enabled` and `liquid_glass_enabled`). That is a direct fit for swaypplet's bar/panel/notifications.
+**It covers layer-shell.** `sway/desktop/layer_shell.c:108-143` creates a `liquid_glass_node` per layer surface, lowered to the bottom of the surface's tree (`:551`), so the client's own GTK content composites on top. It auto-disables when the surface's opaque region covers ≥95% of it. Per-layer control exists via `layer_criteria` (`include/sway/layer_criteria.h` has both `blur_enabled` and `liquid_glass_enabled`). That is a direct fit for posture's bar/panel/notifications.
 
 **It does not cover ext-session-lock.** `sway/lock.c` has no glass or blur node, matching the note already in `glass.rs`. The lock screen stays a client-side problem either way, which is fine given §2.
 
@@ -135,7 +135,7 @@ I derived this from the actual shaders rather than trusting a benchmark blog, si
 
 So refraction moves **3–6× less texture bandwidth and issues ~4× fewer draw calls** than three-pass kawase. The tradeoff runs the other way on ALU: the glass shader's SDF alone costs eight `exp()` and three `log()` calls, plus `refract`, `normalize`, `pow(·,32)`. Call it ~60–100 ALU ops/px against kawase's ~10.
 
-Concretely on this machine (Intel Arc 140V, Xe2, `xe` driver, LPDDR5X): a fullscreen 2880×1800 pass is 5.18 Mpx, so ~73 M texel fetches for kawase against ~12 M for glass; at 4K (8.29 Mpx) that is ~117 M against ~19 M. Both land under a millisecond at these sizes with cache locality on your side. For the sizes swaypplet works at (bar ≈ 2880×40 = 0.12 Mpx, notification ≈ 400×120 = 0.05 Mpx, lock card ≈ 500×350 = 0.18 Mpx) both are deep in the noise, well under 0.1 ms.
+Concretely on this machine (Intel Arc 140V, Xe2, `xe` driver, LPDDR5X): a fullscreen 2880×1800 pass is 5.18 Mpx, so ~73 M texel fetches for kawase against ~12 M for glass; at 4K (8.29 Mpx) that is ~117 M against ~19 M. Both land under a millisecond at these sizes with cache locality on your side. For the sizes posture works at (bar ≈ 2880×40 = 0.12 Mpx, notification ≈ 400×120 = 0.05 Mpx, lock card ≈ 500×350 = 0.18 Mpx) both are deep in the noise, well under 0.1 ms.
 
 **The real cost is not the shader, it is the re-render policy.** hyprglass [issue #59](https://github.com/hyprnux/hyprglass/issues/59) is the honest statement of it: the effect is computed once and cached while windows are static, so "there is no effect re-rendering when window in background have internal content changes, like it's the case when videos are playing... This is initialy a design choice to have near 0 GPU usage for the glass rendering, however it may be uncanny in term of UX." Same tension in niri, whose default x-ray blur pre-blurs the wallpaper once and reuses it, versus normal blur that reads mid-frame. scenefx has the same split (`use_optimized_blur`). A live refraction that tracks a video playing behind your bar costs you a full-region recomposite every frame; a cached one is free and occasionally wrong. Note also that the `liquid_glass` path always does the `fx_renderer_read_to_buffer` copy with no caching, so it is currently on the expensive side of that choice.
 
@@ -186,7 +186,7 @@ What the demo demonstrates, all live at native resolution and all measured:
 
 `dev/glass-demo/lockprobe.sh` closes the follow-up question too: a
 `GtkGLArea` does render on a real `ext-session-lock-v1` surface, at the same
-1.07 ms, which `swaypplet --preview lock` could not have shown because that
+1.07 ms, which `posture --preview lock` could not have shown because that
 path builds a plain toplevel. The probe takes its lock inside a nested headless
 sway, never the host session.
 

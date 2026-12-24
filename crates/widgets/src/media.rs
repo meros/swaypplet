@@ -3,9 +3,9 @@ use std::rc::Rc;
 
 use gtk4::prelude::*;
 
-use swaypplet_system::mpris::{Control, MediaState, MprisService, PlaybackStatus, progress};
-use swaypplet_ui::ui;
-use swaypplet_ui::ui::icons;
+use posture_system::mpris::{Control, MediaState, MprisService, PlaybackStatus, progress};
+use posture_ui::ui;
+use posture_ui::ui::icons;
 
 // ── Now-playing line ──────────────────────────────────────────────────────────
 
@@ -106,7 +106,7 @@ struct Widgets {
 type ProgressTimer = Rc<RefCell<Option<Rc<std::cell::Cell<bool>>>>>;
 
 /// The panel's Now Playing group. State comes from the players over D-Bus
-/// (`swaypplet_system::mpris`), as the bar's media mark gets it; the
+/// (`posture_system::mpris`), as the bar's media mark gets it; the
 /// position, which no player signals as it advances, is counted on from the
 /// last read while a track plays.
 pub struct MediaSection {
@@ -182,7 +182,7 @@ impl MediaSection {
         info_box.set_valign(gtk4::Align::Center);
 
         let title_label = ui::text("", ui::Text::Body, ui::Tone::Fg);
-        swaypplet_ui::ui::set_weight(&title_label, swaypplet_ui::ui::Weight::Strong);
+        posture_ui::ui::set_weight(&title_label, posture_ui::ui::Weight::Strong);
         title_label.set_hexpand(true);
         title_label.set_ellipsize(gtk4::pango::EllipsizeMode::End);
         title_label.set_max_width_chars(28);
@@ -204,7 +204,7 @@ impl MediaSection {
         progress_bar.set_hexpand(true);
 
         let time_label = ui::text("", ui::Text::Caption, ui::Tone::Faint);
-        swaypplet_ui::ui::set_numeric(&time_label, true);
+        posture_ui::ui::set_numeric(&time_label, true);
         time_label.set_halign(gtk4::Align::End);
         time_label.set_visible(false);
 

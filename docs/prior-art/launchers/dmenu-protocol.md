@@ -22,7 +22,7 @@ dmenu reads newline-separated items on stdin, lets the user filter and pick one,
 - Text only: icons, hidden payloads and multi-select needed per-tool extensions (rofi's `\0` options, fuzzel's icon syntax), which fragments the contract.
 - One-shot: no streaming updates, no async results.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Keep the dmenu chassis strictly compatible with the plain contract, then accept rofi's row options (`icon`, `meta`, `info`) as the one extension, since the most scripts already emit it.
 
 ## Sources

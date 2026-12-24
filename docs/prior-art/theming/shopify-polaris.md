@@ -22,8 +22,8 @@ Shopify's design system for the merchant admin. Polaris tokens (`--p-color-bg-su
 - Dark mode was planned repeatedly (a 2019 colour-system proposal, a dark-mode coordination issue) and deferred out of the v12 token reconciliation; the admin shipped for years without it.
 - Lesson in cost: once components hard-code assumptions about a light surface, adding a mode later is a rewrite.
 
-## Lessons for swaypplet
-- swaypplet built modes into the generator from the start (principle 8); Polaris shows why that is the cheap order.
+## Lessons for posture
+- posture built modes into the generator from the start (principle 8); Polaris shows why that is the cheap order.
 
 ## Sources
 - https://github.com/Shopify/polaris-react/issues/9894 — v12 token reconciliation, dark mode out of scope [verified via search summary]

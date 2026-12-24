@@ -21,8 +21,8 @@ Motion became a token system on par with colour and type: a component references
 - Sixteen duration tokens is more choice than most teams use consistently; apps still drift into near-duplicates.
 - Duration-based curves cannot preserve velocity on interruption, which is part of why M3 Expressive moved spatial motion to springs.
 
-## Lessons for swaypplet
-- Take (already taken): swaypplet's five tiers and three curves are a subset of this, which is the right size. Keep the census check.
+## Lessons for posture
+- Take (already taken): posture's five tiers and three curves are a subset of this, which is the right size. Keep the census check.
 - Adapt: when a spring is introduced, keep the curve tokens for opacity/colour and CSS, as M3 now does for effects.
 
 ## Sources

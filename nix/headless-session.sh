@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # Sourced, not run: a headless sway and a session bus for the rest of this
 # shell, so `cargo test` after it builds real widgets (flake.nix
-# `checks.tests`). SWAYPPLET_REQUIRE_DISPLAY makes a widget test that cannot
+# `checks.tests`). POSTURE_REQUIRE_DISPLAY makes a widget test that cannot
 # reach the compositor fail instead of skipping (crates/ui/src/gtk_test.rs).
 # `headless_session_stop` ends both.
 #
@@ -56,7 +56,7 @@ if [ -z "${WAYLAND_DISPLAY:-}" ]; then
   return 1 2>/dev/null || exit 1
 fi
 for s in "$XDG_RUNTIME_DIR"/sway-ipc.*.sock; do [ -S "$s" ] && export SWAYSOCK="$s"; done
-export SWAYPPLET_REQUIRE_DISPLAY=1
+export POSTURE_REQUIRE_DISPLAY=1
 echo "headless sway on $WAYLAND_DISPLAY" >&2
 
 headless_session_stop() {

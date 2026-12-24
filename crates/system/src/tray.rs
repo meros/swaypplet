@@ -6,7 +6,7 @@
 //! event for bus traffic that changes nothing the bar shows, and other
 //! clients join and leave the bus several times a second.
 //!
-//! `system-tray` requires zbus 5 while the rest of swaypplet sits on
+//! `system-tray` requires zbus 5 while the rest of posture sits on
 //! zbus 4; Cargo carries both majors and nothing crosses this module's
 //! boundary except the crate's own plain-data model types.
 
@@ -18,8 +18,8 @@ use system_tray::item::{Status, StatusNotifierItem};
 use system_tray::menu::TrayMenu;
 use tokio::sync::broadcast::error::RecvError;
 
-use swaypplet_base_core::clients::{SniPresence, SniStatus, client_for_sni};
-use swaypplet_base_core::service::{Changes, Observed, reconnect_async};
+use posture_base_core::clients::{SniPresence, SniStatus, client_for_sni};
+use posture_base_core::service::{Changes, Observed, reconnect_async};
 
 /// One SNI item as the bar renders it.
 #[derive(Debug, Clone, serde::Serialize)]
@@ -55,7 +55,7 @@ impl TrayService {
         });
 
         let (tx, rx) = async_channel::unbounded::<Snap>();
-        swaypplet_base_core::spawn::spawn_tokio("tray", run(tx, cmd_rx));
+        posture_base_core::spawn::spawn_tokio("tray", run(tx, cmd_rx));
         // The worker already drops repeats (`send_changed`).
         let presence = service.presence.clone();
         service.items.follow_with(rx, move |items, (shown, seen)| {

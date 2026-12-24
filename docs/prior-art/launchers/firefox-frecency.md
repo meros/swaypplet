@@ -24,8 +24,8 @@ The ranking of the Firefox address bar: each page's score combines how often and
 - Older versions recomputed scores in bulk and were a known source of jank on large histories; the decay-to-date trick fixed that.
 - Many prefs and buckets; hard to reason about.
 
-## Lessons for swaypplet
-- swaypplet's `frecency.rs` already implements the continuous core (7-day half-life, lazy decay). Adopt the **stored-as-date** form: store `t_ref + ln(score)/λ` and sorting needs no decay math at read time.
+## Lessons for posture
+- posture's `frecency.rs` already implements the continuous core (7-day half-life, lazy decay). Adopt the **stored-as-date** form: store `t_ref + ln(score)/λ` and sorting needs no decay math at read time.
 - Adapt **weights by how an item was launched**: an explicit query + Enter should count more than a click on an empty-state suggestion, which otherwise feeds on itself.
 
 ## Sources

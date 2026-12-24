@@ -638,7 +638,7 @@ struct Violation {
 
 /// The token names the generator emits, without the dashes.
 fn emitted_tokens() -> BTreeSet<String> {
-    swaypplet_tokens::css(swaypplet_tokens::Inputs::default())
+    posture_tokens::css(posture_tokens::Inputs::default())
         .lines()
         .filter_map(|l| l.trim().strip_prefix("--"))
         .filter_map(|l| l.split(':').next())
@@ -1538,7 +1538,7 @@ fn names_a_window(arg: &str) -> bool {
 /// Offsets of every `<TOKEN>.ms` where TOKEN is a motion token's constant
 /// (`EXPAND.ms`, `motion::ENTER.ms`): its length before the session's scale.
 fn motion_token_ms(code: &str) -> Vec<usize> {
-    let names: Vec<String> = swaypplet_tokens::motion::ALL
+    let names: Vec<String> = posture_tokens::motion::ALL
         .iter()
         .map(|m| m.name.to_ascii_uppercase())
         .collect();
@@ -1864,7 +1864,7 @@ fn the_linter_catches_what_it_should() {
     );
     let code = rust_code(
         "fn a() { layer::create_layer_window_on(app, &C, None); w.set_namespace(Some(\"x\")); }\n\
-         static C: Config = Config { namespace: \"swaypplet-x\", };",
+         static C: Config = Config { namespace: \"posture-x\", };",
     );
     assert_eq!(calls(&code, "create_layer_window_on(").len(), 1);
     assert_eq!(calls(&code, "create_layer_window(").len(), 0);

@@ -23,8 +23,8 @@ The Nokia N9 (announced June 2011) ran MeeGo 1.2 Harmattan, a Linux and Qt syste
 - Nokia had already chosen Windows Phone (February 2011) before the N9 shipped, so it was a dead end on arrival despite strong reviews.
 - The design lived on in Sailfish OS (see [sailfish-covers-pulley](sailfish-covers-pulley.md)), built by former Nokia staff at Jolla.
 
-## Lessons for swaypplet
-- **Take the three-view home as a model**: events (notification centre), apps (launcher), running (Super+Tab) are exactly swaypplet's three overlays; making them neighbours reachable from each other with one key is the N9 lesson.
+## Lessons for posture
+- **Take the three-view home as a model**: events (notification centre), apps (launcher), running (Super+Tab) are exactly posture's three overlays; making them neighbours reachable from each other with one key is the N9 lesson.
 - A product can be killed by strategy with nothing wrong in the UI; judge ideas apart from their fate.
 
 ## Sources

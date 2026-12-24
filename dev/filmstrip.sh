@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Frame-by-frame harness for swaypplet's glass transitions.
+# Frame-by-frame harness for posture's glass transitions.
 #
 # A fade that is right at 200 ms cannot be judged by eye and cannot be caught
 # by a screenshot. This boots the same nested headless sway dev/render.sh
-# uses, stretches every animation with SWAYPPLET_ANIM_SCALE, drives one
+# uses, stretches every animation with POSTURE_ANIM_SCALE, drives one
 # surface through a show and a hide, grabs every frame it can, and lays them
 # out as a contact sheet. What you are looking for is a card that carries its
 # tint the whole way and takes its frost with it, and never a frame that is a
@@ -16,7 +16,7 @@
 # Usage:
 #   dev/filmstrip.sh [--bin PATH] [--sway PATH] [--scale N] [--surface notification|panel|launcher|osd|dmenu]
 #                    [--out DIR] [--res WxH]
-#   SWPP_GLASS=real dev/filmstrip.sh --sway PATH ...   # the live session's liquid glass
+#   PSTR_GLASS=real dev/filmstrip.sh --sway PATH ...   # the live session's liquid glass
 #
 # --sway lets a patched compositor be checked without restarting the session,
 # which is the whole reason the nested harness exists.
@@ -28,11 +28,11 @@ set -uo pipefail
 # A session of its own: runtime directory, bus, cache and state.
 . "$(dirname "$0")/private-session.sh"
 
-BIN="${SWAYPPLET_BIN:-swaypplet}"
-SWAY_BIN="${SWAYPPLET_SWAY:-sway}"
+BIN="${POSTURE_BIN:-posture}"
+SWAY_BIN="${POSTURE_SWAY:-sway}"
 SCALE="20"
 SURFACE="notification"
-OUT="/tmp/swaypplet-film"
+OUT="/tmp/posture-film"
 RES="900x700"
 CROP=""
 while [ $# -gt 0 ]; do
@@ -46,10 +46,10 @@ while [ $# -gt 0 ]; do
 done
 W="${RES%x*}"; H="${RES#*x}"
 RUNTIME="$XDG_RUNTIME_DIR"
-CFG="$(mktemp /tmp/swpp-film-XXXX.conf)"
-LOG="$(mktemp /tmp/swpp-film-XXXX.log)"
+CFG="$(mktemp /tmp/pstr-film-XXXX.conf)"
+LOG="$(mktemp /tmp/pstr-film-XXXX.log)"
 SOCK="$RUNTIME/sway-film-$$.sock"
-BG="$(mktemp /tmp/swpp-film-XXXX.png)"
+BG="$(mktemp /tmp/pstr-film-XXXX.png)"
 # Judging a fade means looking at the surface, not the desktop around it, so
 # the sheet is cropped to where that surface actually sits.
 if [ -z "$CROP" ]; then
@@ -81,24 +81,24 @@ ffmpeg -loglevel error -y -f lavfi \
   # sway's parser wants the block across lines: a one-liner is read as an
   # unmatched '}' and the whole rule is dropped, which renders every surface
   # here unfrosted while looking like it worked.
-  # SWPP_GLASS=real: the live session's liquid glass (every layer_effects
-  # block of SWPP_GLASS_FROM, default ~/.config/sway/config), as
+  # PSTR_GLASS=real: the live session's liquid glass (every layer_effects
+  # block of PSTR_GLASS_FROM, default ~/.config/sway/config), as
   # dev/render.sh takes it, for judging a transition against the real
   # material rather than a stand-in blur. Needs a sway with the glass patch
   # (--sway).
-  GLASS_FROM="${SWPP_GLASS_FROM:-$HOME/.config/sway/config}"
-  if [ "${SWPP_GLASS:-}" = real ]; then
+  GLASS_FROM="${PSTR_GLASS_FROM:-$HOME/.config/sway/config}"
+  if [ "${PSTR_GLASS:-}" = real ]; then
     # Asked for the real glass and not finding it is an error, not a quiet
     # stand-in: a film judged against the wrong material is worse than none.
     grep -q 'liquid_glass enable' "$GLASS_FROM" 2>/dev/null \
-      || { echo "SWPP_GLASS=real: no liquid_glass in $GLASS_FROM (set SWPP_GLASS_FROM)" >&2; exit 1; }
+      || { echo "PSTR_GLASS=real: no liquid_glass in $GLASS_FROM (set PSTR_GLASS_FROM)" >&2; exit 1; }
     # A block ends at its closing brace whatever follows it on the line, and
     # a block that never closes stops the copy rather than pouring the rest
     # of the live config (exec, bindsym, output) into the nested sway.
     awk '/^[[:space:]]*layer_effects "/{on=1} on{print} on && /^[[:space:]]*}/{on=0} END{exit on}' "$GLASS_FROM" \
-      || { echo "SWPP_GLASS=real: a layer_effects block in $GLASS_FROM never closes" >&2; exit 1; }
+      || { echo "PSTR_GLASS=real: a layer_effects block in $GLASS_FROM never closes" >&2; exit 1; }
   else
-    for ns in swaypplet swaypplet-launcher swaypplet-osd swaypplet-notification swaypplet-polkit; do
+    for ns in posture posture-launcher posture-osd posture-notification posture-polkit; do
       printf 'layer_effects "%s" {\n    blur enable\n    blur_ignore_transparent enable\n}\n' "$ns"
     done
   fi
@@ -117,7 +117,7 @@ cleanup() {
 trap cleanup EXIT
 
 export SWAYSOCK="$SOCK"
-# swaypplet reads I3SOCK before SWAYSOCK (crates/base-core/src/sway/ipc.rs), so an inherited
+# posture reads I3SOCK before SWAYSOCK (crates/base-core/src/sway/ipc.rs), so an inherited
 # I3SOCK sends the harness client's IPC to the live session instead. On
 # 2026-09-25 that delivered a layer_effects the live sway could not parse,
 # and the live sway went down with it.
@@ -140,12 +140,12 @@ done
 [ -n "$WD" ] || { echo "could not determine WAYLAND_DISPLAY"; cat "$LOG"; exit 1; }
 export WAYLAND_DISPLAY="$WD"
 
-PIDFILE="$RUNTIME/swaypplet.pid"
+PIDFILE="$RUNTIME/posture.pid"
 # A private bus has no a11y registry, and GTK treats failing to reach it as
 # fatal to GApplication registration, which leaves the app without its
 # notification service. Nothing here needs the bridge.
 export GTK_A11Y=none NO_AT_BRIDGE=1
-SWAYPPLET_ANIM_SCALE="$SCALE" "$BIN" >"$OUT/app.log" 2>&1 &
+POSTURE_ANIM_SCALE="$SCALE" "$BIN" >"$OUT/app.log" 2>&1 &
 APP_PID=$!
 
 # Ready means the notification service is on the bus, not that a socket
@@ -161,7 +161,7 @@ for _ in $(seq 1 150); do
   kill -0 "$APP_PID" 2>/dev/null || break
   sleep 0.1
 done
-[ -n "$owned" ] || { echo "swaypplet never took org.freedesktop.Notifications"; head -30 "$OUT/app.log"; exit 1; }
+[ -n "$owned" ] || { echo "posture never took org.freedesktop.Notifications"; head -30 "$OUT/app.log"; exit 1; }
 sleep 1
 
 # Grab as fast as grim will go. At --scale 20 a 200 ms exit is four seconds,

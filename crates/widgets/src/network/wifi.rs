@@ -13,12 +13,12 @@ use std::rc::Rc;
 use gtk4::prelude::*;
 use gtk4::{ListBoxRow, PasswordEntry, Revealer, RevealerTransitionType, Spinner};
 
-use swaypplet_devices::network::{WifiNetwork, signal_icon};
-use swaypplet_devices::network::{
+use posture_devices::network::{WifiNetwork, signal_icon};
+use posture_devices::network::{
     model,
     model::{Failure, Snapshot},
 };
-use swaypplet_ui::ui;
+use posture_ui::ui;
 
 use super::{set_signal_glyph, signal_tone};
 
@@ -76,7 +76,7 @@ impl WifiRow {
 
         let pw = ui::revealer(
             RevealerTransitionType::SlideDown,
-            swaypplet_tokens::motion::EXPAND,
+            posture_tokens::motion::EXPAND,
         );
         let pw_box = ui::vbox(1);
         pw_box.add_css_class("network-hero-line");
@@ -259,7 +259,7 @@ mod tests {
     /// row, its password field included, must go with it.
     #[test]
     fn a_dropped_wifi_row_is_freed() {
-        swaypplet_ui::gtk_test::run("wifi row freed", || {
+        posture_ui::gtk_test::run("wifi row freed", || {
             let net = WifiNetwork {
                 ssid: "Cafe".into(),
                 signal: 70,
@@ -271,7 +271,7 @@ mod tests {
             let row = WifiRow::new(&net, &Snapshot::default(), Rc::new(|_| {}));
             let list_row = row.list_row.clone();
             drop(row);
-            swaypplet_ui::gtk_test::assert_freed("wifi row", list_row);
+            posture_ui::gtk_test::assert_freed("wifi row", list_row);
         });
     }
 }

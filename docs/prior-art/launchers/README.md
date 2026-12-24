@@ -30,7 +30,7 @@ Three lineages. **Verb-object shells** ([Quicksilver](quicksilver.md), [LaunchBa
 7. [Ulauncher v6](ulauncher.md) and [Wox](wox.md): long rewrites that froze the plugin API; the community forked ([Flow Launcher](flow-launcher.md)).
 8. [PowerToys Run](powertoys-run.md) and [anyrun](anyrun.md): in-process plugins; Microsoft replaced Run rather than retrofit isolation.
 
-## Ideas for swaypplet, ranked
+## Ideas for posture, ranked
 
 | # | Idea | Size | Source |
 |---|---|---|---|
@@ -58,7 +58,7 @@ Missing, in order of user-visible effect:
 - **Only one action per row**, plus Tab for windows; elephant's other actions are unreachable from the keyboard.
 - **Nothing for "no results".** No fallback rows.
 - **Local matching is word containment**, not scored fuzzy matching; abbreviations like "vsc" rely on elephant's answer arriving.
-- **Two history owners.** elephant keeps its own launch history for desktop apps; swaypplet's frecency sits on top. One should own it ([walker-elephant](walker-elephant.md)).
+- **Two history owners.** elephant keeps its own launch history for desktop apps; posture's frecency sits on top. One should own it ([walker-elephant](walker-elephant.md)).
 - **No discoverability** of prefixes or keybindings from inside the launcher.
 
 Deliberately out of scope, consistent with the Rejected list: web results in the ranked list, live network tiles, AI rows ([assistant-launchers](assistant-launchers.md)), in-process plugins.

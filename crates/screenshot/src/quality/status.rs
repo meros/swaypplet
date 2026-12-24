@@ -2,7 +2,7 @@
 //!
 //! Nothing works on an issue until someone presses Auto-fix in the Quality
 //! tab, which starts `dev/autofix/run.sh` as a user unit. The runner leaves
-//! its state in `$XDG_STATE_HOME/swaypplet-autofix/jobs/<n>/` (a `phase`
+//! its state in `$XDG_STATE_HOME/posture-autofix/jobs/<n>/` (a `phase`
 //! line while it runs, a `result` line when it ends), and the PR on branch
 //! `autofix/<n>` is what it leaves on GitHub. [`fix`] folds the two into
 //! one answer, so the tab and its tests agree on it.
@@ -208,7 +208,7 @@ mod tests {
     fn pr(state: &str) -> Pr {
         Pr {
             number: 99,
-            url: "https://github.com/meros/swaypplet/pull/99".into(),
+            url: "https://github.com/meros/posture/pull/99".into(),
             state: state.into(),
             head_ref_name: "autofix/7".into(),
             body: String::new(),
@@ -280,7 +280,7 @@ mod tests {
 
     #[test]
     fn gh_json_parses_and_the_branch_names_the_issue() {
-        let json = r#"[{"number":7,"title":"crash: x","state":"OPEN","labels":[{"id":"L","name":"crash","description":"","color":"x"}],"author":{"id":"U","is_bot":false,"login":"meros","name":"M"},"url":"https://github.com/meros/swaypplet/issues/7","createdAt":"2026-09-27T10:00:00Z"}]"#;
+        let json = r#"[{"number":7,"title":"crash: x","state":"OPEN","labels":[{"id":"L","name":"crash","description":"","color":"x"}],"author":{"id":"U","is_bot":false,"login":"meros","name":"M"},"url":"https://github.com/meros/posture/issues/7","createdAt":"2026-09-27T10:00:00Z"}]"#;
         let issues: Vec<Issue> = serde_json::from_str(json).unwrap();
         assert!(issues[0].has("crash"));
         assert!(!needs_confirm(&issues[0], "meros"));

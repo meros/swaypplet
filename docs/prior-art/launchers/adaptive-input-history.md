@@ -22,8 +22,8 @@ Remember which item the user picked for which typed string, and rank that item f
 - Stale mappings persist after the item is gone (Firefox bug 1773025: a forgotten site still autofilled via input history).
 - Needs decay like frecency, or early mistakes stick.
 
-## Lessons for swaypplet
-- **The single biggest ranking gap in swaypplet**: `frecency.rs` scores items, not (query, item) pairs. Add a small map `prefix → item → decayed count`, updated on launch with the query as typed, consulted before the per-item boost. S–M.
+## Lessons for posture
+- **The single biggest ranking gap in posture**: `frecency.rs` scores items, not (query, item) pairs. Add a small map `prefix → item → decayed count`, updated on launch with the query as typed, consulted before the per-item boost. S–M.
 - Clear entries whose item no longer exists when elephant stops returning it.
 
 ## Sources

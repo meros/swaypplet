@@ -22,7 +22,7 @@ A system mode that replaces every app's colours with a small set of user-chosen 
 - Apps that paint with images or custom drawing break (icons vanish, focus rings disappear).
 - Eight colours cannot express status (success/warning/danger), so status is lost unless paired with icons or text.
 
-## Lessons for swaypplet
+## Lessons for posture
 - The semantic tier (`--fg`, `--accent-bg`, `--border-strong`) is almost a forced-colours vocabulary already. A "forced" contrast input that maps it onto a user-picked 8-colour set would be small, since rules may use only semantic tokens.
 - Principle 5 plus icons for status is what keeps meaning when colour is taken away; keep status glyphs mandatory.
 

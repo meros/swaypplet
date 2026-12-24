@@ -23,7 +23,7 @@ Since Android 8.0 (API 26) every notification belongs to a channel the app decla
 - Apps create too many channels, or dump everything in one "General" channel, which defeats the idea.
 - Most users never open the channel screens, so the defaults the app picked decide the outcome.
 
-## Lessons for swaypplet
+## Lessons for posture
 - **Adapt channels from the freedesktop spec**: `category` and the `desktop-entry` hint give an app/category key. Muting per (app, category) from the notification's own context menu is the cheap version.
 - **Take "control where the annoyance happens"**: a "mute this kind" action on the popup itself beats a settings pane.
 

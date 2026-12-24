@@ -21,7 +21,7 @@ Each result has more than one thing you can do with it. Quicksilver's second pan
 ## What went wrong / limits
 - Modifier-only actions are invisible; users do not find them unless the UI shows the hint.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Generalise Tab-for-windows into an action list per row kind: app (launch, new window, windows ▸, move to workspace), window (focus, close, float), file (open, reveal, copy path), clipboard (paste, delete). Show the second action's key on the selected row. M.
 - elephant already returns `actions` per row; the UI only shows the default one today.
 

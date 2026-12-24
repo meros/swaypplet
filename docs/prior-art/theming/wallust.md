@@ -23,8 +23,8 @@ relevance: medium
 - Still a 16-slot terminal model: no semantic roles, so apps must guess which slot is an accent.
 - Many knobs; results vary a lot between backends and colour spaces, which moves the tuning burden to users.
 
-## Lessons for swaypplet
-- The staged pipeline is a good shape for `wallpaper.rs`; swaypplet's version has fewer knobs and more guarantees, which is right for a shell.
+## Lessons for posture
+- The staged pipeline is a good shape for `wallpaper.rs`; posture's version has fewer knobs and more guarantees, which is right for a shell.
 - Offer an ANSI-16 export derived from the categorical slots for terminals, so the wallpaper tint reaches them without a second tool.
 
 ## Sources

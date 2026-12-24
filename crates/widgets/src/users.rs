@@ -11,12 +11,12 @@
 use gtk4::prelude::*;
 
 use crate::power::hide_panel_for_widget;
-use swaypplet_base_core::spawn::spawn_work;
-use swaypplet_switch_user as switch_user;
-use swaypplet_switch_user::SwitchUser;
-use swaypplet_ui::ui;
-use swaypplet_ui::ui::avatar;
-use swaypplet_ui::ui::icons;
+use posture_base_core::spawn::spawn_work;
+use posture_switch_user as switch_user;
+use posture_switch_user::SwitchUser;
+use posture_ui::ui;
+use posture_ui::ui::avatar;
+use posture_ui::ui::icons;
 
 /// Avatar diameter for panel rows.
 const AVATAR_SIZE: i32 = 30;
@@ -139,15 +139,15 @@ mod tests {
     /// The rows are rebuilt on every panel open: the old ones must go.
     #[test]
     fn user_rows_the_list_drops_are_freed() {
-        swaypplet_ui::gtk_test::run("user rows freed", || {
+        posture_ui::gtk_test::run("user rows freed", || {
             let list = ui::vbox(1);
             rebuild_rows(&list, &[user("alice", true), user("bob", false)]);
-            let current = swaypplet_ui::gtk_test::watch(&list.first_child().expect("a row"));
-            let other = swaypplet_ui::gtk_test::watch(&list.last_child().expect("a row"));
+            let current = posture_ui::gtk_test::watch(&list.first_child().expect("a row"));
+            let other = posture_ui::gtk_test::watch(&list.last_child().expect("a row"));
             rebuild_fallback(&list);
             current.assert_gone("the current user's row");
             other.assert_gone("another user's row");
-            swaypplet_ui::gtk_test::assert_freed("user list", list);
+            posture_ui::gtk_test::assert_freed("user list", list);
         });
     }
 }

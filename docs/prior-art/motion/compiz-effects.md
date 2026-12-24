@@ -21,7 +21,7 @@ It proved a Linux desktop could composite with GL in 2006, before Windows Vista 
 - Hundreds of plugins with conflicting settings; the showcase effects were novelty rather than information, and the project's reputation stuck to them.
 - Stability and driver problems, single-developer maintenance late in life, and Unity's end took it with it. Mutter and KWin absorbed the useful parts.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Avoid: motion as spectacle. Every animation should say where something came from or went, which MOTION.md's roles already enforce.
 - Take: a physical model (spring mesh) for a deliberate, rare delight is fine when it is interruptible and off by default.
 

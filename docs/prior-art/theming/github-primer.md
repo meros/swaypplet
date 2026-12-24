@@ -23,7 +23,7 @@ Primer Primitives defines base and functional colour tokens (`fgColor-default`, 
 - Colourblind themes produced reports of confusing PR status in light protanopia mode, and a tritanopia user reported the first scheme as inaccessible.
 - Many themes multiply testing; some combinations regress unnoticed.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Add a colour-vision input for status: success/danger as blue/orange under a "deuteranopia" preset. The status set is fixed and small, and the categorical slots are already hue-rotatable, so the cost is a table plus the existing APCA test.
 - Separate day and night choices maps onto auto mode: let the user pick which neutral or contrast each half uses.
 

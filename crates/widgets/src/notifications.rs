@@ -4,11 +4,11 @@ use std::time::SystemTime;
 
 use gtk4::prelude::*;
 
-use swaypplet_notifications::activate;
-use swaypplet_notifyd::{CloseReason, group};
-use swaypplet_notifyd::{store, store::NotificationStore};
-use swaypplet_ui::ui;
-use swaypplet_ui::ui::icons;
+use posture_notifications::activate;
+use posture_notifyd::{CloseReason, group};
+use posture_notifyd::{store, store::NotificationStore};
+use posture_ui::ui;
+use posture_ui::ui::icons;
 
 /// What the surface around the list does once a notification has been
 /// clicked through to its sender: the panel gets out of the way.
@@ -193,7 +193,7 @@ fn rebuild_list(
 
     // Clone notification data out of the borrow to avoid holding RefCell
     // across widget creation (which could trigger re-entrant GTK callbacks).
-    let notifications: Vec<swaypplet_notifyd::Notification> = {
+    let notifications: Vec<posture_notifyd::Notification> = {
         let store_ref = store.borrow();
         store_ref.all().to_vec()
     };
@@ -264,7 +264,7 @@ fn rebuild_list(
 }
 
 fn build_entry(
-    notif: &swaypplet_notifyd::Notification,
+    notif: &posture_notifyd::Notification,
     store: &Rc<RefCell<NotificationStore>>,
     on_activate: &OnActivate,
 ) -> gtk4::Box {
@@ -287,12 +287,12 @@ fn build_entry(
 
     // The time sits after the summary, in the row's metadata tone.
     let time_label = ui::text(
-        &swaypplet_base_core::fmt::ago(
+        &posture_base_core::fmt::ago(
             SystemTime::now()
                 .duration_since(notif.timestamp)
                 .unwrap_or_default()
                 .as_secs(),
-            swaypplet_base_core::fmt::Ago::Short,
+            posture_base_core::fmt::Ago::Short,
         ),
         ui::Text::Caption,
         ui::Tone::Faint,
@@ -310,7 +310,7 @@ fn build_entry(
     texts.prepend(&header_row);
 
     if !notif.body.is_empty() {
-        let markup = swaypplet_notifications::markup::sanitize(&notif.body);
+        let markup = posture_notifications::markup::sanitize(&notif.body);
         let body = &r.subtitle;
         body.set_label(&markup);
         body.set_use_markup(true);
@@ -389,7 +389,7 @@ fn build_entry(
 /// activation token has been taken by then, and the panel holds the
 /// keyboard exclusively until it is gone.
 fn go_to_source(
-    notif: &swaypplet_notifyd::Notification,
+    notif: &posture_notifyd::Notification,
     store: &Rc<RefCell<NotificationStore>>,
     on_activate: &OnActivate,
 ) {
@@ -408,10 +408,10 @@ mod tests {
     /// and a group's disclosure must be freed with their last handle.
     #[test]
     fn a_dropped_entry_is_freed() {
-        swaypplet_ui::gtk_test::run("notification entry freed", || {
+        posture_ui::gtk_test::run("notification entry freed", || {
             let store = Rc::new(RefCell::new(NotificationStore::new()));
             let on_activate: OnActivate = Rc::new(RefCell::new(None));
-            let notif = swaypplet_notifyd::Notification {
+            let notif = posture_notifyd::Notification {
                 id: 3,
                 app_name: "Chat".into(),
                 summary: "Ada".into(),
@@ -421,22 +421,19 @@ mod tests {
                 timestamp: SystemTime::now(),
                 ..Default::default()
             };
-            swaypplet_ui::gtk_test::assert_freed(
-                "entry",
-                build_entry(&notif, &store, &on_activate),
-            );
+            posture_ui::gtk_test::assert_freed("entry", build_entry(&notif, &store, &on_activate));
             let list = ui::vbox(2);
             let empty = gtk4::Label::new(None);
             list.append(&empty);
             let summary = gtk4::Label::new(None);
             store.borrow_mut().add(notif.clone());
-            store.borrow_mut().add(swaypplet_notifyd::Notification {
+            store.borrow_mut().add(posture_notifyd::Notification {
                 id: 4,
                 ..notif.clone()
             });
             rebuild_list(&list, &empty, &summary, &store, &on_activate);
             drop((empty, summary));
-            swaypplet_ui::gtk_test::assert_freed("rebuilt list", list);
+            posture_ui::gtk_test::assert_freed("rebuilt list", list);
         });
     }
 }

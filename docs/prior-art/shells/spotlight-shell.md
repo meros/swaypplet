@@ -23,7 +23,7 @@ Spotlight (Tiger, 2005) is the system-wide search field on Cmd+Space. It became 
 - Action discovery is poor: the Cmd+3 list is the only way to see what exists.
 - Clipboard history is off in some contexts and has short retention.
 
-## Lessons for swaypplet
+## Lessons for posture
 - Take: prefixes or mode keys in one launcher (apps, files, actions, clipboard) rather than separate tools; fits the `launcher` branch.
 - Take: user-defined abbreviations that pin a query to a result.
 - Consistent with the roadmap: clipboard history without disk persistence.

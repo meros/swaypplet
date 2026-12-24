@@ -9,28 +9,28 @@
 //!
 //! Hazards shipping now; failed-units is deferred (severable):
 //! - **Session inhibitors** (No Sleep, No Lock): one glyph each, driven
-//!   off `swaypplet_system::inhibit`'s observed state. That module owns the
+//!   off `posture_system::inhibit`'s observed state. That module owns the
 //!   readings and the wording; this lane only decides where the glyph
 //!   sits, so a third inhibitor arrives here for free. It is a push
 //!   path rather than a poll: whoever establishes a state publishes it
 //!   (the panel's tiles on toggle, `inhibit::prime` at startup), which
-//!   is also what fixed the standalone `swaypplet bar` process being
+//!   is also what fixed the standalone `posture bar` process being
 //!   blind until the first toggle.
 //! - **Binding mode**: non-default sway modes off the existing IPC
 //!   subscription's `mode` event; the mode name lives in the tooltip.
 //! - **Microphone**: something is recording. The sound server pushes this
-//!   (`swaypplet_audio`), so it costs no timer, and its stand-down (P10) is
+//!   (`posture_audio`), so it costs no timer, and its stand-down (P10) is
 //!   exactly the recorder list going empty. The tooltip names what is
 //!   listening, which is the question the glyph provokes.
 //! - **Banned wired adapter**: NetworkManager has been told to leave an
-//!   ethernet adapter alone (`swaypplet_devices::network::blocked`), by hand from
+//!   ethernet adapter alone (`posture_devices::network::blocked`), by hand from
 //!   the panel or by the host when the link dropped while plugged in. The
 //!   machine is on Wi-Fi without the owner having chosen it in the moment,
 //!   which is what the glyph says. Stand-down: the adapter is unplugged or
 //!   the ban lifted in the panel. NM's device signals drive it.
 //!
 //! - **Extra screen**: a virtual output is on and something is sent to it
-//!   (`swaypplet_cast`): a TV cast or a VNC viewer. Your desktop is
+//!   (`posture_cast`): a TV cast or a VNC viewer. Your desktop is
 //!   reaching a screen you may not be looking at, so the lane says so,
 //!   and the tooltip says where. `cast::observe` drives it; it stands down
 //!   when the session ends, by Stop or by itself (the TV went away, the
@@ -45,7 +45,7 @@
 //! in-use broadcast, and `org.freedesktop.portal.Camera` reports only
 //! `IsCameraPresent` while `ScreenCast` exposes methods to *start* a cast
 //! and no way to enumerate live ones. Both are visible in PipeWire's node
-//! graph, which this process cannot reach — see `swaypplet_audio` on the
+//! graph, which this process cannot reach — see `posture_audio` on the
 //! bindgen collision that keeps libpipewire out of the build. They are
 //! blocked on that, not on design.
 //!
@@ -56,13 +56,13 @@ use std::rc::Rc;
 
 use gtk4::prelude::*;
 
-use swaypplet_audio::AudioService;
-use swaypplet_base_core::sway::ipc::SwayService;
-use swaypplet_cast as cast;
-use swaypplet_cast::backend::Target;
-use swaypplet_devices::network;
-use swaypplet_system::{inhibit, inhibit::Inhibitor};
-use swaypplet_ui::ui;
+use posture_audio::AudioService;
+use posture_base_core::sway::ipc::SwayService;
+use posture_cast as cast;
+use posture_cast::backend::Target;
+use posture_devices::network;
+use posture_system::{inhibit, inhibit::Inhibitor};
+use posture_ui::ui;
 
 // ── Widget ──────────────────────────────────────────────────────────────
 
@@ -154,14 +154,14 @@ fn lane(
         move |_| apply()
     });
     // A rename shows in the tooltip without waiting for the next ban.
-    swaypplet_devices::watch(&lane, move |_| apply_wired());
+    posture_devices::watch(&lane, move |_| apply_wired());
 
     let (rec, rec_glyph) = hazard("󰑋");
     // Recording is the one hazard in red: it is capturing now, and the
     // owner may want to stop it now — so it is also the stop button.
     ui::hazard::adopt(&rec_glyph, true);
     {
-        use swaypplet_screenshot::screenshot::record;
+        use posture_screenshot::screenshot::record;
         let click = gtk4::GestureClick::new();
         click.connect_released(|_, _, _, _| record::stop());
         rec_glyph.add_controller(click);
@@ -179,12 +179,12 @@ fn lane(
     }
     lane.append(&rec);
 
-    swaypplet_screenshot::screenshot::record::RECORDING_OBSERVED.with(|r| {
+    posture_screenshot::screenshot::record::RECORDING_OBSERVED.with(|r| {
         r.watch(&lane, {
             let rec = rec.downgrade();
             move |_| {
                 if let Some(rec) = rec.upgrade() {
-                    swaypplet_screenshot::screenshot::record::RECORDING_OBSERVED
+                    posture_screenshot::screenshot::record::RECORDING_OBSERVED
                         .with(|r| rec.set_reveal_child(r.with(|v| *v)));
                 }
             }
@@ -257,12 +257,12 @@ fn lane(
 }
 
 /// A non-default binding mode, if one is active. "" is the pre-snapshot
-/// default of `SwayState` — never a hazard. Nor is a mode of swaypplet's own
-/// (`swaypplet-jump`, which Super+Tab enters while the switcher is on
+/// default of `SwayState` — never a hazard. Nor is a mode of posture's own
+/// (`posture-jump`, which Super+Tab enters while the switcher is on
 /// screen): its surface already says the keys are captured, so the glyph
 /// would only flash beside it.
 fn armed_mode(mode: &str) -> Option<&str> {
-    (!mode.is_empty() && mode != "default" && !mode.starts_with("swaypplet-")).then_some(mode)
+    (!mode.is_empty() && mode != "default" && !mode.starts_with("posture-")).then_some(mode)
 }
 
 /// What the extra-screen glyph says, or `None` when no extra screen is on
@@ -305,7 +305,7 @@ fn hazard(glyph: &str) -> (gtk4::Revealer, gtk4::Label) {
     ui::hazard::adopt(&label, false);
     let revealer = ui::revealer(
         gtk4::RevealerTransitionType::SlideRight,
-        swaypplet_tokens::motion::EXPAND,
+        posture_tokens::motion::EXPAND,
     );
     revealer.set_child(Some(&label));
     (revealer, label)
@@ -320,7 +320,7 @@ mod tests {
     /// and the sources' next change must find nothing to draw.
     #[test]
     fn a_dropped_hazard_lane_is_freed() {
-        swaypplet_ui::gtk_test::run("hazard lane freed", || {
+        posture_ui::gtk_test::run("hazard lane freed", || {
             let audio = AudioService::fixture(Default::default());
             let sway = SwayService::fixture(Default::default());
             let counts = || {
@@ -328,14 +328,14 @@ mod tests {
                     .into_iter()
                     .map(|w| inhibit::observed(w, |c| c.slot_count()))
                     .collect();
-                let recording = swaypplet_screenshot::screenshot::record::RECORDING_OBSERVED
+                let recording = posture_screenshot::screenshot::record::RECORDING_OBSERVED
                     .with(|r| r.slot_count());
                 (
                     sway.changes().len(),
                     audio.changes().len(),
                     cast::slot_count(),
                     network::blocked::slot_count(),
-                    swaypplet_model::store::slot_count(),
+                    posture_model::store::slot_count(),
                     recording,
                     inhibitors,
                 )
@@ -343,7 +343,7 @@ mod tests {
             let before = counts();
             let lane = following(&sway, &audio, None);
             assert_ne!(counts(), before, "the lane follows its sources");
-            swaypplet_ui::gtk_test::assert_freed("hazard lane", lane);
+            posture_ui::gtk_test::assert_freed("hazard lane", lane);
             assert_eq!(counts(), before, "the lane's subscriptions left with it");
             sway.changes().fire();
             inhibit::publish(Inhibitor::ALL[0], true);
@@ -426,8 +426,8 @@ mod tests {
     }
 
     #[test]
-    fn swaypplets_own_modes_do_not_arm_the_hazard() {
+    fn postures_own_modes_do_not_arm_the_hazard() {
         // Super+Tab's switcher holds this mode while its card is up.
-        assert_eq!(armed_mode("swaypplet-jump"), None);
+        assert_eq!(armed_mode("posture-jump"), None);
     }
 }

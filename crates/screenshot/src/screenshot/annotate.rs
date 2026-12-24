@@ -35,7 +35,7 @@ use super::capture::Image;
 /// survive being drawn on top of an arbitrary screenshot, which the muted
 /// fills do not reliably do. Read once per editor, in the mode it opened in.
 fn palette() -> [(f64, f64, f64); 5] {
-    let paint = swaypplet_ui::theme::paint();
+    let paint = posture_ui::theme::paint();
     let [_, yellow, blue, _, green, _] = paint.categorical;
     [paint.status.danger, yellow, green, blue, paint.fg].map(|c| (c.0, c.1, c.2))
 }
@@ -111,7 +111,7 @@ fn build(image: Image, done: impl Fn(Image) + 'static) -> gtk4::Window {
     let canvas = gtk4::Overlay::new();
     canvas.set_hexpand(true);
     canvas.set_vexpand(true);
-    swaypplet_ui::ui::canvas::adopt(&canvas);
+    posture_ui::ui::canvas::adopt(&canvas);
     // The capture, fitted and never enlarged, as `Editor::scale` computes:
     // the strokes' layer maps through the same numbers.
     let picture = gtk4::Picture::for_paintable(&texture(&image));
@@ -133,11 +133,11 @@ fn build(image: Image, done: impl Fn(Image) + 'static) -> gtk4::Window {
         undo_btn: glib::WeakRef::new(),
     });
 
-    let root = swaypplet_ui::ui::vbox(0);
-    swaypplet_ui::ui::window::adopt(&root);
+    let root = posture_ui::ui::vbox(0);
+    posture_ui::ui::window::adopt(&root);
     root.append(&toolbar(&editor, done));
     // The toolbar ends where the picture begins.
-    root.append(&swaypplet_ui::ui::separator(gtk4::Orientation::Horizontal));
+    root.append(&posture_ui::ui::separator(gtk4::Orientation::Horizontal));
     root.append(&canvas);
     window.set_child(Some(&root));
 
@@ -146,7 +146,7 @@ fn build(image: Image, done: impl Fn(Image) + 'static) -> gtk4::Window {
 }
 
 fn toolbar(editor: &Rc<Editor>, done: impl Fn(Image) + 'static) -> gtk4::Box {
-    let bar = swaypplet_ui::ui::toolbar(2);
+    let bar = posture_ui::ui::toolbar(2);
     bar.add_css_class("annotate-toolbar");
 
     // Tools are a radio group: exactly one is active, and which one is the
@@ -160,18 +160,18 @@ fn toolbar(editor: &Rc<Editor>, done: impl Fn(Image) + 'static) -> gtk4::Box {
         (Tool::Pixelate, "󰸉", "Pixelate (X)"),
     ] {
         let face = gtk4::Label::new(Some(icon));
-        swaypplet_ui::ui::glyph::adopt(
+        posture_ui::ui::glyph::adopt(
             &face,
-            swaypplet_ui::ui::Text::TitleSm,
-            swaypplet_ui::ui::Tone::Fg,
+            posture_ui::ui::Text::TitleSm,
+            posture_ui::ui::Tone::Fg,
         );
-        let btn = swaypplet_ui::ui::toggle_button(
-            swaypplet_ui::ui::Face::Icon {
+        let btn = posture_ui::ui::toggle_button(
+            posture_ui::ui::Face::Icon {
                 child: face.upcast_ref(),
                 tooltip: name,
             },
-            swaypplet_ui::ui::Kind::Flat,
-            swaypplet_ui::ui::Size::Normal,
+            posture_ui::ui::Kind::Flat,
+            posture_ui::ui::Size::Normal,
         );
         match &first {
             Some(group) => btn.set_group(Some(group)),
@@ -207,7 +207,7 @@ fn toolbar(editor: &Rc<Editor>, done: impl Fn(Image) + 'static) -> gtk4::Box {
             let _ = cr.fill();
         });
 
-        let btn = swaypplet_ui::ui::swatch(&dot);
+        let btn = posture_ui::ui::swatch(&dot);
         btn.set_valign(gtk4::Align::Center);
         match &swatch_group {
             Some(group) => btn.set_group(Some(group)),
@@ -225,7 +225,7 @@ fn toolbar(editor: &Rc<Editor>, done: impl Fn(Image) + 'static) -> gtk4::Box {
 
     bar.append(&separator());
 
-    let undo = swaypplet_ui::ui::button("Undo", swaypplet_ui::ui::Kind::Secondary);
+    let undo = posture_ui::ui::button("Undo", posture_ui::ui::Kind::Secondary);
     let editor_c = editor.clone();
     undo.connect_clicked(move |_| editor_c.undo());
     undo.set_sensitive(false);
@@ -234,18 +234,18 @@ fn toolbar(editor: &Rc<Editor>, done: impl Fn(Image) + 'static) -> gtk4::Box {
 
     // The right-hand pair: the toolbar's left half changes the drawing, its
     // right half ends the session.
-    let spacer = swaypplet_ui::ui::hbox(0);
+    let spacer = posture_ui::ui::hbox(0);
     spacer.set_hexpand(true);
     bar.append(&spacer);
 
     // Leave first, the primary last: the order polkit and the report use.
-    let discard = swaypplet_ui::ui::button("Discard edits", swaypplet_ui::ui::Kind::Secondary);
+    let discard = posture_ui::ui::button("Discard edits", posture_ui::ui::Kind::Secondary);
     let editor_c = editor.clone();
     discard.connect_clicked(move |_| editor_c.close());
     bar.append(&discard);
 
     // The one primary action on the bar (§1.2).
-    let keep = swaypplet_ui::ui::button("Copy & save", swaypplet_ui::ui::Kind::Primary);
+    let keep = posture_ui::ui::button("Copy & save", posture_ui::ui::Kind::Primary);
     let editor_c = editor.clone();
     keep.connect_clicked(move |_| {
         done(editor_c.export());
@@ -257,7 +257,7 @@ fn toolbar(editor: &Rc<Editor>, done: impl Fn(Image) + 'static) -> gtk4::Box {
 }
 
 fn separator() -> gtk4::Box {
-    swaypplet_ui::ui::separator(gtk4::Orientation::Vertical)
+    posture_ui::ui::separator(gtk4::Orientation::Vertical)
 }
 
 impl Editor {
@@ -686,9 +686,9 @@ mod tests {
     /// its widgets and, with them, the capture it held.
     #[test]
     fn a_closed_editor_is_freed() {
-        swaypplet_ui::gtk_test::run("annotate editor freed", || {
+        posture_ui::gtk_test::run("annotate editor freed", || {
             let window = build(image(vec![0; 4 * 8 * 8], 8, 8), |_| {});
-            let watched = swaypplet_ui::gtk_test::watch(&window);
+            let watched = posture_ui::gtk_test::watch(&window);
             window.destroy();
             drop(window);
             watched.assert_gone("closed annotate editor");
