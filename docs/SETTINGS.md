@@ -142,7 +142,15 @@ system file once per process; `Settings::load()` reads the user file;
 `schema.rs` holds the types and what can be done to a `Settings` in memory;
 `store.rs` holds the files, the layers and the panel's live copy. A pane
 edits through `store::edit::<Section>` and `store::reset::<Section>`, so
-"back at the default means no override" is written once.
+"back at the default means no override" is written once. The default there
+is the system's: where it differs from the binary's, choosing the binary's
+value is an override.
+
+A choice is never dropped by accident. The file is replaced whole, through a
+rename. A user file that is there and cannot be read or parsed is not the
+same as none: the panel keeps what it has, `swaypplet settings set` and
+`reset` refuse, and a save first moves the file to
+`settings.json.unreadable`.
 
 The wallpaper's system default is not in either file: it is the sway
 config's own `bg` line, read back over IPC (`wallpaper::system_default`).
