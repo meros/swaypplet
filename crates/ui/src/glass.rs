@@ -410,6 +410,9 @@ pub struct Geometry {
     pub thickness: f64,
 }
 
+/// How opaque the tab strip's own fill is at least (glass-config.nix).
+const TAB_STRIP_FILL: f64 = 0.55;
+
 /// `/etc/swaypplet/glass.json`, whole.
 #[derive(Debug, Clone, Deserialize)]
 pub struct System {
@@ -553,8 +556,38 @@ impl System {
                 self.effects(ns, tuning)
                     .map(|effects| format!("layer_effects \"{ns}\" \"{effects}\""))
             })
+            .chain(self.tab_strip(tuning))
             .collect::<Vec<_>>()
             .join("; ")
+    }
+
+    /// The glass behind the titles of tabbed and stacked windows, which the
+    /// compositor draws itself (glass-config.nix, `compositorSurfaces`; not a
+    /// layer surface, so not in the table). It gets the five values the mode
+    /// owns and keeps the rest of the config's: without them a light desktop
+    /// has its dark titles on dark glass. No card paints a fill on it, so it
+    /// always has one. Only beside the bar: the greeter has no windows.
+    fn tab_strip(&self, tuning: &Tuning) -> Option<String> {
+        if !self
+            .surfaces
+            .contains_key(crate::shell::Namespace::Bar.as_str())
+        {
+            return None;
+        }
+        let m = &tuning.material;
+        let fill = match m.fill_rgb() {
+            Some(_) => m.fill_color.clone(),
+            None => swaypplet_tokens::SURFACE_KEY.0.css(),
+        };
+        Some(format!(
+            "layer_effects \"tab-strip\" \"liquid_glass_fill_color {fill}; \
+             liquid_glass_fill_alpha {:.6}; liquid_glass_absorb {:.6}; \
+             liquid_glass_photochromic {:.6}; liquid_glass_frost {:.6}\"",
+            m.fill_alpha.max(TAB_STRIP_FILL),
+            m.absorb,
+            m.photochromic,
+            m.frost,
+        ))
     }
 
     /// Push `material` at the running compositor, stopping a fade in
@@ -958,11 +991,11 @@ mod tests {
     fn every_effect_list_is_quoted_as_one_argument() {
         let sys = system();
         let cmd = sys.command(&Tuning::system(&sys));
-        // Two commands, joined outside the quotes.
-        assert_eq!(cmd.matches("layer_effects").count(), 2);
+        // One per surface and the tab strip's, joined outside the quotes.
+        assert_eq!(cmd.matches("layer_effects").count(), 3);
         // Every `;` that separates effects has to sit inside a quoted run,
         // which is what stops sway's splitter from ending the command at it.
-        assert_eq!(cmd.matches('"').count(), 8);
+        assert_eq!(cmd.matches('"').count(), 12);
     }
 
     #[test]
@@ -1112,9 +1145,37 @@ mod tests {
                 .map_or(cmd.len(), |i| start + 1 + i);
             cmd[start..end].to_string()
         };
-        for ns in ["session-lock", "swaypplet-bar"] {
+        for ns in ["session-lock", "swaypplet-bar", "tab-strip"] {
             assert_ne!(block(&light_cmd, ns), block(&dark_cmd, ns), "{ns}");
         }
+    }
+
+    /// The tab strip's glass follows the mode, and in dark mode it is what
+    /// the sway config ships.
+    #[test]
+    fn the_tab_strip_takes_the_modes_glass() {
+        let system = every_glass_surface();
+        let strip = |mode| {
+            let inputs = swaypplet_tokens::Inputs {
+                mode,
+                ..swaypplet_tokens::Inputs::default()
+            };
+            let tuning = for_mode(Tuning::system(&system), inputs);
+            system.tab_strip(&tuning).unwrap()
+        };
+        let dark = strip(swaypplet_tokens::Mode::Dark);
+        assert!(dark.contains("fill_color #32302f; liquid_glass_fill_alpha 0.550000;"));
+        assert!(
+            dark.contains("liquid_glass_photochromic 0.890000;"),
+            "{dark}"
+        );
+        let light = strip(swaypplet_tokens::Mode::Light);
+        assert!(light.contains("fill_color #ffffff;"), "{light}");
+        assert!(light.contains("liquid_glass_photochromic -"), "{light}");
+        // The greeter's compositor has no windows.
+        let mut greeter = every_glass_surface();
+        greeter.surfaces.remove(Namespace::Bar.as_str());
+        assert!(greeter.tab_strip(&Tuning::system(&greeter)).is_none());
     }
 
     #[test]
