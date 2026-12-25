@@ -3,6 +3,12 @@
 //! footer. Built only from the components (`crate::ui`), which carry the
 //! colour, type and shape; `crates/ui/data/css/15-settings.css` only places things.
 //!
+//! Text stands on two lines, the same on every pane (docs/SETTINGS.md,
+//! "Where text stands"): every word starts on the text line and every value
+//! ends as far from the group's other side. A row from this file is on them
+//! already; words placed straight into a group come from [`note`] or go
+//! through [`text_line`].
+//!
 //! Each group carries a visible hint; a row carries its long hint in a
 //! tooltip, and a short visible line under its name where the name does
 //! not say enough ([`subtitle`]). The pane is dense on purpose (see
@@ -54,19 +60,43 @@ pub fn section_box(title: &str, hint: &str) -> gtk4::Box {
     let container = ui::group(1);
     container.set_hexpand(true);
     container.add_css_class("settings-group");
-    container.append(&ui::overline(title, ui::Tone::Muted));
+    container.append(&group_title(title));
 
-    let sub = hint_label(hint);
+    let sub = caption(hint, Tone::Faint);
     sub.add_css_class("settings-group-hint");
     container.append(&sub);
 
     container
 }
 
-/// Running text under a group's name or in a status line: faint, wrapping,
+/// A group's name, on the text line.
+pub fn group_title(title: &str) -> gtk4::Label {
+    let name = ui::overline(title, Tone::Muted);
+    name.add_css_class("settings-group-title");
+    name
+}
+
+/// Put `widget`, a child of a group that is not a row, on the text line: a
+/// status, a box of buttons, a list of plain text. What fills the group's
+/// width (a canvas, a grid, a field) stays on the fill line instead.
+pub fn text_line(widget: &impl IsA<gtk4::Widget>) {
+    widget.add_css_class("settings-text-line");
+}
+
+/// A sentence in a group: what an empty list says, a warning, what a state
+/// means. On the text line. `Faint` explains, `Muted` states.
+pub fn note(text: &str, tone: Tone) -> gtk4::Label {
+    let l = caption(text, tone);
+    text_line(&l);
+    l.add_css_class("settings-note");
+    l
+}
+
+/// Running text at caption size: starts at its line's start, wraps, and is
 /// capped at [`HINT_CHARS`].
-fn hint_label(text: &str) -> gtk4::Label {
-    let l = ui::text(text, Text::Caption, Tone::Faint);
+pub fn caption(text: &str, tone: Tone) -> gtk4::Label {
+    let l = ui::text(text, Text::Caption, tone);
+    l.set_xalign(0.0);
     l.set_wrap(true);
     l.set_max_width_chars(HINT_CHARS);
     l
@@ -120,16 +150,20 @@ pub fn value_label() -> gtk4::Label {
     ui::set_numeric(&value, true);
     value.set_xalign(1.0);
     value.set_width_chars(6);
+    value.add_css_class("settings-value");
     value
 }
 
-/// The words beside a control (an offset, a place, today's times): the
-/// value label's place and tone, in the text face. Mono is for numbers
-/// that change in place; a sentence in it reads as code.
+/// The words a row ends with where another has its control (a place,
+/// today's times, a kernel version): the row name's size in the muted tone,
+/// ending on the value line, wrapped lines too. In the text face: mono is
+/// for numbers that change in place; a sentence in it reads as code.
 pub fn words_label() -> gtk4::Label {
-    let value = ui::text("", Text::Caption, Tone::Muted);
+    let value = ui::text("", Text::Body, Tone::Muted);
     ui::set_numeric(&value, true);
     value.set_xalign(1.0);
+    value.set_justify(gtk4::Justification::Right);
+    value.add_css_class("settings-value");
     value
 }
 
@@ -158,13 +192,18 @@ pub fn row() -> gtk4::Box {
 /// owner chose this one.
 pub fn kind_row(label: &str, control: &impl IsA<gtk4::Widget>) -> gtk4::Box {
     let row = row();
-    let name = row_label(label);
-    row.append(&name);
-
     let control = control.as_ref();
     // A text field is the one control that is better wide: what you type
-    // into it is read there.
-    if control.is::<gtk4::Entry>() {
+    // into it is read there. It starts where the rails do.
+    let wide = control.is::<gtk4::Entry>();
+    let name = if wide {
+        rail_label(label)
+    } else {
+        row_label(label)
+    };
+    row.append(&name);
+
+    if wide {
         control.set_hexpand(true);
     } else {
         name.set_hexpand(true);
@@ -277,7 +316,7 @@ pub fn preset_button(label: &str) -> gtk4::Button {
 
 /// The line saying where a tab's values currently come from.
 pub fn status_label() -> gtk4::Label {
-    hint_label("")
+    caption("", Tone::Faint)
 }
 
 /// Where the values come from: `system` is faint, an override plain. The one
@@ -715,6 +754,78 @@ mod tests {
                 reset_footer(&reset, "Copy", &["bar"]).0
             };
             assert_freed("asking reset_footer", footer);
+        });
+    }
+
+    /// Every kind of row, note and value stands on the pane's two text
+    /// lines, with a subtitle or without, in a box of the group's or not.
+    #[test]
+    fn words_start_on_one_line_and_values_end_on_one() {
+        posture_ui::gtk_test::run("settings text lines", || {
+            posture_ui::theme::load_css();
+            let group = section_box("Title", "Hint");
+            let inner = ui::vbox(1);
+            let mut names = vec![group.first_child().unwrap()];
+            names.push(names[0].next_sibling().unwrap());
+            let mut add = |parent: &gtk4::Box, row: &gtk4::Box| {
+                parent.append(row);
+                let mut first = row.first_child().unwrap();
+                while let Some(child) = first.first_child().filter(|_| first.is::<gtk4::Box>()) {
+                    first = child;
+                }
+                names.push(first);
+            };
+            let rail = |line: Option<&str>| {
+                let (row, _) = scale_row("Rail", "", (0.0, 1.0, 0.1), |v| format!("{v:.1}"));
+                if let Some(line) = line {
+                    subtitle(&row, line);
+                }
+                row
+            };
+            let (plain, two_line) = (rail(None), rail(Some("More")));
+            let words = words_label();
+            words.set_text("Words");
+            let words_row = kind_row("Words", &words);
+            add(&group, &plain);
+            add(&group, &two_line);
+            add(&group, &words_row);
+            let (switch, _) = switch_row("Switch", "", true);
+            subtitle(&switch, "More");
+            add(&group, &switch);
+            add(&group, &kind_row("Field", &gtk4::Entry::new()));
+            add(&inner, &switch_row("Nested", "", true).0);
+            group.append(&inner);
+            let note = note("Note", Tone::Faint);
+            group.append(&note);
+            names.push(note.upcast());
+            let under = rail(None);
+            dependent(&[&under]);
+            group.append(&under);
+
+            let window = gtk4::Window::builder()
+                .default_width(700)
+                .child(&group)
+                .build();
+            window.present();
+            posture_ui::gtk_test::wait_until("the group is laid out", || group.width() > 0);
+            let x = |w: &gtk4::Widget| w.compute_bounds(&group).unwrap().x();
+            let end = |w: &gtk4::Widget| x(w) + w.compute_bounds(&group).unwrap().width();
+            for name in &names {
+                assert_eq!(x(name), x(&names[0]), "{name:?}");
+            }
+            // The rails start at one x, under a switch too, and values end
+            // on one.
+            let scale = |row: &gtk4::Box| row.last_child().unwrap().prev_sibling().unwrap();
+            for row in [&two_line, &under] {
+                assert_eq!(x(&scale(row)), x(&scale(&plain)));
+            }
+            for row in [&two_line, &under, &words_row] {
+                assert_eq!(
+                    end(&row.last_child().unwrap()),
+                    end(&plain.last_child().unwrap())
+                );
+            }
+            window.destroy();
         });
     }
 

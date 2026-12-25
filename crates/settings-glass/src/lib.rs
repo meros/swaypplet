@@ -564,7 +564,7 @@ fn build_knob(state: &Rc<State>, knob: &'static Knob) -> gtk4::Box {
     let line = match knob.label {
         "Clarity" => "How much shows through",
         "Frost" => "How blurred what is behind is",
-        "Refraction" => "How much it bends what is behind",
+        "Refraction" => "How far it bends light",
         "Dispersion" => "Colour fringes at the edge",
         "Highlight" => "Light along the top edge",
         "Bevel" => "How wide the edge is",

@@ -2301,6 +2301,7 @@ dependencies = [
  "posture-base-core",
  "posture-settings-kit",
  "posture-system",
+ "posture-tokens",
  "posture-ui",
  "serde_json",
 ]

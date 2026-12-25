@@ -261,7 +261,6 @@ impl BarPane {
             "The centre card shows over a full-screen window. In the bar it is out of the way, but you look down for it, and it is not shown over a full-screen window.",
             &osd_labels,
         );
-        form::subtitle(&row_osd, "Where a volume or brightness key shows");
         osd_group.append(&row_osd);
 
         let pins_group = section_box(

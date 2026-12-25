@@ -105,7 +105,8 @@ pub use quake::{
     refresh_quake_tag_colors, set_quake_prompt, set_quake_shard_active, set_quake_status,
 };
 pub use row::{
-    Row, list, list_row, row, row_button, set_busy, set_instant, set_pick, set_selected,
+    Row, list, list_row, row, row_button, set_busy, set_form_rows, set_instant, set_pick,
+    set_selected,
 };
 #[allow(unused_imports)]
 pub use scroll_fade::{FADE as SCROLL_FADE, ScrollFade, scroll_fade};
