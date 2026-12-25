@@ -62,6 +62,8 @@ type Done = Box<dyn FnOnce(Option<usize>)>;
 /// yet.
 pub struct Chooser {
     sources: Vec<Source>,
+    /// What was picked a moment ago: the card opens on it.
+    before: Option<usize>,
     /// Taken by the answer; later ones are not given.
     done: RefCell<Option<Done>>,
     card: RefCell<Option<Rc<Card>>>,
@@ -73,11 +75,13 @@ pub struct Chooser {
 pub fn open(
     app: &gtk4::Application,
     sources: Vec<Source>,
+    before: Option<usize>,
     shown: impl FnOnce() + 'static,
     done: impl FnOnce(Option<usize>) + 'static,
 ) -> Rc<Chooser> {
     let chooser = Rc::new(Chooser {
         sources,
+        before,
         done: RefCell::new(Some(Box::new(done))),
         card: RefCell::new(None),
         lock: RefCell::new(None),
@@ -309,10 +313,16 @@ impl Card {
             ),
         };
 
+        let before = chooser.before.filter(|i| *i < facts.len());
+        let ask = match before {
+            Some(_) => format!("{ask} What you picked last is selected."),
+            None => ask.to_string(),
+        };
+
         let head = ui::vbox(0);
         head.add_css_class("share-head");
         head.append(&ui::text(what, ui::Text::TitleSm, ui::Tone::Fg));
-        head.append(&ui::text(ask, ui::Text::Label, ui::Tone::Muted));
+        head.append(&ui::text(&ask, ui::Text::Label, ui::Tone::Muted));
 
         let entry = gtk4::SearchEntry::builder()
             .hexpand(true)
@@ -399,6 +409,10 @@ impl Card {
                 gone: false,
             })
             .collect();
+        let mut choice = Choice::new(items);
+        if let Some(i) = before {
+            choice.select(i);
+        }
         let card = Rc::new(Card {
             surface: RefCell::new(None),
             view,
@@ -418,7 +432,7 @@ impl Card {
             here,
             still,
             stage_size,
-            choice: RefCell::new(Choice::new(items)),
+            choice: RefCell::new(choice),
             stream: RefCell::new(None),
             seen: Rc::default(),
             turn: Cell::new(0),
@@ -877,6 +891,10 @@ mod tests {
 
     /// A chooser and its card over two windows and a screen, on no surface.
     fn chooser() -> (Rc<Chooser>, Rc<Card>, Answers) {
+        chooser_after(None)
+    }
+
+    fn chooser_after(before: Option<usize>) -> (Rc<Chooser>, Rc<Card>, Answers) {
         let answers = Answers::default();
         let said = answers.clone();
         let window = |id: &str| Source::Window {
@@ -892,6 +910,7 @@ mod tests {
                 window("p-1"),
                 window("p-2"),
             ],
+            before,
             done: RefCell::new(Some(Box::new(move |a| said.borrow_mut().push(a)))),
             card: RefCell::new(None),
             lock: RefCell::new(None),
@@ -966,6 +985,22 @@ mod tests {
             card.step(-1);
             card.accept(&chooser);
             assert_eq!(*answers.borrow(), [Some(2)]);
+        });
+    }
+
+    #[test]
+    fn asked_again_the_last_pick_is_selected_and_not_answered() {
+        gtk_test::run("share: again", || {
+            let (chooser, card, answers) = chooser_after(Some(2));
+            assert_eq!(card.choice.borrow().selected(), Some(2));
+            assert!(answers.borrow().is_empty());
+            // Its window closing leaves nothing selected, as for any other.
+            arm(&card);
+            card.follow(&HashMap::from([("p-1".to_string(), "alpha".to_string())]));
+            card.accept(&chooser);
+            assert!(answers.borrow().is_empty());
+            let (_, card, _) = chooser_after(Some(9));
+            assert_eq!(card.choice.borrow().selected(), Some(0));
         });
     }
 

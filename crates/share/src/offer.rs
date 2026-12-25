@@ -40,6 +40,17 @@ pub enum Source {
     },
 }
 
+impl Source {
+    /// The same screen or window, whatever it is called by now.
+    pub fn is(&self, other: &Source) -> bool {
+        match (self, other) {
+            (Source::Screen { connector: a, .. }, Source::Screen { connector: b, .. })
+            | (Source::Window { id: a, .. }, Source::Window { id: b, .. }) => a == b,
+            _ => false,
+        }
+    }
+}
+
 /// A source and the line that names it to the portal.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Offer {

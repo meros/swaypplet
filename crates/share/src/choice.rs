@@ -6,6 +6,13 @@
 //! and when the selected window closes the selection goes with it instead of
 //! moving on to a neighbour somebody was about to press Enter on.
 
+/// One row of the list.
+///
+/// A window that may not be shared (Poise's private windows, to come) gets
+/// its mark here, beside `gone`: `refresh` keeps it in the list, and `step`,
+/// `select` and `filter` pass it by, so it can be seen and never answered.
+/// `Facts::detail` says why, and nothing of it is captured, because only the
+/// selected item is.
 pub struct Item {
     /// What the filter looks in.
     pub words: String,

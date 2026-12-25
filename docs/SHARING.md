@@ -25,6 +25,10 @@ short `PATH`. Restart the portal after a change
   outside, a filter that matches nothing, a selected window that closes, a
   picker that dies. Enter counts only once the card has been up for half a
   second, so a key meant for the page that asked is not an answer.
+- **Some apps ask twice.** Chromium asks once for the picture in its own
+  dialog and again when its Share is pressed. The second time, within two
+  minutes, what was picked last is already selected and Enter shares it. The
+  chooser never answers by itself: it cannot know that it is the same app.
 - **Not behind the lock.** A locked session is answered no before anything
   opens, and a lock closes a chooser that is up.
 - **It works without the panel.** The running panel shows the chooser. If it

@@ -51,6 +51,8 @@ const LOCKED: Duration = Duration::from_millis(1000);
 #[derive(Serialize, Deserialize)]
 struct Request {
     sources: Vec<Source>,
+    /// The one picked last time, to open on.
+    before: Option<usize>,
 }
 
 /// One JSON line back: `Shown` once it is on screen, then the answer.
@@ -102,18 +104,61 @@ fn pick(input: &[u8], fallback: Option<&str>) -> Option<Vec<u8>> {
         return None;
     }
     let offers = offer::parse(input);
-    let sources = || offers.iter().map(|o| o.source.clone()).collect();
-    ask_panel(sources())
+    let last = last_path();
+    let sources: Vec<Source> = offers.iter().map(|o| o.source.clone()).collect();
+    let request = Request {
+        before: recall(&last, &sources),
+        sources,
+    };
+    let picked = ask_panel(&request)
         .or_else(|| {
             eprintln!("posture share: no answer from the panel; opening a picker here");
-            ask_standalone(sources())
+            ask_standalone(&request)
         })
         .map(|answer| line_of(&offers, answer))
         .unwrap_or_else(|| {
             let command = fallback?;
             eprintln!("posture share: no picker; running the fallback");
             ask_command(command, input, &offers)
-        })
+        })?;
+    if let Some(offer) = offers.iter().find(|o| o.line == picked) {
+        remember(&last, &offer.source);
+    }
+    Some(picked)
+}
+
+/// An app may ask twice for one share: Chromium does, once for the picture in
+/// its own dialog and once for the share itself. Asked again within this
+/// long, the picker opens on what was picked last, so a second Enter is the
+/// same answer as the first. It never answers by itself: the portal does not
+/// say that it is the same app. This process keeps it, because it is there
+/// whichever picker is.
+const AGAIN: Duration = Duration::from_secs(120);
+
+fn last_path() -> PathBuf {
+    posture_base_core::paths::per_display_file("posture-share", "last", "default")
+}
+
+fn remember(path: &std::path::Path, source: &Source) {
+    let kept = serde_json::to_vec(source).map_err(std::io::Error::from);
+    if let Err(e) = kept.and_then(|json| std::fs::write(path, json)) {
+        eprintln!("posture share: the pick is not remembered: {e}");
+    }
+}
+
+/// The source picked a moment ago, if it is offered again.
+fn recall(path: &std::path::Path, sources: &[Source]) -> Option<usize> {
+    let age = std::fs::metadata(path)
+        .ok()?
+        .modified()
+        .ok()?
+        .elapsed()
+        .ok()?;
+    if age >= AGAIN {
+        return None;
+    }
+    let last: Source = serde_json::from_slice(&std::fs::read(path).ok()?).ok()?;
+    sources.iter().position(|s| s.is(&last))
 }
 
 fn line_of(offers: &[Offer], answer: Option<usize>) -> Option<Vec<u8>> {
@@ -149,22 +194,22 @@ fn answer_from(from: impl Read + Send + 'static, patience: Duration) -> Answer {
     }
 }
 
-fn request(sources: Vec<Source>) -> Option<Vec<u8>> {
-    let mut json = serde_json::to_vec(&Request { sources }).ok()?;
+fn line(request: &Request) -> Option<Vec<u8>> {
+    let mut json = serde_json::to_vec(request).ok()?;
     json.push(b'\n');
     Some(json)
 }
 
-fn ask_panel(sources: Vec<Source>) -> Answer {
-    ask_socket(&socket_path(), sources, PANEL)
+fn ask_panel(request: &Request) -> Answer {
+    ask_socket(&socket_path(), request, PANEL)
 }
 
-fn ask_socket(path: &std::path::Path, sources: Vec<Source>, patience: Duration) -> Answer {
+fn ask_socket(path: &std::path::Path, request: &Request, patience: Duration) -> Answer {
     let mut stream = UnixStream::connect(path).ok()?;
     stream
         .set_write_timeout(Some(Duration::from_secs(1)))
         .ok()?;
-    stream.write_all(&request(sources)?).ok()?;
+    stream.write_all(&line(request)?).ok()?;
     let answer = answer_from(stream.try_clone().ok()?, patience);
     // Hung up either way, which takes down a picker that comes too late.
     let _ = stream.shutdown(Shutdown::Both);
@@ -181,7 +226,7 @@ impl Drop for Killed {
     }
 }
 
-fn ask_standalone(sources: Vec<Source>) -> Answer {
+fn ask_standalone(request: &Request) -> Answer {
     let child = Command::new(std::env::current_exe().ok()?)
         .args(["share", "--standalone"])
         .stdin(Stdio::piped())
@@ -196,7 +241,7 @@ fn ask_standalone(sources: Vec<Source>) -> Answer {
     };
     // Held until the answer: its end tells the picker nobody is asking.
     let mut to = child.0.stdin.take()?;
-    to.write_all(&request(sources)?).ok()?;
+    to.write_all(&line(request)?).ok()?;
     to.flush().ok()?;
     answer_from(child.0.stdout.take()?, STANDALONE)
 }
@@ -298,6 +343,7 @@ fn answer<A: Asker + 'static>(app: &gtk4::Application, call: Call<A>) -> Rc<choo
     let chooser = chooser::open(
         app,
         call.request.sources,
+        call.request.before,
         move || shown.borrow_mut().say(&Reply::Shown),
         move |picked| {
             asker
@@ -392,6 +438,13 @@ mod tests {
         offer::parse(LINES).into_iter().map(|o| o.source).collect()
     }
 
+    fn asking() -> Request {
+        Request {
+            sources: sources(),
+            before: Some(1),
+        }
+    }
+
     fn replies(said: &'static str) -> Answer {
         answer_from(said.as_bytes(), Duration::from_secs(5))
     }
@@ -431,10 +484,10 @@ mod tests {
     #[test]
     fn a_panel_that_is_not_there_or_hangs_is_no_answer() {
         let path = temp_socket("share-hang");
-        assert_eq!(ask_socket(&path, sources(), PANEL), None);
+        assert_eq!(ask_socket(&path, &asking(), PANEL), None);
         // Listening, and never a word.
         let _listener = UnixListener::bind(&path).unwrap();
-        let answer = ask_socket(&path, sources(), Duration::from_millis(50));
+        let answer = ask_socket(&path, &asking(), Duration::from_millis(50));
         let _ = std::fs::remove_file(&path);
         assert_eq!(answer, None);
     }
@@ -451,14 +504,33 @@ mod tests {
         let picker = std::thread::spawn(move || {
             let mut call = rx.recv_blocking().unwrap();
             assert_eq!(call.request.sources, sources());
+            assert_eq!(call.request.before, Some(1));
             call.asker.say(&Reply::Shown);
             call.asker.say(&Reply::Pick(2));
             // The asker leaves, and the channel closes with it.
             assert!(call.gone.recv_blocking().is_err());
         });
-        assert_eq!(ask_socket(&path, sources(), PANEL), Some(Some(2)));
+        assert_eq!(ask_socket(&path, &asking(), PANEL), Some(Some(2)));
         picker.join().unwrap();
         server.join().unwrap();
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn the_last_pick_is_known_by_what_it_is_and_for_a_while() {
+        let path = temp_socket("share-last");
+        assert_eq!(recall(&path, &sources()), None);
+        remember(&path, &sources()[2]);
+        assert_eq!(recall(&path, &sources()), Some(2));
+        // Another title and another place in the list, the same window.
+        let later = offer::parse(b"Window: new name (p-2)\nWindow: ~ (p-1)\n");
+        let later: Vec<Source> = later.into_iter().map(|o| o.source).collect();
+        assert_eq!(recall(&path, &later), Some(0));
+        assert_eq!(recall(&path, &later[1..]), None);
+        let old = std::time::SystemTime::now() - AGAIN;
+        let file = std::fs::File::options().write(true).open(&path).unwrap();
+        file.set_modified(old).unwrap();
+        assert_eq!(recall(&path, &sources()), None);
         let _ = std::fs::remove_file(&path);
     }
 
