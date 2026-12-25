@@ -24,7 +24,7 @@
 //! test as well: delete it, and the ratchet holds the ground gained.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 /// Upward edges that exist today: (from, to), crate names without the
 /// `posture-` prefix.
@@ -68,7 +68,7 @@ const GLIB: &[&str] = &["glib", "gio"];
 const PREFIX: &str = "posture-";
 
 fn root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+    PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR").expect("run through cargo")).join("../..")
 }
 
 /// One place per crate, from docs/DEVELOPMENT.md's code layout table: (row, rank).
@@ -297,5 +297,39 @@ fn crates_depend_only_on_earlier_layers_and_gtk_stays_above_the_core() {
         errors.is_empty(),
         "layering (docs/DEVELOPMENT.md \"Code layout\", docs/ARCHITECTURE.md \"Structure\"):\n  {}",
         errors.join("\n  ")
+    );
+}
+
+/// A new worktree starts from another one's compiled output (dev/warm.sh),
+/// and cargo reuses it without a look at the paths compiled into it. A test
+/// that had its worktree's path from `env!` would then read the other tree,
+/// and pass or fail on sources that are not the ones under test.
+#[test]
+fn no_worktree_path_is_compiled_in() {
+    // Split, so this file does not name them itself.
+    let banned = [
+        concat!("env!(\"CARGO_", "MANIFEST_DIR"),
+        concat!("env!(\"CARGO_", "MANIFEST_PATH"),
+        concat!("env!(\"CARGO_", "BIN_EXE_"),
+    ];
+    let mut bad = Vec::new();
+    let mut dirs = vec![root().join("crates")];
+    while let Some(dir) = dirs.pop() {
+        for entry in std::fs::read_dir(&dir).expect("a source directory") {
+            let path = entry.expect("a directory entry").path();
+            if path.is_dir() {
+                dirs.push(path);
+            } else if path.extension().is_some_and(|e| e == "rs") {
+                let text = std::fs::read_to_string(&path).expect("a source file");
+                if banned.iter().any(|b| text.contains(b)) {
+                    bad.push(path.display().to_string());
+                }
+            }
+        }
+    }
+    assert!(
+        bad.is_empty(),
+        "read it with std::env::var when the test runs instead:\n  {}",
+        bad.join("\n  ")
     );
 }

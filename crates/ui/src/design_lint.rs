@@ -1113,9 +1113,11 @@ fn component_scope_violations() -> Vec<Violation> {
 
 // ── Rust scan ───────────────────────────────────────────────────────────
 
-/// The workspace root: the lint reads every crate's sources.
+/// The workspace root: the lint reads every crate's sources. Asked for when
+/// it runs: a compiled-in path would be the worktree that built this first
+/// (dev/warm.sh).
 fn root() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+    PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR").expect("run through cargo"))
         .join("../..")
         .canonicalize()
         .unwrap()

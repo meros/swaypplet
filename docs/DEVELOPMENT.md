@@ -6,9 +6,11 @@ own variables, `POSTURE_` the program's.
 
 ## Tools and checks
 
+- `dev/check.sh` is the one command to run after an edit: format, every test (the widget tests in a headless sway of their own) and clippy. It always takes the whole workspace, since cargo compiles only what an edit reaches. `cargo test -p <crate>` is slower: it picks other dependency features and compiles about sixty crates again.
+- A new worktree's `target/` starts from the output of the last push that passed (`dev/warm.sh`, run by the dev shell). For that to be safe, no code may compile its worktree's path in: read `CARGO_MANIFEST_DIR` with `std::env::var` when the test runs. `crates/posture/tests/layering.rs` checks it.
 - `dev/render.sh --mode <surface>` renders one surface in a nested headless sway and saves a PNG. `PSTR_COMPOSITOR=poise` renders under Poise, offscreen. `PSTR_LOOK=live` takes the look of the running session's sway config, `PSTR_BEFORE` opens windows behind the glass, and `PSTR_SCALE=2` renders at HiDPI. `dev/render-all.sh capture DIR` renders every surface in dark and light over two backdrops. All of it draws in software (llvmpipe), except `--mode jump` and `--mode share`, whose live window pictures exist only on the GPU; `PSTR_GPU=1` draws the rest there too.
 - `dev/readme-shots.sh` makes every picture in the README, from invented data.
-- `dev/frame-bench.sh` measures frame timing; `--gate` is what `.githooks/pre-push` runs (`git config core.hooksPath .githooks`), after the tests and `dev/leak-soak.sh --reps 10`.
+- `dev/frame-bench.sh` measures frame timing; `--gate` is what `.githooks/pre-push` runs (`git config core.hooksPath .githooks`), after `dev/check.sh` and `dev/leak-soak.sh --reps 10 --split`.
 - `nix flake check` runs the gates: `tests` (every test, the widget tests in a headless sway inside the sandbox), `clippy` (`-D warnings`), `fmt`, `soak` (the leak soak against the package) and `build`. `nix build .#checks.x86_64-linux.<name>` runs one.
 - The harness never touches the running session: it starts its own compositor, its own cache and its own D-Bus session.
 

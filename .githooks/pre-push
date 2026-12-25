@@ -1,11 +1,7 @@
 #!/usr/bin/env bash
-# Before a push: the tests, the leak soak (dev/leak-soak.sh), then the
-# hidden-buffer gate (dev/hidden-buffers.sh) and the frame-time gate
-# (dev/frame-bench.sh).
-#
-# With a display (any graphical session), the tests run with
-# POSTURE_REQUIRE_DISPLAY=1: a widget test that cannot build its widgets
-# fails instead of passing without running (crates/ui/src/gtk_test.rs).
+# Before a push: format, tests and clippy (dev/check.sh), the leak soak
+# (dev/leak-soak.sh), then the hidden-buffer gate (dev/hidden-buffers.sh) and
+# the frame-time gate (dev/frame-bench.sh).
 #
 # The soak boots its own nested headless sway and dbus, runs the debug
 # binary the tests just built, and fails when a widget type grows with the
@@ -46,43 +42,34 @@ fi
 # (nx waited for an end of output that never came) and nx's own lock.
 nix develop -c sccache --start-server </dev/null >/dev/null 2>&1 9>&- || true
 
-if [ -n "${WAYLAND_DISPLAY:-}" ] || [ -n "${DISPLAY:-}" ]; then
-  export POSTURE_REQUIRE_DISPLAY=1
-else
-  echo "pre-push: no display, the widget tests skip their bodies"
-fi
-# The dev profile: incremental, so an edit recompiles the tests in about
-# 17 s, where a release test build recompiled the whole crate (2.5 min).
-#
-# A failure prints what failed, so nobody runs the tests again to find out:
-# every failing test (--no-fail-fast: one run names them all) with its
-# output, less the lines of what passed. The whole log stays in target/.
+# Format, every test and clippy (dev/check.sh). A failure prints what failed,
+# so nobody runs it again to find out; the whole logs stay in target/.
 target="${CARGO_TARGET_DIR:-target}"
-mkdir -p "$target"
-log="$target/pre-push-tests.log"
-if nix develop -c cargo test --quiet --no-fail-fast >"$log" 2>&1; then
-  awk '/^test result: ok/ { n += $4 } END { print "pre-push: " n " tests passed" }' "$log"
-else
-  grep -vE '^(running [0-9]+ tests?|test result: ok\..*|[.iF]+( [0-9]+/[0-9]+)?|)$' "$log" | tail -n 300
-  echo "pre-push: tests failed (whole log: $log)"
-  sed -nE 's/^---- (.*) stdout ----$/  failed: \1/p' "$log"
-  exit 1
-fi
+# A branch older than a script gets this hook's copy of it.
+check=dev/check.sh; [ -x "$check" ] || check="$here/dev/check.sh"
+"$check" || exit 1
+# What that compiled, for the next new worktree to start from. Not having it
+# costs time only. Not from a branch older than dev/warm.sh: its tests have
+# their worktree's path compiled in.
+[ -n "${CARGO_TARGET_DIR:-}" ] || [ ! -x dev/warm.sh ] || dev/warm.sh save || true
 
 [ -n "${PSTR_SKIP_GATE:-}" ] && { echo "pre-push: leak soak and frame gate skipped"; exit 0; }
 
 # The dev build: the tests compiled nearly all of it already.
 nix develop -c cargo build --quiet || exit 1
-# nix develop for notify-send; the session's sway stays on PATH.
-if ! timeout 600 nix develop -c dev/leak-soak.sh --bin "$target/debug/posture" --reps 10 \
-     2>&1 | tail -16; then
-  echo "pre-push: leak soak failed"
-  exit 1
-fi
-# The release build happens in a tree all worktrees share (dev/gate-build.sh):
-# a fresh worktree compiles what its branch changed, not the whole graph.
+# The release build for the two gates below, beside the soak, which mostly
+# waits. It happens in a tree all worktrees share (dev/gate-build.sh): a
+# fresh worktree compiles what its branch changed, not the whole graph.
 gate_bin="$target/gate/posture"
-nix develop -c "$here/dev/gate-build.sh" "$gate_bin" || { echo "pre-push: release build failed"; exit 1; }
+CARGO_BUILD_JOBS="${PSTR_JOBS:-2}" nice nix develop -c "$here/dev/gate-build.sh" "$gate_bin" &
+gate_build=$!
+soak=dev/leak-soak.sh; grep -q -e --split "$soak" || soak="$here/dev/leak-soak.sh"
+# nix develop for notify-send; the session's sway stays on PATH.
+timeout 600 nix develop -c "$soak" --bin "$target/debug/posture" --reps 10 --split 2>&1 | tail -30
+soaked=$?
+# Waited for either way, so nothing outlives the hook.
+wait "$gate_build" || { echo "pre-push: release build failed"; exit 1; }
+[ "$soaked" = 0 ] || { echo "pre-push: leak soak failed"; exit 1; }
 sway_bin="${POSTURE_SWAY:-$(command -v sway)}"
 # No surface may keep buffers the size of the screen once it is hidden.
 # Exit 2 is a machine without a GPU, where there is nothing to count.

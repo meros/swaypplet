@@ -218,10 +218,15 @@ opt-level = 1
 
 [profile.dev]
 opt-level = 0
-debug = 1                # Line tables only: drastically cuts debuginfo emission & linker workload
-split-debuginfo = "unpacked"
+# File and line in a backtrace, for our own code only, and inside the binary:
+# "unpacked" left 24,000 small files beside the tests, and with the
+# dependencies' debug info made target/ 4.9 GB where this makes it 2.2 GB
+# (dev/warm.sh copies it to every new worktree).
+debug = "line-tables-only"
+split-debuginfo = "off"
 incremental = true
 
 # Optimize dependencies slightly so GTK event dispatch remains fast without slowing crate compilation
 [profile.dev.package."*"]
 opt-level = 1
+debug = false
