@@ -41,3 +41,31 @@
 .launcher-notice {
     margin: 0 var(--space-4) var(--space-2);
 }
+
+/* ── The sharing chooser (crates/share/src/chooser.rs, `posture share`) ──
+   The picker's card, wider: the list on the left, the selected item's
+   picture and the answers on the right. ── */
+.share-card {
+    /* The card gutter (§3.6). */
+    padding: var(--space-4);
+}
+
+/* The title and the group headings start where the rows' icons do. */
+.share-head {
+    padding: var(--space-1) var(--space-4) 0;
+}
+
+.share-group {
+    padding: var(--space-3) var(--space-4) var(--space-1);
+}
+
+.share-note {
+    padding: var(--space-3) var(--space-4);
+}
+
+/* Room for a title on two lines whether or not it needs them, so the card
+   keeps its size from one item to the next. */
+.share-words {
+    min-height: 56px;
+    padding: 0 var(--space-1);
+}

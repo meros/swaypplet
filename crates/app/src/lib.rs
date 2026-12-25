@@ -544,6 +544,8 @@ pub fn run() {
         // Picker server: `posture dmenu` clients hand their request to
         // this warm process instead of cold-starting GTK.
         posture_dmenu::start_server(app);
+        // The same for `posture share`, the screen sharing chooser.
+        posture_share::start_server(app);
 
         // SIGUSR1 toggles panel visibility
         let s = state_clone.clone();

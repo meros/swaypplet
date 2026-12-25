@@ -80,6 +80,10 @@ fn main() {
         // dmenu-style picker — thin client to the panel's picker server,
         // with a standalone GTK fallback when no panel is listening.
         Some("dmenu") => posture_dmenu::run(args),
+        // The chooser xdg-desktop-portal-wlr runs when an app asks to share
+        // a screen or a window: the same shape, a client of the panel with a
+        // picker of its own to fall back on.
+        Some("share") => posture_share::run(args),
         // What systemd's OnFailure= runs when the panel dies: collect, sign,
         // save on this computer (crates/screenshot/src/quality/crash.rs). No GTK.
         Some("crash-report") => posture_screenshot::quality::crash::run(args),

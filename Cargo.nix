@@ -423,6 +423,16 @@ rec {
       # File a bug if you depend on any for non-debug work!
       debug = internal.debugCrate { inherit packageId; };
     };
+    "posture-share" = rec {
+      packageId = "posture-share";
+      build = internal.buildRustCrateWithFeatures {
+        packageId = "posture-share";
+      };
+
+      # Debug support which might change between releases.
+      # File a bug if you depend on any for non-debug work!
+      debug = internal.debugCrate { inherit packageId; };
+    };
     "posture-switch-user" = rec {
       packageId = "posture-switch-user";
       build = internal.buildRustCrateWithFeatures {
@@ -5647,6 +5657,10 @@ rec {
             packageId = "posture-screenshot";
           }
           {
+            name = "posture-share";
+            packageId = "posture-share";
+          }
+          {
             name = "posture-switch-user";
             packageId = "posture-switch-user";
           }
@@ -5838,6 +5852,10 @@ rec {
           {
             name = "posture-settings";
             packageId = "posture-settings";
+          }
+          {
+            name = "posture-share";
+            packageId = "posture-share";
           }
           {
             name = "posture-system";
@@ -7752,6 +7770,70 @@ rec {
           {
             name = "serde_json";
             packageId = "serde_json";
+          }
+        ];
+
+      };
+      "posture-share" = rec {
+        crateName = "posture-share";
+        version = "0.1.0";
+        edition = "2024";
+        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/share; };
+        libName = "posture_share";
+        dependencies = [
+          {
+            name = "async-channel";
+            packageId = "async-channel";
+          }
+          {
+            name = "gio";
+            packageId = "gio";
+          }
+          {
+            name = "glib";
+            packageId = "glib";
+          }
+          {
+            name = "gtk4";
+            packageId = "gtk4";
+            features = [ "v4_14" ];
+          }
+          {
+            name = "log";
+            packageId = "log";
+          }
+          {
+            name = "posture-base-core";
+            packageId = "posture-base-core";
+          }
+          {
+            name = "posture-devices";
+            packageId = "posture-devices";
+          }
+          {
+            name = "posture-jump";
+            packageId = "posture-jump";
+          }
+          {
+            name = "posture-tokens";
+            packageId = "posture-tokens";
+          }
+          {
+            name = "posture-ui";
+            packageId = "posture-ui";
+          }
+          {
+            name = "serde";
+            packageId = "serde";
+            features = [ "derive" ];
+          }
+          {
+            name = "serde_json";
+            packageId = "serde_json";
+          }
+          {
+            name = "swayipc";
+            packageId = "swayipc";
           }
         ];
 
