@@ -104,6 +104,31 @@ than asking first. Glass keeps its own Undo, over its whole tuning history.
 The footer's status line says "System default: …" (what the default is) or
 "Custom — saved to …" on every pane.
 
+### Where text stands
+
+Every pane sets its text on the same lines (`form.rs`, `15-settings.css`):
+
+| line | from the group's edge | what stands on it |
+|---|---|---|
+| text line | `--space-4` | every word: the pane's title, group names, hints, row names, subtitles, notes, the footer; and buttons that stand at the left |
+| fill line | `--space-2` | what fills the width: a canvas, a grid, a wide field; and the right end of every control |
+| rail line | the 160 px gutter after the text line | every rail and text field, in an indented row too |
+| value line | `--space-4`, from the right | every value that is text: a rail's number, a row's words |
+
+| role | type and tone | made by |
+|---|---|---|
+| group name | overline, muted | `section_box`, `group_title` |
+| hint, note that explains | caption, faint | `section_box`, `note(_, Faint)` |
+| row name | body | the row helpers |
+| subtitle, note that states | caption, muted | `subtitle`, `note(_, Muted)` |
+| words as a value | body, muted | `words_label` |
+| number beside a rail | caption, muted, mono | `value_label` |
+
+A pane sets no inset of its own. Words put straight into a group come from
+`form::note`, and anything else that starts where words do goes through
+`form::text_line`. `words_start_on_one_line_and_values_end_on_one` measures
+the lines.
+
 A group says what it is for in a visible line under its name. A row keeps
 its long hint in a tooltip and, where its name does not say enough, a few
 plain words under the name (`form::subtitle`: "Screen off on battery", "A

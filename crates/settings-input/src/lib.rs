@@ -303,12 +303,10 @@ impl State {
     fn fill_layouts(self: &Rc<Self>, codes: &[String]) {
         ui::clear_children(&self.layouts);
         if codes.is_empty() {
-            let none = ui::text(
+            let none = form::note(
                 "The system's layouts. Add one to choose your own.",
-                ui::Text::Caption,
                 ui::Tone::Faint,
             );
-            none.set_xalign(0.0);
             self.layouts.append(&none);
             return;
         }
@@ -317,8 +315,7 @@ impl State {
             let row = form::row();
             // The name in the gutter, its code beside it: what a hand edit
             // of the file or `settings set input.layouts` would spell.
-            let name = form::row_label(self.catalogue.describe(code).unwrap_or(code));
-            name.set_xalign(0.0);
+            let name = form::rail_label(self.catalogue.describe(code).unwrap_or(code));
             row.append(&name);
             let code_label = ui::text(code, ui::Text::Caption, ui::Tone::Faint);
             ui::set_mono(&code_label, true);
@@ -386,7 +383,7 @@ impl State {
             .collect();
         for hit in &hits {
             let content = ui::hbox(3);
-            let name = ui::text(&hit.description, ui::Text::Label, ui::Tone::Fg);
+            let name = ui::text(&hit.description, ui::Text::Body, ui::Tone::Fg);
             name.set_xalign(0.0);
             name.set_ellipsize(gtk4::pango::EllipsizeMode::End);
             content.append(&name);
@@ -405,12 +402,10 @@ impl State {
         ui::clear_children(&self.devices);
         let listed = service::listed(&devices);
         if listed.is_empty() {
-            let none = ui::text(
+            let none = form::note(
                 "No keyboard, touchpad or mouse is connected.",
-                ui::Text::Caption,
                 ui::Tone::Faint,
             );
-            none.set_xalign(0.0);
             self.devices.append(&none);
         }
         for d in listed {
@@ -436,7 +431,9 @@ impl State {
                 "touchpad" => "Touchpad",
                 _ => "Keyboard",
             };
-            row.append(&ui::text(kind, ui::Text::Caption, ui::Tone::Muted));
+            let kind_label = form::words_label();
+            kind_label.set_text(kind);
+            row.append(&kind_label);
             self.devices.append(&row);
         }
         *self.reported.borrow_mut() = reported(&devices, self.catalogue);

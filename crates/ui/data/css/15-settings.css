@@ -45,34 +45,58 @@
     padding: var(--space-3) var(--space-4) var(--space-1);
 }
 
-/* The pane's name over it, where a tab strip used to be. */
+/* The pane's name over it, where a tab strip used to be, on the text
+   line. */
 .settings-title {
-    padding: 0 var(--space-2) var(--space-3);
+    padding: 0 var(--space-4) var(--space-3);
 }
 
 /* A group's fills and controls sit --space-2 in from its edge: a 32px
    control that ends a row is a capsule concentric with the group's corner
    (--radius-nested, §3.6), and a 24px one stands --space-2 further in,
-   as far from the side as from the foot. Words stand a step in again,
-   where they always started. */
+   as far from the side as from the foot. That is the fill line.
+
+   Words stand --space-3 in from it on both sides, on the text line: every
+   name, hint, subtitle and note starts there, and every value that is text
+   ends there. That is --space-4 from the group's edge, where the pane's
+   title and the footer stand too (docs/SETTINGS.md, "Where text stands").
+   Rows and the classes below carry the inset, never a container's own
+   children, so a row in a box of the group's stands where the others do. */
 .settings-group {
     padding: var(--space-2);
 }
 
-.settings-group > label {
+.settings-group-title {
     margin: var(--space-2) var(--space-3) 0;
 }
 
-.settings-group > .settings-row {
+.settings-group-hint {
+    margin: var(--space-2) var(--space-3) var(--space-3);
+}
+
+/* What is not a row but starts where words do (form::text_line). */
+.settings-text-line {
+    margin-left: var(--space-3);
+    margin-right: var(--space-3);
+}
+
+/* A sentence among the rows (form::note): the hint's own air. */
+.settings-note {
+    margin-top: var(--space-2);
+    margin-bottom: var(--space-2);
+}
+
+.settings-group .settings-row {
     padding-left: var(--space-3);
 }
 
-.settings-group > .settings-row switch {
+.settings-group .settings-row switch {
     margin-right: var(--space-2);
 }
 
-.settings-group-hint {
-    margin-bottom: var(--space-2);
+/* A value that is text: a rail's number, a row's words. */
+.settings-value {
+    margin-right: var(--space-3);
 }
 
 /* One row, one height: every row of a pane, a switch, a dropdown or a
@@ -97,9 +121,11 @@
 }
 
 /* A row with a subtitle under its name (form::subtitle): two lines stand
-   on the dense height with a little air above and below. */
+   on the dense height with a little air above and below. Not the padding
+   shorthand: it took the row's inset with it. */
 .settings-row.settings-row-two-line {
-    padding: var(--space-1) 0;
+    padding-top: var(--space-1);
+    padding-bottom: var(--space-1);
 }
 
 /* A control at the row's far end (form::kind_row): never
@@ -137,9 +163,13 @@
 }
 
 /* A row that means something only while the switch above it is on
-   (form::dependent): one step in, under it. */
+   (form::dependent): one step in, under it. Its rail gives the step back,
+   so it starts where the others do. */
 .settings-row.settings-dependent {
     margin-left: var(--space-4);
+}
+.settings-dependent .settings-rail-label {
+    min-width: calc(160px - var(--space-4));
 }
 
 /* ── Displays (crates/settings-displays/src/lib.rs) ──
@@ -151,11 +181,15 @@
 }
 
 /* The profile and extra-screen lists: rows shared with the Helm, here in
-   the pane's columns, their text at the label edge and their buttons at the
-   controls' edge (widgets::display drops the glyph for the pane). */
+   the pane's columns: their words on the text line and their buttons at the
+   controls' edge (widgets::display drops the glyph for the pane; the type
+   is ui::set_form_rows). */
 .settings-list .ui-row {
-    padding-left: 0;
-    padding-right: 0;
+    min-height: var(--row-height-dense);
+    padding: var(--space-1) 0 var(--space-1) var(--space-3);
+}
+.settings-list > label {
+    margin: var(--space-2) var(--space-3);
 }
 
 .displays-chips {
@@ -163,10 +197,15 @@
 }
 
 /* ── Quality (crates/settings-quality/src/lib.rs) ──
-   One report per block, on the group heading's inset: what it is and its
-   title, a line of facts, and what can be done with it. */
+   One report per block: what it is and its title, a line of facts, and what
+   can be done with it. The list is on the text line (form::text_line), and
+   the lines between the reports with it. */
 .quality-entry {
-    padding: var(--space-2) var(--space-3);
+    padding: var(--space-2) 0;
+}
+.settings-text-line > .ui-separator {
+    margin-left: 0;
+    margin-right: 0;
 }
 
 /* ── Prefixes (a bare `:` in the omnibox, crates/panel/src/lib.rs) ──
@@ -185,7 +224,8 @@
     padding: var(--space-1) var(--space-2);
 }
 
-/* ── No glass configuration on this host ── */
+/* ── No glass configuration on this host ── a group of words alone, on the
+   text line. */
 .settings-empty {
-    padding: var(--space-5);
+    padding: var(--space-4);
 }

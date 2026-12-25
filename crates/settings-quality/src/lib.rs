@@ -65,6 +65,7 @@ impl QualityPane {
             "Problems you reported, and crashes. They are saved on this computer only, and nothing is sent. To have one looked at, copy its path and give it to an agent here.",
         );
         let list = ui::vbox(0);
+        form::text_line(&list);
         group.append(&list);
 
         let new = form::action_button(

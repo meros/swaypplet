@@ -90,7 +90,6 @@ impl LocationMap {
             "Click where you are. Within a degree or two is plenty.",
         ));
         let caption = posture_settings_kit::form::words_label();
-        caption.set_xalign(0.0);
 
         let map = Rc::new(LocationMap {
             frame,

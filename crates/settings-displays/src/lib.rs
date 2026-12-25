@@ -169,26 +169,27 @@ impl DisplaysPane {
         ask.add_css_class("settings-group");
         let ask_title = ui::text("Keep this layout?", Text::TitleSm, Tone::Fg);
         ask_title.set_halign(gtk4::Align::Start);
-        let ask_text = ui::text("", Text::Caption, Tone::Muted);
-        ask_text.set_halign(gtk4::Align::Start);
+        form::text_line(&ask_title);
+        let ask_text = form::note("", Tone::Muted);
         ui::set_numeric(&ask_text, true);
         let keep_btn = ui::button("Keep", Kind::Primary);
         let revert_btn = ui::button("Revert", Kind::Secondary);
         let ask_row = ui::hbox(3);
         ask_row.append(&keep_btn);
         ask_row.append(&revert_btn);
+        form::text_line(&ask_row);
         ask.append(&ask_title);
         ask.append(&ask_text);
         ask.append(&ask_row);
         ask.set_visible(false);
 
-        let unavailable = ui::text(
+        let unavailable = form::caption(
             "This compositor does not offer output management, so the displays cannot be arranged here.",
-            Text::Caption,
             Tone::Muted,
         );
-        unavailable.set_wrap(true);
-        unavailable.set_max_width_chars(form::HINT_CHARS);
+        // In no group: the text line is that far from the groups' edge.
+        unavailable.set_margin_start(posture_tokens::space(4));
+        unavailable.set_margin_end(posture_tokens::space(4));
         unavailable.set_visible(false);
 
         let body = ui::vbox(4);
@@ -205,13 +206,17 @@ impl DisplaysPane {
         arrangement.append(&well);
         let chips_box = ui::hbox(2);
         chips_box.add_css_class("displays-chips");
+        form::text_line(&chips_box);
         arrangement.append(&chips_box);
 
         // ── The selected output ──────────────────────────────────────────
         let group = ui::group(1);
         group.set_hexpand(true);
         group.add_css_class("settings-group");
+        // Rename stands beside it, so it centres on the line rather than
+        // taking a group title's margin over it.
         let title = ui::overline("", Tone::Muted);
+        form::text_line(&title);
         title.set_hexpand(true);
         // The title and, once the pane exists, Rename beside it (`connect`).
         let head = ui::hbox(1);
@@ -265,6 +270,7 @@ impl DisplaysPane {
         );
         let profile_list = ui::vbox(1);
         profile_list.add_css_class("settings-list");
+        ui::set_form_rows(&profile_list, true);
         profiles.append(&profile_list);
         profiles.append(&posture_widgets::display::save_row("Save as profile"));
 
@@ -275,6 +281,7 @@ impl DisplaysPane {
         );
         let extra_list = posture_widgets::display::extra_screen_list(false);
         extra_list.add_css_class("settings-list");
+        ui::set_form_rows(&extra_list, true);
         on_extra.append(&extra_list);
         let now = posture_model::store::current().extra_screens();
         let switches: Vec<(gtk4::Switch, ExtraGet)> = EXTRA_ROWS

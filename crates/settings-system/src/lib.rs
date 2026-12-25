@@ -79,10 +79,7 @@ pub struct SystemPane {
 }
 
 fn value() -> gtk4::Label {
-    let l = ui::text("", Text::Body, Tone::Fg);
-    // Values end on the control column's right edge, like every other
-    // control: a short hash and a long status line share one rail.
-    l.set_xalign(1.0);
+    let l = form::words_label();
     l.set_ellipsize(gtk4::pango::EllipsizeMode::End);
     l.set_selectable(true);
     l
@@ -103,6 +100,9 @@ fn commit_row(hash: &str, subject: &str) -> gtk4::Box {
     s.set_hexpand(true);
     s.set_ellipsize(gtk4::pango::EllipsizeMode::End);
     s.set_tooltip_text(Some(subject));
+    // One baseline: the hash is mono, a taller line than the words.
+    h.set_valign(gtk4::Align::BaselineCenter);
+    s.set_valign(gtk4::Align::BaselineCenter);
     row.append(&h);
     row.append(&s);
     row
@@ -162,9 +162,8 @@ impl SystemPane {
         );
         let verdict = ui::status(Status::Neutral, "Checking");
         verdict.set_xalign(0.0);
-        let verdict_text = ui::text("", Text::Caption, Tone::Muted);
-        verdict_text.set_wrap(true);
-        verdict_text.set_max_width_chars(form::HINT_CHARS);
+        form::text_line(&verdict);
+        let verdict_text = form::note("", Tone::Muted);
         build.append(&verdict);
         build.append(&verdict_text);
         let (_, running) = value_row(&build, "Running");
@@ -179,6 +178,8 @@ impl SystemPane {
             "Commits on origin/main that this host does not run yet.",
         );
         let news = ui::vbox(2);
+        form::text_line(&news);
+        news.set_margin_bottom(posture_tokens::space(2));
         new_group.append(&news);
 
         // ── Actions ──
@@ -195,10 +196,9 @@ impl SystemPane {
         let buttons = ui::hbox(3);
         buttons.append(&apply);
         buttons.append(&update);
+        form::text_line(&buttons);
         actions.append(&buttons);
-        let reason = ui::text("", Text::Caption, Tone::Faint);
-        reason.set_wrap(true);
-        reason.set_max_width_chars(form::HINT_CHARS);
+        let reason = form::note("", Tone::Faint);
         actions.append(&reason);
         // The well paints; the box inside it holds the padding, since
         // `ui::pad` is margins and would sit outside the frame.
@@ -592,8 +592,7 @@ impl Pane {
                 Verdict::InSync => "Nothing: this host runs origin/main.",
                 _ => "No commits to list: the running commit or origin/main is not in ~/nixos.",
             };
-            self.news
-                .append(&ui::text(text, Text::Caption, Tone::Faint));
+            self.news.append(&form::caption(text, Tone::Faint));
             return;
         }
         for (name, list) in [
@@ -603,7 +602,11 @@ impl Pane {
             if list.is_empty() {
                 continue;
             }
-            self.news.append(&ui::overline(name, Tone::Faint));
+            let repo = ui::overline(name, Tone::Faint);
+            if self.news.first_child().is_some() {
+                repo.set_margin_top(posture_tokens::space(3));
+            }
+            self.news.append(&repo);
             for c in list {
                 self.news.append(&commit_row(&c.hash, &c.subject));
             }

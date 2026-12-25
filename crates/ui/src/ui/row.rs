@@ -106,6 +106,12 @@ pub fn set_instant(w: &impl IsA<gtk4::Widget>, instant: bool) {
     toggle(w, "instant", instant);
 }
 
+/// The rows in `list` stand among a form's: a plain name and a caption, as
+/// the form's own rows are set, not a device list's heavier name.
+pub fn set_form_rows(list: &impl IsA<gtk4::Widget>, form: bool) {
+    toggle(list, "ui-form-rows", form);
+}
+
 /// A row waiting on something it asked for: it dims until the answer.
 pub fn set_busy(w: &impl IsA<gtk4::Widget>, busy: bool) {
     toggle(w, "busy", busy);
