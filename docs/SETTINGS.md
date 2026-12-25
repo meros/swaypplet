@@ -31,7 +31,7 @@ groups, `crates/settings/src/`:
 | Displays | where the outputs stand, and each one's mode, scale, rotation and adaptive sync; the profiles; the extra screen and what shows on it | `displays` (the profiles), `extra_screens` |
 | **This machine** | | |
 | System | nothing: it shows which nixos-config commit this host runs against origin/main, and runs `nx apply` or `nx` on a press | none |
-| Quality | nothing: the open issues, Auto-fix, and Merge & apply for a ready fix (docs/QUALITY.md) | none; GitHub, through `gh` |
+| Quality | nothing: the problem reports and crashes, to open, copy the path of or delete (docs/QUALITY.md) | none; `$XDG_STATE_HOME/posture/reports` |
 
 One section has no pane: `devices`, the names a person gives devices with
 Rename wherever a device is listed (network adapters, audio outputs and
@@ -82,9 +82,7 @@ now and Update run `nx apply` and `nx` in a transient user unit
 (`systemd-run --user` as `posture-nx`, `posture_system::nx`), because
 the switch restarts the panel; the log goes to
 `$XDG_RUNTIME_DIR/posture/nx.log`, which a restarted panel reads back for
-the result. The Quality tab's Merge & apply runs its nx through the same
-unit and log, so either tab shows the other's run and neither starts a
-second one. Both are off while the screen is
+the result. Both are off while the screen is
 locked or a switch runs.
 
 `crates/model/data/settings-defaults.json` is every section at the binary's defaults,
@@ -433,7 +431,8 @@ The Launcher pane's "Pages and settings" switch turns the rows off.
   the nested compositor and lists its devices;
   `POSTURE_SYSTEM_FIXTURE=behind|staged|in-sync|applying` gives the System
   pane a canned state, and its buttons play a canned log instead of running
-  nx; `POSTURE_QUALITY_FIXTURE=<dir>` gives Quality its issues.
+  nx; Quality lists `$XDG_STATE_HOME/posture/reports`, which the
+  harness starts empty.
 - `PSTR_SETTLE=4 POSTURE_PANEL_QUERY=dark dev/render.sh --mode launcher`
   shows the search results; `POSTURE_PANEL_ACTIVATE=1` also presses
   Enter, for the row lit on its pane (a larger number is the delay in

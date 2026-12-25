@@ -64,8 +64,8 @@ pub fn run(component: &str) {
 
         // The report card (crates/screenshot/src/quality/report.rs), on its own glass.
         // `POSTURE_PREVIEW_IMAGE=<png>` stands in for the capture; without
-        // one the card opens as it does after Escape. Send prints the draft,
-        // and with `POSTURE_DRY_RUN=1` goes on to print the issue.
+        // one the card opens as it does after Escape. Save prints the draft
+        // and saves it, in the harness's own state folder.
         if component == "report" {
             let image = std::env::var("POSTURE_PREVIEW_IMAGE")
                 .ok()
@@ -73,14 +73,12 @@ pub fn run(component: &str) {
             let store = store.clone();
             let surface = posture_screenshot::quality::report::card(app, image, move |draft| {
                 eprintln!(
-                    "report preview: send {} chars, picture {}, log {}",
+                    "report preview: save {} chars, picture {}, log {}",
                     draft.description.len(),
                     draft.image.is_some(),
                     draft.attach_log
                 );
-                if posture_screenshot::quality::dry_run() {
-                    posture_screenshot::quality::report::send(&store, draft);
-                }
+                posture_screenshot::quality::report::save(&store, draft);
             });
             std::mem::forget(surface);
             return;

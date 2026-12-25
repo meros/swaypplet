@@ -197,8 +197,8 @@ finalized (not a weak reference: GObject notifies those at dispose).
   (`journalctl --user -t posture -g rss_mb`): the slope, without a debugger.
 - The nixos repo's `posture-memcheck` is the last resort: past 1 GB of
   anonymous memory it runs `posture crash-report --leak MB` first, which
-  files an issue (or comments "seen again") with the census, keyed by the
-  type that grew most, so a leak lands in the Quality tab; then it restarts
+  saves a report on this computer (or counts it again) with the census, keyed
+  by the type that grew most, so a leak lands in the Quality tab; then it restarts
   the panel and logs the restart at warning.
 
 ## Finding one

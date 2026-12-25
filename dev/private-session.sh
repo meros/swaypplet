@@ -64,6 +64,8 @@ XML
   fi
   if [ "${XDG_STATE_HOME:-$_ps_state}" = "$_ps_state" ]; then
     cp -r "$_ps_state/posture" "$PSTR_SESSION/state/" 2>/dev/null
+    # Not the user's problem reports: private, and no part of a picture.
+    rm -rf "$PSTR_SESSION/state/posture/reports"
     export XDG_STATE_HOME="$PSTR_SESSION/state"
   fi
   if [ -n "${PSTR_LIVE:-}" ]; then

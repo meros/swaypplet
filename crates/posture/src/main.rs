@@ -81,7 +81,7 @@ fn main() {
         // with a standalone GTK fallback when no panel is listening.
         Some("dmenu") => posture_dmenu::run(args),
         // What systemd's OnFailure= runs when the panel dies: collect, sign,
-        // de-duplicate, file (crates/screenshot/src/quality/crash.rs). No GTK.
+        // save on this computer (crates/screenshot/src/quality/crash.rs). No GTK.
         Some("crash-report") => posture_screenshot::quality::crash::run(args),
         // The Cast devices on the network, from avahi (posture_cast). No
         // GTK.

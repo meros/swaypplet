@@ -7216,10 +7216,6 @@ rec {
             packageId = "posture-notifyd";
           }
           {
-            name = "posture-system";
-            packageId = "posture-system";
-          }
-          {
             name = "posture-tokens";
             packageId = "posture-tokens";
           }
@@ -7707,16 +7703,8 @@ rec {
             packageId = "posture-settings-kit";
           }
           {
-            name = "posture-system";
-            packageId = "posture-system";
-          }
-          {
             name = "posture-ui";
             packageId = "posture-ui";
-          }
-          {
-            name = "serde_json";
-            packageId = "serde_json";
           }
         ];
 
