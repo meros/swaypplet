@@ -154,14 +154,14 @@ counts() { "$BIN" census "$@" | grep -v '^grown since start:'; }
 count() {
   local try first
   for try in $(seq 30); do
-    counts >"$WORK/census" 2>&1
+    counts >"$WORK/census" 2>"$WORK/census.err"
     first="$(head -1 "$WORK/census")"
     case "$first" in
       *" live widgets") total="${first%% *}"; tail -n +2 "$WORK/census" >"$1"; return ;;
     esac
     sleep 0.3
   done
-  echo "the panel is not counting widgets: $first" >&2
+  echo "the panel is not counting widgets: $first $(tail -n 3 "$WORK/census.err")" >&2
   exit 2
 }
 count /dev/null
