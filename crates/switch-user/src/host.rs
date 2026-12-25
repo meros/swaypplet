@@ -102,6 +102,7 @@ async fn snapshot(conn: &Connection) -> zbus::Result<Vec<Session>> {
             tty: prop(&all, "TTY"),
             class: prop(&all, "Class"),
             kind: prop(&all, "Type"),
+            state: prop(&all, "State"),
         });
     }
     Ok(out)

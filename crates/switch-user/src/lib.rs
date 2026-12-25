@@ -131,13 +131,25 @@ const EXIT_NOTHING_TO_RESUME: i32 = 3;
 
 /// `posture switch-user [--list|--greeter|--resume|<user>]`. Never returns.
 pub fn run(mut args: impl Iterator<Item = String>) -> ! {
+    let arg = args.next();
+    // `--resume` asks logind alone. It runs at every sign-in, so a missing
+    // config file must not stand between the user and their desktop.
+    if arg.as_deref() == Some("--resume") {
+        finish(block_on(async {
+            let conn = zbus::Connection::system().await?;
+            Ok(match host::resume(&conn).await {
+                Ok(host::Resumed::Yes) => Ok(()),
+                Ok(host::Resumed::Nothing) => std::process::exit(EXIT_NOTHING_TO_RESUME),
+                Err(e) => Err(e),
+            })
+        }))
+    }
     let Some(cfg) = host::config() else {
         eprintln!("posture switch-user: this host has no switch-user config");
         std::process::exit(1);
     };
-    let arg = args.next();
 
-    let outcome = block_on(async move {
+    finish(block_on(async move {
         let conn = zbus::Connection::system().await?;
         Ok(match arg.as_deref() {
             Some("--list") => match host::list(&conn, &cfg).await {
@@ -147,16 +159,14 @@ pub fn run(mut args: impl Iterator<Item = String>) -> ! {
                 Err(e) => Err(e.to_string()),
             },
             Some("--greeter") => host::goto_greeter(&conn, &cfg).await,
-            Some("--resume") => match host::resume(&conn).await {
-                Ok(host::Resumed::Yes) => Ok(()),
-                Ok(host::Resumed::Nothing) => std::process::exit(EXIT_NOTHING_TO_RESUME),
-                Err(e) => Err(e),
-            },
             Some(user) => host::switch_to(&conn, &cfg, user).await,
             None => host::cycle(&conn, &cfg).await,
         })
-    });
+    }))
+}
 
+/// Report how a command ended and exit with it.
+fn finish(outcome: zbus::Result<Result<(), String>>) -> ! {
     match outcome {
         Ok(Ok(())) => std::process::exit(0),
         Ok(Err(e)) => {
