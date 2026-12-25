@@ -1,0 +1,23 @@
+[package]
+name = "posture-share"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+posture-base-core.workspace = true
+posture-tokens.workspace = true
+posture-devices.workspace = true
+posture-ui.workspace = true
+posture-jump.workspace = true
+gtk4.workspace = true
+glib.workspace = true
+gio.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+async-channel.workspace = true
+log.workspace = true
+swayipc.workspace = true
+
+[lints]
+workspace = true

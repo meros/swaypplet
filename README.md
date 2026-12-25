@@ -190,6 +190,7 @@ bindsym Print exec posture screenshot region
 |---|---|
 | `posture launcher` | open the launcher |
 | `posture jump` | the Super+Tab switcher |
+| `posture share` | the chooser for screen sharing, run by xdg-desktop-portal-wlr ([docs/SHARING.md](docs/SHARING.md)) |
 | `posture screenshot [region\|window\|screen\|pick\|record]` | take a screenshot or a recording |
 | `posture pin` | pin the current workspace as a live picture |
 | `posture osd …` | volume and brightness keys, with the on-screen display |

@@ -67,6 +67,7 @@ posture-bar = { path = "crates/bar" }
 posture-panel = { path = "crates/panel" }
 posture-osd = { path = "crates/osd" }
 posture-dmenu = { path = "crates/dmenu" }
+posture-share = { path = "crates/share" }
 posture-label = { path = "crates/label" }
 posture-app = { path = "crates/app" }
 
@@ -205,6 +206,8 @@ opt-level = 1
 [profile.release.package.posture-osd]
 opt-level = 1
 [profile.release.package.posture-dmenu]
+opt-level = 1
+[profile.release.package.posture-share]
 opt-level = 1
 [profile.release.package.posture-label]
 opt-level = 1

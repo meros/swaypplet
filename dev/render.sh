@@ -29,6 +29,7 @@
 #   PSTR_BG=~/Pictures/wallpapers/x.jpg dev/render.sh --mode osd   # over a given wallpaper
 #   PSTR_KEYS="'shut down' -k Return" dev/render.sh --mode panel  # typed, as a keyboard would
 #   PSTR_LIVE=1 POSTURE_PANEL_QUERY=:audio dev/render.sh         # with the real sound devices
+#   PSTR_WINDOWS=6 dev/render.sh --mode share --res 1440x900        # the sharing chooser over six windows
 #   PSTR_SCALE=2 dev/render.sh --res 2880x1800 --mode jump          # the laptop's 2x
 #   PSTR_COMPOSITOR=poise ...                                       # under Poise instead of sway
 #   PSTR_TOPLEVELS=1 ...                                            # and every window, grim -T, beside OUT
@@ -424,6 +425,45 @@ case "$MODE" in
     # below would otherwise pass on the frame before the selector maps.
     sleep 3
     ;;
+  share)
+    # The sharing chooser, asked the way xdg-desktop-portal-wlr asks: one
+    # line per output and per window on stdin, the answer in
+    # $PSTR_SHARE_OUT. PSTR_WINDOWS=n opens n windows that keep drawing,
+    # under the names of installed apps; PSTR_SHARE_KIND=screen|window offers
+    # one kind; PSTR_SHARE_STANDALONE=1 runs no panel.
+    names=(com.mitchellh.ghostty google-chrome org.gnome.Nautilus Alacritty code firefox)
+    titles=("~/git/poise: cargo nextest run" "Quarterly planning, week 52 - Google Docs - Google Chrome" "Downloads" "btop" "chooser.rs - posture - Visual Studio Code" "A very long page title that does not fit on one line of the list, nor, for that matter, on one line under the picture, however wide the card is drawn")
+    ticker='i=0; while :; do i=$((i+1)); printf "\033[4%dm %05d %s \033[0m\n" $((i%6+1)) $i "$(date +%T.%N)"; sleep 0.1; done'
+    for n in $(seq 1 "${PSTR_WINDOWS:-0}"); do
+      k=$(( (n - 1) % ${#names[@]} ))
+      swaymsg "workspace number $(( (n + 2) / 3 ))" >/dev/null 2>&1
+      swaymsg exec "timeout 120 alacritty --class '${names[$k]}' -T '${titles[$k]}' -o window.dynamic_title=false -e sh -c '$ticker'" >/dev/null 2>&1
+      for _ in $(seq 1 40); do
+        [ "$(swaymsg -t get_tree | jq '[.. | objects | select(.pid? and .foreign_toplevel_identifier?)] | length')" -ge "$n" ] && break; sleep 0.05
+      done
+    done
+    swaymsg "workspace number 1" >/dev/null 2>&1
+    # Not this machine's system bus: its logind says whether the person's own
+    # session is locked, and a locked one gets no chooser.
+    export DBUS_SYSTEM_BUS_ADDRESS="${PSTR_SYSTEM_BUS:-unix:path=/nonexistent}"
+    if [ -z "${PSTR_SHARE_STANDALONE:-}" ]; then
+      "$BIN" >"$APP_LOG" 2>&1 &
+      for _ in $(seq 1 100); do
+        ls "$RUNTIME"/posture-share-*.sock >/dev/null 2>&1 && break; sleep 0.1
+      done
+      sleep 1
+    fi
+    {
+      [ "${PSTR_SHARE_KIND:-}" = window ] || swaymsg -t get_outputs | jq -r '.[] | "Monitor: \(.name) \(.make) \(.model) (\(.name))"'
+      [ "${PSTR_SHARE_KIND:-}" = screen ] || swaymsg -t get_tree | jq -r '.. | objects | select(.pid? and .foreign_toplevel_identifier?) | "Window: \(.name) (\(.foreign_toplevel_identifier))"'
+    } > "$PSTR_SESSION/offers"
+    { "$BIN" share < "$PSTR_SESSION/offers" >"${PSTR_SHARE_OUT:-/dev/null}" 2>>"$APP_LOG"; echo "share exit: $?" >>"$APP_LOG"; } &
+    # Up and with its first picture, or answered: a busy machine takes longer.
+    for _ in $(seq 1 150); do
+      grep -qE "share: live in|share exit" "$APP_LOG" && break; sleep 0.1
+    done
+    sleep "${PSTR_SHARE_WAIT:-1.5}"
+    ;;
   report)
     # The report card over a whole-screen capture (crates/screenshot/src/quality/report.rs):
     # `posture report screen` needs no pointer. PSTR_REPORT_TEXT types a
@@ -503,7 +543,7 @@ mapped=""
 # A layer surface is never in the tree, so this wait cannot see one and runs
 # to its 6 s end. For the jump card that is fatal: its watchdog commits and
 # closes it after 3 s, so every shot missed it.
-case "$MODE" in jump|osd|quiet|report|lock) mapped=layer ;; esac
+case "$MODE" in jump|osd|quiet|report|lock|share) mapped=layer ;; esac
 for _ in $(seq 1 60); do
   [ -n "$mapped" ] && break
   swaymsg -t get_tree 2>/dev/null | grep -q '"app_id": *"[^"]*posture' && { mapped=1; break; }
