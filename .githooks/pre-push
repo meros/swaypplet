@@ -79,7 +79,22 @@ case "${PIPESTATUS[0]}" in
   2) echo "pre-push: hidden buffers not measured (no GPU buffers here)" ;;
   *) echo "pre-push: hidden buffers failed (dev/hidden-buffers.sh)"; exit 1 ;;
 esac
+# On a busy machine every build fails this gate, also the one that is
+# installed (28 % late at a load of 22, 2026-12-25), so wait for a calm one:
+# under a fifth of the last ten seconds with something waiting for a CPU.
+calm() {
+  local until=$((SECONDS + 300)) busy
+  while busy="$(sed -nE 's/^some avg10=([0-9]+).*/\1/p' /proc/pressure/cpu 2>/dev/null)"
+    [ "${busy:-0}" -ge 20 ]; do
+    if [ "$SECONDS" -ge "$until" ]; then
+      echo "pre-push: the machine is busy (CPU pressure $busy %); the frame gate may fail for that alone"
+      return
+    fi
+    sleep 5
+  done
+}
 for try in 1 2; do
+  calm
   if timeout 300 dev/frame-bench.sh --bin "$gate_bin" --sway "$sway_bin" --gate 2>/dev/null | tail -4; then
     exit 0
   fi
