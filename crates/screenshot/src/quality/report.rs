@@ -78,10 +78,10 @@ pub fn install(store: &StoreRef) {
             if key != "open-report" {
                 return;
             }
-            if let Some(dir) = FOLDERS.with(|f| f.borrow().get(&id).cloned()) {
-                if let Err(e) = open(&dir) {
-                    log::warn!("report: {e}");
-                }
+            if let Some(dir) = FOLDERS.with(|f| f.borrow().get(&id).cloned())
+                && let Err(e) = open(&dir)
+            {
+                log::warn!("report: {e}");
             }
         })
         .forever();
