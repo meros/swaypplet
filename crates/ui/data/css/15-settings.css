@@ -163,11 +163,10 @@
 }
 
 /* ── Quality (crates/settings-quality/src/lib.rs) ──
-   One issue per block: its status and title, a line of facts, the
-   runner's progress, and for a ready fix the before and after pictures
-   over Apply. */
+   One report per block, on the group heading's inset: what it is and its
+   title, a line of facts, and what can be done with it. */
 .quality-entry {
-    padding: var(--space-2) 0;
+    padding: var(--space-2) var(--space-3);
 }
 
 /* ── Prefixes (a bare `:` in the omnibox, crates/panel/src/lib.rs) ──
