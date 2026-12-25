@@ -260,7 +260,7 @@ fn controls(root: &gtk4::Box) {
     let rich_chips = [
         specimen(&rich("meros", false), "rich"),
         {
-            let c = rich("melvin", false);
+            let c = rich("robin", false);
             State::Hover.apply(&c);
             specimen(&c, "rich · hover")
         },
@@ -698,7 +698,7 @@ fn lists(root: &gtk4::Box) {
         let b = ui::hbox(4);
         b.set_valign(Align::Center);
         b.append(&ui::avatar("meros", None, 40, true));
-        let current = ui::avatar("melvin", None, 40, false);
+        let current = ui::avatar("robin", None, 40, false);
         current.add_css_class("active");
         b.append(&current);
         b.append(&ui::avatar("åsa", None, 32, true));

@@ -189,8 +189,8 @@ fn category_for(name: &str) -> u32 {
         h ^= b as u32;
         h = h.wrapping_mul(16777619);
     }
-    // FNV alone parks similar short names next to each other (meros/melvin
-    // came out 5° apart on the old hue wheel); an avalanche mix spreads them.
+    // FNV alone parks similar short names next to each other
+    // (5° apart on the old hue wheel); an avalanche mix spreads them.
     h ^= h >> 16;
     h = h.wrapping_mul(0x45d9f3b);
     h ^= h >> 16;

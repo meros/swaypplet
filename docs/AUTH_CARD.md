@@ -84,7 +84,7 @@ GtkLabel .auth-caption        wrap, lines(2), ellipsize End, xalign 0, yalign 0
 `:focus-within`, the arm pulse and the reject flash. `.auth-input` is stripped
 to a text node with a caret. The greeter's card is the lock's card: it has no
 username row, and the user it is for is picked in the row under the card and
-named in the field's placeholder ("Password for melvin").
+named in the field's placeholder ("Password for robin").
 
 `src/slot.rs` does not survive. It existed to hold rows open and fade them in
 place, and once the rows were gone it had no callers: the field paints its own

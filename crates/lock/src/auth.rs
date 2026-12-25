@@ -4,11 +4,7 @@
 //! attempts (unit-tested), and `pam_verify`, the blocking libpam call that
 //! runs on a worker thread via `spawn::spawn_work`.
 
-/// PAM service name. NixOS registers it via
-/// `security.pam.services.posture-lock`; other distros drop a file in
-/// /etc/pam.d. A missing service falls through to PAM's `other` stack,
-/// which denies — fail-closed.
-pub const PAM_SERVICE: &str = "posture-lock";
+use posture_base_core::lock_pam;
 
 /// Serializes password attempts: one in flight at a time, empty input ignored
 /// (mirrors swaylock's `ignore-empty-password` — a stray Enter on the lock
@@ -149,8 +145,8 @@ impl UnlockGate {
 /// Blocking PAM authenticate + account check. Run on a worker thread only —
 /// pam_unix deliberately delays ~2s on failure, which would freeze the UI.
 pub fn pam_verify(user: &str, password: &str) -> Result<(), String> {
-    let mut client =
-        pam::Client::with_password(PAM_SERVICE).map_err(|e| format!("PAM init failed: {e}"))?;
+    let mut client = pam::Client::with_password(lock_pam::SERVICE)
+        .map_err(|e| format!("PAM init failed: {e}"))?;
     // Authenticate only — no session is opened, so nothing to close on drop.
     client.close_on_drop = false;
     client.conversation_mut().set_credentials(user, password);

@@ -9,6 +9,9 @@
 //! from `posture_base_core::lock_proto`):
 //!   0 — clean unlock: successful auth, or the compositor ended the lock
 //!   2 — lock unavailable: protocol unsupported, or another client holds it
+//!   3 — refused: the PAM service `posture-lock` is missing, so no password
+//!       could unlock. Said on stderr and in a notification.
+//!       `posture lock --check` answers 0 or 3 without locking anything.
 //!   1 — anything else (crash-ish). While locked, a dead client keeps the
 //!       session locked (compositor renders a fallback); the supervisor
 //!       relaunches us.
@@ -44,8 +47,9 @@ use gtk4::glib;
 use gtk4::prelude::*;
 
 use posture_auth_card::SurfaceSet;
+use posture_base_core::lock_pam;
 use posture_base_core::lock_proto::{
-    self, EXIT_ERROR, EXIT_UNAVAILABLE, EXIT_UNLOCKED, LockCmd, UNKNOWN_REASON,
+    self, EXIT_ERROR, EXIT_NO_PAM, EXIT_UNAVAILABLE, EXIT_UNLOCKED, LockCmd, UNKNOWN_REASON,
 };
 use posture_base_core::spawn::spawn_work;
 use posture_fp::EngineEvent;
@@ -315,8 +319,78 @@ fn follow_unlock(on_unlock: impl Fn() + 'static) {
     });
 }
 
-pub fn run() -> ! {
+/// How long a refusal waits for the notification service. A sleep may be
+/// waiting for this process, inside logind's few seconds.
+const NOTIFY_WAIT: Duration = Duration::from_secs(1);
+
+/// What to do about the PAM service before a lock.
+#[derive(Debug, PartialEq, Eq)]
+enum PamVerdict {
+    Lock,
+    /// No password could end this lock, and the session is not locked yet.
+    Refuse,
+    /// No password ends this lock either, but the compositor holds it
+    /// already: without a locker the screen stays locked with nothing on it.
+    /// A finger, a face or logind's Unlock can still end it.
+    LockAnyway,
+}
+
+fn pam_verdict(present: bool, takeover: bool) -> PamVerdict {
+    match (present, takeover) {
+        (true, _) => PamVerdict::Lock,
+        (false, false) => PamVerdict::Refuse,
+        (false, true) => PamVerdict::LockAnyway,
+    }
+}
+
+/// Exit with [`EXIT_NO_PAM`], loudly, when no password could end the lock
+/// about to start. Asked right before each lock, not when a pre-warmed locker
+/// starts: hours may lie between the two.
+fn refuse_without_pam() {
+    let takeover = std::env::var_os(lock_proto::ENV_TAKEOVER).is_some()
+        || reason() == lock_proto::RECOVER_REASON;
+    let verdict = pam_verdict(lock_pam::present(), takeover);
+    if verdict == PamVerdict::Lock {
+        return;
+    }
+    let text = lock_pam::missing_text();
+    if verdict == PamVerdict::LockAnyway {
+        log::error!("lock: {text}");
+        return;
+    }
+    eprintln!("posture lock: NOT LOCKED. {text}");
+    lock_pam::notify_missing(NOTIFY_WAIT);
+    std::process::exit(EXIT_NO_PAM);
+}
+
+/// `posture lock --check`: whether a lock could be opened again. Needs no
+/// display, so a setup can run it before the first lock.
+fn check() -> ! {
+    if lock_pam::present() {
+        println!(
+            "posture lock: the PAM service {} is there",
+            lock_pam::SERVICE
+        );
+        std::process::exit(0);
+    }
+    eprintln!("posture lock: {}", lock_pam::missing_text());
+    std::process::exit(EXIT_NO_PAM);
+}
+
+/// `posture lock [--check]`. Any other word is ignored and locks: a mistyped
+/// key binding must not leave the session open.
+pub fn run(args: impl Iterator<Item = String>) -> ! {
+    for arg in args {
+        if arg == "--check" {
+            check();
+        }
+        eprintln!("posture lock: ignoring {arg:?}");
+    }
     stage("entry");
+    let prewarmed = std::env::var_os(lock_proto::ENV_WAIT).is_some();
+    if !prewarmed {
+        refuse_without_pam();
+    }
     if let Err(e) = gtk4::init() {
         eprintln!("posture lock: GTK init failed: {e}");
         std::process::exit(EXIT_ERROR);
@@ -355,8 +429,9 @@ pub fn run() -> ! {
 
     // Pre-warmed mode: absorb the first-window cost and park until told to
     // lock. Spawned the old way (no supervisor), fall straight through.
-    if std::env::var_os(lock_proto::ENV_WAIT).is_some() {
+    if prewarmed {
         warm_and_wait();
+        refuse_without_pam();
     }
 
     // After the LOCK command, never before it: creating this arms the
@@ -389,9 +464,7 @@ pub fn run() -> ! {
     // real (auth::UnlockGate).
     let unlock = Rc::new(RefCell::new(auth::UnlockGate::default()));
     // Only under the supervisor: run by hand, stdin is somebody's terminal.
-    if std::env::var_os(lock_proto::ENV_WAIT).is_some()
-        || std::env::var_os(lock_proto::ENV_REASON).is_some()
-    {
+    if prewarmed || std::env::var_os(lock_proto::ENV_REASON).is_some() {
         follow_holds(unlock.clone());
     }
 
@@ -809,4 +882,21 @@ pub fn run() -> ! {
     while ctx.iteration(false) {}
 
     std::process::exit(*exit_code.borrow());
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_lock_starts_only_when_a_password_can_end_it() {
+        assert_eq!(pam_verdict(true, false), PamVerdict::Lock);
+        assert_eq!(pam_verdict(false, false), PamVerdict::Refuse);
+    }
+
+    #[test]
+    fn a_lock_the_compositor_already_holds_always_gets_its_screen() {
+        assert_eq!(pam_verdict(true, true), PamVerdict::Lock);
+        assert_eq!(pam_verdict(false, true), PamVerdict::LockAnyway);
+    }
 }

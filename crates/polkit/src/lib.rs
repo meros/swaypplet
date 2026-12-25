@@ -28,9 +28,11 @@
 //! ```
 //!
 //! * **pkexec / a policy action.** polkit routes the PAM conversation through
-//!   `polkit-agent-helper-1`, a setuid binary we spawn and speak a line
-//!   protocol to (`helper.rs`). The password the user types goes down the
-//!   helper's stdin; fingerprint and face ride the same card.
+//!   `polkit-agent-helper-1`, a root program we speak a line protocol to
+//!   (`helper.rs`): a setuid binary we spawn, or, where polkit installs it
+//!   without root rights, one systemd starts behind a socket. The password
+//!   the user types goes down that line; fingerprint and face ride the same
+//!   card.
 //! * **`sudo` in a terminal.** There is no polkit and no helper: `sudo` runs
 //!   pam_race itself. pam_race reports to us over a socket (`race.rs`) so the
 //!   terminal gets the same card `pkexec` has — a password typed on it goes
@@ -50,10 +52,11 @@
 //! and a `begin` or an `announce` that names a session already on screen
 //! attaches to it rather than drawing a second card. A face check that names
 //! no session (a legacy or direct caller) draws its own, as it always did.
+//! A helper behind the socket has no pid we can know, and nothing joins it.
 //!
 //! ## What each source is trusted with
 //!
-//! The helper is setuid root and does the PAM comparison; we never touch
+//! The helper runs as root and does the PAM comparison; we never touch
 //! libpam. pam_race connects from root (`race.rs` checks the peer), reports
 //! which methods are live and carries a password, never a decision. faced
 //! reports the camera and collects the press. The password is verified by the
@@ -478,8 +481,8 @@ fn spawn_helper(state: &Rc<RefCell<PolkitState>>, username: &str) {
         None => return,
     };
 
-    log::info!("polkit: spawning helper for user {username}");
-    match Helper::spawn(username, &cookie) {
+    log::info!("polkit: starting helper for user {username}");
+    match Helper::start(username, &cookie) {
         Ok(helper) => {
             // Whatever the last helper's pam_race offered went with it.
             detach_race(state);
@@ -488,7 +491,7 @@ fn spawn_helper(state: &Rc<RefCell<PolkitState>>, username: &str) {
             install_fd_watch(state, fd);
             let mut s = state.borrow_mut();
             if let Some(active) = s.active.as_mut() {
-                active.race_pid = Some(pid);
+                active.race_pid = pid;
                 if let Backing::Polkit { helper: h, .. } = &mut active.backing {
                     *h = Some(helper);
                 }
@@ -498,9 +501,9 @@ fn spawn_helper(state: &Rc<RefCell<PolkitState>>, username: &str) {
             }
         }
         Err(e) => {
-            log::error!("polkit: failed to spawn helper: {e}");
+            log::error!("polkit: failed to start helper: {e}");
             let dialog = dialog(state);
-            dialog.set_status(&format!("Failed to spawn polkit helper: {e}"), Tone::Error);
+            dialog.set_status(&format!("Failed to start polkit helper: {e}"), Tone::Error);
             dialog.lock_inputs();
             let s = state.clone();
             glib::timeout_add_local_once(Duration::from_secs(3), move || {
@@ -515,7 +518,7 @@ fn spawn_helper(state: &Rc<RefCell<PolkitState>>, username: &str) {
                     end_session(
                         &s,
                         AuthOutcome::Error("polkit helper unavailable".into()),
-                        "the helper could not be spawned",
+                        "the helper could not be started",
                     );
                 }
             });
@@ -1118,7 +1121,7 @@ fn end_session(state: &Rc<RefCell<PolkitState>>, outcome: AuthOutcome, why: &str
         if let Some(handle) = fd_source.take() {
             cancel_fd_source(&handle);
         }
-        drop(helper); // SIGKILL via Drop
+        drop(helper); // SIGKILL, or the socket closed, via Drop
         if let Some(reply) = reply.take() {
             let _ = reply.send(outcome);
         }

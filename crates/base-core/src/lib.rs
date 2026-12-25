@@ -12,6 +12,7 @@ pub mod face;
 pub mod fmt;
 pub mod fs;
 pub mod glib_unix;
+pub mod lock_pam;
 pub mod lock_proto;
 pub mod locked;
 pub mod logind;
