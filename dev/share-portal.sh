@@ -31,6 +31,9 @@
 # PipeWire is one of its own, without devices: the person's sound and their
 # bar's sharing mark never hear of it.
 set -uo pipefail
+# On the GPU: the live pictures and the portal's stream are dmabufs, and the
+# chooser has no others.
+export PSTR_GPU=1
 . "$(dirname "$0")/private-session.sh"
 
 out="$(realpath -m "${1:?usage: dev/share-portal.sh OUTDIR}")"
