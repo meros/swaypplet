@@ -10,7 +10,7 @@
 <p align="center">
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-3a7d6e"></a>
   <img alt="Rust and GTK 4" src="https://img.shields.io/badge/Rust-GTK%204-b7410e">
-  <img alt="Pairs with Poise" src="https://img.shields.io/badge/pairs%20with-Poise-5b5fc7">
+  <a href="https://github.com/meros/poise"><img alt="Pairs with Poise" src="https://img.shields.io/badge/pairs%20with-Poise-5b5fc7"></a>
   <img alt="Works with sway and SwayFX" src="https://img.shields.io/badge/works%20with-sway%20%C2%B7%20SwayFX-4a5568">
 </p>
 
@@ -37,11 +37,11 @@ Posture is one Rust and GTK 4 program that replaces all six. Every surface reads
 
 ## Posture and Poise
 
-Posture and **Poise** are built as a pair: Poise places the windows and draws the glass, and Posture is everything you touch around them. Poise is a sway-compatible Wayland tiling compositor in Rust that reads a sway config and speaks sway's IPC. It is currently pre-alpha and its repository is not public yet. Posture talks to the compositor over sway's IPC and standard Wayland protocols, so it also runs on any other sway-compatible window manager.
+Posture and **[Poise](https://github.com/meros/poise)** are built as a pair: Poise places the windows and draws the glass, and Posture is everything you touch around them. Poise is a sway-compatible Wayland tiling compositor in Rust that reads a sway config and speaks sway's IPC. It is early: it has run on one laptop with Intel graphics and NixOS, and no support is promised. Posture talks to the compositor over sway's IPC and standard Wayland protocols, so it also runs on any other sway-compatible window manager.
 
 | Compositor | What you get |
 |---|---|
-| Poise (recommended) | Full shell with compositor-drawn liquid glass and transitions. Pre-alpha; repository is not public yet. |
+| [Poise](https://github.com/meros/poise) (recommended) | Full shell with compositor-drawn liquid glass and transitions. Early, tested on one laptop. |
 | SwayFX with patches | Full shell with liquid glass and transitions, via SwayFX and scenefx patches that are not published yet. |
 | Plain sway or another sway-compatible WM | The shell runs. Cards are drawn without the glass, and the workspace transitions and the lock's cross-fade are left out. |
 
@@ -155,7 +155,7 @@ The rules behind this are in [docs/design-system.md](docs/design-system.md).
 
 ### Requirements
 
-- **Compositor**: Poise (pre-alpha; repository is not public yet) or SwayFX with patches (to SwayFX and scenefx, not published yet) for liquid glass, the fill key, workspace transitions and the lock screen's cross-fade. Plain sway or another sway-compatible window manager runs the shell without those effects.
+- **Compositor**: [Poise](https://github.com/meros/poise) (early, tested on one laptop) or SwayFX with patches (to SwayFX and scenefx, not published yet) for liquid glass, the fill key, workspace transitions and the lock screen's cross-fade. Plain sway or another sway-compatible window manager runs the shell without those effects.
 - **Libraries**: GTK 4.12 or newer, gtk4-layer-shell, gtk4-session-lock, PAM, PipeWire with its PulseAudio server, NetworkManager, BlueZ, UPower and logind.
 - **Optional**: [elephant](https://github.com/abenz1267/elephant) as the launcher's search backend, fprintd for fingerprint unlock, an IR camera with a `howdy-verify <user>` helper for face unlock, and `gh`, `jq` and the [Claude Code](https://claude.com/claude-code) CLI for issue reports and auto-fix.
 
