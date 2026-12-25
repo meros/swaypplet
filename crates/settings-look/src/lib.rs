@@ -869,12 +869,10 @@ impl LookPane {
             &NIGHT_CHOICES,
         );
         night_box.append(&night_row);
-        let night_warning = form::status_label();
-        night_warning.set_text(
+        let night_warning = form::note(
             "No place is set in Day and night below, so night never comes and the night light stays off. Pick your place on the map, or use fixed times.",
+            posture_ui::ui::Tone::Warning,
         );
-        night_warning.set_xalign(0.0);
-        posture_ui::ui::set_tone(&night_warning, posture_ui::ui::Tone::Warning);
         night_warning.set_visible(false);
         night_box.append(&night_warning);
         let (night_k_row, night_k) = form::scale_row(

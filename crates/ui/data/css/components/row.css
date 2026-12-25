@@ -4,7 +4,7 @@
    One form for device, list and settings rows: the row and its parts, the
    pressable row, the list that holds rows, and the row's states.
 
-   owns: ui-row ui-row-icon ui-row-title ui-row-subtitle ui-row-end ui-list ui-pick
+   owns: ui-row ui-row-icon ui-row-title ui-row-subtitle ui-row-end ui-form-rows ui-list ui-pick
    ══════════════════════════════════════════════════════════════════════ */
 
 /* ── Row: one form for device, list and settings rows ───────────────── */
@@ -69,6 +69,17 @@ list.ui-list > row:selected > .ui-row .ui-row-title {
 .ui-row-end {
     font-size: var(--type-label);
     color: var(--fg-faint);
+}
+
+/* Rows among a form's (`ui::set_form_rows`): a name and a line under it in
+   the type the form's own rows have. */
+.ui-form-rows .ui-row-title {
+    font-weight: var(--w-regular);
+}
+
+.ui-form-rows .ui-row-subtitle {
+    font-size: var(--type-caption);
+    color: var(--fg-muted);
 }
 
 /* A ListBox of rows on a card: the list itself draws nothing, and a row

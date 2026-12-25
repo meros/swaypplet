@@ -186,7 +186,6 @@ pub fn build() -> gtk4::Box {
     let today = form::words_label();
     today.set_wrap(true);
     today.set_max_width_chars(form::HINT_CHARS);
-    today.set_xalign(1.0);
     let today_row = kind_row("Today", &today);
     today_row.set_tooltip_text(Some(
         "When the automatic mode switches today with these settings.",

@@ -7764,6 +7764,10 @@ rec {
             packageId = "posture-system";
           }
           {
+            name = "posture-tokens";
+            packageId = "posture-tokens";
+          }
+          {
             name = "posture-ui";
             packageId = "posture-ui";
           }
