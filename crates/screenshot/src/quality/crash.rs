@@ -11,17 +11,17 @@
 //! keeps its symbols (Cargo.toml's release profile, and `dontStrip` in the
 //! Nix builds).
 //!
-//! The same crash twice is one issue: the signature (where it happened,
-//! not when or at which address) is hashed into a marker in the issue body,
-//! and an open `crash` issue by the owner with that marker gets a "seen
-//! again" comment instead of a sibling.
+//! The report is a folder on this computer (`store.rs`). The same crash
+//! twice is one folder: it is named by the signature (where it happened, not
+//! when or at which address), and the second time is counted.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
 use posture_base_core::panics;
 
 use super::body::{self, Crash};
+use super::store::{self, Filing, Kind};
 
 /// How recent a panic file or a core dump must be to belong to this failure.
 const RECENT: Duration = Duration::from_secs(10 * 60);
@@ -220,22 +220,9 @@ fn without_numbers(s: &str) -> String {
     out
 }
 
-// ── De-duplication ──────────────────────────────────────────────────────
-
-/// The open crash issue by `owner` that already carries `hash`, if any.
-/// Someone else's issue with the marker pasted in does not swallow a crash.
-pub fn duplicate(issues: &[(super::status::Issue, String)], hash: u64, owner: &str) -> Option<u64> {
-    let marker = body::signature_marker(hash);
-    issues
-        .iter()
-        .filter(|(i, _)| i.is_open() && i.author.login == owner && i.has(super::CRASH))
-        .find(|(_, text)| text.lines().any(|l| l.trim() == marker))
-        .map(|(i, _)| i.number)
-}
-
 // ── The reporter ────────────────────────────────────────────────────────
 
-/// `posture crash-report [--unit NAME] [--leak MB] [--dry-run]`.
+/// `posture crash-report [--unit NAME] [--leak MB]`.
 ///
 /// `--leak MB`: not a crash but the memcheck about to restart a panel that
 /// grew past its limit. The report carries the running panel's census, and
@@ -247,9 +234,6 @@ pub fn run(mut args: impl Iterator<Item = String>) {
         match a.as_str() {
             "--unit" => unit = args.next().unwrap_or(unit),
             "--leak" => leak = Some(args.next().unwrap_or_default()),
-            // SAFETY: the process is single-threaded here; nothing else
-            // reads or writes the environment yet.
-            "--dry-run" => unsafe { std::env::set_var("POSTURE_DRY_RUN", "1") },
             other => {
                 eprintln!("crash-report: unknown argument {other}");
                 std::process::exit(2);
@@ -257,8 +241,8 @@ pub fn run(mut args: impl Iterator<Item = String>) {
         }
     }
     let result = match leak {
-        Some(mb) => report_leak(&unit, &mb),
-        None => report(&unit),
+        Some(mb) => report_leak(&store::root(), &unit, &mb),
+        None => report(&store::root(), &unit),
     };
     match result {
         Ok(what) => println!("crash-report: {what}"),
@@ -269,14 +253,11 @@ pub fn run(mut args: impl Iterator<Item = String>) {
     }
 }
 
-fn report(unit: &str) -> Result<String, String> {
+fn report(root: &Path, unit: &str) -> Result<String, String> {
     let home = super::home();
     let panic = newest_panic();
     let dump = coredump(unit);
-    let journal: Vec<String> = journal_tail(unit)
-        .into_iter()
-        .map(|l| super::redact(&l, &home))
-        .collect();
+    let journal = journal_tail(unit, &home);
 
     let signature = panic
         .as_ref()
@@ -285,20 +266,15 @@ fn report(unit: &str) -> Result<String, String> {
         .or_else(|| from_journal(&journal))
         .ok_or("nothing says why it stopped: no panic note, no core dump, no exit status")?;
     let crash = Crash {
-        signature: signature.key.clone(),
-        rev: super::rev().to_string(),
-        summary: signature.summary.clone(),
         panic: panic.as_ref().map(|(_, n)| super::redact(n, &home)),
         stack: dump
             .as_deref()
             .map(|d| super::redact(&crashing_stack(d), &home)),
-        journal,
+        census: None,
     };
-    let result = file(&signature, crash)?;
+    let result = file(root, Kind::Crash, &signature, &crash, &journal)?;
     // Consumed: the next failure must not report this panic again.
-    if let Some((path, _)) = panic
-        && !super::dry_run()
-    {
+    if let Some((path, _)) = panic {
         let _ = std::fs::rename(&path, path.with_extension("reported"));
     }
     Ok(result)
@@ -306,33 +282,25 @@ fn report(unit: &str) -> Result<String, String> {
 
 /// The memcheck's report: the running panel's census (asked before the
 /// restart), signed by the widget type that grew most since start.
-fn report_leak(unit: &str, mb: &str) -> Result<String, String> {
-    let home = super::home();
+fn report_leak(root: &Path, unit: &str, mb: &str) -> Result<String, String> {
     let census = std::env::current_exe()
         .ok()
         .and_then(|exe| std::process::Command::new(exe).arg("census").output().ok())
         .map(|o| String::from_utf8_lossy(&o.stdout).to_string())
         .unwrap_or_default();
     let signature = leak_signature(&census, mb);
-    let journal: Vec<String> = journal_tail(unit)
-        .into_iter()
-        .map(|l| super::redact(&l, &home))
-        .collect();
     let census_top: String = census.lines().take(40).collect::<Vec<_>>().join("\n");
     let crash = Crash {
-        signature: signature.key.clone(),
-        rev: super::rev().to_string(),
-        summary: signature.summary.clone(),
-        panic: (!census_top.is_empty()).then_some(census_top),
-        stack: None,
-        journal,
+        census: (!census_top.is_empty()).then_some(census_top),
+        ..Crash::default()
     };
-    file(&signature, crash)
+    let journal = journal_tail(unit, &super::home());
+    file(root, Kind::Leak, &signature, &crash, &journal)
 }
 
 /// A leak's signature from `posture census` output: keyed by the type
-/// that grew most (docs/LEAKS.md), so each leak gets its own issue and a
-/// leak that comes back is "seen again".
+/// that grew most (docs/LEAKS.md), so each leak gets its own report
+/// and a leak that comes back is counted.
 pub fn leak_signature(census: &str, mb: &str) -> Signature {
     let grown = census.lines().find(|l| l.starts_with("grown since start:"));
     let top = grown.and_then(posture_base_gtk::census::top_grower);
@@ -345,60 +313,36 @@ pub fn leak_signature(census: &str, mb: &str) -> Signature {
     }
 }
 
-/// File `crash` as a new issue, or comment on the open one with its
-/// signature.
-fn file(signature: &Signature, crash: Crash) -> Result<String, String> {
-    let hash = signature.hash();
-
-    let owner = super::owner();
-    let open: Vec<super::status::Issue> = super::gh::issues(Some(super::CRASH), "open", 30)?
-        .into_iter()
-        .filter(|i| i.is_open() && i.author.login == owner)
-        .collect();
-    let with_bodies: Vec<(super::status::Issue, String)> = open
-        .into_iter()
-        .filter_map(|i| {
-            let text = issue_body(i.number).ok()?;
-            Some((i, text))
-        })
-        .collect();
-
-    let when = glib::DateTime::now_local()
-        .and_then(|t| t.format("%Y-%m-%d %H:%M"))
-        .map(|s| s.to_string())
-        .unwrap_or_default();
-    if let Some(n) = duplicate(&with_bodies, hash, &owner) {
-        super::gh::comment(n, &body::seen_again(super::rev(), &when))?;
-        Ok(format!("#{n} seen again ({})", signature.key))
-    } else {
-        let url = super::gh::create_issue(
-            &body::crash_title(&crash),
-            &body::crash_body(&crash, hash),
-            &[super::CRASH],
-        )?;
-        Ok(format!("filed {url} ({})", signature.key))
-    }
-}
-
-fn issue_body(number: u64) -> Result<String, String> {
-    let out = std::process::Command::new(super::gh::which("gh").unwrap_or_else(|| "gh".into()))
-        .args([
-            "issue",
-            "view",
-            &number.to_string(),
-            "--repo",
-            &super::repo(),
-            "--json",
-            "body",
-            "--jq",
-            ".body",
-        ])
-        .output()
-        .map_err(|e| e.to_string())?;
-    if !out.status.success() {
-        return Err(String::from_utf8_lossy(&out.stderr).to_string());
-    }
-    Ok(String::from_utf8_lossy(&out.stdout).to_string())
+/// Save `crash` under its signature; what happened, for the journal.
+fn file(
+    root: &Path,
+    kind: Kind,
+    signature: &Signature,
+    crash: &Crash,
+    journal: &[String],
+) -> Result<String, String> {
+    let saved = store::save(
+        root,
+        &Filing {
+            kind,
+            signature: Some(signature.hash()),
+            title: body::crash_title(&signature.summary),
+            rev: super::rev().to_string(),
+            text: body::crash_text(&signature.key, crash),
+            log: journal,
+            picture: None,
+        },
+    )
+    .map_err(|e| format!("could not save in {}: {e}", root.display()))?;
+    let seen = match saved.entry.seen {
+        1 => "saved".to_string(),
+        n => format!("seen {n} times"),
+    };
+    Ok(format!(
+        "{seen}: {} ({})",
+        saved.dir.display(),
+        signature.key
+    ))
 }
 
 /// The newest panic note written in the last ten minutes and not reported.
@@ -431,7 +375,7 @@ fn coredump(unit: &str) -> Option<String> {
     None
 }
 
-/// The crashing thread's block of a coredumpctl report, for the issue.
+/// The crashing thread's block of a coredumpctl report.
 fn crashing_stack(info: &str) -> String {
     let mut out = Vec::new();
     let mut in_stack = false;
@@ -457,7 +401,8 @@ fn crashing_stack(info: &str) -> String {
     out.join("\n")
 }
 
-fn journal_tail(unit: &str) -> Vec<String> {
+/// The unit's last journal lines, the home directory as `~`.
+fn journal_tail(unit: &str, home: &str) -> Vec<String> {
     std::process::Command::new("journalctl")
         .args([
             "--user",
@@ -473,7 +418,7 @@ fn journal_tail(unit: &str) -> Vec<String> {
         .map(|o| {
             String::from_utf8_lossy(&o.stdout)
                 .lines()
-                .map(str::to_string)
+                .map(|l| super::redact(l, home))
                 .collect()
         })
         .unwrap_or_default()
@@ -507,7 +452,6 @@ mod tests {
     }
 
     use super::*;
-    use crate::quality::status::{Author, Issue, Label};
 
     const DUMP: &str = "           PID: 4242 (posture)
         Signal: 11 (SEGV)
@@ -632,39 +576,33 @@ mod tests {
         assert_eq!(demangle("_ZN3bad99E"), "_ZN3bad99E");
     }
 
-    fn crash_issue(n: u64, author: &str, open: bool) -> Issue {
-        Issue {
-            number: n,
-            title: "crash: x".into(),
-            state: if open { "OPEN" } else { "CLOSED" }.into(),
-            labels: vec![
-                Label {
-                    name: "crash".into(),
-                },
-                Label {
-                    name: "auto-fix".into(),
-                },
-            ],
-            author: Author {
-                login: author.into(),
-            },
-            url: String::new(),
-            created_at: String::new(),
-        }
-    }
-
+    /// The whole of `posture crash-report`, twice, in a process with an
+    /// empty PATH and no network: a folder, and a count.
     #[test]
-    fn a_known_signature_finds_the_owners_open_issue() {
-        let hash = 0x1234;
-        let marked = format!("{}\n\nbody", body::signature_marker(hash));
-        let issues = vec![
-            (crash_issue(3, "mallory", true), marked.clone()),
-            (crash_issue(4, "meros", false), marked.clone()),
-            (crash_issue(5, "meros", true), "other".to_string()),
-            (crash_issue(6, "meros", true), marked.clone()),
-        ];
-        assert_eq!(duplicate(&issues, hash, "meros"), Some(6));
-        assert_eq!(duplicate(&issues, 0x9999, "meros"), None);
-        assert_eq!(duplicate(&issues[..3], hash, "meros"), None);
+    fn a_crash_is_saved_with_no_network_and_no_programs() {
+        let name = "a_crash_is_saved_with_no_network_and_no_programs";
+        if !super::super::store::tests::offline(name) {
+            return;
+        }
+        let root = store::root();
+        for seen in 1..=2 {
+            let note = panics::note(
+                "index is 7",
+                "crates/bar/src/clock.rs:88:17",
+                "main",
+                "",
+                "",
+            );
+            std::fs::create_dir_all(panics::dir()).unwrap();
+            std::fs::write(panics::dir().join(format!("{seen}.txt")), note).unwrap();
+            report(&root, "posture-no-such.service").unwrap();
+            let all = store::list(&root);
+            assert_eq!(all.len(), 1);
+            assert_eq!((all[0].entry.kind, all[0].entry.seen), (Kind::Crash, seen));
+            assert!(newest_panic().is_none(), "the note is used up");
+        }
+        let leak = leak_signature("", "1530");
+        file(&root, Kind::Leak, &leak, &Crash::default(), &[]).unwrap();
+        assert_eq!(store::list(&root).len(), 2);
     }
 }

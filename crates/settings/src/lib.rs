@@ -14,7 +14,7 @@
 //! `glass.rs`; Displays keeps its profiles in the `displays` section,
 //! `displays_pane.rs`). This machine: System shows this host's build
 //! against origin/main and runs nx (`system_pane.rs`), and Quality shows
-//! the open issues and the fixes for them (`quality_pane.rs`); they edit
+//! the reports and crashes on this computer (`quality_pane.rs`); they edit
 //! nothing, and say so by where they sit. Every settings pane applies live
 //! and saves after the fact, and each has one Reset that puts the defaults
 //! back and removes its sections from the file, so there is always a way
@@ -152,7 +152,7 @@ const PANES: [Pane; 10] = [
         title: "Quality",
         glyph: "󰃤",
         group: Group::Machine,
-        prefixes: &[":quality", ":report", ":crash", ":autofix"],
+        prefixes: &[":quality", ":report", ":crash"],
         search: posture_settings_quality::SEARCH,
     },
 ];

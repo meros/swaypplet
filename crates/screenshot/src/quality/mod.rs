@@ -1,55 +1,22 @@
-//! Quality: reports, crashes, and the fixes an agent prepares for them.
+//! Quality: problem reports and crashes, kept on this computer.
 //!
 //! ```text
-//!   posture report ──→ card ──→ issue [report]
-//!   OnFailure=posture-crash-report ──→ issue [crash], or "seen again"
-//!                                        on the open one
-//!   Settings → Quality: every open issue
-//!        Auto-fix ──→ systemd-run dev/autofix/run.sh --issue n
-//!                     worktree, claude -p, tests, gate, before/after
-//!                     ──→ PR "Fixes #n"
-//!        Merge & apply ──→ gh pr merge --squash ──→ nx
+//!   posture report ──→ card ──→ reports/report-<time>/
+//!   OnFailure=posture-crash-report ──→ reports/crash-<signature>/
+//!   the memcheck, before a restart ──→ reports/leak-<signature>/
+//!                                      the same one again: "seen N times"
+//!   Settings → Quality: open, copy the path, delete
 //! ```
 //!
-//! Everything talks to GitHub through `gh` (`gh.rs`), so there is one
-//! credential and one place a dry run is decided: `POSTURE_DRY_RUN=1`
-//! prints every write instead of sending it. Reads still go out.
-//!
-//! The repository is public and anyone can file an issue on it. Issue text
-//! is input to an agent, so nothing runs until the owner presses Auto-fix,
-//! and on an issue someone else filed the button names the author and asks
-//! first (`status::needs_confirm`).
+//! Nothing here talks to a network or starts a program that does. A log line
+//! and a screenshot hold whatever was on the machine, so a report leaves it
+//! only when the user takes it somewhere. An agent on this machine is
+//! given the folder's path.
 
-pub mod autofix;
 pub mod body;
 pub mod crash;
-pub mod gh;
 pub mod report;
-pub mod status;
-
-use std::path::PathBuf;
-
-use posture_base_core::paths;
-
-/// Where reports and crashes go. `POSTURE_QUALITY_REPO` points a test at
-/// a fork.
-pub fn repo() -> String {
-    std::env::var("POSTURE_QUALITY_REPO")
-        .ok()
-        .filter(|r| r.contains('/'))
-        .unwrap_or_else(|| "meros/posture".into())
-}
-
-/// The only author whose issues the fixer acts on: the repository's owner.
-pub fn owner() -> String {
-    let repo = repo();
-    repo.split('/').next().unwrap_or_default().to_string()
-}
-
-/// `POSTURE_DRY_RUN=1`: print every write to GitHub instead of sending it.
-pub fn dry_run() -> bool {
-    std::env::var_os("POSTURE_DRY_RUN").is_some_and(|v| !v.is_empty() && v != "0")
-}
+pub mod store;
 
 /// The git revision this binary was built from, as a short hash: the
 /// flake passes the full one (`posture_base_core::build::rev`, which the System
@@ -58,31 +25,11 @@ pub fn rev() -> &'static str {
     posture_base_core::build::short_rev()
 }
 
-/// The labels a report and a crash are filed with.
-pub const REPORT: &str = "report";
-pub const CRASH: &str = "crash";
-
-/// The orphan branch the pictures live on (`gh::upload_asset`, for why).
-pub const ASSET_BRANCH: &str = "report-assets";
-
 /// How many log lines a report or a crash carries.
 pub const LOG_LINES: usize = 80;
 
-/// `$XDG_STATE_HOME/posture/<leaf>`; under `/tmp` without a home.
-pub fn state_dir(leaf: &str) -> PathBuf {
-    paths::app_state_dir(leaf)
-}
-
-/// `$XDG_CACHE_HOME/posture/<leaf>`; under `/tmp` without a home.
-pub fn cache_dir(leaf: &str) -> PathBuf {
-    paths::cache_dir()
-        .unwrap_or_else(|| PathBuf::from("/tmp/.cache"))
-        .join("posture")
-        .join(leaf)
-}
-
-/// A line for a public issue: the home directory as `~`, so the account's
-/// path is not in it. The rest of a line is what the log said.
+/// The home directory as `~`, so a line someone copies out of a report does
+/// not carry the account's name. The rest of a line is what the log said.
 pub fn redact(line: &str, home: &str) -> String {
     if home.len() > 1 {
         line.replace(home, "~")
@@ -93,31 +40,9 @@ pub fn redact(line: &str, home: &str) -> String {
 
 /// `$HOME`, for [`redact`].
 pub fn home() -> String {
-    paths::home()
+    posture_base_core::paths::home()
         .map(|h| h.to_string_lossy().into_owned())
         .unwrap_or_default()
-}
-
-/// Standard base64, for the contents API (no crate for thirty lines).
-pub fn base64(bytes: &[u8]) -> String {
-    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
-    for chunk in bytes.chunks(3) {
-        let b = [
-            chunk[0],
-            chunk.get(1).copied().unwrap_or(0),
-            chunk.get(2).copied().unwrap_or(0),
-        ];
-        let n = (u32::from(b[0]) << 16) | (u32::from(b[1]) << 8) | u32::from(b[2]);
-        for i in 0..4 {
-            if i <= chunk.len() {
-                out.push(ALPHABET[((n >> (18 - 6 * i)) & 63) as usize] as char);
-            } else {
-                out.push('=');
-            }
-        }
-    }
-    out
 }
 
 /// FNV-1a, 64 bit: a stable hash for a crash signature. Not for secrets.
@@ -130,29 +55,9 @@ pub fn fnv64(s: &str) -> u64 {
     h
 }
 
-/// A file name for a picture on the asset branch: sortable, unique enough.
-pub fn stamp() -> String {
-    glib::DateTime::now_utc()
-        .and_then(|t| t.format("%Y%m%d-%H%M%S"))
-        .map(|s| s.to_string())
-        .unwrap_or_else(|_| "unknown".into())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn base64_matches_the_rfc_vectors() {
-        assert_eq!(base64(b""), "");
-        assert_eq!(base64(b"f"), "Zg==");
-        assert_eq!(base64(b"fo"), "Zm8=");
-        assert_eq!(base64(b"foo"), "Zm9v");
-        assert_eq!(base64(b"foob"), "Zm9vYg==");
-        assert_eq!(base64(b"fooba"), "Zm9vYmE=");
-        assert_eq!(base64(b"foobar"), "Zm9vYmFy");
-        assert_eq!(base64(&[0xff, 0xfe, 0xfd]), "//79");
-    }
 
     #[test]
     fn fnv_is_stable_and_spreads() {
@@ -162,7 +67,7 @@ mod tests {
     }
 
     #[test]
-    fn the_home_directory_leaves_a_public_line() {
+    fn the_home_directory_leaves_a_line() {
         assert_eq!(
             redact("could not read /home/ada/.config/x", "/home/ada"),
             "could not read ~/.config/x"
@@ -170,14 +75,5 @@ mod tests {
         // An empty or root home redacts nothing rather than every slash.
         assert_eq!(redact("/etc/x", "/"), "/etc/x");
         assert_eq!(redact("/etc/x", ""), "/etc/x");
-    }
-
-    #[test]
-    fn the_owner_is_the_repository_owner() {
-        // The default; POSTURE_QUALITY_REPO is not set under cargo test.
-        if std::env::var_os("POSTURE_QUALITY_REPO").is_none() {
-            assert_eq!(repo(), "meros/posture");
-            assert_eq!(owner(), "meros");
-        }
     }
 }

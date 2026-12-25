@@ -8,8 +8,8 @@
 //! sway session always has both).
 //!
 //! The directories are the bases, without `posture` under them, because
-//! not every caller's file is under that name (`posture-autofix`, the
-//! elephant socket, mpvpaper's socket).
+//! not every caller's file is under that name (the elephant
+//! socket, mpvpaper's socket).
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};

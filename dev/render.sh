@@ -427,13 +427,10 @@ case "$MODE" in
   report)
     # The report card over a whole-screen capture (crates/screenshot/src/quality/report.rs):
     # `posture report screen` needs no pointer. PSTR_REPORT_TEXT types a
-    # description; PSTR_REPORT_SEND=1 presses Send, which files an issue, so
-    # it refuses to without POSTURE_DRY_RUN=1. PSTR_REPORT_AREA=none: the
-    # card after Escape, with no picture.
-    if [ -n "${PSTR_REPORT_SEND:-}" ] && [ -z "${POSTURE_DRY_RUN:-}" ]; then
-      echo "PSTR_REPORT_SEND needs POSTURE_DRY_RUN=1"; exit 2
-    fi
-    POSTURE_REPORT_TEXT="${PSTR_REPORT_TEXT:-}" POSTURE_REPORT_SEND="${PSTR_REPORT_SEND:-}" \
+    # description; PSTR_REPORT_SAVE=1 presses Save, into the session's own
+    # state folder. PSTR_REPORT_AREA=none: the card after Escape, with no
+    # picture.
+    POSTURE_REPORT_TEXT="${PSTR_REPORT_TEXT:-}" POSTURE_REPORT_SAVE="${PSTR_REPORT_SAVE:-}" \
       "$BIN" >"$APP_LOG" 2>&1 &
     for _ in $(seq 1 200); do
       [ -e "$RUNTIME/posture.pid" ] && break; sleep 0.1
