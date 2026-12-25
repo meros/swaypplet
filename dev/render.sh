@@ -32,6 +32,7 @@
 #   PSTR_WINDOWS=6 dev/render.sh --mode share --res 1440x900        # the sharing chooser over six windows
 #   PSTR_SCALE=2 dev/render.sh --res 2880x1800 --mode jump          # the laptop's 2x
 #   PSTR_COMPOSITOR=poise ...                                       # under Poise instead of sway
+#   PSTR_GPU=1 ...                                                  # drawn on the GPU, not in software (jump, share: the default)
 #   PSTR_TOPLEVELS=1 ...                                            # and every window, grim -T, beside OUT
 #
 # --mode keybinds copies the live session's bindsym lines into the nested
@@ -42,6 +43,11 @@
 # explicitly with `|| { …; exit 1; }` instead.
 set -uo pipefail
 
+# The live window pictures exist only as GPU buffers (crates/jump/src/jump/live.rs):
+# in software these two show icons in their place. PSTR_GPU=0 takes that.
+case " $* " in
+  *" --mode jump "* | *" --mode share "*) export PSTR_GPU="${PSTR_GPU:-1}" ;;
+esac
 # A session of its own: runtime directory, bus, cache and state. The sound
 # rows and elephant's results need PSTR_LIVE=1.
 . "$(dirname "$0")/private-session.sh"

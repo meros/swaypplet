@@ -21,6 +21,8 @@
 # with. 2: harness, or no GPU buffers to count.
 set -uo pipefail
 
+# It counts GPU buffers, so on the GPU (dev/private-session.sh).
+export PSTR_GPU=1
 # A session of its own: runtime directory, bus, cache and state.
 . "$(dirname "$0")/private-session.sh"
 WORK="$PSTR_SESSION"

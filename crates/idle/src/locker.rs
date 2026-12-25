@@ -5,7 +5,9 @@
 //! desktop, unlike NOT relaunching.
 //!
 //! `posture lock` exit codes: 0 only on a real unlock; 2 when the lock
-//! could not be acquired at all (relaunching would spin — bail); anything
+//! could not be acquired at all (relaunching would spin — bail); 3 when it
+//! refused, because no password could unlock (bail too: nothing is locked,
+//! and it has said so in a notification); anything
 //! else is a crash while locked (relaunch after re-powering outputs so the
 //! new lock surface can commit; the lock-idle deadline blanks it later).
 //!
@@ -22,13 +24,16 @@
 //! thread.
 
 use std::io::{BufRead, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use posture_base_core::lock_proto::{self, EXIT_UNAVAILABLE, EXIT_UNLOCKED, LockCmd, Said};
+use posture_base_core::lock_pam;
+use posture_base_core::lock_proto::{
+    self, EXIT_NO_PAM, EXIT_UNAVAILABLE, EXIT_UNLOCKED, LockCmd, Said,
+};
 
 use super::Ev;
 
@@ -216,14 +221,7 @@ fn supervise(ev: Sender<Ev>, reason: &'static str) {
                     }
                 }
             }
-            None => match Command::new(&exe)
-                .arg("lock")
-                .env(lock_proto::ENV_REASON, reason)
-                .env(lock_proto::ENV_FADE, if fade { "1" } else { "0" })
-                .stdin(Stdio::piped())
-                .stdout(Stdio::piped())
-                .spawn()
-            {
+            None => match cold(&exe, reason, fade, relaunch).spawn() {
                 Ok(c) => c,
                 Err(e) => {
                     log::error!("lock: failed to spawn locker: {e}");
@@ -287,22 +285,57 @@ fn supervise(ev: Sender<Ev>, reason: &'static str) {
         // may still hold the pipe open.
         let _ = all_read.recv_timeout(Duration::from_millis(200));
         *retired.lock().unwrap_or_else(|e| e.into_inner()) = true;
-        match rc {
-            EXIT_UNLOCKED | EXIT_UNAVAILABLE => {
-                let _ = ev.send(Ev::LockerGone { rc });
+        if is_final(rc) {
+            let _ = ev.send(Ev::LockerGone { rc });
+            return;
+        }
+        relaunch = true;
+        let _ = ev.send(Ev::LockerCrashed);
+        log::warn!("lock: locker died rc={rc} while locked — re-powering, relaunching");
+        let _ = Command::new("swaymsg")
+            .args(["-q", "output", "*", "power", "on"])
+            .status();
+        std::thread::sleep(Duration::from_millis(200));
+    }
+}
+
+/// Whether a locker that exited with `rc` left nothing to relaunch for: it
+/// unlocked, or it never locked and would not the next time either.
+fn is_final(rc: i32) -> bool {
+    matches!(rc, EXIT_UNLOCKED | EXIT_UNAVAILABLE | EXIT_NO_PAM)
+}
+
+/// A locker that locks at once. `takeover`: it replaces one that died, whose
+/// lock the compositor still holds, so it must not refuse.
+fn cold(exe: &Path, reason: &str, fade: bool, takeover: bool) -> Command {
+    let mut cmd = Command::new(exe);
+    cmd.arg("lock")
+        .env(lock_proto::ENV_REASON, reason)
+        .env(lock_proto::ENV_FADE, if fade { "1" } else { "0" })
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped());
+    if takeover {
+        cmd.env(lock_proto::ENV_TAKEOVER, "1");
+    }
+    cmd
+}
+
+/// Say when the session starts that it cannot lock, rather than at the first
+/// lock, when nobody may be looking. The notification service starts with
+/// the session too, so it gets a minute to appear.
+pub fn warn_without_pam() {
+    if lock_pam::present() {
+        return;
+    }
+    log::error!("lock: {}", lock_pam::missing_text());
+    std::thread::spawn(|| {
+        for _ in 0..20 {
+            if lock_pam::notify_missing(Duration::from_secs(1)) {
                 return;
             }
-            _ => {
-                relaunch = true;
-                let _ = ev.send(Ev::LockerCrashed);
-                log::warn!("lock: locker died rc={rc} while locked — re-powering, relaunching");
-                let _ = Command::new("swaymsg")
-                    .args(["-q", "output", "*", "power", "on"])
-                    .status();
-                std::thread::sleep(Duration::from_millis(200));
-            }
+            std::thread::sleep(Duration::from_secs(2));
         }
-    }
+    });
 }
 
 /// Pre-warm fprintd so the sensor is bound before the locker asks for it.
@@ -330,6 +363,27 @@ fn prewarm_fprintd() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_a_locker_that_died_is_started_again() {
+        for rc in [EXIT_UNLOCKED, EXIT_UNAVAILABLE, EXIT_NO_PAM] {
+            assert!(is_final(rc), "{rc}");
+        }
+        for rc in [lock_proto::EXIT_ERROR, 101, 134] {
+            assert!(!is_final(rc), "{rc}");
+        }
+    }
+
+    #[test]
+    fn a_replacement_is_told_that_the_screen_is_locked_already() {
+        let told = |takeover| {
+            cold(Path::new("posture"), "idle", true, takeover)
+                .get_envs()
+                .any(|(k, _)| k == lock_proto::ENV_TAKEOVER)
+        };
+        assert!(told(true));
+        assert!(!told(false));
+    }
 
     #[test]
     fn the_locker_is_the_program_with_the_lock_screen() {

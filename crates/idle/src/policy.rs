@@ -11,7 +11,7 @@
 
 use std::time::{Duration, Instant};
 
-use posture_base_core::lock_proto::{EXIT_UNAVAILABLE, EXIT_UNLOCKED};
+use posture_base_core::lock_proto::{EXIT_NO_PAM, EXIT_UNAVAILABLE, EXIT_UNLOCKED, RECOVER_REASON};
 use posture_model::store::Idle;
 use posture_system::presence::Event as PresenceEvent;
 
@@ -746,7 +746,7 @@ fn event(s: &mut State, ev: Ev, w: &impl World, out: &mut Vec<Effect>) {
             s.dimmed = false;
             s.blanked = false;
             out.push(Effect::PowerBrightness("recover", Power::On, 100));
-            ensure_locked(s, "recover", out);
+            ensure_locked(s, RECOVER_REASON, out);
         }
         Ev::LockerUp => {
             s.locker_confirmed = true;
@@ -865,6 +865,12 @@ fn event(s: &mut State, ev: Ev, w: &impl World, out: &mut Vec<Effect>) {
                 EXIT_UNAVAILABLE => {
                     log::warn!("lock: lock unavailable (rc=2) — another locker or no protocol")
                 }
+                // The locker has told the desktop. Nothing here can lock in its
+                // place, and the next reason to lock asks again.
+                EXIT_NO_PAM => log::error!(
+                    "lock: NOT LOCKED ({}) — the PAM service is missing",
+                    s.lock_reason
+                ),
                 _ => log::error!("lock: locker never started (rc={rc}) — NOT blanking"),
             }
             // The outputs are lit above for this one too: the compositor
@@ -1287,6 +1293,44 @@ mod tests {
         );
         let out = step(&mut s, Input::Event(Ev::Sleep(false)), &w);
         assert!(out.contains(&Effect::StartLocker("sleep")), "{out:?}");
+    }
+
+    #[test]
+    fn an_idle_lock_that_is_refused_stays_lit_and_is_asked_for_again() {
+        let w = Fake::new();
+        let mut s = state(&w);
+        step(&mut s, Input::Event(Ev::Idled(Timeout::Lock)), &w);
+        assert_eq!(
+            step(&mut s, Input::Event(Ev::LockerGone { rc: EXIT_NO_PAM }), &w),
+            [Effect::Prewarm]
+        );
+        // The screen that says so is not turned off as if it were locked.
+        step(&mut s, Input::Event(Ev::Idled(Timeout::LockIdle)), &w);
+        w.advance(Duration::from_secs(3600));
+        assert!(!blanks(&step(&mut s, Input::Deadlines, &w)));
+        // The next idle period tries, and says it, again.
+        assert_eq!(
+            step(&mut s, Input::Event(Ev::Idled(Timeout::Lock)), &w),
+            [Effect::StartLocker("idle")]
+        );
+    }
+
+    #[test]
+    fn a_refused_lock_before_sleep_holds_nothing_up_and_is_tried_on_resume() {
+        let w = Fake::new();
+        let mut s = state(&w);
+        step(&mut s, Input::Event(Ev::Sleep(true)), &w);
+        assert_eq!(
+            step(&mut s, Input::Event(Ev::LockerGone { rc: EXIT_NO_PAM }), &w),
+            [Effect::ReleaseSleepInhibitor, Effect::Prewarm]
+        );
+        let out = step(&mut s, Input::Event(Ev::Sleep(false)), &w);
+        assert!(out.contains(&Effect::StartLocker("sleep")), "{out:?}");
+        // Refused again: no loop, and the desktop is there to be told.
+        assert_eq!(
+            step(&mut s, Input::Event(Ev::LockerGone { rc: EXIT_NO_PAM }), &w),
+            [Effect::Prewarm]
+        );
     }
 
     #[test]

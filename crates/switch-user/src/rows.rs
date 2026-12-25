@@ -167,7 +167,7 @@ mod tests {
     fn contract() -> Vec<Session> {
         vec![
             sess("c1", "meros", "ttyS0", "user"),
-            sess("c2", "melvin", "tty8", "user"),
+            sess("c2", "robin", "tty8", "user"),
             sess("c3", "alice", "pts/2", "user"),
         ]
     }
@@ -184,7 +184,7 @@ mod tests {
 
     #[test]
     fn normal_vt_is_parsed_out() {
-        let r = row(&contract(), "melvin", "meros", None, None);
+        let r = row(&contract(), "robin", "meros", None, None);
         assert!(r.logged_in);
         assert_eq!(r.vt, Some(8));
         assert!(!r.current);
@@ -224,7 +224,7 @@ mod tests {
     fn newest_greeter_wins_and_non_greeters_are_ignored() {
         let s = vec![
             sess("2", "greeter", "tty8", "greeter"),
-            sess("9", "melvin", "tty9", "user"),
+            sess("9", "robin", "tty9", "user"),
             sess("7", "greeter", "tty10", "greeter"),
         ];
         assert_eq!(idle_greeter(&s).unwrap().session, "7");
@@ -253,7 +253,7 @@ mod tests {
     #[test]
     fn cycle_goes_up_then_wraps_to_the_lowest_other_vt() {
         let s = vec![
-            sess("3", "melvin", "tty9", "user"),
+            sess("3", "robin", "tty9", "user"),
             sess("1", "meros", "tty2", "user"),
             sess("5", "greeter", "tty10", "greeter"),
         ];
@@ -275,26 +275,26 @@ mod tests {
 
     #[test]
     fn resume_finds_the_other_graphical_session_of_the_same_user() {
-        let mut console = sess("4", "melvin", "tty2", "user");
+        let mut console = sess("4", "robin", "tty2", "user");
         console.kind = "tty".into();
         let s = vec![
             console,
-            sess("7", "melvin", "tty8", "user"),
-            sess("9", "melvin", "tty9", "user"),
+            sess("7", "robin", "tty8", "user"),
+            sess("9", "robin", "tty9", "user"),
             sess("3", "meros", "tty1", "user"),
         ];
         // "9" is the dispatcher's own session; "4" is a text login.
-        assert_eq!(resume_target(&s, "melvin", "9").unwrap().session, "7");
-        assert!(resume_target(&s[..1], "melvin", "9").is_none());
+        assert_eq!(resume_target(&s, "robin", "9").unwrap().session, "7");
+        assert!(resume_target(&s[..1], "robin", "9").is_none());
         assert!(resume_target(&s, "nobody", "9").is_none());
     }
 
     #[test]
     fn a_greeter_or_a_session_without_a_tty_is_never_resumed() {
-        let mut detached = sess("5", "melvin", "", "user");
+        let mut detached = sess("5", "robin", "", "user");
         detached.kind = "wayland".into();
-        let s = vec![sess("6", "melvin", "tty8", "greeter"), detached];
-        assert!(resume_target(&s, "melvin", "9").is_none());
+        let s = vec![sess("6", "robin", "tty8", "greeter"), detached];
+        assert!(resume_target(&s, "robin", "9").is_none());
     }
 
     #[test]
@@ -308,10 +308,10 @@ mod tests {
 
     #[test]
     fn logged_out_detection_drives_the_greeter_slot() {
-        let users = vec!["meros".to_string(), "melvin".to_string()];
+        let users = vec!["meros".to_string(), "robin".to_string()];
         let both = vec![
             sess("1", "meros", "tty2", "user"),
-            sess("3", "melvin", "tty9", "user"),
+            sess("3", "robin", "tty9", "user"),
         ];
         assert!(!anyone_logged_out(&both, &users));
         assert!(anyone_logged_out(&both[..1], &users));

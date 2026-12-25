@@ -19,6 +19,15 @@ pub fn run(what: &str, body: impl FnOnce() + Send + 'static) {
         let (jobs, inbox) = mpsc::channel::<Job>();
         let (ready, up) = mpsc::channel();
         std::thread::spawn(move || {
+            // Cairo, as `nix flake check` has it: the tests assert on widgets
+            // and geometry, and drawing on the GPU would take locks in its
+            // driver that the desktop's own frames then wait for.
+            if std::env::var_os("GSK_RENDERER").is_none() {
+                // SAFETY: Rust's own readers take std's lock, and a C reader on
+                // another test's thread is safe beside glibc's `setenv`, which
+                // frees no old environment.
+                unsafe { std::env::set_var("GSK_RENDERER", "cairo") };
+            }
             // GTK's init sets the process locale from the environment, which
             // would turn every locale-sensitive test in the same binary
             // Swedish on this machine ("sön 2 aug" for "Sun 2 Aug").

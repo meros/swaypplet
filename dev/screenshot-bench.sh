@@ -20,6 +20,8 @@
 # between two binaries on it are.
 set -uo pipefail
 
+# It times frames, so on the GPU (dev/private-session.sh).
+export PSTR_GPU=1
 # A session of its own: runtime directory, bus, cache and state.
 . "$(dirname "$0")/private-session.sh"
 
