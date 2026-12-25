@@ -147,12 +147,24 @@ for _ in $(seq 100); do "$BIN" census >/dev/null 2>&1 && break; sleep 0.2; done
 # scenario's: read the census without it, so the first line is always the
 # total and the rest the types.
 counts() { "$BIN" census "$@" | grep -v '^grown since start:'; }
-case "$(counts 2>&1 | head -1)" in
-  *"live widgets") ;;
-  *) echo "the panel is not counting widgets: $(counts 2>&1 | head -1)" >&2; exit 2 ;;
-esac
-census() { counts 2>/dev/null | tail -n +2; }
-widgets() { counts 2>/dev/null | head -1 | cut -d' ' -f1; }
+# count FILE: the types into FILE and the total into $total, from one census.
+# Asked again while the panel is too busy to answer, and the end of the run
+# when it never does: a missing census must not read as an empty one, which
+# would show a leak that is not there or hide one that is.
+count() {
+  local try first
+  for try in $(seq 30); do
+    counts >"$WORK/census" 2>&1
+    first="$(head -1 "$WORK/census")"
+    case "$first" in
+      *" live widgets") total="${first%% *}"; tail -n +2 "$WORK/census" >"$1"; return ;;
+    esac
+    sleep 0.3
+  done
+  echo "the panel is not counting widgets: $first" >&2
+  exit 2
+}
+count /dev/null
 quiet() { "$BIN" "$@" >/dev/null 2>&1; }
 
 PAGES=(:wifi :bt :disp :audio :clip :notif :power :media
@@ -211,14 +223,14 @@ for s in "${SCENARIOS[@]}"; do
   before_scenario "$s"
   # Warm up first: the first time anything opens it builds what it keeps.
   step "$s"; step "$s"; sleep 1
-  census > "$WORK/before"; wb=$(widgets)
+  count "$WORK/before"; wb=$total
   half=$(( REPS / 2 ))
   for _ in $(seq "$half"); do step "$s"; done
   sleep 2  # let exits finish their fades and be dropped
-  census > "$WORK/mid"
+  count "$WORK/mid"
   for _ in $(seq $(( REPS - half ))); do step "$s"; done
   sleep 2
-  census > "$WORK/after"; wa=$(widgets)
+  count "$WORK/after"; wa=$total
   after_scenario "$s"
   # A leak grows with every repetition, so in each half too, by at least a
   # quarter of what it needs over the whole run. A list that fills or
