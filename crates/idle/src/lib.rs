@@ -144,7 +144,7 @@ pub enum Ev {
     /// switch). Also sent once at startup with the initial value.
     SessionActive(bool),
     /// The supervisor gave up: clean unlock (rc=0), lock unavailable (rc=2),
-    /// or spawn failure (rc=-1). Crash-while-locked relaunches internally and
+    /// lock refused because no password could end it (rc=3), or spawn failure (rc=-1). Crash-while-locked relaunches internally and
     /// never reaches here.
     LockerGone {
         rc: i32,
@@ -256,6 +256,7 @@ pub fn run() -> ! {
     // anything (posture docs/LOCK_TRANSITION.md). Paying it here, while
     // the session is unlocked and nobody is waiting, makes it free.
     locker::prewarm();
+    locker::warn_without_pam();
 
     let mut state = State::new(saved, cfg, next_minute(), on_battery());
     let world = Machine;

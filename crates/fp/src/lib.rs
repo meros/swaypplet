@@ -854,6 +854,6 @@ mod tests {
     #[test]
     fn unenrolled_msg_names_target_but_not_own_user() {
         assert_eq!(unenrolled_msg(""), "no enrolled fingerprints");
-        assert_eq!(unenrolled_msg("melvin"), "melvin: no enrolled fingerprints");
+        assert_eq!(unenrolled_msg("robin"), "robin: no enrolled fingerprints");
     }
 }

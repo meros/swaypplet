@@ -461,7 +461,7 @@ mod tests {
     fn wrong_user_fails() {
         assert!(!validate(
             &stored(),
-            "melvin",
+            "robin",
             "aa".repeat(32).as_bytes(),
             999
         ));

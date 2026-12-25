@@ -159,6 +159,16 @@ The rules behind this are in [docs/design-system.md](docs/design-system.md).
 - **Libraries**: GTK 4.12 or newer, gtk4-layer-shell, gtk4-session-lock, PAM, PipeWire with its PulseAudio server, NetworkManager, BlueZ, UPower and logind.
 - **Optional**: [elephant](https://github.com/abenz1267/elephant) as the launcher's search backend, fprintd for fingerprint unlock, an IR camera with a `howdy-verify <user>` helper for face unlock, and `gh`, `jq` and the [Claude Code](https://claude.com/claude-code) CLI for issue reports and auto-fix.
 
+### The lock screen's password
+
+The lock screen checks the password with a PAM service named `posture-lock`, which your system has to define. Without it no password could unlock the screen, so Posture refuses to lock: it says so in a notification when the session starts and at every lock, and `posture lock` ends with exit code 3. On NixOS:
+
+```nix
+security.pam.services.posture-lock = { };
+```
+
+On other systems, create `/etc/pam.d/posture-lock`. Most have a stack to include: `auth include system-auth` on Arch and Fedora, `@include common-auth` on Debian. Then run `posture lock --check`.
+
 ### Build
 
 With Nix:
@@ -195,6 +205,7 @@ bindsym Print exec posture screenshot region
 | `posture pin` | pin the current workspace as a live picture |
 | `posture osd …` | volume and brightness keys, with the on-screen display |
 | `posture lock` / `idle` / `greet` | the lock screen, the idle manager, the greeter |
+| `posture lock --check` | whether a password could unlock the screen here: exit code 0, or 3 and the reason. It locks nothing and needs no display |
 | `posture polkit-agent` | the polkit authentication agent |
 | `posture settings get\|set …` | read and change settings from a script or a key binding |
 | `posture report [region\|window\|screen]` | a screenshot and a description, saved on this computer ([docs/QUALITY.md](docs/QUALITY.md)) |

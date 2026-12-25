@@ -473,12 +473,12 @@ mod tests {
         let mut c = greeter("meros");
         c.on(Input::Start);
         // Create for meros is in flight; greetd cannot hear a cancel yet.
-        let out = c.on(Input::SwitchUser("melvin".into()));
+        let out = c.on(Input::SwitchUser("robin".into()));
         assert!(sent(&out).is_empty());
-        assert!(out.contains(&Effect::Username("melvin".into())));
+        assert!(out.contains(&Effect::Username("robin".into())));
         // meros's prompt arrives: it is not shown, the conversation restarts.
         assert!(sent(&c.on(secret())) == [&ipc::Req::Cancel]);
-        assert!(sent(&c.on(Input::Greetd(ipc::Ev::Canceled))) == [&create("melvin")]);
+        assert!(sent(&c.on(Input::Greetd(ipc::Ev::Canceled))) == [&create("robin")]);
     }
 
     #[test]
@@ -486,7 +486,7 @@ mod tests {
         let mut c = at_prompt("meros");
         c.on(Input::Submit("hunter2".into()));
         // Someone else is picked while meros's password is with PAM.
-        c.on(Input::SwitchUser("melvin".into()));
+        c.on(Input::SwitchUser("robin".into()));
         let out = c.on(Input::Greetd(ipc::Ev::SessionReady));
         assert!(sent(&out) == [&ipc::Req::Cancel]);
         assert!(!out.contains(&Effect::FlashSuccess));
@@ -495,16 +495,16 @@ mod tests {
     #[test]
     fn a_secret_typed_mid_restart_rides_along() {
         let mut c = at_prompt("meros");
-        c.on(Input::SwitchUser("melvin".into()));
-        assert!(sent(&c.on(Input::Submit("melvins".into()))).is_empty());
-        assert!(sent(&c.on(Input::Greetd(ipc::Ev::Canceled))) == [&create("melvin")]);
-        assert!(sent(&c.on(secret())) == [&respond("melvins")]);
+        c.on(Input::SwitchUser("robin".into()));
+        assert!(sent(&c.on(Input::Submit("robins".into()))).is_empty());
+        assert!(sent(&c.on(Input::Greetd(ipc::Ev::Canceled))) == [&create("robin")]);
+        assert!(sent(&c.on(secret())) == [&respond("robins")]);
     }
 
     #[test]
     fn the_dying_sessions_messages_are_dropped() {
         let mut c = at_prompt("meros");
-        c.on(Input::SwitchUser("melvin".into()));
+        c.on(Input::SwitchUser("robin".into()));
         // Cancel is on the wire; a late prompt or error from meros's session
         // must not be answered or shown.
         assert!(c.on(secret()).is_empty());
@@ -518,7 +518,7 @@ mod tests {
     #[test]
     fn a_match_for_a_deselected_user_is_dropped() {
         let mut c = at_prompt("meros");
-        c.on(Input::SwitchUser("melvin".into()));
+        c.on(Input::SwitchUser("robin".into()));
         let stale = Input::Fp(FpEv::Match {
             user: "meros".into(),
             token: "t".into(),
@@ -557,9 +557,9 @@ mod tests {
 
     #[test]
     fn an_unenrolled_user_stands_the_reader_down() {
-        let mut c = greeter("melvin");
+        let mut c = greeter("robin");
         let out = c.on(Input::Roster {
-            enrolled: HashMap::from([("melvin".into(), false)]),
+            enrolled: HashMap::from([("robin".into(), false)]),
             logged_in: HashMap::new(),
         });
         assert!(out.contains(&Effect::Fp(FpCmd::Stop)));

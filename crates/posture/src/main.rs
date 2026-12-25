@@ -47,7 +47,7 @@ fn main() {
     match args.next().as_deref() {
         Some("polkit-agent") => posture_polkit::run(),
         // ext-session-lock screen locker — standalone process, no GApplication.
-        Some("lock") => posture_lock::run(),
+        Some("lock") => posture_lock::run(args),
         // greetd greeter — standalone process reusing the lock UI.
         Some("greet") => posture_greet::run(),
         // idle manager (swayidle replacement) — standalone process, no GTK

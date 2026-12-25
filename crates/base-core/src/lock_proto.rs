@@ -1,6 +1,6 @@
 //! The protocol between the idle supervisor (`idle::locker`) and the locker
 //! it runs (`posture lock`): a few lines each way, a handful of environment
-//! variables and three exit codes. Both ends read them from here, so neither
+//! variables and four exit codes. Both ends read them from here, so neither
 //! can drift from the other.
 //!
 //! A pre-warmed locker is spawned with [`ENV_WAIT`], prints [`READY`] once
@@ -22,6 +22,12 @@ pub const ENV_WAIT: &str = "POSTURE_LOCK_WAIT";
 pub const ENV_REASON: &str = "POSTURE_LOCK_REASON";
 /// `0` suppresses a cold-spawned locker's cross-fade; anything else keeps it.
 pub const ENV_FADE: &str = "POSTURE_LOCK_FADE";
+/// Set on a locker that replaces one that died: the compositor still holds
+/// that one's lock, so the screen is locked whatever this one does.
+pub const ENV_TAKEOVER: &str = "POSTURE_LOCK_TAKEOVER";
+/// The reason that says the same of a lock from before the idle manager
+/// started.
+pub const RECOVER_REASON: &str = "recover";
 
 /// The pre-warmed locker has paid for its first window.
 pub const READY: &str = "READY";
@@ -45,6 +51,9 @@ pub const EXIT_ERROR: i32 = 1;
 /// Lock unavailable: protocol unsupported, or another client holds it.
 /// Relaunching would spin.
 pub const EXIT_UNAVAILABLE: i32 = 2;
+/// Refused: the PAM service is missing (`lock_pam`), so no password could
+/// have ended the lock. The session is not locked, and relaunching would spin.
+pub const EXIT_NO_PAM: i32 = 3;
 
 /// Reason given when the command or the environment named none.
 pub const UNKNOWN_REASON: &str = "unknown";

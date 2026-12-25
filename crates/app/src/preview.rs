@@ -114,7 +114,7 @@ pub fn run(component: &str) {
                     .upcast(),
             };
             let set = posture_auth_card::SurfaceSet::new();
-            // Greeter-mode preview: POSTURE_GREET_USERS=meros,melvin adds
+            // Greeter-mode preview: POSTURE_GREET_USERS=meros,robin adds
             // the user row under the lock card.
             let users: Vec<String> = std::env::var("POSTURE_GREET_USERS")
                 .unwrap_or_default()
