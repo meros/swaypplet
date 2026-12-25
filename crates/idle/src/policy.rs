@@ -1301,11 +1301,7 @@ mod tests {
         let mut s = state(&w);
         step(&mut s, Input::Event(Ev::Idled(Timeout::Lock)), &w);
         assert_eq!(
-            step(
-                &mut s,
-                Input::Event(Ev::LockerGone { rc: EXIT_NO_PAM }),
-                &w
-            ),
+            step(&mut s, Input::Event(Ev::LockerGone { rc: EXIT_NO_PAM }), &w),
             [Effect::Prewarm]
         );
         // The screen that says so is not turned off as if it were locked.
@@ -1325,22 +1321,14 @@ mod tests {
         let mut s = state(&w);
         step(&mut s, Input::Event(Ev::Sleep(true)), &w);
         assert_eq!(
-            step(
-                &mut s,
-                Input::Event(Ev::LockerGone { rc: EXIT_NO_PAM }),
-                &w
-            ),
+            step(&mut s, Input::Event(Ev::LockerGone { rc: EXIT_NO_PAM }), &w),
             [Effect::ReleaseSleepInhibitor, Effect::Prewarm]
         );
         let out = step(&mut s, Input::Event(Ev::Sleep(false)), &w);
         assert!(out.contains(&Effect::StartLocker("sleep")), "{out:?}");
         // Refused again: no loop, and the desktop is there to be told.
         assert_eq!(
-            step(
-                &mut s,
-                Input::Event(Ev::LockerGone { rc: EXIT_NO_PAM }),
-                &w
-            ),
+            step(&mut s, Input::Event(Ev::LockerGone { rc: EXIT_NO_PAM }), &w),
             [Effect::Prewarm]
         );
     }

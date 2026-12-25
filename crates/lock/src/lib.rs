@@ -367,7 +367,10 @@ fn refuse_without_pam() {
 /// display, so a setup can run it before the first lock.
 fn check() -> ! {
     if lock_pam::present() {
-        println!("posture lock: the PAM service {} is there", lock_pam::SERVICE);
+        println!(
+            "posture lock: the PAM service {} is there",
+            lock_pam::SERVICE
+        );
         std::process::exit(0);
     }
     eprintln!("posture lock: {}", lock_pam::missing_text());
@@ -461,8 +464,7 @@ pub fn run(args: impl Iterator<Item = String>) -> ! {
     // real (auth::UnlockGate).
     let unlock = Rc::new(RefCell::new(auth::UnlockGate::default()));
     // Only under the supervisor: run by hand, stdin is somebody's terminal.
-    if prewarmed || std::env::var_os(lock_proto::ENV_REASON).is_some()
-    {
+    if prewarmed || std::env::var_os(lock_proto::ENV_REASON).is_some() {
         follow_holds(unlock.clone());
     }
 
