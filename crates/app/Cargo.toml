@@ -29,6 +29,7 @@ posture-bar.workspace = true
 posture-panel.workspace = true
 posture-osd.workspace = true
 posture-dmenu.workspace = true
+posture-share.workspace = true
 posture-label.workspace = true
 gtk4.workspace = true
 gtk4-layer-shell.workspace = true

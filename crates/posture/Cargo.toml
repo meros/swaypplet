@@ -18,6 +18,7 @@ posture-idle.workspace = true
 posture-polkit.workspace = true
 posture-bar.workspace = true
 posture-dmenu.workspace = true
+posture-share.workspace = true
 posture-app.workspace = true
 log.workspace = true
 

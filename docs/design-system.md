@@ -767,7 +767,7 @@ the two on load.
 |---|---|---|---|
 | `Panel` | `posture` | panel | the control centre (`app::panel_surface`) |
 | `Bar` | `posture-bar` | thin | the bar, one per output |
-| `Launcher` | `posture-launcher` | panel | the launcher, and the dmenu picker |
+| `Launcher` | `posture-launcher` | panel | the launcher, the dmenu picker and the sharing chooser |
 | `Osd` | `posture-osd` | thin | the OSD, one per output |
 | `Notification` | `posture-notification` | panel | one per popup card |
 | `Pin` | `posture-pin` | panel | a pinned workspace or region |

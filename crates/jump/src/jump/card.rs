@@ -25,6 +25,8 @@ use super::scene::{self, Scene};
 #[derive(Default)]
 pub struct Live {
     pictures: HashMap<String, Vec<LivePicture>>,
+    /// Neither reads nor feeds [`LAST`] ([`Live::private`]).
+    private: bool,
 }
 
 /// Most windows kept in [`LAST`]; past it the cache starts over, which only
@@ -45,6 +47,16 @@ thread_local! {
 }
 
 impl Live {
+    /// Pictures that stay out of [`LAST`]: for large ones, which it would
+    /// hold on to long after they are gone, and which its thumbnails would
+    /// not fill.
+    pub fn private() -> Live {
+        Live {
+            private: true,
+            ..Live::default()
+        }
+    }
+
     /// Every window identifier drawn, for the capture to ask for.
     pub fn window_ids(&self) -> Vec<String> {
         self.pictures.keys().cloned().collect()
@@ -86,7 +98,10 @@ impl Live {
     /// Register a picture for a window's frames, drawn by the caller. It
     /// starts from the window's last picture, when one was ever shown.
     pub fn add(&mut self, id: String, picture: LivePicture) {
-        if let Some(texture) = LAST.with(|l| l.borrow().get(&id).cloned()) {
+        let last = (!self.private)
+            .then(|| LAST.with(|l| l.borrow().get(&id).cloned()))
+            .flatten();
+        if let Some(texture) = last {
             picture.set_texture(texture);
             // Not parented yet: the caller appends it after this returns.
             let weak = picture.downgrade();
@@ -105,7 +120,11 @@ impl Live {
         if !self.pictures.contains_key(&frame.id) {
             return None;
         }
-        let (id, texture) = remember(frame)?;
+        let (id, texture) = if self.private {
+            texture(frame)
+        } else {
+            remember(frame)
+        }?;
         self.show(&id, &texture);
         Some(texture)
     }
@@ -143,12 +162,12 @@ pub fn device_scale(widget: &impl IsA<gtk4::Widget>) -> f64 {
         .map_or(f64::from(widget.scale_factor()), |s| s.scale())
 }
 
-/// A frame as a texture, kept as its window's last picture ([`LAST`]).
+/// A frame as a texture, and the window it is of.
 ///
 /// `None` when GTK would not take the frame's dmabuf; live frames are
 /// then off for the process (`gpu::refuse`), and the pictures keep what
 /// they had.
-pub fn remember(frame: Frame) -> Option<(String, gdk::Texture)> {
+pub fn texture(frame: Frame) -> Option<(String, gdk::Texture)> {
     if !super::gpu::usable() {
         // Dropped: its output buffer goes back at once.
         return None;
@@ -160,14 +179,20 @@ pub fn remember(frame: Frame) -> Option<(String, gdk::Texture)> {
             return None;
         }
     };
+    Some((frame.id, texture))
+}
+
+/// [`texture`], kept as its window's last picture ([`LAST`]).
+pub fn remember(frame: Frame) -> Option<(String, gdk::Texture)> {
+    let (id, texture) = texture(frame)?;
     LAST.with(|l| {
         let mut last = l.borrow_mut();
-        if last.len() >= LAST_MAX && !last.contains_key(&frame.id) {
+        if last.len() >= LAST_MAX && !last.contains_key(&id) {
             last.clear();
         }
-        last.insert(frame.id.clone(), texture.clone());
+        last.insert(id.clone(), texture.clone());
     });
-    Some((frame.id, texture))
+    Some((id, texture))
 }
 
 pub use posture_ui::ui::corners::Radius as Corners;
@@ -193,6 +218,25 @@ fn outer_corners(
     let right = x + f64::from(w) > br - 1.5;
     let bottom = y + f64::from(h) > bb - 1.5;
     [top && left, top && right, bottom && right, bottom && left]
+}
+
+/// The corner radii, top left first and clockwise, that keep a `w` by `h`
+/// piece at `(x, y)` inside a box whose corners are `radius` round: the
+/// whole radius in the box's corner, less by as much as the piece is in from
+/// the nearer edge, none from there on.
+fn inner_corners(
+    (x, y): (f64, f64),
+    (w, h): (i32, i32),
+    (bw, bh): (i32, i32),
+    radius: f32,
+) -> [f32; 4] {
+    let left = x;
+    let top = y;
+    let right = f64::from(bw) - x - f64::from(w);
+    let bottom = f64::from(bh) - y - f64::from(h);
+    let cap = w.min(h) as f32 / 2.0;
+    [(left, top), (right, top), (right, bottom), (left, bottom)]
+        .map(|(a, b)| (radius - a.min(b).max(0.0) as f32).clamp(0.0, cap.max(0.0)))
 }
 
 /// A window's slot in a picture: its corner and its size.
@@ -296,6 +340,66 @@ pub fn preview(
             empty.set_size_request(w, h);
             fixed.put(&empty, 0.0, 0.0);
         }
+    }
+    fixed.upcast()
+}
+
+/// A live picture of a whole screen that has a surface of ours on it, in a
+/// box of `w` by `h`: `still`, one frame of the screen from before the
+/// surface was there, with the live windows of `scene` over it at their
+/// places in `screen` (its rectangle in the layout).
+///
+/// Not a capture of the screen: that has the surface in it, which has the
+/// picture in it, and every frame of it would be cause for the next. A
+/// window that reaches past the screen's edge stays in the still.
+pub fn desktop(
+    scene: Option<&Scene>,
+    screen: (i32, i32, i32, i32),
+    (w, h): (i32, i32),
+    scale: f64,
+    still: Option<&gdk::Texture>,
+    live: &mut Live,
+) -> gtk4::Widget {
+    let fixed = gtk4::Fixed::new();
+    fixed.add_css_class("jump-preview");
+    fixed.set_size_request(w, h);
+
+    let ground = posture_ui::ui::vbox(0);
+    posture_ui::ui::corners::adopt(&ground, Corners::Tile, [true; 4]);
+    posture_ui::ui::placeholder::adopt(&ground);
+    ground.set_size_request(w, h);
+    fixed.put(&ground, 0.0, 0.0);
+    if let Some(still) = still {
+        let picture = LivePicture::new();
+        picture.set_size_request(w, h);
+        picture.set_corners([Corners::Tile.px(); 4]);
+        picture.set_texture(still.clone());
+        fixed.put(&picture, 0.0, 0.0);
+    }
+
+    let (sx, sy, sw, sh) = screen;
+    let s = f64::from(w) / f64::from(sw.max(1));
+    for win in scene.iter().flat_map(|scene| &scene.windows) {
+        let (Some(id), Some(scene)) = (&win.id, scene) else {
+            continue;
+        };
+        let (x, y) = (scene.x + win.x - sx, scene.y + win.y - sy);
+        if x < 0 || y < 0 || x + win.w > sw || y + win.h > sh {
+            continue;
+        }
+        let rect = (
+            f64::from(x) * s,
+            f64::from(y) * s,
+            f64::from(win.w) * s,
+            f64::from(win.h) * s,
+        );
+        let (at, size, (dw, dh)) = on_grid(rect, w, h, scale);
+        let picture = LivePicture::new();
+        picture.set_size_request(size.0, size.1);
+        picture.set_device_box(dw, dh);
+        picture.set_corners(inner_corners(at, size, (w, h), Corners::Tile.px()));
+        fixed.put(&picture, at.0, at.1);
+        live.add(id.clone(), picture);
     }
     fixed.upcast()
 }
@@ -422,7 +526,7 @@ fn placed((w, h): (f32, f32), (tw, th): (f32, f32), scale: f32) -> ((f32, f32, f
 
 #[cfg(test)]
 mod tests {
-    use super::{draw_size, extent, on_grid, outer_corners, place_in, placed};
+    use super::{draw_size, extent, inner_corners, on_grid, outer_corners, place_in, placed};
 
     #[test]
     fn only_the_windows_on_the_pictures_corners_take_its_radius() {
@@ -441,6 +545,27 @@ mod tests {
         assert_eq!(outer_corners((100.0, 60.0), (200, 120), whole), [false; 4]);
         // One window that is the whole picture takes all four.
         assert_eq!(outer_corners((0.0, 0.0), (400, 250), whole), [true; 4]);
+    }
+
+    #[test]
+    fn a_window_near_the_screens_corner_stays_inside_its_curve() {
+        let r = |x, y| inner_corners((x, y), (100, 100), (400, 250), 20.0)[0];
+        assert_eq!((r(0.0, 0.0), r(5.0, 8.0), r(30.0, 30.0)), (20.0, 15.0, 0.0));
+        // Its corner is on or inside the box's own arc, in from both edges
+        // by different amounts too.
+        for (x, y) in [(5.0, 5.0), (3.0, 12.0), (0.0, 40.0), (14.0, 2.0)] {
+            let r = f64::from(r(x, y));
+            // The nearest its curve comes to the corner, along the diagonal.
+            let reach = r * (1.0 - std::f64::consts::FRAC_1_SQRT_2);
+            let (px, py) = (x + reach, y + reach);
+            let out = (20.0 - px).max(0.0).hypot((20.0 - py).max(0.0));
+            assert!(out <= 20.0 + 1e-6, "{x} {y}: {out}");
+        }
+        // Along the far edges it is measured from those.
+        assert_eq!(
+            inner_corners((300.0, 150.0), (100, 100), (400, 250), 20.0),
+            [0.0, 20.0, 20.0, 20.0]
+        );
     }
 
     #[test]

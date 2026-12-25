@@ -152,6 +152,27 @@ pub fn watch_locked_hint() -> async_channel::Receiver<bool> {
     rx
 }
 
+/// Whether this session is locked now, asked once and waited for: for a
+/// process that has one thing to do and must not do it behind the lock.
+/// `None` without an answer within `patience`.
+pub fn locked_now(patience: Duration) -> Option<bool> {
+    let (tx, rx) = std::sync::mpsc::channel();
+    crate::spawn::spawn_tokio("logind-locked-now", async move {
+        let ask = async {
+            let conn = zbus::Connection::system().await?;
+            let manager = ManagerProxy::new(&conn).await?;
+            session(&conn, &manager).await?.locked_hint().await
+        };
+        match ask.await {
+            Ok(locked) => {
+                let _ = tx.send(locked);
+            }
+            Err(e) => log::warn!("logind: the lock state is not known: {e}"),
+        }
+    });
+    rx.recv_timeout(patience).ok()
+}
+
 async fn follow_locked_hint(tx: &async_channel::Sender<bool>) -> zbus::Result<()> {
     let conn = zbus::Connection::system().await?;
     let manager = ManagerProxy::new(&conn).await?;
