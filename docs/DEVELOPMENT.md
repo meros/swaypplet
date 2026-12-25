@@ -6,7 +6,7 @@ own variables, `POSTURE_` the program's.
 
 ## Tools and checks
 
-- `dev/render.sh --mode <surface>` renders one surface in a nested headless sway and saves a PNG. `PSTR_COMPOSITOR=poise` renders under Poise, offscreen. `PSTR_LOOK=live` takes the look of the running session's sway config, `PSTR_BEFORE` opens windows behind the glass, and `PSTR_SCALE=2` renders at HiDPI. `dev/render-all.sh capture DIR` renders every surface in dark and light over two backdrops. All of it draws in software (llvmpipe), except `--mode jump`, whose live window pictures exist only on the GPU; `PSTR_GPU=1` draws the rest there too.
+- `dev/render.sh --mode <surface>` renders one surface in a nested headless sway and saves a PNG. `PSTR_COMPOSITOR=poise` renders under Poise, offscreen. `PSTR_LOOK=live` takes the look of the running session's sway config, `PSTR_BEFORE` opens windows behind the glass, and `PSTR_SCALE=2` renders at HiDPI. `dev/render-all.sh capture DIR` renders every surface in dark and light over two backdrops. All of it draws in software (llvmpipe), except `--mode jump` and `--mode share`, whose live window pictures exist only on the GPU; `PSTR_GPU=1` draws the rest there too.
 - `dev/readme-shots.sh` makes every picture in the README, from invented data.
 - `dev/frame-bench.sh` measures frame timing; `--gate` is what `.githooks/pre-push` runs (`git config core.hooksPath .githooks`), after the tests and `dev/leak-soak.sh --reps 10`.
 - `nix flake check` runs the gates: `tests` (every test, the widget tests in a headless sway inside the sandbox), `clippy` (`-D warnings`), `fmt`, `soak` (the leak soak against the package) and `build`. `nix build .#checks.x86_64-linux.<name>` runs one.
