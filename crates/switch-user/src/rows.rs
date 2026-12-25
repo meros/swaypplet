@@ -21,6 +21,8 @@ pub struct Session {
     pub class: String,
     /// logind's `Type`: "wayland", "x11", "tty", "unspecified"…
     pub kind: String,
+    /// logind's `State`: "active", "online" or "closing".
+    pub state: String,
 }
 
 impl Session {
@@ -54,11 +56,17 @@ pub fn session_for<'a>(sessions: &'a [Session], user: &str) -> Option<&'a Sessio
 /// Only a graphical one counts. A text login on VT2 has a tty too, and
 /// resuming it after a graphical sign-in flips the screen to a console,
 /// which looks exactly like the desktop crashing on login.
+///
+/// Nor does one that is closing. Its desktop has ended and logind keeps it
+/// only while a process it started still runs. Activating it succeeds and
+/// shows nothing, so the user would be back at the greeter after every
+/// sign-in until that process ends.
 pub fn resume_target<'a>(sessions: &'a [Session], user: &str, own: &str) -> Option<&'a Session> {
     sessions.iter().find(|s| {
         s.user == user
             && s.session != own
             && s.class == "user"
+            && s.state != "closing"
             && s.seated()
             && matches!(s.kind.as_str(), "wayland" | "x11" | "mir")
     })
@@ -150,6 +158,7 @@ mod tests {
             tty: tty.into(),
             class: class.into(),
             kind: "wayland".into(),
+            state: "online".into(),
         }
     }
 
@@ -286,6 +295,15 @@ mod tests {
         detached.kind = "wayland".into();
         let s = vec![sess("6", "melvin", "tty8", "greeter"), detached];
         assert!(resume_target(&s, "melvin", "9").is_none());
+    }
+
+    #[test]
+    fn a_closing_session_is_never_resumed() {
+        let mut ended = sess("6", "meros", "tty1", "user");
+        ended.state = "closing".into();
+        let s = vec![ended, sess("8", "meros", "tty8", "user")];
+        assert_eq!(resume_target(&s, "meros", "9").unwrap().session, "8");
+        assert!(resume_target(&s[..1], "meros", "9").is_none());
     }
 
     #[test]
