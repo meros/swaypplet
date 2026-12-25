@@ -458,6 +458,10 @@ case "$MODE" in
       [ "${PSTR_SHARE_KIND:-}" = screen ] || swaymsg -t get_tree | jq -r '.. | objects | select(.pid? and .foreign_toplevel_identifier?) | "Window: \(.name) (\(.foreign_toplevel_identifier))"'
     } > "$PSTR_SESSION/offers"
     { "$BIN" share < "$PSTR_SESSION/offers" >"${PSTR_SHARE_OUT:-/dev/null}" 2>>"$APP_LOG"; echo "share exit: $?" >>"$APP_LOG"; } &
+    # Up and with its first picture, or answered: a busy machine takes longer.
+    for _ in $(seq 1 150); do
+      grep -qE "share: live in|share exit" "$APP_LOG" && break; sleep 0.1
+    done
     sleep "${PSTR_SHARE_WAIT:-1.5}"
     ;;
   report)
