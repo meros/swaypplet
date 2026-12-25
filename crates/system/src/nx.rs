@@ -1,7 +1,6 @@
 //! nx, run as a transient user unit so it outlives this process: the one
-//! runner for every pane that deploys. The System tab's Apply now and
-//! Update start `nx apply` and `nx`; the Quality tab's Merge & apply starts
-//! `nx` after the merge. One unit name ([`UNIT`]), so systemd refuses a
+//! runner for all that deploys: the System tab's Apply now and Update start
+//! `nx apply` and `nx`. One unit name ([`UNIT`]), so systemd refuses a
 //! second run while one is going whichever pane asked, and one log, so each
 //! pane sees the run the other started.
 //!

@@ -182,7 +182,7 @@ The card hosts a **search page** (the default) and these pages, each reachable b
   - Launcher: `:launch :search`
   - Displays: `:monitor :output :arrange`
   - System: `:nixos :nx :update :host`
-  - Quality: `:quality :report :crash :autofix`
+  - Quality: `:quality :report :crash`
 
   `:set` / `:pref` + Enter opens settings where it was last.
 - **H-N13** An unknown `:word` is searched like any text. Typing plain text while a page is showing returns to search.

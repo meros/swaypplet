@@ -2128,7 +2128,6 @@ dependencies = [
  "posture-jump",
  "posture-model",
  "posture-notifyd",
- "posture-system",
  "posture-tokens",
  "posture-ui",
  "serde",
@@ -2286,9 +2285,7 @@ dependencies = [
  "posture-base-core",
  "posture-screenshot",
  "posture-settings-kit",
- "posture-system",
  "posture-ui",
- "serde_json",
 ]
 
 [[package]]

@@ -1,18 +1,19 @@
-//! `posture report`: a screenshot, a description, and an issue.
+//! `posture report`: a screenshot and a description, saved on this computer.
 //!
 //! The capture is the screenshot flow's own (the frozen-screen selector, or
 //! the window grid); Escape there means "no picture", and the card opens
 //! anyway, because a report of something that is not on screen any more is
 //! still a report. The card is glass on its own namespace
 //! (`Namespace::Report`), takes the keyboard while it is up, and says in
-//! plain words that what it sends is public.
+//! plain words that nothing is sent.
 //!
-//! Send hides the card at once and hands the rest to a worker thread: the
-//! PNG encode, the upload, the issue. A notification says it is on its way
-//! and is replaced by one with the issue's link (or the error).
+//! Save hides the card at once and hands the rest to a worker thread: the
+//! PNG encode and the files (`store.rs`). A notification then says where the
+//! report is, or what went wrong.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use gtk4::prelude::*;
@@ -26,7 +27,8 @@ use posture_ui::{
     ui::{Kind, Text, Tone},
 };
 
-use super::body::{self, Output, Report};
+use super::body::{self, Output};
+use super::store::{self, Filing, Kind as ReportKind};
 
 /// What to capture before the card opens.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -52,7 +54,7 @@ impl Area {
     }
 }
 
-/// What the card hands to [`send`].
+/// What the card hands to [`save`].
 pub struct Draft {
     pub description: String,
     /// The picture, when there is one and the switch was left on.
@@ -64,8 +66,8 @@ thread_local! {
     /// The open card. One at a time: a second `posture report` while one
     /// is up is a second press of the same key.
     static CARD: RefCell<Option<Surface>> = const { RefCell::new(None) };
-    /// Notification id → issue URL, for the Open button.
-    static LINKS: RefCell<HashMap<u32, String>> = RefCell::new(HashMap::new());
+    /// Notification id → the report's folder, for the Open button.
+    static FOLDERS: RefCell<HashMap<u32, PathBuf>> = RefCell::new(HashMap::new());
 }
 
 /// Wire the notification's Open button. Called once, with the store.
@@ -73,22 +75,23 @@ pub fn install(store: &StoreRef) {
     store
         .borrow()
         .connect_action(|id, key| {
-            if key != "open-issue" {
+            if key != "open-report" {
                 return;
             }
-            if let Some(url) = LINKS.with(|l| l.borrow().get(&id).cloned()) {
-                open_uri(&url);
+            if let Some(dir) = FOLDERS.with(|f| f.borrow().get(&id).cloned())
+                && let Err(e) = open(&dir)
+            {
+                log::warn!("report: {e}");
             }
         })
         .forever();
 }
 
-pub fn open_uri(url: &str) {
-    if let Err(e) =
-        gtk4::gio::AppInfo::launch_default_for_uri(url, None::<&gtk4::gio::AppLaunchContext>)
-    {
-        log::warn!("quality: could not open {url}: {e}");
-    }
+/// Show a report's folder in the file manager.
+pub fn open(dir: &Path) -> Result<(), String> {
+    let uri = gtk4::gio::File::for_path(dir).uri();
+    gtk4::gio::AppInfo::launch_default_for_uri(&uri, None::<&gtk4::gio::AppLaunchContext>)
+        .map_err(|e| format!("Could not open {}: {e}", dir.display()))
 }
 
 /// Capture, then the card.
@@ -121,16 +124,16 @@ pub fn start(app: &gtk4::Application, store: &StoreRef, area: Area) {
 
 fn open_card(app: &gtk4::Application, store: &StoreRef, image: Option<Image>) {
     let store = store.clone();
-    let surface = card(app, image, move |draft| send(&store, draft));
+    let surface = card(app, image, move |draft| save(&store, draft));
     CARD.with(|c| c.replace(Some(surface)));
 }
 
-/// Build and show the card; `on_send` gets the draft when Send is pressed.
+/// Build and show the card; `on_save` gets the draft when Save is pressed.
 /// The preview harness calls this with a picture of its own.
 pub fn card(
     app: &gtk4::Application,
     image: Option<Image>,
-    on_send: impl Fn(Draft) + 'static,
+    on_save: impl Fn(Draft) + 'static,
 ) -> Surface {
     let surface = Surface::builder(app, Namespace::Report)
         .keyboard(gtk4_layer_shell::KeyboardMode::Exclusive)
@@ -200,12 +203,9 @@ pub fn card(
     }
 
     let note = ui::text(
-        &format!(
-            "Public: the issue, the picture and the log lines go to github.com/{}, where anyone can read them.",
-            super::repo()
-        ),
+        "Stays on this computer: the report, the picture and the log are saved in a folder that only you can open. Nothing is sent.",
         Text::Caption,
-        Tone::Warning,
+        Tone::Muted,
     );
     note.set_wrap(true);
     note.set_max_width_chars(60);
@@ -215,16 +215,16 @@ pub fn card(
     let buttons = ui::hbox(3);
     buttons.set_halign(gtk4::Align::End);
     let cancel = ui::button("Cancel", Kind::Secondary);
-    let send_b = ui::button("Send", Kind::Primary);
+    let save_b = ui::button("Save", Kind::Primary);
     buttons.append(&cancel);
-    buttons.append(&send_b);
+    buttons.append(&save_b);
     content.append(&buttons);
 
     surface.card().append(&content);
     surface.set_content(&content);
 
     let image = Rc::new(image);
-    let on_send = Rc::new(on_send);
+    let on_save = Rc::new(on_save);
     let submit = {
         let view = view.clone();
         let shot = shot.clone();
@@ -246,13 +246,13 @@ pub fn card(
                 attach_log: log.is_active(),
             };
             surface.hide();
-            on_send(draft);
+            on_save(draft);
         }
     };
     let submit = Rc::new(submit);
     {
         let submit = submit.clone();
-        send_b.connect_clicked(move |_| submit());
+        save_b.connect_clicked(move |_| submit());
     }
     {
         let surface = surface.clone();
@@ -290,34 +290,16 @@ pub fn card(
     view.grab_focus();
 
     // Harness hook: the nested session has no keyboard, so
-    // `POSTURE_REPORT_SEND=1` presses Send after two seconds, down the
+    // `POSTURE_REPORT_SAVE=1` presses Save after two seconds, down the
     // same path the button takes.
-    if std::env::var("POSTURE_REPORT_SEND").is_ok_and(|v| !v.is_empty()) {
+    if std::env::var("POSTURE_REPORT_SAVE").is_ok_and(|v| !v.is_empty()) {
         glib::timeout_add_local_once(std::time::Duration::from_secs(2), move || submit());
     }
     surface
 }
 
-/// File the draft: encode, upload, create, on a worker; notifications on
-/// either side.
-pub fn send(store: &StoreRef, draft: Draft) {
-    let dry = super::dry_run();
-    let pending = store_add(
-        store,
-        Notification {
-            app_name: "Report".into(),
-            timestamp: std::time::SystemTime::now(),
-            summary: "Filing the report\u{2026}".into(),
-            body: if dry {
-                "Dry run: printing what would be sent".into()
-            } else {
-                format!("To github.com/{}", super::repo())
-            },
-            urgency: Urgency::Low,
-            expire_timeout: 0,
-            ..Default::default()
-        },
-    );
+/// Save the draft on a worker, and say so in a notification.
+pub fn save(store: &StoreRef, draft: Draft) {
     let home = super::home();
     let log: Vec<String> = if draft.attach_log {
         posture_base_core::logring::tail(super::LOG_LINES)
@@ -330,26 +312,23 @@ pub fn send(store: &StoreRef, draft: Draft) {
     let mode = match posture_ui::theme::shown().mode {
         posture_tokens::Mode::Dark => "dark",
         posture_tokens::Mode::Light => "light",
-    }
-    .to_string();
-    let Draft {
-        description, image, ..
-    } = draft;
-
+    };
     let store = store.clone();
     posture_base_core::spawn::spawn_work(
-        move || file(description, image, log, mode),
+        move || write(&store::root(), &draft, &log, mode),
         move |result| {
-            let (summary, body, actions, url) = match result {
-                Ok(url) => (
-                    "Report filed".to_string(),
-                    url.clone(),
-                    vec![("open-issue".to_string(), "Open".to_string())],
-                    Some(url),
+            let (summary, body, dir) = match result {
+                Ok(dir) => (
+                    "Report saved".to_string(),
+                    format!(
+                        "On this computer, in {}",
+                        super::redact(&dir.display().to_string(), &super::home())
+                    ),
+                    Some(dir),
                 ),
                 Err(e) => {
                     log::error!("report: {e}");
-                    ("Report not filed".to_string(), e, Vec::new(), None)
+                    ("Report not saved".to_string(), e, None)
                 }
             };
             let id = store_add(
@@ -359,56 +338,50 @@ pub fn send(store: &StoreRef, draft: Draft) {
                     timestamp: std::time::SystemTime::now(),
                     summary,
                     body,
-                    actions,
-                    replaces_id: pending,
+                    actions: dir
+                        .iter()
+                        .map(|_| ("open-report".to_string(), "Open".to_string()))
+                        .collect(),
                     urgency: Urgency::Normal,
                     expire_timeout: 10_000,
                     resident: true,
                     ..Default::default()
                 },
             );
-            if let Some(url) = url {
-                LINKS.with(|l| {
-                    let mut l = l.borrow_mut();
+            if let Some(dir) = dir {
+                FOLDERS.with(|f| {
+                    let mut f = f.borrow_mut();
                     // A handful is all a history can still show a button for.
-                    if l.len() > 8 {
-                        l.clear();
+                    if f.len() > 8 {
+                        f.clear();
                     }
-                    l.insert(id, url);
+                    f.insert(id, dir);
                 });
             }
         },
     );
 }
 
-/// The worker half of [`send`]: the issue's URL.
-fn file(
-    description: String,
-    image: Option<Image>,
-    log: Vec<String>,
-    mode: String,
-) -> Result<String, String> {
-    let screenshot = match image {
-        Some(image) => {
-            let png = crate::screenshot::deliver::texture(&image).save_to_png_bytes();
-            let path = format!("reports/{}.png", super::stamp());
-            Some(super::gh::upload_asset(&path, &png)?)
-        }
-        None => None,
-    };
-    let report = Report {
-        description,
-        rev: super::rev().to_string(),
-        outputs: outputs(),
-        mode,
-        log,
-        screenshot,
-    };
-    super::gh::create_issue(
-        &body::report_title(&report.description),
-        &body::report_body(&report),
-        &[super::REPORT],
+/// The worker half of [`save`]: the report's folder.
+fn write(root: &Path, draft: &Draft, log: &[String], mode: &str) -> Result<PathBuf, String> {
+    let png = draft
+        .image
+        .as_ref()
+        .map(|i| crate::screenshot::deliver::texture(i).save_to_png_bytes());
+    store::save(
+        root,
+        &Filing {
+            kind: ReportKind::Report,
+            signature: None,
+            title: body::report_title(&draft.description),
+            rev: super::rev().to_string(),
+            text: body::report_text(&draft.description, mode, &outputs()),
+            log,
+            picture: png.as_deref(),
+        },
     )
+    .map(|saved| saved.dir)
+    .map_err(|e| format!("could not save in {}: {e}", root.display()))
 }
 
 /// The outputs as sway reports them: fractional scale included, which GDK
@@ -442,5 +415,33 @@ mod tests {
         assert_eq!(Area::parse(Some("window")), Area::Window);
         assert_eq!(Area::parse(Some("screen")), Area::Screen);
         assert_eq!(Area::parse(Some("none")), Area::None);
+    }
+
+    /// Everything Save does off the main thread, in a process with an empty
+    /// PATH and no network.
+    #[test]
+    fn a_report_is_saved_with_no_network_and_no_programs() {
+        let name = "a_report_is_saved_with_no_network_and_no_programs";
+        if !super::super::store::tests::offline(name) {
+            return;
+        }
+        let draft = Draft {
+            description: "The clock overlaps".into(),
+            image: Some(Image {
+                width: 1,
+                height: 1,
+                pixels: vec![255; 4],
+            }),
+            attach_log: true,
+        };
+        let dir = write(&store::root(), &draft, &["a line".into()], "dark").unwrap();
+        assert!(dir.starts_with(std::env::var("XDG_STATE_HOME").unwrap()));
+        let png = std::fs::read(dir.join("screenshot.png")).unwrap();
+        assert!(png.starts_with(b"\x89PNG"));
+        assert!(dir.join("log.txt").exists());
+        assert_eq!(
+            store::list(&store::root())[0].entry.title,
+            "The clock overlaps"
+        );
     }
 }

@@ -19,7 +19,7 @@ December 2026, and commits and issues from before then use that name.
 | [BAR_VISION.md](BAR_VISION.md) | The bar's principles (P1–P10) and its layout; the code cites it throughout |
 | [AUTH_CARD.md](AUTH_CARD.md) | The password, fingerprint and face card shared by the lock screen and polkit |
 | [LOCK_TRANSITION.md](LOCK_TRANSITION.md) | The cross-fade between desktop and lock screen: built, with what is still unverified |
-| [QUALITY.md](QUALITY.md) | Reports, crash reports, the auto-fix runner and the Quality tab; the security rule for a public repo |
+| [QUALITY.md](QUALITY.md) | Problem reports and crash reports, kept on this computer, and the Quality tab |
 | [LEAKS.md](LEAKS.md) | Widget and GPU memory leaks: the rule, the tests and the gauges |
 
 ## Plans
@@ -78,8 +78,6 @@ copies of the panel's cache and state, so a run changes nothing in yours.
   surfaces still hold (docs/LEAKS.md, GPU memory). Fails on any.
 - `dev/render.sh`, `dev/render-all.sh`: screenshots in a nested sway.
 - `dev/filmstrip.sh`: every frame of one transition, as a contact sheet.
-- `dev/autofix/run.sh`: one auto-fix job (docs/QUALITY.md); `--dry-run`
-  and `--fixture` print what it would send.
 
 ## Rules for this folder
 

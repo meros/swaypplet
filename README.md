@@ -128,7 +128,7 @@ Settings opens in place of the control panel, over whatever you are doing. Its t
 
 - **Glass** tunes the material with presets, clarity, frost and bevel controls, calibrated so one tuning means the same thing in dark and light mode.
 - **Displays** arranges your screens on live pictures of them, and names them by what they are.
-- **Quality** lists open issues inside the shell. Super+Alt+Print files a report with a screenshot and the recent log, crashes file one by themselves, and auto-fix lets an agent on your machine reproduce the problem in a nested session, fix it and open a pull request with before and after pictures.
+- **Quality** lists your problem reports and crashes. Super+Alt+Print saves a report with a screenshot and the recent log, and a crash saves one by itself. They stay on your computer and nothing is sent; copy a report's path to have an agent on your machine look at it.
 
 ### Displays and extra screens
 
@@ -147,7 +147,7 @@ Most of what Posture does can be assembled from separate tools. What one program
 - **Contrast is proven.** Every text colour is checked with APCA against a model of the compositor's glass shader over white, grey and black backdrops across every input combination. The same model holds dark and light mode close in how much backdrop colour comes through.
 - **Motion has meaning.** Seven durations (state, expand, enter, exit, move, travel and page) each cover one kind of change. One setting and reduced motion scale all of them together.
 - **Smoothness is measured.** `dev/frame-bench.sh --gate` times every frame of the panel and notifications in a nested session. The pre-push hook fails any push that drops frames.
-- **The shell reports its own bugs.** A crash files a de-duplicated issue with its log, and a manual report attaches a screenshot. From the Quality tab, an agent on your machine can fix an issue in a nested session and show you before and after pictures before anything merges.
+- **The shell records its own bugs.** A crash leaves a folder with its backtrace and log, and the same crash again is counted instead of repeated. A manual report adds a screenshot. All of it stays on your computer.
 
 The rules behind this are in [docs/design-system.md](docs/design-system.md).
 
@@ -196,9 +196,9 @@ bindsym Print exec posture screenshot region
 | `posture lock` / `idle` / `greet` | the lock screen, the idle manager, the greeter |
 | `posture polkit-agent` | the polkit authentication agent |
 | `posture settings get\|set …` | read and change settings from a script or a key binding |
-| `posture report [region\|window\|screen]` | a screenshot and a description, filed as a public issue ([docs/QUALITY.md](docs/QUALITY.md)) |
+| `posture report [region\|window\|screen]` | a screenshot and a description, saved on this computer ([docs/QUALITY.md](docs/QUALITY.md)) |
 | `posture cast list` | the Cast devices on the network (TVs, Nest Hubs, speakers), from avahi |
-| `posture crash-report` | what systemd runs when the service fails: a de-duplicated crash issue |
+| `posture crash-report` | what systemd runs when the service fails: a crash report, saved on this computer |
 
 ## Documentation
 
@@ -206,7 +206,7 @@ bindsym Print exec posture screenshot region
 |---|---|
 | [docs/design-system.md](docs/design-system.md) | How anything on screen is built: tokens, glass, contrast, components |
 | [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | The render harness, the checks and the crate layout |
-| [docs/QUALITY.md](docs/QUALITY.md) | Reports, crash reports and the auto-fix runner |
+| [docs/QUALITY.md](docs/QUALITY.md) | Problem reports and crash reports |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | What is in progress, what is next, and what was rejected and why |
 | [docs/prior-art](docs/prior-art/README.md) | A databank of 332 entries on what desktop shells got right and wrong |
 
