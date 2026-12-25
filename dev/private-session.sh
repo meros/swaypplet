@@ -28,6 +28,12 @@
 # runtime directory, for a picture that needs their rows. What the harness
 # does to the sound then happens to the real one.
 #
+# Everything in it draws in software: the compositor, the panel and the
+# windows. The kernel's GPU driver has locks that every program using the
+# GPU shares, so a harness drawing on it in the background can stop the
+# desktop's own frames for a tenth of a second and more. PSTR_GPU=1 draws on
+# the GPU; a harness that measures frames or counts GPU buffers sets it.
+#
 # In the harness, $PSTR_SESSION is the directory all of this is in.
 
 if [ -z "${PSTR_SESSION:-}" ]; then
@@ -75,6 +81,20 @@ XML
     for _ps_d in pipewire-0 pulse/native elephant; do
       [ -e "$_ps_live/$_ps_d" ] && ln -s "$_ps_live/$_ps_d" "$PSTR_SESSION/run/$_ps_d"
     done
+  fi
+
+  if [ "${PSTR_GPU:-0}" != 1 ]; then
+    # Mesa: llvmpipe for every GL context (Poise's, GTK's, the windows').
+    export LIBGL_ALWAYS_SOFTWARE=1
+    # No Vulkan driver at all, so nothing finds the GPU that way: Poise then
+    # draws with GLES.
+    export VK_DRIVER_FILES=/nonexistent
+    # wlroots opens the GPU itself unless told not to. GLES and not pixman,
+    # which has no blur and no glass.
+    export WLR_RENDERER_FORCE_SOFTWARE=1 WLR_RENDERER="${WLR_RENDERER:-gles2}"
+    # GTK's own choice on a software GL is cairo, which draws some shadows
+    # and gradients differently from what the desktop shows.
+    export GSK_RENDERER="${GSK_RENDERER:-ngl}"
   fi
 
   export PSTR_SESSION XDG_RUNTIME_DIR="$PSTR_SESSION/run"

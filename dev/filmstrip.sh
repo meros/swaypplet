@@ -25,6 +25,8 @@
 # &&-list gotcha. Errors are checked explicitly instead.
 set -uo pipefail
 
+# It grabs the frames of a transition as they come, so on the GPU (dev/private-session.sh).
+export PSTR_GPU=1
 # A session of its own: runtime directory, bus, cache and state.
 . "$(dirname "$0")/private-session.sh"
 
