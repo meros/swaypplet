@@ -62,7 +62,7 @@ impl QualityPane {
         let root = form::pane();
         let group = section_box(
             "Reports",
-            "Problems you reported, and crashes. They are saved on this computer only, and nothing is sent. To have one looked at, copy its path and give it to an agent here.",
+            "Problems you reported, and crashes. They are saved on this computer only, and nothing is sent. Look through one before you share it: it can hold a picture of your screen.",
         );
         let list = ui::vbox(0);
         form::text_line(&list);
@@ -199,7 +199,7 @@ fn row(state: &Rc<State>, saved: &Saved, now: i64) -> gtk4::Box {
     let open = ui::button("Open", ui::Kind::Secondary);
     open.set_tooltip_text(Some("Show the report's folder"));
     let copy = ui::button("Copy path", ui::Kind::Secondary);
-    copy.set_tooltip_text(Some("The folder's path, for an agent on this computer"));
+    copy.set_tooltip_text(Some("Copy the path of the report's folder"));
     let delete = ui::button("Delete", ui::Kind::Secondary);
     delete.set_tooltip_text(Some("Delete the report, its picture and its log"));
     for button in [&open, &copy, &delete] {

@@ -160,8 +160,8 @@ static PANES: [Pane; 10] = [
     },
 ];
 
-/// The part of a pane that depends on the machine: only System's and Bar's
-/// do.
+/// The part of a pane that depends on the machine: only System's, Bar's and
+/// Idle & Lock's do.
 impl Pane {
     fn glyph(&self, host: Host) -> &'static str {
         match self.name {
@@ -181,6 +181,7 @@ impl Pane {
         match self.name {
             "system" => posture_settings_system::search(host),
             "bar" => posture_settings_bar::search(host),
+            "idle" => posture_settings_idle::search(host),
             _ => self.search,
         }
     }
@@ -200,7 +201,8 @@ pub fn prefixes() -> impl Iterator<Item = (&'static [&'static str], String)> {
 pub fn install_search() {
     static ONCE: std::sync::Once = std::sync::Once::new();
     ONCE.call_once(|| {
-        let host = Host::here();
+        // The tests look for every row, on whatever computer they run.
+        let host = if cfg!(test) { Host::FULL } else { Host::here() };
         posture_settings_kit::search::install(
             PANES
                 .iter()

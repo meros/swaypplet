@@ -229,10 +229,14 @@ fn build_bar_window(bar: &BarManager, monitor: &gdk::Monitor) -> (Surface, decis
         let slot = decision.clone();
         move |bat| slot.set_battery(bat)
     }) {
-        track.append(&follow_setting(bat, |bar| bar.battery));
+        track.append(&follow_setting(bat, |s| s.bar().battery));
     }
     if let Some(presence) = presence::build() {
-        track.append(&follow_setting(presence, |bar| bar.presence));
+        // The mark says why the session locks, or does not, when you leave:
+        // with that lock off it has nothing to say.
+        track.append(&follow_setting(presence, |s| {
+            s.bar().presence && s.idle().walk_away_lock
+        }));
     }
     // Follows its switch itself: it also hides while no update is waiting.
     if let Some(prebuilt) = prebuilt {
@@ -240,8 +244,10 @@ fn build_bar_window(bar: &BarManager, monitor: &gdk::Monitor) -> (Surface, decis
     }
     // Follows its switch itself: it also hides on a host without the unit.
     track.append(&fyr::build());
-    track.append(&follow_setting(backup::build(backup), |bar| bar.backup));
-    track.append(&follow_setting(look_mode::build(), |bar| bar.look_mode));
+    if posture_host::Host::here().backup {
+        track.append(&follow_setting(backup::build(backup), |s| s.bar().backup));
+    }
+    track.append(&follow_setting(look_mode::build(), |s| s.bar().look_mode));
     track.append(&posture_ui::ui::bar_divider());
     track.append(&clock::build());
     right.append(&track);
@@ -283,9 +289,9 @@ fn build_bar_window(bar: &BarManager, monitor: &gdk::Monitor) -> (Surface, decis
 /// for as long as `widget` lives.
 fn follow_setting<W: IsA<gtk4::Widget> + IsA<glib::Object>>(
     widget: W,
-    wanted: fn(&posture_model::store::Bar) -> bool,
+    wanted: fn(&posture_model::store::Settings) -> bool,
 ) -> W {
-    let shown = move || posture_model::store::with(|s| wanted(&s.bar()));
+    let shown = move || posture_model::store::with(wanted);
     widget.set_visible(shown());
     posture_model::store::watch(&widget, move |widget| widget.set_visible(shown()));
     widget
