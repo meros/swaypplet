@@ -6,10 +6,10 @@
 //! starts the switch with [`start_apply`]. The file's shape:
 //!
 //! ```json
-//! { "host": "meros-laptop",
+//! { "host": "example-laptop",
 //!   "state": "idle" | "building" | "ready" | "switching" | "failed",
 //!   "ready": true,
-//!   "target": "auto/meros-laptop", "rev": "<40 hex>", "running": "<40 hex>",
+//!   "target": "auto/example-laptop", "rev": "<40 hex>", "running": "<40 hex>",
 //!   "inputs": ["nixpkgs"], "built_at": "2026-11-11T03:12:09+01:00",
 //!   "detail": "short text" }
 //! ```
@@ -331,10 +331,10 @@ mod tests {
     use super::*;
 
     const WRITTEN: &str = r#"{
-      "host": "meros-laptop",
+      "host": "example-laptop",
       "state": "ready",
       "ready": true,
-      "target": "auto/meros-laptop",
+      "target": "auto/example-laptop",
       "rev": "0123456789abcdef0123456789abcdef01234567",
       "running": "fedcba9876543210fedcba9876543210fedcba98",
       "inputs": ["nixpkgs", "home-manager"],
@@ -347,7 +347,7 @@ mod tests {
         let p = parse(WRITTEN).expect("a valid file");
         assert_eq!(p.state, State::Ready);
         assert!(p.ready);
-        assert_eq!(p.target, "auto/meros-laptop");
+        assert_eq!(p.target, "auto/example-laptop");
         assert_eq!(p.inputs, ["nixpkgs", "home-manager"]);
         assert_eq!(p.detail, "built in 14 min");
         // 2026-11-11 02:12:09 UTC.
@@ -452,8 +452,11 @@ mod tests {
 
     #[test]
     fn a_failure_says_why_or_says_that_it_failed() {
-        let p = parse(r#"{"state":"failed","detail":" build of meros-laptop failed "}"#).unwrap();
-        assert_eq!(p.tooltip(Shown::Failed, 0), "build of meros-laptop failed");
+        let p = parse(r#"{"state":"failed","detail":" build of example-laptop failed "}"#).unwrap();
+        assert_eq!(
+            p.tooltip(Shown::Failed, 0),
+            "build of example-laptop failed"
+        );
         let p = parse(r#"{"state":"failed"}"#).unwrap();
         assert_eq!(p.tooltip(Shown::Failed, 0), "Update failed");
     }

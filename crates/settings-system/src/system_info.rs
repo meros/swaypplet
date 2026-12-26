@@ -514,7 +514,7 @@ pub fn fixture(name: &str) -> Snapshot {
         subject: subject.to_string(),
     };
     let mut s = Snapshot {
-        host: "meros-laptop".to_string(),
+        host: "example-laptop".to_string(),
         version: Some("26.11.20260925.e94cb15".to_string()),
         kernel: Some("7.2.7".to_string()),
         uptime_s: Some(3 * 86_400 + 4 * 3600 + 1200),
