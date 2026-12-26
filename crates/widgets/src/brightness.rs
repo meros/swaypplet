@@ -7,8 +7,6 @@ use posture_system::brightness;
 use posture_ui::ui;
 use posture_ui::ui::icons;
 
-type OnBacklight = Rc<RefCell<Vec<Box<dyn Fn(bool)>>>>;
-
 // ── BrightnessSection ─────────────────────────────────────────────────────────
 
 pub struct BrightnessSection {
@@ -21,9 +19,6 @@ pub struct BrightnessSection {
     /// The slider row, and what stands in its place without a backlight.
     row: gtk4::Box,
     none: gtk4::Label,
-    /// Told whether there is a backlight, after each read (the Helm's
-    /// brightness level, which gives way to "No backlight" too).
-    on_backlight: OnBacklight,
 }
 
 impl BrightnessSection {
@@ -81,7 +76,6 @@ impl BrightnessSection {
             updating,
             row: row.root.clone(),
             none,
-            on_backlight: Rc::default(),
         };
         section.refresh();
         section
@@ -94,14 +88,10 @@ impl BrightnessSection {
         let scale = self.scale.clone();
         let pct_label = self.pct_label.clone();
         let summary_text = self.section.summary.clone();
-        let (row, none, observers) = (
-            self.row.clone(),
-            self.none.clone(),
-            self.on_backlight.clone(),
-        );
+        let (row, none) = (self.row.clone(), self.none.clone());
 
         // No reading means no backlight to drive: the slider gives way to
-        // "No backlight", and whoever shows a level is told.
+        // "No backlight".
         posture_base_core::spawn::spawn_work(brightness::read, move |pct_opt| {
             let present = pct_opt.is_some();
             row.set_visible(present);
@@ -115,25 +105,10 @@ impl BrightnessSection {
             } else {
                 summary_text.set_text("No backlight");
             }
-            for f in observers.borrow().iter() {
-                f(present);
-            }
         });
-    }
-
-    /// Run `f` with whether there is a backlight, after every read.
-    pub fn connect_backlight(&self, f: impl Fn(bool) + 'static) {
-        self.on_backlight.borrow_mut().push(Box::new(f));
     }
 
     pub fn widget(&self) -> &gtk4::Box {
         &self.section.root
-    }
-
-    /// Clone of the brightness `gtk4::Scale` (range 1–100) so it can be hoisted
-    /// to the start-menu top level. The clone shares the same underlying
-    /// `GtkAdjustment`, so reads/writes stay in sync with this section.
-    pub fn brightness_scale(&self) -> gtk4::Scale {
-        self.scale.clone()
     }
 }

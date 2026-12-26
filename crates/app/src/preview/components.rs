@@ -378,26 +378,7 @@ fn inputs(root: &gtk4::Box) {
         st.apply(&s);
         specimen(&s, cap)
     });
-    let checks = [
-        ("off", false, State::Rest),
-        ("off · hover", false, State::Hover),
-        ("on", true, State::Rest),
-        ("on · hover", true, State::Hover),
-        ("on · focus", true, State::Focus),
-        ("off · disabled", false, State::Disabled),
-        ("on · disabled", true, State::Disabled),
-    ]
-    .into_iter()
-    .map(|(cap, on, st)| {
-        let c = ui::check("Fill the card");
-        c.set_active(on);
-        st.apply(&c);
-        specimen(&c, cap)
-    });
-    root.append(&block(
-        "Switch and check",
-        [line("Switch", switches), line("Check", checks)],
-    ));
+    root.append(&block("Switch", [line("Switch", switches)]));
 
     // Sliders: each in its row, at a fixed width.
     let slider = |value: f64, over: bool, st: State, dense: bool| {

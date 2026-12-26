@@ -77,23 +77,6 @@ pub fn caps_lock_on() -> bool {
     keyboard().is_some_and(|kb| kb.is_caps_locked())
 }
 
-/// Call `f` with `owner` and Caps Lock's new state ([`caps_lock_on`]) each
-/// time the keyboard reports a change, while `owner` lives. The keyboard
-/// says so as it happens, so nothing polls. A display with no keyboard
-/// never calls it. The keyboard outlives every card, so the handler is
-/// disconnected when `owner` goes; `f` gets `owner` rather than holding it.
-pub fn watch_caps_lock<O: IsA<glib::Object>>(owner: &O, f: impl Fn(&O, bool) + 'static) {
-    if let Some(kb) = keyboard() {
-        let weak = owner.downgrade();
-        let id = kb.connect_caps_lock_state_notify(move |_| {
-            if let Some(owner) = weak.upgrade() {
-                f(&owner, caps_lock_on());
-            }
-        });
-        let _ = owner.add_weak_ref_notify_local(move || kb.disconnect(id));
-    }
-}
-
 /// [`watch_caps_lock`] for the rest of the process: for a card built once
 /// (the lock's, the greeter's, the polkit agent's).
 pub fn on_caps_lock_change_forever(f: impl Fn(bool) + 'static) {

@@ -40,9 +40,7 @@ use super::veil::Veil;
 
 /// A chosen rectangle, in the buffer pixels of the output it was drawn on.
 pub struct Selection {
-    /// Which output it came from. Unused by the current callers and kept
-    /// because a multi-output shot has to be able to say where it was taken.
-    #[allow(dead_code)]
+    /// Which output it came from.
     pub output: String,
     pub image: Image,
     /// The dragged rectangle in the output's logical coordinates (x, y,
