@@ -103,8 +103,7 @@ the rule above still holds there.
 `posture_ui::gtk_test` (crates/ui/src/gtk_test.rs). The tests build real
 widgets only with a display; with `POSTURE_REQUIRE_DISPLAY=1` a missing
 one is a failure rather than a skip. `checks.tests` runs them in a
-headless sway with it set, and the pre-push hook sets it whenever the
-session has a display.
+headless sway with it set, and so does `dev/check.sh`.
 
 - `run(what, || …)`: every widget test runs its body on the one GTK thread.
 - `assert_freed(what, root)`: drops `root` and fails, naming the surviving
@@ -161,8 +160,8 @@ still come from another late fill; the halves rule is what keeps it from
 failing the gate.
 
 It runs in two places: the pre-push hook, against the debug binary the
-tests just built (`--reps 10`, skipped with `PSTR_SKIP_GATE=1` like the
-frame gate), and `nix flake check` as `checks.soak`, against the package,
+tests just built (`--reps 10`, when a crate changed; skipped with
+`PSTR_SKIP_GATE=1`), and `nix flake check` as `checks.soak`, against the package,
 inside the build sandbox on software rendering (nix/headless-session.sh).
 
 ```
@@ -229,5 +228,5 @@ to the end of the session, and the compositor had all of them imported
   pixel the compositor stretches, and no buffer on either side.
 
 `dev/hidden-buffers.sh` opens and closes every such surface on a headless 4K
-output and fails if a full-size buffer is left at rest. The pre-push hook
-runs it; it needs a GPU, so CI does not.
+output and fails if a full-size buffer is left at rest. `dev/gate.sh`
+runs it; it needs a GPU.
