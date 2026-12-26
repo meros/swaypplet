@@ -370,7 +370,12 @@ impl LauncherView {
         let key_controller = gtk4::EventControllerKey::new();
         key_controller.set_propagation_phase(gtk4::PropagationPhase::Capture);
         let intercept = self.intercept.clone();
+        let entry = self.entry.downgrade();
+        let state = Rc::downgrade(&self.state);
         key_controller.connect_key_pressed(move |_, key, _, mods| {
+            if let (Some(entry), Some(state)) = (entry.upgrade(), state.upgrade()) {
+                catch_up(&entry, &state);
+            }
             let first = intercept.borrow().clone();
             if let Some(first) = first
                 && first(key, mods) == glib::Propagation::Stop
@@ -436,6 +441,16 @@ impl Default for LauncherView {
 }
 
 // ── Shared helpers ──────────────────────────────────────────────────────────
+
+/// Bring the rows up to the text, for a key that acts on them. GTK says from
+/// a timer that the text changed, also with a delay of 0: after a slow frame
+/// Enter can be handled before that, and would take a row of the text before.
+fn catch_up(entry: &gtk4::SearchEntry, state: &Rc<RefCell<LauncherState>>) {
+    let behind = state.borrow().query != entry.text().as_str();
+    if behind {
+        entry.emit_by_name::<()>("search-changed", &[]);
+    }
+}
 
 fn bump_generation(state: &Rc<RefCell<LauncherState>>) -> u64 {
     let mut s = state.borrow_mut();
@@ -972,6 +987,50 @@ mod tests {
                 view.entry().clone()
             };
             posture_ui::gtk_test::assert_freed("launcher view", entry);
+        });
+    }
+
+    /// Text and Enter at once, before GTK's timer and any provider: the main
+    /// loop is not turned between them.
+    #[test]
+    fn enter_acts_on_the_text_as_typed() {
+        use glib::translate::IntoGlib;
+        use gtk4::gdk::{Key, ModifierType};
+        posture_ui::gtk_test::run("enter at once", || {
+            let view = LauncherView::new();
+            let seen = Rc::new(RefCell::new(Vec::new()));
+            {
+                let seen = seen.clone();
+                let state = Rc::downgrade(&view.state);
+                view.set_key_intercept(move |_, _| {
+                    let state = state.upgrade().expect("the view");
+                    let first = state.borrow().results.first().map(|r| r.text.clone());
+                    seen.borrow_mut().push(first);
+                    glib::Propagation::Stop
+                });
+            }
+            view.install_key_controller(|| {});
+            let keys = view
+                .entry()
+                .observe_controllers()
+                .iter::<glib::Object>()
+                .flatten()
+                .filter_map(|c| c.downcast::<gtk4::EventControllerKey>().ok())
+                .find(|c| c.propagation_phase() == gtk4::PropagationPhase::Capture)
+                .expect("the field's keys");
+            for sum in ["=1+1", "=20+22"] {
+                view.entry().set_text(sum);
+                keys.emit_by_name::<bool>(
+                    "key-pressed",
+                    &[&Key::Return.into_glib(), &0u32, &ModifierType::empty()],
+                );
+            }
+            let seen = seen.borrow();
+            for (first, answer) in seen.iter().zip(["2", "42"]) {
+                let first = first.as_deref().unwrap_or("no row");
+                assert!(first.contains(answer), "{first} is not {answer}");
+            }
+            assert_eq!(seen.len(), 2);
         });
     }
 
