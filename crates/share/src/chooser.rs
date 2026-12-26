@@ -23,6 +23,7 @@ use posture_base_core::service::Subscription;
 use posture_jump::jump::card::{self, Corners, Live};
 use posture_jump::jump::live::{self, Stream, Want};
 use posture_jump::jump::scene::{Scene, Window};
+use posture_screenshot::screenshot::{capture, deliver};
 use posture_ui::shell::{KeyboardMode, Namespace, Surface, layer};
 use posture_ui::ui;
 use posture_ui::window_view;
@@ -37,6 +38,9 @@ const READ: Duration = Duration::from_millis(1000);
 /// How long the frame of the card's own screen may take before the card
 /// opens without it.
 const STILL: Duration = Duration::from_millis(350);
+/// How long the slower way to that frame may take after the first one gave
+/// none.
+const COPY: Duration = Duration::from_millis(700);
 /// Keys and clicks are not an answer until the card has been up this long:
 /// an Enter meant for the page that asked must not share the first screen.
 const ARM: Duration = Duration::from_millis(500);
@@ -216,7 +220,9 @@ fn fit((w, h): (i32, i32), (bw, bh): (i32, i32)) -> (i32, i32) {
     )
 }
 
-/// One frame of the screen the card is about to open on.
+/// One frame of the screen the card is about to open on. Without it the
+/// picture is only the windows, on a bare ground where the wallpaper and the
+/// bar are.
 async fn still_of(here: &Here, stage: (i32, i32), scale: f64) -> Option<gdk::Texture> {
     let (w, h) = fit((here.rect.2, here.rect.3), stage);
     let device = |v: i32| (f64::from(v) * scale).ceil() as u32;
@@ -230,9 +236,31 @@ async fn still_of(here: &Here, stage: (i32, i32), scale: f64) -> Option<gdk::Tex
         tx,
     );
     match glib::future_with_timeout(STILL, rx.recv()).await {
-        Ok(Ok(frame)) => card::texture(frame).map(|(_, t)| t),
+        Ok(Ok(frame)) => {
+            if let Some((_, texture)) = card::texture(frame) {
+                return Some(texture);
+            }
+        }
+        _ => log::info!("share: no live frame of {} in time", here.connector),
+    }
+    // The live way needs a graphics card with 3D. A copy in memory, as a
+    // screenshot is one, needs none.
+    let (tx, rx) = async_channel::bounded(1);
+    let connector = here.connector.clone();
+    posture_base_core::spawn::spawn_work(
+        move || capture::output(&connector),
+        move |image| {
+            let _ = tx.try_send(image);
+        },
+    );
+    match glib::future_with_timeout(COPY, rx.recv()).await {
+        Ok(Ok(Ok(image))) => Some(deliver::texture(&image).upcast()),
+        Ok(Ok(Err(e))) => {
+            log::info!("share: no copy of {}: {e}", here.connector);
+            None
+        }
         _ => {
-            log::info!("share: no frame of {} in time", here.connector);
+            log::info!("share: no copy of {} in time", here.connector);
             None
         }
     }

@@ -462,6 +462,23 @@ pub fn search(query: &str) -> Found {
     find(&apps, query)
 }
 
+/// The installed app a window with `app_id` is of, as its row. From a
+/// worker, after [`search`].
+pub(crate) fn of_window(app_id: &str) -> Option<SearchResult> {
+    let apps = cached()?;
+    // Its own name first: a tail (`Code`) can be another app's too.
+    let exact = |a: &&App| {
+        a.id.trim_end_matches(".desktop")
+            .eq_ignore_ascii_case(app_id)
+    };
+    let row = |a: &App| a.row();
+    apps.iter().find(exact).map(row).or_else(|| {
+        apps.iter()
+            .map(row)
+            .find(|r| crate::windows::is_app_of(r, app_id))
+    })
+}
+
 /// Whether the app `id` is known to be gone. False until the list is read.
 pub fn is_gone(id: &str) -> bool {
     cached().is_some_and(|apps| !apps.iter().any(|a| a.id == id))

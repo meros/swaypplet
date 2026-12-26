@@ -39,7 +39,8 @@ does not answer gets a line above the list. The launcher makes three kinds
 of row itself, on the main thread: the calculator (`calc.rs`, a
 recursive-descent parser over `f64`, no code evaluated), the command row, and
 the pages by name. Open windows come from sway's tree, on a worker
-(`windows.rs`).
+(`windows.rs`), with the name and icon of the app they are of. The window in
+front has no row: going there does nothing, so Enter starts the app.
 
 Elephant's own `calc` is kept for what arithmetic is not: it runs `qalc`,
 which costs a process start per query, so plain arithmetic never reaches it.

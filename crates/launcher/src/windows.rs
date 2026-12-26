@@ -5,6 +5,7 @@
 //! `show_windows_of`), never on a keystroke's frame.
 
 use posture_jump::jump::scene::{WindowTarget, window_targets, workspaces_in_order};
+use swayipc::Node;
 
 use crate::elephant::SearchResult;
 
@@ -66,26 +67,42 @@ pub(super) fn running_windows<'a>(
     else {
         return Vec::new();
     };
-    let windows: Vec<_> = posture_jump::jump::scene::all_windows(&tree)
+    window_rows(&tree, &words, app, crate::apps::of_window)
+}
+
+/// [`running_windows`], from what was read: the compositor's tree, and
+/// `installed`, the app a window's app_id belongs to.
+fn window_rows(
+    tree: &Node,
+    words: &[String],
+    app: Option<&SearchResult>,
+    installed: impl Fn(&str) -> Option<SearchResult>,
+) -> Vec<SearchResult> {
+    let names = app.map(app_names).unwrap_or_default();
+    // Going to the window one is in does nothing, and as the first row it
+    // would take Enter from the app itself.
+    let front = posture_jump::jump::scene::front_window(tree);
+    let windows: Vec<_> = posture_jump::jump::scene::all_windows(tree)
         .into_iter()
-        .filter(|(w, _, _)| w.id.is_some())
+        .filter(|(w, _, _)| w.id.is_some() && Some(w.con_id) != front)
         .collect();
     // A window whose title has the query in it comes first: that is the one
     // being asked for by name. Then the windows of the app that matched.
     let by_title = windows
         .iter()
-        .filter(|(_, _, title)| title_matches(&words, title));
+        .filter(|(_, _, title)| title_matches(words, title));
     let by_app = windows.iter().filter(|(w, _, title)| {
-        !title_matches(&words, title) && names.iter().any(|n| same_app(n, &w.app))
+        !title_matches(words, title) && names.iter().any(|n| same_app(n, &w.app))
     });
     by_title
         .chain(by_app)
         .take(MAX_WINDOW_ROWS)
         .map(|(w, ws, title)| {
-            let name = app
-                .filter(|a| app_names(a).iter().any(|n| same_app(n, &w.app)))
-                .map_or(w.app.as_str(), |a| a.text.as_str());
-            window_result(w, ws, title, name)
+            let of = app
+                .filter(|a| is_app_of(a, &w.app))
+                .cloned()
+                .or_else(|| installed(&w.app));
+            window_result(w, ws, title, of.as_ref())
         })
         .collect()
 }
@@ -131,6 +148,11 @@ fn same_app(name: &str, app_id: &str) -> bool {
     id == name || tail(&id) == tail(name)
 }
 
+/// Whether `app` is the application a window with `app_id` is of.
+pub(crate) fn is_app_of(app: &SearchResult, app_id: &str) -> bool {
+    app_names(app).iter().any(|n| same_app(n, app_id))
+}
+
 /// The app ids of every window open now, read once per open on a worker:
 /// what the foot's Tab hint is decided from, without a count.
 pub(super) fn open_app_ids() -> Vec<String> {
@@ -174,7 +196,7 @@ pub(super) fn windows_of_app(app: &SearchResult) -> Vec<SearchResult> {
     posture_jump::jump::scene::all_windows(&tree)
         .into_iter()
         .filter(|(w, _, _)| w.id.is_some() && names.iter().any(|n| same_app(n, &w.app)))
-        .map(|(w, ws, title)| window_result(&w, &ws, &title, &app.text))
+        .map(|(w, ws, title)| window_result(&w, &ws, &title, Some(app)))
         .collect()
 }
 
@@ -258,13 +280,17 @@ fn window_result(
     w: &posture_jump::jump::scene::Window,
     ws: &str,
     title: &str,
-    app_name: &str,
+    app: Option<&SearchResult>,
 ) -> SearchResult {
+    // Of no installed app: its own word for itself, as its name and as an
+    // icon, which a theme may have.
+    let name = app.map_or(w.app.as_str(), |a| a.text.as_str());
+    let icon = app.map_or(w.app.as_str(), |a| a.icon.as_str());
     SearchResult {
         identifier: format!("{} {}", w.con_id, w.id.clone().unwrap_or_default()),
         text: format!("Go to {}", if title.is_empty() { &w.app } else { title }),
-        subtext: format!("{app_name} \u{00b7} open on workspace {ws}"),
-        icon: String::new(),
+        subtext: format!("{name} \u{00b7} open on workspace {ws}"),
+        icon: icon.to_string(),
         provider: WINDOW_PROVIDER.to_string(),
         score: 0,
         actions: Vec::new(),
@@ -308,6 +334,90 @@ mod tests {
             score: 0,
             actions: Vec::new(),
         }
+    }
+
+    /// Workspace 1 with two foot windows and a browser, `front` focused.
+    fn desk(front: i64) -> Node {
+        let rect = serde_json::json!({"x": 0, "y": 0, "width": 1280, "height": 800});
+        let node = |extra: serde_json::Value| {
+            let mut n = serde_json::json!({
+                "id": 0, "type": "con", "focus": [], "nodes": [], "floating_nodes": [],
+                "border": "none", "current_border_width": 0, "layout": "none",
+                "orientation": "none", "percent": null, "rect": rect, "window_rect": rect,
+                "deco_rect": rect, "geometry": rect, "urgent": false, "focused": false,
+                "marks": [], "sticky": false,
+            });
+            for (k, v) in extra.as_object().unwrap() {
+                n[k] = v.clone();
+            }
+            n
+        };
+        let window = |id: i64, app: &str, title: &str| {
+            node(serde_json::json!({
+                "id": id, "pid": 1, "app_id": app, "name": title,
+                "foreign_toplevel_identifier": format!("t{id}"),
+            }))
+        };
+        let mut focus = vec![10, 11, 12];
+        focus.sort_by_key(|id| *id != front);
+        let ws = node(serde_json::json!({
+            "id": 3, "type": "workspace", "name": "1", "num": 1, "focus": focus,
+            "nodes": [
+                window(10, "foot", "alice: ~"),
+                window(11, "foot", "alice: notes"),
+                window(12, "org.mozilla.firefox", "foot, the terminal - Mozilla Firefox"),
+            ],
+        }));
+        let output = node(serde_json::json!({
+            "id": 2, "type": "output", "name": "eDP-1", "focus": [3], "nodes": [ws],
+        }));
+        let root = node(serde_json::json!({
+            "id": 1, "type": "root", "name": "root", "focus": [2], "nodes": [output],
+        }));
+        serde_json::from_value(root).unwrap()
+    }
+
+    fn firefox(app_id: &str) -> Option<SearchResult> {
+        let mut row = app("org.mozilla.firefox.desktop", "firefox");
+        row.text = "Firefox".into();
+        is_app_of(&row, app_id).then_some(row)
+    }
+
+    #[test]
+    fn the_window_in_front_is_no_place_to_go() {
+        let foot = app("foot.desktop", "foot");
+        let ids = |front, query: &str| -> Vec<i64> {
+            window_rows(&desk(front), &title_words(query), Some(&foot), firefox)
+                .iter()
+                .filter_map(|r| parse_con_id(&r.identifier))
+                .collect()
+        };
+        assert_eq!(ids(10, "foot"), [12, 11]);
+        assert_eq!(ids(11, "foot"), [12, 10]);
+        // Neither when it is the title that matches.
+        assert_eq!(ids(12, "foot"), [10, 11]);
+        assert!(ids(12, "mozilla").iter().all(|id| *id != 12));
+    }
+
+    #[test]
+    fn a_window_row_has_the_name_and_icon_of_its_own_app() {
+        let mut foot = app("foot.desktop", "foot-icon");
+        foot.text = "Foot".into();
+        let rows = window_rows(&desk(10), &title_words("foot"), Some(&foot), firefox);
+        let said: Vec<_> = rows
+            .iter()
+            .map(|r| (r.subtext.as_str(), r.icon.as_str()))
+            .collect();
+        assert_eq!(
+            said,
+            [
+                ("Firefox \u{00b7} open on workspace 1", "firefox"),
+                ("Foot \u{00b7} open on workspace 1", "foot-icon"),
+            ]
+        );
+        // Of no installed app: what it calls itself.
+        let rows = window_rows(&desk(10), &title_words("mozilla"), None, |_| None);
+        assert_eq!(rows[0].icon, "org.mozilla.firefox");
     }
 
     #[test]

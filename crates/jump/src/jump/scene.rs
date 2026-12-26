@@ -186,6 +186,25 @@ pub fn all_windows(tree: &Node) -> Vec<(Window, String, String)> {
     out
 }
 
+/// The window in front: the one the keyboard is in, or was in before a
+/// surface of ours took it. `None` on an empty workspace.
+///
+/// Read off the focus lists, whose first entry is the most recent. A node's
+/// own `focused` is false for every window while a layer surface has the
+/// keyboard, which is exactly when the launcher asks.
+pub fn front_window(tree: &Node) -> Option<i64> {
+    let mut node = tree;
+    loop {
+        let next = node.focus.first()?;
+        node = (node.nodes.iter())
+            .chain(&node.floating_nodes)
+            .find(|n| n.id == *next)?;
+        if is_view(node) {
+            return Some(node.id);
+        }
+    }
+}
+
 /// Output-local target geometry for one Sway window, used by Helm CinemaScope's
 /// 1:1 Spatial Zoom to fly a preview card straight into the real window rect.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -563,6 +582,24 @@ mod tests {
         let mut out = output(2, "eDP-1", vec![10], vec![ws]);
         out["rect"] = r(1440, 0, 1440, 900);
         tree(vec![2], vec![out])
+    }
+
+    /// By the focus lists alone: no window here says `focused`, as when the
+    /// launcher has the keyboard.
+    #[test]
+    fn the_window_in_front_is_the_head_of_the_focus_lists() {
+        let with_focus = |focus: Vec<i64>| {
+            let ws = node(json!({
+                "id": 10, "type": "workspace", "num": 1, "name": "1", "focus": focus,
+                "nodes": [view(20, "left", "foot", r(0, 0, 720, 870))],
+                "floating_nodes": [view(40, "float", "mpv", r(400, 200, 400, 300))],
+            }));
+            tree(vec![2], vec![output(2, "eDP-1", vec![10], vec![ws])])
+        };
+        assert_eq!(front_window(&with_focus(vec![20, 40])), Some(20));
+        assert_eq!(front_window(&with_focus(vec![40, 20])), Some(40));
+        // An empty workspace on the screen in use, whatever is elsewhere.
+        assert_eq!(front_window(&with_focus(vec![])), None);
     }
 
     #[test]
