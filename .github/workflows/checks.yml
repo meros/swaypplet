@@ -1,5 +1,5 @@
-# What a change must pass before it is merged. Answers in minutes; the slow
-# jobs are in main.yml. The same commands run on your computer:
+# What a change must pass before it is merged. Answers in minutes; the Nix
+# package is in main.yml. The same commands run on your computer:
 # docs/DEVELOPMENT.md.
 name: Checks
 
@@ -13,6 +13,8 @@ permissions:
   contents: read
 
 # A new push to a pull request ends the run of the one before.
+# On main a run that has started goes on, but only the newest commit waits
+# behind it: after quick merges some commits have no answer.
 concurrency:
   group: checks-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -56,8 +58,8 @@ jobs:
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
             dev/changed.sh HEAD^1 HEAD
           else
-            echo tests
-          fi | tee /dev/stderr | sed -n 's/^tests$/tests=1/p' >>"$GITHUB_OUTPUT"
+            printf '%s\n' tests soak
+          fi | tee /dev/stderr | sed 's/$/=1/' >>"$GITHUB_OUTPUT"
       - &nix
         if: steps.changed.outputs.tests
         uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
@@ -89,3 +91,28 @@ jobs:
       - name: Tests
         if: steps.changed.outputs.tests
         run: nix develop .#ci -c env PSTR_CHECK_SHELL=1 dev/check.sh --tests
+
+  # Does anything the panel builds again and again stay alive? (docs/LEAKS.md)
+  soak:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - *checkout
+      - *changed
+      - if: steps.changed.outputs.soak
+        uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+      - name: Tools
+        if: steps.changed.outputs.soak
+        run: nix develop .#ci -c true
+      - if: steps.changed.outputs.soak
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          cmd-format: nix develop .#ci -c {0}
+          key: ${{ hashFiles('flake.nix', 'flake.lock') }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Build
+        if: steps.changed.outputs.soak
+        run: nix develop .#ci -c cargo build --quiet
+      - name: Leak soak
+        if: steps.changed.outputs.soak
+        run: nix develop .#ci -c dev/leak-soak.sh --bin target/debug/posture --reps 10 --split
