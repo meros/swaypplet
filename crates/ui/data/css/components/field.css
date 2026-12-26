@@ -39,6 +39,8 @@ entry.ui-entry text placeholder,
 passwordentry.ui-entry text placeholder,
 searchentry.ui-entry text placeholder {
     color: var(--fg-faint);
+    /* GTK draws it at half strength, on top of the colour's own. */
+    opacity: 1;
 }
 
 entry.ui-entry image,
@@ -371,7 +373,6 @@ searchentry.ui-entry.bare {
 entry.ui-entry.bare text placeholder,
 searchentry.ui-entry.bare text placeholder {
     color: var(--fg-muted);
-    opacity: 1;
     font-weight: var(--w-regular);
 }
 
