@@ -37,11 +37,11 @@ Posture is one Rust and GTK 4 program that replaces all six. Every surface reads
 
 ## Posture and Poise
 
-Posture and **[Poise](https://github.com/meros/poise)** are built as a pair: Poise places the windows and draws the glass, and Posture is everything you touch around them. Poise is a sway-compatible Wayland tiling compositor in Rust that reads a sway config and speaks sway's IPC. It is early: it has run on one laptop with Intel graphics and NixOS, and no support is promised. Posture talks to the compositor over sway's IPC and standard Wayland protocols, so it also runs on any other sway-compatible window manager.
+Posture and **[Poise](https://github.com/meros/poise)** are built as a pair: Poise places the windows and draws the glass, and Posture is everything you touch around them. Poise is a sway-compatible Wayland tiling compositor in Rust that reads a sway config and speaks sway's IPC. It is early. It is tested with Intel graphics on NixOS, and no support is promised. Posture talks to the compositor over sway's IPC and standard Wayland protocols, so it also runs on any other sway-compatible window manager.
 
 | Compositor | What you get |
 |---|---|
-| [Poise](https://github.com/meros/poise) (recommended) | Full shell with compositor-drawn liquid glass and transitions. Early, tested on one laptop. |
+| [Poise](https://github.com/meros/poise) (recommended) | Full shell with compositor-drawn liquid glass and transitions. Early; tested with Intel graphics on NixOS. |
 | SwayFX with patches | Full shell with liquid glass and transitions, via SwayFX and scenefx patches that are not published yet. |
 | Plain sway or another sway-compatible WM | The shell runs. Cards are drawn without the glass, and the workspace transitions and the lock's cross-fade are left out. |
 
@@ -87,8 +87,6 @@ Super+Space opens a single search pill floating over a softly veiled desktop, wi
 Super+Tab (`posture jump`) lays out every workspace as a live picture and grows the one you pick to full size. You can also pin a workspace (`posture pin`) as a small live view in the corner of another. No guessing which workspace holds the terminal you left running.
 
 Hold Super to pull up a sheet of every active key binding. It is generated from the sway config that is loaded right now, so it never drifts out of date.
-
-<p align="center"><img src="docs/screenshots/keybinds.webp" alt="The key binding sheet" width="100%"></p>
 
 ### Notifications that know when to wait
 
@@ -155,9 +153,9 @@ The rules behind this are in [docs/design-system.md](docs/design-system.md).
 
 ### Requirements
 
-- **Compositor**: [Poise](https://github.com/meros/poise) (early, tested on one laptop) or SwayFX with patches (to SwayFX and scenefx, not published yet) for liquid glass, the fill key, workspace transitions and the lock screen's cross-fade. Plain sway or another sway-compatible window manager runs the shell without those effects.
+- **Compositor**: [Poise](https://github.com/meros/poise) (early, tested with Intel graphics on NixOS) or SwayFX with patches (to SwayFX and scenefx, not published yet) for liquid glass, the fill key, workspace transitions and the lock screen's cross-fade. Plain sway or another sway-compatible window manager runs the shell without those effects.
 - **Libraries**: GTK 4.14 or newer, gtk4-layer-shell, gtk4-session-lock, PAM, PipeWire with its PulseAudio server, NetworkManager, BlueZ, UPower and logind.
-- **Optional**: [elephant](https://github.com/abenz1267/elephant) for more launcher results (commands, clipboard, files, unit conversion), fprintd for fingerprint unlock, an IR camera with a `howdy-verify <user>` helper for face unlock, and `gh`, `jq` and the [Claude Code](https://claude.com/claude-code) CLI for issue reports and auto-fix.
+- **Optional**: [elephant](https://github.com/abenz1267/elephant) for more launcher results (commands, clipboard, files, unit conversion), and fprintd for fingerprint unlock. Face unlock needs a camera daemon, `faced`, that is not published, so it is not available yet.
 
 ### The lock screen's password
 
