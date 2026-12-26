@@ -50,8 +50,11 @@ pub fn parse_con_id(identifier: &str) -> Option<i64> {
 /// The windows already open for the best application match, as rows. Their
 /// identifier is `<con_id> <foreign toplevel identifier>`: the first to go
 /// there, the second to show it.
-pub(super) fn running_windows(query: &str, results: &[SearchResult]) -> Vec<SearchResult> {
-    let app = results.iter().find(|r| r.provider == "desktopapplications");
+pub(super) fn running_windows<'a>(
+    query: &str,
+    mut apps: impl Iterator<Item = &'a SearchResult>,
+) -> Vec<SearchResult> {
+    let app = apps.next();
     let names = app.map(app_names).unwrap_or_default();
     let words = title_words(query);
     if names.is_empty() && words.is_empty() {

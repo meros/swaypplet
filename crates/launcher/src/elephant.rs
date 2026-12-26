@@ -1,4 +1,6 @@
-//! Client for the elephant search daemon (used by walker).
+//! Client for the elephant search daemon (used by walker). Optional: it adds
+//! commands, clipboard, web search, files and unit conversion to what the
+//! launcher finds itself. Applications are not asked for here (`apps.rs`).
 //!
 //! Elephant communicates over a Unix socket with a binary framing protocol:
 //! Request:  [1B type] [1B format] [4B big-endian length] [protobuf payload]
@@ -48,14 +50,36 @@ pub struct SearchResult {
 // ── Socket path ─────────────────────────────────────────────────────────────
 
 fn socket_path() -> PathBuf {
-    // The render harness points this at nothing for a shot of the Helm
-    // with elephant down (`POSTURE_ELEPHANT_SOCKET=/nonexistent`).
+    // The harnesses point this at nothing for a Helm with no elephant
+    // (`POSTURE_ELEPHANT_SOCKET=/nonexistent`), and at a socket nobody
+    // listens on for one that does not answer.
     if let Some(p) = std::env::var_os("POSTURE_ELEPHANT_SOCKET") {
         return PathBuf::from(p);
     }
     posture_base_core::paths::runtime_dir()
         .unwrap_or_else(|| PathBuf::from("/tmp"))
         .join("elephant/elephant.sock")
+}
+
+/// Whether elephant is there to be asked.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Daemon {
+    Up,
+    /// Its socket is there and it did not answer.
+    Down,
+    /// No socket: this computer does not run it, which is no fault.
+    Absent,
+}
+
+impl Daemon {
+    /// What a failed query says about it.
+    pub fn from_error(e: &io::Error) -> Daemon {
+        if e.kind() == io::ErrorKind::NotFound {
+            Daemon::Absent
+        } else {
+            Daemon::Down
+        }
+    }
 }
 
 // ── Connection ──────────────────────────────────────────────────────────────
@@ -203,6 +227,17 @@ mod tests {
     use std::io::Cursor;
 
     use super::*;
+
+    #[test]
+    fn a_missing_socket_is_no_daemon_and_a_dead_one_is_down() {
+        let path = std::env::temp_dir().join(format!("posture-el-{}.sock", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        let state = || Daemon::from_error(&UnixStream::connect(&path).unwrap_err());
+        assert_eq!(state(), Daemon::Absent);
+        drop(std::os::unix::net::UnixListener::bind(&path).unwrap());
+        assert_eq!(state(), Daemon::Down);
+        std::fs::remove_file(&path).unwrap();
+    }
 
     #[test]
     fn a_request_is_type_format_length_payload() {

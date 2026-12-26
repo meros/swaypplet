@@ -1,4 +1,5 @@
-//! App launcher powered by the elephant search daemon.
+//! App launcher: the installed apps, open windows, settings and actions, and
+//! what the elephant search daemon adds when it runs.
 //!
 //! [`LauncherView`] is an embeddable widget (search entry + results list +
 //! search/keyboard wiring) with no window of its own. Both the standalone
@@ -8,6 +9,7 @@
 //! |---|---|
 //! | `route.rs` | where typed text goes: a deck page, a settings pane (`:` prefixes) or a search |
 //! | `sources.rs` | the query's prefix (`=`, `>`), which elephant providers the Launcher settings ask, the rows made locally (settings rows among them, from `posture_settings_kit::search`) |
+//! | `apps.rs` | the installed apps, from their desktop entries: finding one and starting it |
 //! | `calc.rs` | the `=` calculator |
 //! | `frecency.rs` | what you launch, and the ranking it gives |
 //! | `windows.rs` | open windows as rows, from sway's tree |
@@ -19,6 +21,7 @@
 //! Elephant's answer for the new query replaces them [`DEBOUNCE_MS`] later,
 //! on a worker, ranked by frecency (a hash lookup per row).
 
+mod apps;
 mod calc;
 pub mod command_stream;
 pub mod elephant;
@@ -32,7 +35,7 @@ use std::rc::Rc;
 
 use gtk4::prelude::*;
 
-use elephant::SearchResult;
+use elephant::{Daemon, SearchResult};
 use posture_ui::shell::{Namespace, Surface};
 
 pub use command_stream::{CommandEvent, CommandStream, StreamKind};
@@ -125,7 +128,7 @@ pub struct SearchSnapshot {
     pub other_settings: Vec<SearchResult>,
     /// App IDs of all currently open Sway windows (one entry per open window).
     pub open_apps: Vec<String>,
-    /// Quiet status notice (elephant unavailable or no local matches).
+    /// Quiet status notice (elephant not answering, or no local matches).
     pub notice: Option<String>,
     /// `true` on the instant 0 ms local pass, `false` when async remote
     /// results land.
@@ -199,8 +202,8 @@ struct LauncherState {
     notice: gtk4::Label,
     /// The text the rows are for.
     query: String,
-    /// Elephant did not answer the last query it was asked.
-    down: bool,
+    /// Whether elephant answered the last query it was asked.
+    daemon: Daemon,
     /// Nothing at all answered the last query: the list offers the ways
     /// forward instead (`sources::ways_forward`).
     no_match: bool,
@@ -317,7 +320,7 @@ impl LauncherView {
                 feed_wants: RefCell::default(),
                 notice,
                 query: String::new(),
-                down: false,
+                daemon: Daemon::Up,
                 no_match: false,
                 only: None,
                 pointer: None,
@@ -1026,7 +1029,8 @@ fn way_forward(item: &SearchResult, entry: &gtk4::SearchEntry, on_activate: &OnA
                 open(&format!("?{text}"));
             }
         }
-        // The web search elephant is set up with, opened at once.
+        // The web search elephant is set up with, opened at once; without
+        // elephant, the browser on a search page.
         sources::FORWARD_WEB => {
             std::thread::spawn(move || match elephant::query(&text, &["websearch"], 1) {
                 Ok(rows) => match rows.into_iter().next() {
@@ -1040,6 +1044,16 @@ fn way_forward(item: &SearchResult, entry: &gtk4::SearchEntry, on_activate: &OnA
                     }
                     None => log::warn!("launcher: no web search is set up"),
                 },
+                Err(e) if Daemon::from_error(&e) == Daemon::Absent => {
+                    let open = format!(
+                        "xdg-open {}",
+                        sources::sh_quote(&sources::web_search_url(&text))
+                    );
+                    let cmd = sources::exec_line("sh", &open);
+                    if let Err(e) = posture_base_core::sway::ipc::run_command_blocking(&cmd) {
+                        log::warn!("launcher: web search failed: {e}");
+                    }
+                }
                 Err(e) => log::warn!("launcher: web search failed: {e}"),
             });
             if let Some(done) = on_activate.borrow().done.as_ref() {
@@ -1089,6 +1103,7 @@ fn frecent_rows() -> Vec<SearchResult> {
         .unwrap_or_default()
         .into_iter()
         .filter(|r| sources::allows(&l, &r.provider))
+        .filter(|r| r.provider != apps::PROVIDER || !apps::is_gone(&r.identifier))
         .take(MAX_FRECENT_ROWS)
         .map(sources::words_only)
         .collect()
@@ -1110,9 +1125,9 @@ fn compose(state: &Rc<RefCell<LauncherState>>) {
     let off_computer = results.iter().all(|r| r.provider == "websearch");
     let forward = off_computer && s.no_match && s.only.is_none() && plain.is_some();
     if let (true, Some(text)) = (forward, &plain) {
-        results = sources::ways_forward(text, s.settings_host);
+        results = sources::ways_forward(text, s.settings_host, s.daemon != Daemon::Absent);
     }
-    let notice = if s.down {
+    let notice = if s.daemon == Daemon::Down {
         Some("Live results aren't answering. Showing apps, settings and actions.".to_string())
     } else if s.only.is_some() && results.is_empty() && s.no_match {
         Some(format!(
@@ -1283,14 +1298,21 @@ fn activate_async(provider: String, identifier: String, action: String, query: S
         }
         return;
     }
-    // Harness hook: elephant runs in the live session and would start the
-    // app there. `POSTURE_LAUNCH_EXEC=<cmd>` starts `cmd` through the sway
-    // this process talks to instead, after the same hand-off.
+    // Harness hook: `POSTURE_LAUNCH_EXEC=<cmd>` starts `cmd` in place of
+    // the app chosen, after the same hand-off.
     if provider == "desktopapplications"
         && let Ok(cmd) = std::env::var("POSTURE_LAUNCH_EXEC")
         && !cmd.is_empty()
     {
         posture_base_core::sway::ipc::run_command(&format!("exec {cmd}"));
+        return;
+    }
+    if provider == apps::PROVIDER {
+        std::thread::spawn(move || {
+            if let Err(e) = apps::launch(&identifier) {
+                log::warn!("launcher: {e}");
+            }
+        });
         return;
     }
     std::thread::spawn(move || {
@@ -1367,11 +1389,13 @@ fn run_search(
         Some((only, for_text)) if *for_text == query => vec![*only],
         _ => sources::providers(&l, q),
     };
+    // One provider asked alone lists nothing else.
+    let list_apps = state.borrow().only.is_none() && sources::wants_apps(&l, q);
     let asked = q.text().to_string();
     let plain = matches!(q, Query::Plain(_));
     let windows = l.windows && plain;
     // Nothing remote to ask: the local pass already drew all there is.
-    if providers.is_empty() && !windows {
+    if providers.is_empty() && !windows && !list_apps {
         let mut s = state.borrow_mut();
         if !matches!(q, Query::Empty) {
             s.remote.clear();
@@ -1384,30 +1408,43 @@ fn run_search(
     let view = WeakView::new(&state, &results_box, &scroller, &entry, &on_activate);
     posture_base_core::spawn::spawn_work(
         move || {
-            let (results, down) = if providers.is_empty() {
+            let (results, daemon) = if providers.is_empty() {
                 (Vec::new(), None)
             } else {
                 // Twice what shows, so a frecent row just below the cut can
                 // rise into it.
                 match elephant::query(&asked, &providers, (MAX_VISIBLE_RESULTS * 2) as i32) {
-                    Ok(results) => (results, Some(false)),
+                    Ok(results) => (results, Some(Daemon::Up)),
                     Err(e) => {
-                        log::warn!("Elephant query failed: {}", e);
-                        (Vec::new(), Some(true))
+                        let daemon = Daemon::from_error(&e);
+                        if daemon == Daemon::Down {
+                            log::warn!("Elephant query failed: {}", e);
+                        }
+                        (Vec::new(), Some(daemon))
                     }
                 }
             };
+            let mut found = if list_apps {
+                apps::search(&asked)
+            } else {
+                apps::Found::default()
+            };
             // A subtitle is words, never a path (R1-21).
-            let results: Vec<_> = results.into_iter().map(sources::words_only).collect();
+            let words = |rows: Vec<SearchResult>| -> Vec<SearchResult> {
+                rows.into_iter().map(sources::words_only).collect()
+            };
+            let results = words(results);
+            found.named = words(found.named);
+            found.described = words(found.described);
             // An app already open offers its windows first.
             let running = if windows {
-                windows::running_windows(&asked, &results)
+                windows::running_windows(&asked, found.named.iter().chain(&found.described))
             } else {
                 Vec::new()
             };
-            (running, results, down)
+            (running, found, results, daemon)
         },
-        move |(mut running, results, down)| {
+        move |(mut running, found, results, daemon)| {
             let Some((state, results_box, scroller, entry, on_activate)) = view.upgrade() else {
                 return;
             };
@@ -1416,16 +1453,18 @@ fn run_search(
                 return;
             }
             // Whether elephant answered, when it was asked.
-            if let Some(down) = down {
-                state.borrow_mut().down = down;
+            if let Some(daemon) = daemon {
+                state.borrow_mut().daemon = daemon;
             }
             let l = launcher_settings();
             let now = frecency::now();
-            let ranked = if l.frecency {
-                frecency::with(|f| f.rank(results.clone(), now)).unwrap_or(results)
-            } else {
-                results
-            };
+            let ranked = apps::with_others(found, results, |rows| {
+                if l.frecency {
+                    frecency::with(|f| f.rank(rows.clone(), now)).unwrap_or(rows)
+                } else {
+                    rows
+                }
+            });
             let mut remote = if matches!(q_kind(&query), Kind::Empty) {
                 // The frecent rows first, then elephant's list without them.
                 let frecent = frecent_rows();
@@ -1459,7 +1498,7 @@ fn run_search(
             }
             compose(&state);
             rebuild_results_ui(&results_box, &state, &on_activate, &entry, false);
-            log::debug!("launcher: {query:?} answered by elephant");
+            log::debug!("launcher: {query:?} answered");
             // A fresh result set selects its first row, so the list has to go
             // back to the top with it — otherwise a search run from halfway
             // down the previous results opens scrolled past the best match.
