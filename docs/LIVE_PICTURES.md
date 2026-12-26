@@ -46,7 +46,7 @@ These still capture, also under Poise:
 
 - **Pictures of whole screens** (the Displays page, another screen in the
   share menu): the protocol shows windows.
-- **Rows of a list that scrolls** (the launcher, the Helm's results): Poise
+- **Rows of a list that scrolls** (the results in the Helm): Poise
   draws above all that we paint, and the list would not clip it.
 
 ## What it costs

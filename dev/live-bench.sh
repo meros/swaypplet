@@ -216,8 +216,20 @@ for scene in "${scenes[@]}"; do
       video off 1 60; swaymsg "output $OUTPUT power off" >/dev/null 2>&1; sleep 1; measure off 60
       limit "copies while the screen is off" "$copied" -le 2
       swaymsg "output $OUTPUT power on" >/dev/null 2>&1; sleep 1
-      before="$(grep -c 'copy ' "$LOG")"; sleep 1
-      limit "copies in the second after it came on" "$(($(grep -c 'copy ' "$LOG") - before))" -ge 40; end ;;
+      if [ -n "$VIEWS" ]; then
+        # Nothing is copied: every picture drawn must be on the screen. The
+        # rate says little here. At the screen's own rate the video misses
+        # every other refresh (HZ above), about 30 a second and 20 on a busy
+        # computer; a video that stays stopped draws none.
+        was=($(lines draw) $(lines shown)); sleep 1
+        drawn=$(($(lines draw) - was[0])); shown=$(($(lines shown) - was[1]))
+        limit "pictures on the screen after it came on, of $drawn" "$shown" -ge $((drawn * 95 / 100 - 1))
+        limit "pictures drawn in the second after it came on" "$drawn" -ge 15
+      else
+        before="$(grep -c 'copy ' "$LOG")"; sleep 1
+        limit "copies in the second after it came on" "$(($(grep -c 'copy ' "$LOG") - before))" -ge 40
+      fi
+      end ;;
     locked)
       video locked 1 60
       "${PSTR_LOCKER:?a lock program}" >/dev/null 2>&1 & VIDEOS="$VIDEOS $!"
