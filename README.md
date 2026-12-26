@@ -88,8 +88,6 @@ Super+Tab (`posture jump`) lays out every workspace as a live picture and grows 
 
 Hold Super to pull up a sheet of every active key binding. It is generated from the sway config that is loaded right now, so it never drifts out of date.
 
-<p align="center"><img src="docs/screenshots/keybinds.webp" alt="The key binding sheet" width="100%"></p>
-
 ### Notifications that know when to wait
 
 <table>
