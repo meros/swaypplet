@@ -43,15 +43,15 @@ fn a_dropped_helm_is_freed() {
                 .build();
         let panel = Panel::new(surface, store.clone(), &services, Rc::new(|_| {}));
         panel.toggle();
-        assert_eq!(panel.phase_ctrl.phase(), Phase::Rest);
+        assert_eq!(panel.cards.phase_ctrl.phase(), Phase::Rest);
 
         for page in PAGES {
             panel.pager.show(page.name, Door::Outside);
-            assert_eq!(panel.phase_ctrl.phase(), Phase::SpatialPage);
+            assert_eq!(panel.cards.phase_ctrl.phase(), Phase::SpatialPage);
             settle(30);
         }
         panel.pager.back();
-        assert_eq!(panel.phase_ctrl.phase(), Phase::Rest);
+        assert_eq!(panel.cards.phase_ctrl.phase(), Phase::Rest);
 
         // elephant answers the empty query the Helm opened on when it
         // can, seconds late on a loaded machine: that must not close a
@@ -59,7 +59,7 @@ fn a_dropped_helm_is_freed() {
         panel.pager.show("displays", Door::Outside);
         panel.launcher.reset();
         assert_eq!(panel.pager.page().as_deref(), Some("displays"));
-        assert_eq!(panel.phase_ctrl.phase(), Phase::SpatialPage);
+        assert_eq!(panel.cards.phase_ctrl.phase(), Phase::SpatialPage);
         // Back with the focus in the page, and no frame between the page
         // hiding and its slab: GTK kept the page (`Pager::take_focus`).
         let focused = panel.window().root().and_then(|r| r.focus());
@@ -68,48 +68,48 @@ fn a_dropped_helm_is_freed() {
             "the page's default holds the focus"
         );
         panel.pager.back();
-        assert_eq!(panel.phase_ctrl.phase(), Phase::Rest);
+        assert_eq!(panel.cards.phase_ctrl.phase(), Phase::Rest);
 
         // Non-visual setting ("24h") stays in Phase::Search (never jumps to
         // GradingRail), renders inline, and toggles in place without closing.
         panel.launcher.entry().set_text("24h");
         wait_until("\"24h\" searches", || {
-            panel.phase_ctrl.phase() == Phase::Search
+            panel.cards.phase_ctrl.phase() == Phase::Search
         });
         // Past the dwell that would latch GradingRail: it must not.
         settle(250);
-        assert_eq!(panel.phase_ctrl.phase(), Phase::Search);
+        assert_eq!(panel.cards.phase_ctrl.phase(), Phase::Search);
         assert!(!posture_ui::theme::is_preview_instant());
-        assert!(!panel.search_sheet.is_tray_visible_for_test());
+        assert!(!panel.cards.search_sheet.is_tray_visible_for_test());
 
         // Folded inhibitor ("no sleep") shows a single row + Docked Context Tray
         // with keyboard focus enter/step/exit.
         panel.launcher.entry().set_text("no sleep");
         wait_until("\"no sleep\" shows its tray", || {
-            panel.phase_ctrl.phase() == Phase::Search
-                && panel.search_sheet.is_tray_visible_for_test()
+            panel.cards.phase_ctrl.phase() == Phase::Search
+                && panel.cards.search_sheet.is_tray_visible_for_test()
         });
-        assert!(panel.search_sheet.enter_tray());
-        assert!(panel.search_sheet.is_tray_focused());
-        assert!(panel.search_sheet.step_tray(1, false));
-        assert!(panel.search_sheet.step_tray(-1, false));
+        assert!(panel.cards.search_sheet.enter_tray());
+        assert!(panel.cards.search_sheet.is_tray_focused());
+        assert!(panel.cards.search_sheet.step_tray(1, false));
+        assert!(panel.cards.search_sheet.step_tray(-1, false));
         // Stepping left from chip 0 exits tray focus cleanly.
-        assert!(panel.search_sheet.step_tray(-1, false));
-        assert!(!panel.search_sheet.is_tray_focused());
+        assert!(panel.cards.search_sheet.step_tray(-1, false));
+        assert!(!panel.cards.search_sheet.is_tray_focused());
 
         // Type a clear visual setting query to exercise Search -> 160 ms dwell
         // -> DaVinci GradingRail, PreviewGuard, pods, and Compare (Before).
         panel.launcher.entry().set_text("dark");
         wait_until("\"dark\" opens GradingRail", || {
-            panel.phase_ctrl.phase() == Phase::GradingRail
+            panel.cards.phase_ctrl.phase() == Phase::GradingRail
                 && posture_ui::theme::is_preview_instant()
-                && panel.grading.pod_count_for_test() >= 3
+                && panel.cards.grading.pod_count_for_test() >= 3
         });
-        panel.grading.step_pod(1);
-        panel.grading.toggle_compare();
-        assert!(panel.grading.is_comparing());
-        panel.grading.toggle_compare();
-        assert!(!panel.grading.is_comparing());
+        panel.cards.grading.step_pod(1);
+        panel.cards.grading.toggle_compare();
+        assert!(panel.cards.grading.is_comparing());
+        panel.cards.grading.toggle_compare();
+        assert!(!panel.cards.grading.is_comparing());
         settle(40);
 
         // Switch to another grading domain ("blur" -> glass pods) to
@@ -118,16 +118,16 @@ fn a_dropped_helm_is_freed() {
         // the query passes through `""` -> `Triptych` and re-arms the
         // 160 ms Tier-2 dwell before latching back into `GradingRail`.
         panel.launcher.entry().set_text("blur");
-        assert_ne!(panel.phase_ctrl.phase(), Phase::GradingRail);
+        assert_ne!(panel.cards.phase_ctrl.phase(), Phase::GradingRail);
         wait_until("\"blur\" opens GradingRail", || {
-            panel.phase_ctrl.phase() == Phase::GradingRail
-                && panel.grading.pod_count_for_test() >= 3
+            panel.cards.phase_ctrl.phase() == Phase::GradingRail
+                && panel.cards.grading.pod_count_for_test() >= 3
         });
 
         // Exercise CinemaScope Workspace Rail, panoramic cards, gliding, and
         // clean teardown (toplevel_id: None so no compositor capture spawns
         // inside the unit test, while all UI widgets/handlers are created).
-        panel.cinemascope.load_fixture_for_test(
+        panel.cards.cinemascope.load_fixture_for_test(
             vec!["1".into(), "2".into()],
             vec![
                 posture_launcher::WindowEntry {
@@ -154,45 +154,45 @@ fn a_dropped_helm_is_freed() {
                 },
             ],
         );
-        assert_eq!(panel.phase_ctrl.phase(), Phase::CinemaScope);
-        panel.cinemascope.step(1, true);
-        panel.cinemascope.cycle_workspace(1);
+        assert_eq!(panel.cards.phase_ctrl.phase(), Phase::CinemaScope);
+        panel.cards.cinemascope.step(1, true);
+        panel.cards.cinemascope.cycle_workspace(1);
         settle(50);
 
         // Exercise Braun Calculator Monolith: explicit `=` prefix (0 ms),
         // copy toast, recent calculation tape, and natural arithmetic dwell.
         panel.launcher.entry().set_text("=2*21");
         wait_until("\"=2*21\" answers 42", || {
-            panel.phase_ctrl.phase() == Phase::Monolith
-                && panel.monolith.answer_text_for_test() == "42"
+            panel.cards.phase_ctrl.phase() == Phase::Monolith
+                && panel.cards.monolith.answer_text_for_test() == "42"
         });
-        assert_eq!(panel.monolith.source_text_for_test(), "Local · 0 ms");
-        assert!(panel.monolith.copy_active());
-        assert!(panel.monolith.is_copied_toast_visible_for_test());
-        assert!(panel.monolith.tape_len_for_test() >= 1);
-        panel.monolith.step(1);
+        assert_eq!(panel.cards.monolith.source_text_for_test(), "Local · 0 ms");
+        assert!(panel.cards.monolith.copy_active());
+        assert!(panel.cards.monolith.is_copied_toast_visible_for_test());
+        assert!(panel.cards.monolith.tape_len_for_test() >= 1);
+        panel.cards.monolith.step(1);
         settle(30);
 
         panel.launcher.entry().set_text("sqrt 16");
         wait_until("\"sqrt 16\" answers 4", || {
-            panel.phase_ctrl.phase() == Phase::Monolith
-                && panel.monolith.answer_text_for_test() == "4"
+            panel.cards.phase_ctrl.phase() == Phase::Monolith
+                && panel.cards.monolith.answer_text_for_test() == "4"
         });
 
         // Run `cmd` once the curtain has taken it from the entry, and the
         // pid of the child once it is up.
         let run_once_typed = |cmd: &str| {
             wait_until("QuakeCurtain takes the command", || {
-                panel.phase_ctrl.phase() == Phase::QuakeCurtain
-                    && panel.quake.command_for_test() == cmd
+                panel.cards.phase_ctrl.phase() == Phase::QuakeCurtain
+                    && panel.cards.quake.command_for_test() == cmd
             });
-            assert!(panel.quake.run_stream());
+            assert!(panel.cards.quake.run_stream());
         };
         let started_pid = || {
             wait_until("the stream's child starts", || {
-                panel.quake.stream_pid_for_test().is_some()
+                panel.cards.quake.stream_pid_for_test().is_some()
             });
-            panel.quake.stream_pid_for_test().unwrap()
+            panel.cards.quake.stream_pid_for_test().unwrap()
         };
 
         // Exercise flush-top QuakeCurtain: `[0, 0, R, R]` radii, ghost
@@ -200,15 +200,15 @@ fn a_dropped_helm_is_freed() {
         // query, and auto-kill on Panel drop.
         panel.launcher.entry().set_text(">git st");
         wait_until("\">git st\" opens QuakeCurtain with a ghost", || {
-            panel.phase_ctrl.phase() == Phase::QuakeCurtain
-                && panel.quake.ghost_for_test().is_some()
+            panel.cards.phase_ctrl.phase() == Phase::QuakeCurtain
+                && panel.cards.quake.ghost_for_test().is_some()
         });
         let card_r = f64::from(posture_tokens::radius("card"));
         assert_eq!(
-            panel.quake.glass_radius_for_test(),
+            panel.cards.quake.glass_radius_for_test(),
             Some([0.0, 0.0, card_r, card_r])
         );
-        assert!(panel.quake.accept_ghost());
+        assert!(panel.cards.quake.accept_ghost());
         settle(30);
 
         panel
@@ -217,7 +217,7 @@ fn a_dropped_helm_is_freed() {
             .set_text(">echo phase4-out; echo phase4-err >&2");
         run_once_typed("echo phase4-out; echo phase4-err >&2");
         wait_until("stdout and stderr stream in", || {
-            let streamed = panel.quake.buffer_text_for_test();
+            let streamed = panel.cards.quake.buffer_text_for_test();
             streamed.contains("phase4-out") && streamed.contains("phase4-err")
         });
 
@@ -234,10 +234,10 @@ fn a_dropped_helm_is_freed() {
         // then settle deferred section refreshes.
         panel.launcher.entry().set_text("");
         wait_until("an empty query rests", || {
-            panel.phase_ctrl.phase() == Phase::Rest
+            panel.cards.phase_ctrl.phase() == Phase::Rest
         });
         settle(600);
-        assert_eq!(panel.phase_ctrl.phase(), Phase::Rest);
+        assert_eq!(panel.cards.phase_ctrl.phase(), Phase::Rest);
         assert!(!posture_ui::theme::is_preview_instant());
         assert_eq!(posture_ambient::gamma::active_preview_kelvin(), None);
 
@@ -245,7 +245,7 @@ fn a_dropped_helm_is_freed() {
         // PreviewGuard without leaking instant-preview state.
         panel.launcher.entry().set_text("night light");
         wait_until("\"night light\" opens GradingRail", || {
-            panel.phase_ctrl.phase() == Phase::GradingRail
+            panel.cards.phase_ctrl.phase() == Phase::GradingRail
                 && posture_ui::theme::is_preview_instant()
         });
 
@@ -257,7 +257,7 @@ fn a_dropped_helm_is_freed() {
         let dropped_pid = started_pid();
 
         let watched = posture_ui::gtk_test::watch(panel.window());
-        let veil = panel.veil.clone();
+        let veil = panel.cards.veil.clone();
         drop(panel);
         assert!(!veil.is_up_for_test(), "the veil goes with the Helm");
         watched.assert_gone_within("the Helm", 10_000);
