@@ -298,7 +298,7 @@ pub fn load_css() {
 /// While `on` is true:
 /// - [`reload`] skips the 500 ms `ThemeWindow` / token crossfade and finishes
 ///   any running fade immediately.
-/// - `glass::replay` pushes via `glass_fade::direct` instead of a 20 Hz walk.
+/// - `glass::replay` pushes via `glass_fade::direct` instead of the walk over `page`.
 /// - GSettings `apps::publish` and `model::store` disk saves are deferred.
 ///
 /// Turning it off flushes any deferred `apps::publish` once and re-enables

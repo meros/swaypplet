@@ -716,7 +716,7 @@ fn replay(inputs: posture_tokens::Inputs, on_config: bool) {
     let tuning = saved.unwrap_or_else(|| Tuning::system(&system));
     let resolved = for_mode(tuning, inputs);
     // In instant-preview mode (Grading Rail / Compare Before), push directly
-    // without a 500 ms 20 Hz walk.
+    // without the walk over `page`.
     if crate::theme::is_preview_instant() {
         super::glass_fade::direct(&system, &resolved);
     } else {

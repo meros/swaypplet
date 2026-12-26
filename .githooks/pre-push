@@ -80,18 +80,6 @@ case "${PIPESTATUS[0]}" in
   2) echo "pre-push: hidden buffers not measured (no GPU buffers here)" ;;
   *) echo "pre-push: hidden buffers failed (dev/hidden-buffers.sh)"; exit 1 ;;
 esac
-# Live pictures: every picture of a video shown, and nothing copied or
-# repainted for a window at rest or a pin nobody sees. It counts, so a busy
-# machine is no trouble. A branch from before it has no such script.
-if [ -x dev/live-bench.sh ]; then
-  nix develop -c cargo build --quiet -p posture-jump --example video || exit 1
-  timeout 200 dev/live-bench.sh --bin "$gate_bin" --gate 2>/dev/null | tail -20
-  case "${PIPESTATUS[0]}" in
-    0) ;;
-    2) echo "pre-push: live pictures not measured (no GPU here)" ;;
-    *) echo "pre-push: live pictures failed (dev/live-bench.sh --gate)"; exit 1 ;;
-  esac
-fi
 # On a busy machine every build fails this gate, also the one that is
 # installed (28 % late at a load of 22, 2026-12-25), so wait for a calm one:
 # under a fifth of the last ten seconds with something waiting for a CPU.
@@ -106,6 +94,23 @@ calm() {
     sleep 5
   done
 }
+# Live pictures: every picture of a video shown, and nothing copied or
+# repainted for a window at rest or a pin nobody sees. A busy machine cannot
+# draw the videos at their pace, so this waits for a calm one too. A branch
+# from before it has no such script.
+live() {
+  timeout 200 dev/live-bench.sh --bin "$gate_bin" --gate 2>/dev/null | tail -20
+  case "${PIPESTATUS[0]}" in
+    0) ;;
+    2) echo "pre-push: live pictures not measured (no GPU here)" ;;
+    *) return 1 ;;
+  esac
+}
+if [ -x dev/live-bench.sh ]; then
+  nix develop -c cargo build --quiet -p posture-jump --example video || exit 1
+  calm
+  live || { calm; live; } || { echo "pre-push: live pictures failed (dev/live-bench.sh --gate)"; exit 1; }
+fi
 for try in 1 2; do
   calm
   if timeout 300 dev/frame-bench.sh --bin "$gate_bin" --sway "$sway_bin" --gate 2>/dev/null | tail -4; then

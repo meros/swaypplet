@@ -35,7 +35,8 @@
 #                     [--for S] [--full] [--gate]
 #
 # --gate fails when a picture is lost or work is done for nothing. It gates
-# counts, not times, so a busy computer does not fail it. Exit 0 good, 1 a
+# counts, not times; still, a computer too busy to play the videos at their
+# pace fails it. Exit 0 good, 1 a
 # limit crossed, 2 no GPU or a broken harness.
 set -uo pipefail
 
