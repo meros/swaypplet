@@ -193,7 +193,7 @@ fn the_other_blocks_are_freed_too() {
         assert_freed("viewfinder", root);
         let root = {
             let s = search_sheet();
-            set_search_footer_hints(&s, &[("↵", "Launch"), ("Tab", "CinemaScope")], "2 results");
+            set_search_footer_hints(&s, &[("↵", "Launch"), ("Tab", "Its windows")], "2 results");
             let r = row("󰀻", "Firefox", "Web Browser");
             search_row_adopt(&r.root, false);
             set_search_row_armed(&r.root, true);

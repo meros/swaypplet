@@ -1,6 +1,9 @@
 //! The rows of the list: when they are rebuilt, what one is made of, and the live
 //! pictures of windows.
 
+mod end;
+
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -11,21 +14,11 @@ use posture_jump::jump::feed;
 use posture_launcher::elephant::SearchResult;
 use posture_launcher::{WINDOW_PROVIDER, sources};
 use posture_model::store;
-use posture_settings_kit::search::{self, Choice, ControlKind, ControlTarget, InlineControl};
-use posture_ui::ui::{self, MedallionTone, SearchPillTone, Text, Tone};
+use posture_settings_kit::search::{self, Choice, ControlTarget, InlineControl};
+use posture_ui::ui::{self, MedallionTone, Tone};
 
-use super::controls::{
-    apply_bool_edit, apply_choice_edit, format_inline_control_value, read_bool, read_choice_index,
-};
-use super::format::{
-    format_store_badge, is_compact_segmented, is_destructive_action, parse_color,
-    split_setting_title,
-};
+use super::format::{format_store_badge, is_destructive_action, split_setting_title};
 use super::{SearchSheet, SearchSheetInner};
-
-/// Live thumbnail dimensions for `WINDOW_PROVIDER` rows (`100×56`, exact 16:9).
-const WINDOW_THUMB_W: i32 = 100;
-const WINDOW_THUMB_H: i32 = 56;
 
 pub(super) enum RowControl {
     QuickSwitch {
@@ -196,295 +189,63 @@ fn build_row(
     alt_held: bool,
     open_apps: &[String],
 ) -> RowBinding {
-    let is_window = result.provider == WINDOW_PROVIDER;
-    let is_clipboard = result.provider == "clipboard";
-    let (raw_title, crumb) = split_setting_title(result);
-    let title_owned: String;
-    let title = if is_clipboard {
-        title_owned = result
-            .text
-            .lines()
-            .map(str::trim)
-            .filter(|l| !l.is_empty())
-            .collect::<Vec<_>>()
-            .join(" ");
-        if title_owned.is_empty() {
-            result.text.as_str()
-        } else {
-            title_owned.as_str()
-        }
-    } else {
-        raw_title
-    };
-
-    // Determine quick-switch / destructive / running-app status first so the
-    // subtitle always reflects the live switch state.
-    let switch_info = if result.provider == sources::ACTION {
-        (inner.host.switch_state)(&result.identifier)
-    } else {
-        None
-    };
-
-    let subtitle_owned: String;
-    let subtitle = if let Some((_, _, ref live_sub)) = switch_info {
-        live_sub.as_str()
-    } else if is_clipboard && result.subtext.is_empty() {
-        "Clipboard"
-    } else if result.provider == sources::PAGE {
-        "Open page"
-    } else if !result.subtext.is_empty() {
-        result.subtext.as_str()
-    } else {
-        subtitle_owned = String::new();
-        subtitle_owned.as_str()
-    };
-
-    // Build base ui::row with empty icon glyph (we prepend a styled medallion).
-    let r = ui::row("", title, subtitle);
-    let row_root = r.root.clone();
-    ui::search_row_adopt(&row_root, is_window);
-    ui::set_instant(&row_root, true);
-
-    let is_destructive =
-        result.provider == sources::ACTION && is_destructive_action(&result.identifier);
-    let armed = is_destructive && (inner.host.is_armed)(&result.identifier);
-    let running_count = if result.provider == "desktopapplications" {
+    let provider = result.provider.as_str();
+    let is_window = provider == WINDOW_PROVIDER;
+    let is_app = provider == "desktopapplications";
+    let is_action = provider == sources::ACTION;
+    let switch = is_action
+        .then(|| (inner.host.switch_state)(&result.identifier))
+        .flatten();
+    let destructive = is_action && is_destructive_action(&result.identifier);
+    let armed = destructive && (inner.host.is_armed)(&result.identifier);
+    let windows = if is_app {
         posture_launcher::open_window_count(result, open_apps)
     } else {
         0
     };
 
+    let (title, place) = title(result);
+    let live_subtitle = switch.as_ref().map(|(_, _, sub)| sub.as_str());
+    let subtitle = live_subtitle.unwrap_or_else(|| subtitle(result));
+    // No icon glyph of its own: the medallion goes in front.
+    let r = ui::row("", &title, subtitle);
+    let row_root = r.root.clone();
+    ui::search_row_adopt(&row_root, is_window);
+    ui::set_instant(&row_root, true);
     if armed {
         ui::set_search_row_armed(&row_root, true);
         ui::set_tone(&r.subtitle, Tone::Danger);
     }
 
-    // ── Leading 28×28 medallion (or 24 px app theme icon + running dot) ──
-    let mut app_image: Option<gtk4::Image> = None;
-    if !result.icon.is_empty()
-        && !result.icon.contains('/')
-        && let Some(display) = gtk4::gdk::Display::default()
-    {
-        let theme = gtk4::IconTheme::for_display(&display);
-        if theme.has_icon(&result.icon) {
-            app_image = Some(
-                gtk4::Image::builder()
-                    .icon_name(&result.icon)
-                    .pixel_size(24)
-                    .build(),
-            );
-        }
-    }
-
-    let medallion = if let Some(img) = app_image {
-        ui::search_medallion(&img, MedallionTone::AppIcon, running_count > 0)
-    } else {
-        let (glyph_str, med_tone) = if let Some((on, glyph, _)) = switch_info {
-            (
-                glyph,
-                if on {
-                    MedallionTone::Active
-                } else {
-                    MedallionTone::Neutral
-                },
-            )
-        } else if is_destructive {
-            (
-                posture_launcher::provider_icon_for(result),
-                MedallionTone::Danger,
-            )
-        } else {
-            (
-                posture_launcher::provider_icon_for(result),
-                MedallionTone::Neutral,
-            )
-        };
-        let glyph_lbl = gtk4::Label::new(Some(glyph_str));
-        ui::search_medallion(&glyph_lbl, med_tone, running_count > 0)
-    };
+    let look = switch.as_ref().map(|(on, glyph, _)| (*on, *glyph));
+    let medallion = medallion(result, look, destructive, windows > 0);
     row_root.prepend(&medallion);
 
-    // ── Trailing edge per archetype ──
     let mut control: Option<RowControl> = None;
     let mut live: Option<(String, LivePicture)> = None;
-
     if is_window {
-        // 100×56 live LivePicture thumbnail via shared jump::feed::Feed.
-        let picture = LivePicture::new();
-        picture.set_size_request(WINDOW_THUMB_W, WINDOW_THUMB_H);
-        picture.set_valign(gtk4::Align::Center);
-        ui::thumb::adopt(&picture);
-        if let Some(id) = result.identifier.split_whitespace().nth(1)
-            && !id.is_empty()
-        {
-            live = Some((id.to_string(), picture.clone()));
-        }
-        r.end.append(&picture);
-    } else if running_count > 0 {
-        r.end.append(&ui::search_pill(
-            &format!("Tab ▸ {running_count}"),
-            SearchPillTone::Accent,
-        ));
-    } else if let Some((on, _, _)) = switch_info {
-        // Quick Switch / Inhibitor live on-row Switch.
-        let sw = ui::switch();
-        sw.set_active(on);
-        sw.set_focusable(false);
-        sw.set_valign(gtk4::Align::Center);
-        let weak = Rc::downgrade(inner);
-        let action_id = result.identifier.clone();
-        let sub_lbl = r.subtitle.clone();
-        let med_c = medallion.clone();
-        sw.connect_state_set(move |_, _| {
-            let Some(inner) = weak.upgrade() else {
-                return glib::Propagation::Proceed;
-            };
-            if inner.syncing.get() {
-                return glib::Propagation::Proceed;
-            }
-            if let Some((new_on, new_sub)) = (inner.host.toggle_switch)(&action_id) {
-                sub_lbl.set_label(&new_sub);
-                sub_lbl.set_visible(!new_sub.is_empty());
-                ui::set_search_medallion_tone(
-                    &med_c,
-                    if new_on {
-                        MedallionTone::Active
-                    } else {
-                        MedallionTone::Neutral
-                    },
-                );
-            }
-            glib::Propagation::Proceed
-        });
-        r.end.append(&sw);
-        control = Some(RowControl::QuickSwitch {
-            id: result.identifier.clone(),
-            switch: sw,
+        live = end::window(&r.end, result);
+    } else if windows > 0 {
+        end::running(&r.end, windows);
+    } else if let Some((on, _, _)) = switch {
+        control = Some(end::quick_switch(
+            inner,
+            &r.end,
+            result,
+            on,
+            &r.subtitle,
             medallion,
-        });
-    } else if result.provider == sources::SETTING {
-        let entry_opt = search::entry_for_id(&result.identifier);
-        if let Some((_, entry)) = entry_opt
-            && let Some(ctrl) = entry.control
-        {
-            match ctrl.kind {
-                ControlKind::Toggle => {
-                    if let Some(place) = crumb {
-                        r.end.append(&ui::text(place, Text::Caption, Tone::Faint));
-                    }
-                    let on = read_bool(ctrl.target);
-                    let sw = ui::switch();
-                    sw.set_active(on);
-                    sw.set_focusable(false);
-                    sw.set_valign(gtk4::Align::Center);
-                    let weak = Rc::downgrade(inner);
-                    let target = ctrl.target;
-                    sw.connect_state_set(move |_, active| {
-                        let Some(inner) = weak.upgrade() else {
-                            return glib::Propagation::Proceed;
-                        };
-                        if inner.syncing.get() {
-                            return glib::Propagation::Proceed;
-                        }
-                        apply_bool_edit(&inner, target, active);
-                        glib::Propagation::Proceed
-                    });
-                    r.end.append(&sw);
-                    control = Some(RowControl::SettingToggle {
-                        target: ctrl.target,
-                        switch: sw,
-                    });
-                }
-                ControlKind::Segmented { choices } if is_compact_segmented(choices) => {
-                    let labels: Vec<&str> = choices.iter().map(|c| c.label).collect();
-                    let (seg_box, buttons) = ui::grading_segmented(&labels);
-                    seg_box.set_hexpand(false);
-                    let active_idx = read_choice_index(ctrl.target, choices).unwrap_or(0);
-                    ui::set_grading_segment_active(&buttons, active_idx);
-                    for (c_idx, btn) in buttons.iter().enumerate() {
-                        let weak = Rc::downgrade(inner);
-                        let target = ctrl.target;
-                        let val = choices[c_idx].value;
-                        btn.connect_clicked(move |_| {
-                            if let Some(inner) = weak.upgrade() {
-                                apply_choice_edit(&inner, target, val);
-                            }
-                        });
-                    }
-                    r.end.append(&seg_box);
-                    control = Some(RowControl::SettingSegmented {
-                        target: ctrl.target,
-                        choices,
-                        buttons,
-                    });
-                }
-                ControlKind::Slider { .. } | ControlKind::Segmented { .. } => {
-                    if let Some(place) = crumb {
-                        r.end.append(&ui::text(place, Text::Caption, Tone::Faint));
-                    }
-                    let val_text = format_inline_control_value(ctrl, &inner.preview.borrow());
-                    let tone = if matches!(ctrl.kind, ControlKind::Slider { .. }) {
-                        SearchPillTone::Accent
-                    } else {
-                        SearchPillTone::Neutral
-                    };
-                    let pill = ui::search_pill(&val_text, tone);
-                    r.end.append(&pill);
-                    control = Some(RowControl::SettingValueBadge {
-                        control: ctrl,
-                        pill,
-                    });
-                }
-            }
-        } else {
-            // Setting without InlineControl: faint Place crumb + readable store badge.
-            if let Some(place) = crumb {
-                r.end.append(&ui::text(place, Text::Caption, Tone::Faint));
-            }
-            if let Some(badge_text) = setting_badge(&result.identifier) {
-                r.end
-                    .append(&ui::search_pill(&badge_text, SearchPillTone::Neutral));
-            }
-        }
-    } else if result.provider == sources::PAGE {
-        let prefix = if result.identifier.is_empty() {
-            ":".to_string()
-        } else {
-            format!("{} ›", result.identifier)
-        };
-        r.end
-            .append(&ui::search_pill(&prefix, SearchPillTone::Neutral));
-    } else if is_clipboard {
-        if let Some(rgb) = parse_color(&result.text) {
-            r.end.append(&ui::search_swatch(rgb, 20, 20));
-        } else {
-            let line_count = result.text.lines().count();
-            if line_count > 1 {
-                r.end.append(&ui::text(
-                    &format!("{line_count} lines"),
-                    Text::Caption,
-                    Tone::Faint,
-                ));
-            }
-        }
+        ));
+    } else if provider == sources::SETTING {
+        control = end::setting(inner, &r.end, result, place);
+    } else if provider == sources::PAGE {
+        end::page(&r.end, result);
+    } else if provider == "clipboard" {
+        end::clipboard(&r.end, result);
     } else if armed {
-        r.end
-            .append(&ui::search_pill("Armed", SearchPillTone::Danger));
-    } else if result.provider != "desktopapplications"
-        && result.provider != sources::FORWARD
-        && result.provider != sources::ACTION
-    {
-        let label = match result.provider.as_str() {
-            "websearch" => "Web",
-            "files" => "Files",
-            "bookmarks" => "Bookmark",
-            "symbols" | "unicode" => "Symbol",
-            "runner" => "Run",
-            other => posture_launcher::provider_badge(other),
-        };
-        if !label.is_empty() {
-            r.end.append(&ui::text(label, Text::Caption, Tone::Faint));
-        }
+        end::armed(&r.end);
+    } else if !is_app && !is_action && provider != sources::FORWARD {
+        end::provider(&r.end, result);
     }
 
     // Direct-fire Alt+1..9 keycap (hidden at rest, illuminates on Alt hold).
@@ -501,6 +262,83 @@ fn build_row(
         control,
         sig,
         live,
+    }
+}
+
+/// The row's first line, and the settings page a setting is on. A clipboard
+/// entry goes on one line.
+fn title(result: &SearchResult) -> (Cow<'_, str>, Option<&str>) {
+    let (title, place) = split_setting_title(result);
+    if result.provider != "clipboard" {
+        return (title.into(), place);
+    }
+    let line = result
+        .text
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ");
+    if line.is_empty() {
+        (result.text.as_str().into(), place)
+    } else {
+        (line.into(), place)
+    }
+}
+
+/// The row's second line, for a row with no switch to tell the state of.
+fn subtitle(result: &SearchResult) -> &str {
+    if result.provider == "clipboard" && result.subtext.is_empty() {
+        "Clipboard"
+    } else if result.provider == sources::PAGE {
+        "Open page"
+    } else {
+        &result.subtext
+    }
+}
+
+/// Whether the icon theme has `name`.
+fn has_icon(name: &str) -> bool {
+    !name.is_empty()
+        && !name.contains('/')
+        && gtk4::gdk::Display::default()
+            .is_some_and(|d| gtk4::IconTheme::for_display(&d).has_icon(name))
+}
+
+/// The app's own icon where the theme has one, otherwise a glyph on a disc.
+/// `switch` is a quick switch's state and glyph.
+fn medallion(
+    result: &SearchResult,
+    switch: Option<(bool, &str)>,
+    destructive: bool,
+    running: bool,
+) -> gtk4::Overlay {
+    if has_icon(&result.icon) {
+        let icon = gtk4::Image::builder()
+            .icon_name(&result.icon)
+            .pixel_size(24)
+            .build();
+        return ui::search_medallion(&icon, MedallionTone::AppIcon, running);
+    }
+    let (glyph, tone) = match switch {
+        Some((on, glyph)) => (glyph, switch_tone(on)),
+        None if destructive => (
+            posture_launcher::provider_icon_for(result),
+            MedallionTone::Danger,
+        ),
+        None => (
+            posture_launcher::provider_icon_for(result),
+            MedallionTone::Neutral,
+        ),
+    };
+    ui::search_medallion(&gtk4::Label::new(Some(glyph)), tone, running)
+}
+
+fn switch_tone(on: bool) -> MedallionTone {
+    if on {
+        MedallionTone::Active
+    } else {
+        MedallionTone::Neutral
     }
 }
 
