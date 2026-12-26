@@ -22,10 +22,10 @@ is not supported yet.
 
 ### On the desktop
 
-- **Launcher and control panel.** `Super+Space` (with the key binding below) opens one search field
-  that lists your apps, open windows, commands, settings and pages together. You can change a
-  switch or choice setting directly in the list. `=` calculates, `>` runs a command and `:` opens a
-  page for network, audio, Bluetooth, displays, clipboard history, notifications, power or media.
+- **Launcher and control panel.** `Super+Space` or `Super+D` opens one search field that lists your
+  apps, open windows, commands, settings and pages together. You can change a switch or choice
+  setting directly in the list. `=` calculates, `>` runs a command and `:` opens a page for
+  network, audio, Bluetooth, displays, clipboard history, notifications, power or media.
 
 ![Typing "dark" shows mode, accent and contrast controls in the list, half dark and half light](docs/screenshots/panel.webp)
 
@@ -65,9 +65,9 @@ See the tour in [docs/TOUR.md](docs/TOUR.md) for more pictures.
 
 | Compositor | Support |
 | --- | --- |
-| [Poise](https://github.com/meros/poise) | Everything, with glass and transitions drawn by the compositor. The glass needs settings in Poise's config. |
-| sway | Tested: the bar, notifications, settings, the lock screen and the password dialog. Not tested yet: the launcher, the switcher, sound and brightness keys, screenshots and screen sharing. No glass, blur or workspace transitions, so cards are see-through and hard to read over a busy wallpaper. |
-| SwayFX | Not tested. No glass. |
+| [Poise](https://github.com/meros/poise) | Everything, with glass and transitions drawn by the compositor. Posture sets the glass up by itself. |
+| sway | Tested: the bar, notifications, settings, the launcher, the switcher, the key sheet, screenshots, the lock screen and the password dialog. Not tested yet: sound and brightness keys, and screen sharing. No glass, blur or workspace transitions. Cards are plain and opaque. |
+| SwayFX | Not tested. No glass. Cards are plain and opaque. |
 | Other compositors with sway's IPC | Support matches sway where the needed Wayland protocols exist, but it is not tested. |
 
 Hyprland, niri, GNOME and KDE are not supported.
@@ -79,8 +79,10 @@ Hyprland, niri, GNOME and KDE are not supported.
 - Other distributions are not supported: the lock screen from Nix does not work with their PAM.
 - Only compositors with sway's IPC are supported, and glass and transitions need Poise (see
   [Compositors](#compositors)).
-- Fingerprint unlock needs `fprintd`. Face unlock, and locking when you walk away, need a camera
-  service that is not published yet.
+- Fingerprint unlock needs `fprintd`. Face unlock needs a camera service that is not published yet.
+  The walk-away lock needs a laptop with a presence sensor and is off until turned on. Settings
+  show face unlock and the walk-away lock only on a computer that has the part.
+- After the screen dims when idle, the brightness comes back at 100%, not at the level before.
 - Results for files, web search, commands on `PATH` and unit conversion come from the optional
   program [elephant](https://github.com/abenz1267/elephant).
 - Clipboard history holds text only, and it is gone after a restart on purpose: it is never written
@@ -116,21 +118,30 @@ screen's password, sound, battery, fonts and screen sharing. It does not turn on
 [docs/INSTALL.md](docs/INSTALL.md) has the full steps, what to turn off in a sway config of your
 own, and the way back.
 
-Add these key bindings to your sway or Poise config:
+### Keys
 
-```text
-bindsym Mod4+space nop posture toggle
-bindsym --no-repeat Mod4+Tab exec posture jump step
-bindsym Print exec posture screenshot region
-```
+The NixOS module installs Posture's keys for sway and Poise; sway's default and Poise's built-in
+configs read them.
 
-`Mod4+space` opens or closes the launcher and control panel. `Mod4+Tab` goes back through the
-workspaces you came from. `Print` takes a screenshot of a region.
+| Key | What it does |
+| --- | --- |
+| `Super+Space`, `Super+D` | Launcher and control panel |
+| `Super+Tab` | Back through workspaces |
+| `Super+F1` | Show every key that works |
+| Volume, mute, brightness | Volume and brightness |
+| `Print` | Screenshot (drag a region, or `Enter` for the whole screen) |
+| `Super+Ctrl+L` | Lock |
+| `Super+Shift+E` | Log out, after a question |
+
+If you use your own config, add `include /etc/sway/config.d/*` for sway or
+`include /etc/poise/config.d/*.conf` for Poise. Put it above your own keys, since the last binding
+counts.
+
+Full table: [docs/INSTALL.md](docs/INSTALL.md#keys).
 
 ## Roadmap
 
-- **Now:** Key bindings that ship with Posture, glass that sets itself up on Poise, and solid cards
-  where there is no glass.
+- **Now:** Installation and first run on other people's computers.
 - **Next:** Things that live in two places moving between them instead of fading. An emoji and
   character picker that types into the focused window.
 - **Later:** A version of the look without glass for reduced transparency and power saving.
