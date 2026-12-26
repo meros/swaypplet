@@ -107,6 +107,8 @@ pub struct Feed {
     /// What the compositor draws itself; then nothing is captured, and
     /// `keys` is empty.
     drawn: Vec<window_view::View>,
+    /// The [`window_view::generation`] it was made in.
+    made_in: Option<u32>,
 }
 
 impl Feed {
@@ -116,10 +118,11 @@ impl Feed {
         !self.drawn.is_empty()
     }
 
-    /// Whether its pictures still play. Not when the compositor that drew
-    /// them was replaced: then ask again, [`show`] finds what there is now.
-    pub fn is_alive(&self) -> bool {
-        self.drawn.iter().all(window_view::View::is_alive)
+    /// Whether it is still the best there is. Not when the compositor was
+    /// replaced by one that draws windows, or by one that does not: then ask
+    /// again, [`show`] finds what there is now.
+    pub fn is_current(&self) -> bool {
+        self.made_in == window_view::generation()
     }
 }
 
@@ -165,6 +168,7 @@ pub fn show(
             keys: Vec::new(),
             id: 0,
             drawn,
+            made_in: window_view::generation(),
         });
     }
     let wants = live.borrow().wants(piece.map(|(crop, _)| crop), scale);
@@ -200,6 +204,7 @@ pub fn subscribe(wants: Vec<Want>, live: &Rc<RefCell<Live>>) -> Option<Feed> {
         keys,
         id,
         drawn: Vec::new(),
+        made_in: window_view::generation(),
     })
 }
 

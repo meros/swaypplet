@@ -10,7 +10,7 @@
 //! [`available`] says whether the compositor has it. Everywhere else the
 //! capture is used, exactly as before. Poise can be replaced by another build
 //! while we run (its live switch), so the protocol can go and come back:
-//! [`View::is_alive`] says whether a view still shows its window.
+//! [`generation`] says when to ask again.
 //!
 //! # When
 //!
@@ -104,8 +104,6 @@ fn place((x, y): (f64, f64), scale: f64, shape: Shape) -> Option<Place> {
 /// the window away.
 pub struct View {
     inner: Rc<Inner>,
-    /// The [`Finder::found`] it was made with.
-    made_with: u32,
     signals: Cell<Option<[glib::SignalHandlerId; 2]>>,
 }
 
@@ -137,7 +135,9 @@ impl View {
         source: Option<[f64; 4]>,
         shape: impl Fn() -> Shape + 'static,
     ) -> Option<View> {
-        let made_with = current()?;
+        if !available() {
+            return None;
+        }
         let widget = widget.upcast_ref::<gtk4::Widget>();
         let inner = Rc::new(Inner {
             widget: widget.downgrade(),
@@ -166,15 +166,8 @@ impl View {
         }
         Some(View {
             inner,
-            made_with,
             signals: Cell::new(Some(signals)),
         })
-    }
-
-    /// Whether the compositor it was made with is still there. One that is
-    /// not shows nothing, also when the protocol is back.
-    pub fn is_alive(&self) -> bool {
-        current() == Some(self.made_with)
     }
 }
 
@@ -338,11 +331,13 @@ fn with_link<R>(f: impl FnOnce(&Link) -> R) -> Option<R> {
 /// Whether the compositor draws windows for us. `POSTURE_LIVE=capture` says
 /// no, to compare the two.
 pub fn available() -> bool {
-    current().is_some()
+    generation().is_some()
 }
 
-/// Which manager there is now, by [`Finder::found`].
-fn current() -> Option<u32> {
+/// Changes when the protocol goes or comes back, which is when Poise is
+/// replaced; `None` while there is none. A view made in another generation
+/// shows nothing, and a capture begun in one may no longer be needed.
+pub fn generation() -> Option<u32> {
     with_link(|link| link.finder.manager.as_ref().map(|_| link.finder.found)).flatten()
 }
 

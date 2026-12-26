@@ -13,6 +13,7 @@ self:
 let
   cfg = config.programs.posture;
   json = pkgs.formats.json { };
+  keys = "${cfg.package}/share/posture/sway/posture.conf";
 in
 {
   options.programs.posture = {
@@ -46,6 +47,15 @@ in
     environment.etc."posture/settings.json" = lib.mkIf (cfg.settings != { }) {
       source = json.generate "posture-settings.json" cfg.settings;
     };
+
+    # The keys. Sway's own default config includes this folder, and Poise's
+    # built-in one its own; a config of the user's takes one line more.
+    environment.etc."sway/config.d/posture.conf".source = keys;
+    environment.etc."poise/config.d/posture.conf".source = keys;
+    # Posture brings the bar. This hides the one in sway's default config.
+    environment.etc."sway/config.d/posture-bar.conf".text = ''
+      exec_always swaymsg -q bar bar-0 mode invisible
+    '';
 
     # The bar's icons are characters of a Nerd Font.
     fonts.packages = [

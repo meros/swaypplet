@@ -529,16 +529,26 @@ fn raw_request(mut stream: UnixStream, kind: u32) -> std::io::Result<serde_json:
     Ok(serde_json::from_slice(&body)?)
 }
 
-/// The config sway actually loaded, as text.
+/// The config sway loaded, with its includes and variables resolved
+/// ([`super::config`]).
 ///
-/// Blocking, so it runs on a worker thread (`spawn::spawn_work`); the reply is
-/// the whole config in one string and arrives in a few milliseconds. Only the
-/// keybinding sheet wants it, and only when it is first opened.
+/// Blocking, so it runs on a worker thread (`spawn::spawn_work`); the reply
+/// arrives in a few milliseconds.
 pub fn config_text() -> Result<String, String> {
     connect()
-        .and_then(|mut c| c.get_config())
-        .map(|config| config.config)
+        .and_then(|mut c| config_from(&mut c))
         .map_err(|e| format!("sway ipc: get_config failed: {e}"))
+}
+
+/// [`config_text`] over a connection the caller has.
+pub fn config_from(c: &mut Connection) -> Result<String, swayipc::Error> {
+    let text = c.get_config()?.config;
+    let file = if super::config::has_include(&text) {
+        c.get_version()?.loaded_config_file_name
+    } else {
+        String::new()
+    };
+    Ok(super::config::flatten(&text, file.as_ref()))
 }
 
 // ── Worker thread ───────────────────────────────────────────────────────
