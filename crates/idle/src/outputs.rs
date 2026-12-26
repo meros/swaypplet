@@ -35,7 +35,8 @@ use std::time::Instant;
 
 use posture_base_core::sway::power;
 
-use crate::{run_cmd_timed, timed};
+use crate::backlight::{Backlight, Brightnessctl, Light};
+use crate::timed;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Power {
@@ -56,19 +57,18 @@ impl Power {
 struct Request {
     scope: &'static str,
     power: Option<Power>,
-    /// Backlight percentage, applied via brightnessctl.
-    brightness: Option<u8>,
+    light: Option<Light>,
     queued: Instant,
 }
 
 impl Request {
     /// Fold a newer request over an older one. Newer wins per field, so a
-    /// request that only sets brightness does not clear a pending power change.
+    /// request that only sets the light does not clear a pending power change.
     fn merge(self, newer: Request) -> Request {
         Request {
             scope: newer.scope,
             power: newer.power.or(self.power),
-            brightness: newer.brightness.or(self.brightness),
+            light: newer.light.or(self.light),
             queued: self.queued,
         }
     }
@@ -85,6 +85,8 @@ impl Outputs {
         thread::Builder::new()
             .name("idle-outputs".into())
             .spawn(move || {
+                let file = posture_base_core::paths::app_state_dir("dimmed");
+                let mut backlight = Backlight::new(Brightnessctl, file);
                 while let Ok(first) = rx.recv() {
                     // Drain whatever piled up while the last apply was in
                     // flight and fold it into one action.
@@ -96,7 +98,7 @@ impl Outputs {
                             Err(TryRecvError::Disconnected) => break,
                         }
                     }
-                    apply(req);
+                    apply(req, &mut backlight);
                 }
             })
             .expect("spawn idle-outputs thread");
@@ -110,20 +112,20 @@ impl Outputs {
 
     /// Request a power state and a backlight level together, so the two are
     /// applied back to back rather than with a compositor round trip between.
-    pub fn power_brightness(&self, scope: &'static str, power: Power, brightness: u8) {
-        self.send(scope, Some(power), Some(brightness));
+    pub fn power_brightness(&self, scope: &'static str, power: Power, light: Light) {
+        self.send(scope, Some(power), Some(light));
     }
 
     /// Request a backlight level only.
-    pub fn brightness(&self, scope: &'static str, brightness: u8) {
-        self.send(scope, None, Some(brightness));
+    pub fn brightness(&self, scope: &'static str, light: Light) {
+        self.send(scope, None, Some(light));
     }
 
-    fn send(&self, scope: &'static str, power: Option<Power>, brightness: Option<u8>) {
+    fn send(&self, scope: &'static str, power: Option<Power>, light: Option<Light>) {
         let req = Request {
             scope,
             power,
-            brightness,
+            light,
             queued: Instant::now(),
         };
         // A full or closed channel means the worker died. Losing a power-off
@@ -135,7 +137,7 @@ impl Outputs {
     }
 }
 
-fn apply(req: Request) {
+fn apply(req: Request, backlight: &mut Backlight<Brightnessctl>) {
     let waited = req.queued.elapsed();
     if let Some(power) = req.power {
         // The queue wait is logged separately from the command duration.
@@ -149,11 +151,11 @@ fn apply(req: Request) {
             || power::set_all(power == Power::On),
         );
     }
-    if let Some(pct) = req.brightness {
-        let value = format!("{pct}%");
-        // The class: without a backlight it would take the first light it
-        // finds, such as a keyboard's Scroll Lock.
-        let args = ["--class=backlight", "set", &value, "-n"];
-        run_cmd_timed(req.scope, "brightnessctl", &args, waited);
+    if let Some(light) = req.light {
+        timed(req.scope, &format!("backlight {light:?}"), waited, || {
+            let done = backlight.apply(light)?;
+            log::info!("{}: backlight: {done}", req.scope);
+            Ok(())
+        });
     }
 }
