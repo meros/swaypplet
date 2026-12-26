@@ -47,6 +47,9 @@
         posture = self.packages.${final.stdenv.hostPlatform.system}.posture;
       };
 
+      # `programs.posture.enable`: docs/INSTALL.md.
+      nixosModules.default = import ./nix/modules/nixos.nix self;
+
       packages = forAllSystems (
         system:
         let
@@ -61,6 +64,11 @@
         {
           default = posturePkg;
           posture = posturePkg;
+          # A VM, so not among `checks`: nix build -L .#install-test
+          install-test = import ./nix/install-test.nix {
+            inherit pkgs;
+            module = self.nixosModules.default;
+          };
         }
       );
 
