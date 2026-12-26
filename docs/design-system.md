@@ -837,8 +837,8 @@ minus `crates/tokens/src/`, `crates/ui/src/ui/` and `#[cfg(test)]` code.
 | `layer-window` | a layer-shell window made outside `crates/ui/src/shell/` (`create_layer_window*`, `init_layer_shell`, and `make_layer_window` outside the greeter): build a `shell::Surface` (§6.1) | Rust |
 | `layer-namespace` | a namespace spelled as a string (`namespace: "…"`, `set_namespace` with a literal) outside `crates/ui/src/shell/namespace.rs` | Rust |
 
-The lint also carries a ledger of files not yet migrated, which can only
-shrink (empty today). Contrast (§5) is checked by the tests in
+No file is excused. A value that breaks a rule on purpose is listed beside
+the rule with its reason. Contrast (§5) is checked by the tests in
 `crates/tokens/src/`.
 
 `posture --preview components.<page>` (controls, inputs, lists, tiles;

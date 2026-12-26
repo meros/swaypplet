@@ -1,14 +1,8 @@
 //! The rules held to the code, and the linter held to examples.
 
-use std::collections::BTreeSet;
-use std::fmt::Write as _;
-
-use super::Rule::*;
 use super::css::*;
 use super::rust::*;
 use super::*;
-
-// ── Tests ───────────────────────────────────────────────────────────────
 
 /// §7.1: colours come from `var()`. No hex, `rgb()`, named colours,
 /// `alpha()`/`shade()`/`mix()`, or `@name` from the deleted palette.
@@ -42,56 +36,6 @@ fn surface_css_only_places_things() {
 #[test]
 fn rust_takes_space_colour_and_classes_from_the_system() {
     check(Rule::RUST);
-}
-
-/// Every ledger entry names a file that exists, once, with no empty or
-/// zero rows, so the ledger cannot carry dead weight.
-#[test]
-fn the_ledger_names_real_files() {
-    let mut seen = BTreeSet::new();
-    for (file, rules) in LEDGER {
-        assert!(
-            root().join(file).is_file(),
-            "LEDGER names {file}, which does not exist: delete the entry"
-        );
-        assert!(
-            seen.insert(*file),
-            "LEDGER lists {file} twice: merge the entries"
-        );
-        assert!(
-            !rules.is_empty(),
-            "LEDGER entry for {file} lists no rules: delete it"
-        );
-        for (r, n) in *rules {
-            assert!(*n > 0, "LEDGER: {file} ({r:?}, 0): delete that row");
-        }
-    }
-}
-
-/// The already-migrated pieces are clean on their own, whatever the ledger
-/// says: the components, the OSD, and the builders.
-#[test]
-fn migrated_surfaces_are_clean() {
-    let components = crate::theme::RULES
-        .iter()
-        .filter(|(n, _)| is_component(n))
-        .map(|(n, _)| format!("crates/ui/data/css/{n}"));
-    for file in components.chain([
-        "crates/ui/data/css/05-osd.css".into(),
-        "crates/osd/src/lib.rs".into(),
-    ]) {
-        let file = file.as_str();
-        let vs: Vec<&Violation> = all_violations().iter().filter(|v| v.file == file).collect();
-        assert!(
-            vs.is_empty(),
-            "{file} is migrated and must stay clean:\n{}",
-            listing(&vs)
-        );
-        assert!(
-            !LEDGER.iter().any(|(f, _)| *f == file),
-            "{file} is migrated; it has no place on the ledger"
-        );
-    }
 }
 
 /// Spec and code cannot drift: every scale token the generator emits is
@@ -179,52 +123,4 @@ fn the_linter_catches_what_it_should() {
     assert_eq!(calls(&code, "create_layer_window(").len(), 0);
     assert_eq!(code.matches("namespace: \"").count(), 1);
     assert_eq!(string_literals(calls(&code, "set_namespace(")[0].1), ["x"]);
-}
-
-/// Prints [`LEDGER`] as the code stands. Run after migrating a surface to
-/// read off the lower numbers; a reviewer rejects a number that grew.
-#[test]
-#[ignore]
-fn print_the_ledger() {
-    let found = counts(&[
-        Colour,
-        ColourFn,
-        AtName,
-        Token,
-        Primitive,
-        FontSize,
-        FontWeight,
-        Radius,
-        Space,
-        Motion,
-        SurfaceLook,
-        ComponentScope,
-        RustSpace,
-        RustColour,
-        RustClass,
-        MotionBypass,
-        SurfaceOnWindow,
-        RustUiClass,
-        LayerWindow,
-        LayerNamespace,
-    ]);
-    let mut s = String::new();
-    for (file, by_rule) in &found {
-        let rows: Vec<String> = by_rule
-            .iter()
-            .map(|(r, v)| format!("({r:?}, {})", v.len()))
-            .collect();
-        let _ = writeln!(s, "    (\"{file}\", &[{}]),", rows.join(", "));
-    }
-    println!("{s}");
-    for v in all_violations() {
-        eprintln!(
-            "{}:{} [{}] {} -- {}",
-            v.file,
-            v.line,
-            v.rule.id(),
-            v.text,
-            v.why
-        );
-    }
 }

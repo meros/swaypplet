@@ -27,7 +27,7 @@ const COMPONENT_SPACE_EXCEPTIONS: &[(&str, &str, &str, &str)] = &[
 
 /// One `property: value` with where it sits.
 #[derive(Debug, Clone)]
-struct Decl {
+pub(super) struct Decl {
     pub(super) line: usize,
     /// The rule's selector; inside @keyframes, the step (`0%`, `from`).
     pub(super) selector: String,
@@ -38,7 +38,7 @@ struct Decl {
 }
 
 #[derive(Debug, Default)]
-struct Sheet {
+pub(super) struct Sheet {
     pub(super) decls: Vec<Decl>,
     /// Top-level `@…;` statements (`@define-color`, `@import`).
     pub(super) statements: Vec<(usize, String)>,
