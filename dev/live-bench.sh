@@ -25,7 +25,10 @@
 #   shared    the 60 one in two pins, whole and a piece of it: still one
 #             copy per picture, also when the video's workspace is left while
 #             a capture of it runs (sway then stops both, see live.rs)
+#   off       the 60 one in the pin, with the screen off: no copies
 #   10x30, 10x60   ten videos in one pin (--full)
+#   locked    as off, with the session locked by $PSTR_LOCKER, a program such
+#             as swaylock; it stays locked, so ask for it last
 #
 # Usage:
 #   dev/live-bench.sh [--bin PATH] [--compositor sway|poise] [--scenes a,b]
@@ -41,7 +44,7 @@ export PSTR_GPU=1
 WORK="$PSTR_SESSION"
 
 BIN="${POSTURE_BIN:-target/release/posture}"; VIDEO="${POSTURE_VIDEO:-}"
-COMPOSITOR=sway; SCENES=rest,30,60,hidden,look,displays,switch,shared; FOR=3; GATE=
+COMPOSITOR=sway; SCENES=rest,30,60,hidden,off,look,displays,switch,shared; FOR=3; GATE=
 SIZE="${PSTR_VIDEO_SIZE:-1920 1080}"
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -189,6 +192,17 @@ for scene in "${scenes[@]}"; do
     hidden)
       video hidden 1 60; go $WS; sleep 1.5; measure hidden 60
       limit "copies while the pin is hidden" "$copied" -le 2; end ;;
+    off)
+      video off 1 60; swaymsg "output $OUTPUT power off" >/dev/null 2>&1; sleep 1; measure off 60
+      limit "copies while the screen is off" "$copied" -le 2
+      swaymsg "output $OUTPUT power on" >/dev/null 2>&1; sleep 1
+      before="$(grep -c 'copy ' "$LOG")"; sleep 1
+      limit "copies in the second after it came on" "$(($(grep -c 'copy ' "$LOG") - before))" -ge 40; end ;;
+    locked)
+      video locked 1 60
+      "${PSTR_LOCKER:?a lock program}" >/dev/null 2>&1 & VIDEOS="$VIDEOS $!"
+      sleep 1.5; measure locked 60
+      limit "copies while locked" "$copied" -le 2; stop ;;
     look)
       "$BIN" page :look >/dev/null 2>&1; sleep 2.5; measure look 0
       limit "repaints of a page at rest" "$painted" -le 3

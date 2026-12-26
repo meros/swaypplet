@@ -330,7 +330,7 @@ mod tests {
         // Less than a step is one step, over the whole ramp.
         assert_eq!(tick_every(0.1, SUN_PERIOD), SUN_PERIOD);
         // A ramp shorter than the floor still ticks at the floor.
-        assert_eq!(tick_every(0.1, Duration::from_millis(20)), MIN_STEP);
+        assert_eq!(tick_every(0.1, Duration::from_millis(2)), MIN_STEP);
     }
 
     #[test]

@@ -660,6 +660,52 @@ mod tests {
             (0, 0, 440, 275)
         );
     }
+
+    /// A row out of view is drawn by GTK and clipped away: it must not ask
+    /// for frames, and must go on by itself once it is scrolled in.
+    #[test]
+    fn a_picture_scrolled_out_of_view_asks_for_no_frames() {
+        use crate::jump::pace::{Bell, Gate};
+        posture_ui::gtk_test::run("scrolled-out live picture", || {
+            let texture = || {
+                let bytes = glib::Bytes::from_owned(vec![255u8; 4 * 4 * 4]);
+                gdk::MemoryTexture::new(4, 4, gdk::MemoryFormat::R8g8b8a8, &bytes, 16)
+                    .upcast::<gdk::Texture>()
+            };
+            let list = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+            let pictures = [(); 2].map(|()| {
+                let picture = LivePicture::new();
+                picture.set_size_request(100, 100);
+                list.append(&picture);
+                // Far apart, so the second starts below the edge.
+                let gap = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+                gap.set_size_request(100, 400);
+                list.append(&gap);
+                picture
+            });
+            let view = gtk4::ScrolledWindow::new();
+            view.set_child(Some(&list));
+            view.set_propagate_natural_height(false);
+            view.set_size_request(120, 150);
+            view.set_valign(gtk4::Align::Start);
+            view.set_vexpand(false);
+            let window = gtk4::Window::new();
+            window.set_child(Some(&view));
+            window.present();
+            let gates = [(); 2].map(|()| Gate::new(Bell::new().unwrap()));
+            for (picture, gate) in pictures.iter().zip(&gates) {
+                while gate.open() {
+                    picture.set_frame(texture(), Due::new(vec![gate.take()]));
+                }
+            }
+            posture_ui::gtk_test::wait_until("the one in view is painted", || gates[0].open());
+            posture_ui::gtk_test::settle(200);
+            assert!(!gates[1].open(), "it asked for frames out of view");
+            view.vadjustment().set_value(450.0);
+            posture_ui::gtk_test::wait_until("scrolled in, it goes on", || gates[1].open());
+            window.destroy();
+        });
+    }
 }
 
 mod picture_imp {
