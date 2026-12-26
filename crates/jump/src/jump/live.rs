@@ -899,7 +899,10 @@ impl Source {
                 let _ = view.tx.try_send(frame);
                 Sent::Done
             }
-            Ok(gpu::Drawn::Same) => Sent::Done,
+            Ok(gpu::Drawn::Same) => {
+                log::debug!(target: "posture::feed", "same {}", self.id);
+                Sent::Done
+            }
             Ok(gpu::Drawn::Busy) => Sent::Busy,
             Err(e) => {
                 log::info!("jump: capture {}: gpu frame: {e}", self.id);

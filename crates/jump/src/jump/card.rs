@@ -533,7 +533,12 @@ fn placed((w, h): (f32, f32), (tw, th): (f32, f32), scale: f32) -> ((f32, f32, f
 
 #[cfg(test)]
 mod tests {
-    use super::{draw_size, extent, inner_corners, on_grid, outer_corners, place_in, placed};
+    use super::{
+        Due, LivePicture, draw_size, extent, inner_corners, on_grid, outer_corners, place_in,
+        placed,
+    };
+    use gtk4::prelude::*;
+    use gtk4::{gdk, glib};
 
     #[test]
     fn only_the_windows_on_the_pictures_corners_take_its_radius() {
