@@ -173,6 +173,16 @@ rec {
       # File a bug if you depend on any for non-debug work!
       debug = internal.debugCrate { inherit packageId; };
     };
+    "posture-host" = rec {
+      packageId = "posture-host";
+      build = internal.buildRustCrateWithFeatures {
+        packageId = "posture-host";
+      };
+
+      # Debug support which might change between releases.
+      # File a bug if you depend on any for non-debug work!
+      debug = internal.debugCrate { inherit packageId; };
+    };
     "posture-idle" = rec {
       packageId = "posture-idle";
       build = internal.buildRustCrateWithFeatures {
@@ -5586,6 +5596,10 @@ rec {
             packageId = "posture-devices";
           }
           {
+            name = "posture-host";
+            packageId = "posture-host";
+          }
+          {
             name = "posture-jump";
             packageId = "posture-jump";
           }
@@ -5998,6 +6012,40 @@ rec {
             name = "tokio";
             packageId = "tokio";
             features = [ "rt" "net" "time" "macros" "io-util" "sync" ];
+          }
+        ];
+
+      };
+      "posture-host" = rec {
+        crateName = "posture-host";
+        version = "0.1.0";
+        edition = "2024";
+        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/host; };
+        libName = "posture_host";
+        dependencies = [
+          {
+            name = "gio";
+            packageId = "gio";
+          }
+          {
+            name = "glib";
+            packageId = "glib";
+          }
+          {
+            name = "log";
+            packageId = "log";
+          }
+          {
+            name = "posture-base-core";
+            packageId = "posture-base-core";
+          }
+          {
+            name = "posture-system";
+            packageId = "posture-system";
+          }
+          {
+            name = "serde_json";
+            packageId = "serde_json";
           }
         ];
 
@@ -6783,6 +6831,10 @@ rec {
             packageId = "log";
           }
           {
+            name = "posture-host";
+            packageId = "posture-host";
+          }
+          {
             name = "posture-model";
             packageId = "posture-model";
           }
@@ -6885,6 +6937,10 @@ rec {
             features = [ "v4_14" ];
           }
           {
+            name = "posture-host";
+            packageId = "posture-host";
+          }
+          {
             name = "posture-model";
             packageId = "posture-model";
           }
@@ -6895,6 +6951,12 @@ rec {
           {
             name = "serde_json";
             packageId = "serde_json";
+          }
+        ];
+        devDependencies = [
+          {
+            name = "posture-ui";
+            packageId = "posture-ui";
           }
         ];
 
@@ -7080,6 +7142,10 @@ rec {
             packageId = "log";
           }
           {
+            name = "posture-host";
+            packageId = "posture-host";
+          }
+          {
             name = "posture-model";
             packageId = "posture-model";
           }
@@ -7246,6 +7312,10 @@ rec {
           {
             name = "posture-base-core";
             packageId = "posture-base-core";
+          }
+          {
+            name = "posture-host";
+            packageId = "posture-host";
           }
           {
             name = "posture-settings-kit";

@@ -8,6 +8,7 @@ license.workspace = true
 posture-tokens.workspace = true
 posture-model.workspace = true
 posture-ui.workspace = true
+posture-host.workspace = true
 posture-settings-kit.workspace = true
 posture-settings-alerts.workspace = true
 posture-settings-bar.workspace = true

@@ -30,7 +30,7 @@ groups, `crates/settings/src/`:
 | Launcher | which kinds of result a search lists; ranking by use, and forgetting it | `launcher` |
 | Displays | where the outputs stand, and each one's mode, scale, rotation and adaptive sync; the profiles | `displays` (the profiles) |
 | **This machine** | | |
-| System | nothing: it shows which nixos-config commit this host runs against origin/main, and runs `nx apply` or `nx` on a press | none |
+| System | nothing: it shows the machine's facts, and on a host deployed with nx which nixos-config commit it runs against origin/main; there it runs `nx apply` or `nx` on a press | none |
 | Quality | nothing: the problem reports and crashes, to open, copy the path of or delete (docs/QUALITY.md) | none; `$XDG_STATE_HOME/posture/reports` |
 
 One section has no pane: `devices`, the names a person gives devices with
@@ -64,7 +64,14 @@ first (`ui::arm`). A control that the Helm gets for the Displays page goes in
 this pane too. Displays' Reset puts the system's profiles back; it asks
 first, since saved profiles go.
 
-The System pane (`system_pane.rs`) has no settings. It reads
+The System pane (`crates/settings-system`) has no settings. It shows the
+host, system, kernel, uptime, disks and memory. A machine deployed with nx
+(`posture_host::Host`: NixOS, the `nx` command, and `nx-apply.service` or a
+clone in `~/nixos`) also gets the build, what is new and the two actions;
+any other has neither those groups nor their search entries and prefixes,
+and runs no git for them. The same check hides the Bar pane's System update
+row and every pane's "Copy as Nix", and a machine without `fyr.service` has
+no Fyr row. The keys stay in the settings file either way. With nx it reads
 what `nx status` prints, directly: the `configurationRevision` in each
 generation's `sw/bin/nixos-version`, a staged generation as
 `/nix/var/nix/profiles/system` differing from `/run/current-system`,
@@ -74,7 +81,7 @@ running posture is `POSTURE_REV`, which the flake sets at build time
 (`system_info.rs`, pure and tested). It reads when shown, every 30 s while
 it stays on screen and on Refresh, and holds no timer when hidden. Apply
 now and Update run `nx apply` and `nx` in a transient user unit
-(`systemd-run --user` as `posture-nx`, `posture_system::nx`), because
+(`systemd-run --user` as `posture-nx`, `posture_host::nx`), because
 the switch restarts the panel; the log goes to
 `$XDG_RUNTIME_DIR/posture/nx.log`, which a restarted panel reads back for
 the result. Both are off while the screen is

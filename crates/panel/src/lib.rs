@@ -136,7 +136,7 @@ const DECKS: [(&[&str], &str); ROUTED] = {
 
 /// Where `text` goes, against this surface's pages and settings' panes.
 fn resolve(text: &str) -> Route<'_> {
-    route::resolve(text, &DECKS, &posture_settings::PANE_PREFIXES)
+    route::resolve(text, &DECKS, posture_settings::pane_prefixes())
 }
 
 /// What settings opens for `route`, if it is one of settings' own.
@@ -2916,8 +2916,8 @@ mod tests {
                 assert_eq!(resolve(p), Route::Deck(page.name), "{p}");
             }
         }
-        for (prefixes, pane) in posture_settings::PANE_PREFIXES {
-            for p in prefixes {
+        for (prefixes, pane) in posture_settings::pane_prefixes() {
+            for p in *prefixes {
                 assert_eq!(resolve(p), Route::Pane(pane), "{p}");
             }
         }

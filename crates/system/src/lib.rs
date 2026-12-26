@@ -18,8 +18,6 @@ pub mod clipboard;
 pub mod inhibit;
 pub mod lid;
 pub mod mpris;
-pub mod nx;
-pub mod nx_prebuilt;
 pub mod pid_workspace;
 pub mod power;
 pub mod presence;
