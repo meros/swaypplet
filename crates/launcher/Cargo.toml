@@ -3,7 +3,6 @@ name = "posture-launcher"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-build = "build.rs"
 
 [dependencies]
 posture-base-core.workspace = true
@@ -18,10 +17,6 @@ serde.workspace = true
 serde_json.workspace = true
 async-channel.workspace = true
 log.workspace = true
-protobuf.workspace = true
-
-[build-dependencies]
-protobuf-codegen.workspace = true
 
 [lints]
 workspace = true
