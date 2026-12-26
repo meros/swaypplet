@@ -9,6 +9,7 @@ posture-base-core.workspace = true
 posture-tokens.workspace = true
 posture-ui.workspace = true
 posture-system.workspace = true
+posture-host.workspace = true
 posture-settings-kit.workspace = true
 gtk4.workspace = true
 glib.workspace = true

@@ -17,8 +17,10 @@ pub const NOTIFICATION_CLEAR: &str = "󰂛";
 pub const CLOSE: &str = "󰅖";
 
 // Bar
-/// Start button logo — the same glyph waybar's custom/posture used.
-pub const START: &str = "\u{f313}";
+/// The start button on NixOS: its snowflake.
+pub const START_NIXOS: &str = "\u{f313}";
+/// The start button elsewhere: a grid of apps.
+pub const START: &str = "\u{f003b}";
 
 // Display / monitor
 pub const DISPLAY: &str = "󰍹";

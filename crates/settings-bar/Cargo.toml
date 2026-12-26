@@ -6,9 +6,14 @@ license.workspace = true
 
 [dependencies]
 posture-model.workspace = true
+posture-host.workspace = true
 posture-settings-kit.workspace = true
 gtk4.workspace = true
 serde_json.workspace = true
+
+[dev-dependencies]
+# The widget tests' display.
+posture-ui.workspace = true
 
 [lints]
 workspace = true

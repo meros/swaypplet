@@ -1,7 +1,7 @@
 //! The canned nx run the tab plays under `POSTURE_SYSTEM_FIXTURE`, which
-//! never starts the real one (`posture_system::nx`).
+//! never starts the real one (`posture_host::nx`).
 
-use posture_system::nx::{Action, EXIT, START};
+use posture_host::nx::{Action, EXIT, START};
 
 /// The canned run, one line per tick.
 pub const FIXTURE_LINES: &[&str] = &[
@@ -34,7 +34,7 @@ pub fn fixture_log(action: Action, ticks: usize) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use posture_system::nx::parse_log;
+    use posture_host::nx::parse_log;
 
     #[test]
     fn the_fixture_plays_to_a_success() {
