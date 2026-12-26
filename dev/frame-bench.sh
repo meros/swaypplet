@@ -54,7 +54,7 @@
 # every step together.
 # --scale N runs the output at that scale (the laptop's 2).
 #
-# --gate exits 1 when a limit below is crossed, for .githooks/pre-push. The
+# --gate exits 1 when a limit below is crossed, for dev/gate.sh. The
 # limits sit above what the 2026-09-26 build measured over six runs (late
 # 6.5-10.4 %, work p95 2.3-5.8 ms, first frame up to 270 ms), so noise does
 # not trip them and a real regression does.

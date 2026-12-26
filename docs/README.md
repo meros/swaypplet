@@ -42,7 +42,7 @@ or count GPU buffers do so by themselves.
 
 - `dev/frame-bench.sh`: frame timing for the transitions, per frame, from
   `POSTURE_FRAME_STATS` (`crates/base-gtk/src/frame_stats.rs`). `--gate` fails over the
-  limits; `.githooks/pre-push` runs it (`git config core.hooksPath .githooks`).
+  limits; `dev/gate.sh` runs it, before an install.
 - `dev/hidden-buffers.sh`: GPU buffers the size of the screen that hidden
   surfaces still hold (docs/LEAKS.md, GPU memory). Fails on any.
 - `dev/render.sh`, `dev/render-all.sh`: screenshots in a nested sway.
