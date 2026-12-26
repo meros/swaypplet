@@ -31,6 +31,36 @@ fn surface_css_only_places_things() {
     check(Rule::CSS_HYGIENE);
 }
 
+/// A placeholder shows its colour whole. GTK's own stylesheet draws it at
+/// half strength, which the contrast tests in `tokens` cannot see: they
+/// count the colour alone, and it was drawn at Lc 11 where they held it to
+/// 27. So every kind of field takes that back, and no rule brings it again.
+#[test]
+fn a_placeholder_is_drawn_at_the_strength_the_contrast_tests_count() {
+    let opacities: Vec<(String, String)> = crate::theme::RULES
+        .iter()
+        .flat_map(|(_, css)| parse(css).decls)
+        .filter(|d| d.prop == "opacity")
+        .flat_map(|d| {
+            d.selector
+                .split(',')
+                .map(|s| (s.trim().to_string(), d.value.clone()))
+                .collect::<Vec<_>>()
+        })
+        .filter(|(selector, _)| selector.ends_with(" placeholder"))
+        .collect();
+    for field in ["entry", "passwordentry", "searchentry"] {
+        let base = format!("{field}.ui-entry text placeholder");
+        assert!(
+            opacities.iter().any(|(selector, _)| *selector == base),
+            "{base} keeps GTK's half strength"
+        );
+    }
+    for (selector, value) in &opacities {
+        assert_eq!(value, "1", "{selector}");
+    }
+}
+
 /// §7.5: Rust spacing from `tokens::space`, colours from `tokens`, and every
 /// class it adds styled somewhere.
 #[test]
