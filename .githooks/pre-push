@@ -1,121 +1,97 @@
 #!/usr/bin/env bash
-# Before a push: format, tests and clippy (dev/check.sh), the leak soak
-# (dev/leak-soak.sh), then the hidden-buffer gate (dev/hidden-buffers.sh), the
-# live-picture gate (dev/live-bench.sh) and the frame-time gate
-# (dev/frame-bench.sh).
+# Before a push: the checks that what is pushed can fail (dev/changed.sh
+# decides), and nothing for a document.
 #
-# The soak boots its own nested headless sway and dbus, runs the debug
-# binary the tests just built, and fails when a widget type grows with the
-# repetitions: the class of leak no test caught (docs/LEAKS.md).
+#   format, tests, clippy   dev/check.sh, unless these files passed it already
+#   leak soak               dev/leak-soak.sh, when a crate changed: the class
+#                           of leak no test caught (docs/LEAKS.md)
 #
-# The gate exists because a stutter reached the session on 2026-09-26 with
-# every test green. It boots a nested headless sway (never the session's),
-# so it needs a display-less GPU context and about a minute. Two tries,
-# because one run on a busy machine can be noisy; a real regression fails
-# both.
+# The measurements that need a GPU and a calm computer are not here. They are
+# dev/gate.sh, before an install and after a change to how something is drawn.
 #
 # Enable once per clone: git config core.hooksPath .githooks
-# Skip once, knowingly: PSTR_SKIP_GATE=1 git push
+# Skip the soak once, knowingly: PSTR_SKIP_GATE=1 git push
 set -uo pipefail
 # This hook's own checkout: core.hooksPath may point every worktree at one
 # clone, so the branch being pushed may be older than the hook.
 here="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$(git rev-parse --show-toplevel)" || exit 1
+target="${CARGO_TARGET_DIR:-target}"
 
-# A push from another project's dev shell brings that shell's libraries. The
-# frame gate runs outside `nix develop`, and an older branch's dev shell does
-# not clear the EGL one (flake.nix says what it breaks), so both go here.
-if [ -d /run/opengl-driver ]; then
-  unset __EGL_VENDOR_LIBRARY_FILENAMES LD_LIBRARY_PATH
+# What git is about to send, a line for each ref. A deleted one has no commit.
+pushed=()
+while read -r _ sha _ _; do
+  case "$sha" in *[!0]*) pushed+=("$sha") ;; esac
+done
+[ "${#pushed[@]}" -gt 0 ] || exit 0
+
+# can_fail KIND: can what is pushed fail this check? Not when nothing it reads
+# differs from main, or from the files that passed it last in this worktree.
+# Those are compared as whole trees, so a pass never covers another Cargo.lock
+# or another toolchain (flake.lock).
+can_fail() {
+  local sha from kinds
+  for sha in "${pushed[@]}"; do
+    for from in "$(git merge-base origin/main "$sha" 2>/dev/null)" \
+      "$(cat "$target/passed-$1" 2>/dev/null)"; do
+      [ -n "$from" ] && git cat-file -e "$from" 2>/dev/null || continue
+      kinds="$("$here/dev/changed.sh" "$from" "$sha")" || continue
+      grep -qx "$1" <<<"$kinds" || continue 2
+    done
+    return 0
+  done
+  return 1
+}
+
+if can_fail scripts; then
+  for f in .githooks/* dev/*.sh nix/*.sh crates/*/scripts/*.sh; do
+    [ ! -f "$f" ] || bash -n "$f" || { echo "pre-push: $f does not parse"; exit 1; }
+  done
 fi
 
-# The soak and the gate start a nested sway, which needs a runtime directory.
-# Said now, not after the tests.
-if [ -z "${PSTR_SKIP_GATE:-}" ] && [ ! -d "${XDG_RUNTIME_DIR:-}" ]; then
-  echo "pre-push: XDG_RUNTIME_DIR is ${XDG_RUNTIME_DIR:-not set}${XDG_RUNTIME_DIR:+, which is not a directory}; the leak soak and the frame gate need it"
-  echo "pre-push: try XDG_RUNTIME_DIR=/run/user/$(id -u) git push"
-  exit 1
-fi
+# The checks read the files on disk.
+tree="$("$here/dev/changed.sh" --tree)" || exit 1
+for sha in "${pushed[@]}"; do
+  [ "$tree" = "$(git rev-parse "$sha^{tree}")" ] ||
+    echo "pre-push: the files here differ from ${sha:0:9}; the checks read the files"
+done
 
 # The compiler cache's server, started here with nothing of ours: cargo
 # would start it on first use, and a daemon holds every descriptor it was
 # born with. Born under `nx`, it held the pipe nx reads the push through
 # (nx waited for an end of output that never came) and nx's own lock.
-nix develop -c sccache --start-server </dev/null >/dev/null 2>&1 9>&- || true
-
-# Format, every test and clippy (dev/check.sh). A failure prints what failed,
-# so nobody runs it again to find out; the whole logs stay in target/.
-target="${CARGO_TARGET_DIR:-target}"
-# A branch older than a script gets this hook's copy of it.
-check=dev/check.sh; [ -x "$check" ] || check="$here/dev/check.sh"
-"$check" || exit 1
-# What that compiled, for the next new worktree to start from. Not having it
-# costs time only. Not from a branch older than dev/warm.sh: its tests have
-# their worktree's path compiled in.
-[ -n "${CARGO_TARGET_DIR:-}" ] || [ ! -x dev/warm.sh ] || dev/warm.sh save || true
-
-[ -n "${PSTR_SKIP_GATE:-}" ] && { echo "pre-push: leak soak and frame gate skipped"; exit 0; }
-
-# The dev build: the tests compiled nearly all of it already.
-nix develop -c cargo build --quiet || exit 1
-# The release build for the two gates below, beside the soak, which mostly
-# waits. It happens in a tree all worktrees share (dev/gate-build.sh): a
-# fresh worktree compiles what its branch changed, not the whole graph.
-gate_bin="$target/gate/posture"
-CARGO_BUILD_JOBS="${PSTR_JOBS:-2}" nice nix develop -c "$here/dev/gate-build.sh" "$gate_bin" &
-gate_build=$!
-soak=dev/leak-soak.sh; grep -q -e --split "$soak" || soak="$here/dev/leak-soak.sh"
-# nix develop for notify-send; the session's sway stays on PATH.
-timeout 600 nix develop -c "$soak" --bin "$target/debug/posture" --reps 10 --split 2>&1 | tail -30
-soaked=$?
-# Waited for either way, so nothing outlives the hook.
-wait "$gate_build" || { echo "pre-push: release build failed"; exit 1; }
-[ "$soaked" = 0 ] || { echo "pre-push: leak soak failed"; exit 1; }
-sway_bin="${POSTURE_SWAY:-$(command -v sway)}"
-# No surface may keep buffers the size of the screen once it is hidden.
-# Exit 2 is a machine without a GPU, where there is nothing to count.
-timeout 200 dev/hidden-buffers.sh --bin "$gate_bin" --sway "$sway_bin" 2>/dev/null | tail -8
-case "${PIPESTATUS[0]}" in
-  0) ;;
-  2) echo "pre-push: hidden buffers not measured (no GPU buffers here)" ;;
-  *) echo "pre-push: hidden buffers failed (dev/hidden-buffers.sh)"; exit 1 ;;
-esac
-# On a busy machine every build fails this gate, also the one that is
-# installed (28 % late at a load of 22, 2026-12-25), so wait for a calm one:
-# under a fifth of the last ten seconds with something waiting for a CPU.
-calm() {
-  local until=$((SECONDS + 300)) busy
-  while busy="$(sed -nE 's/^some avg10=([0-9]+).*/\1/p' /proc/pressure/cpu 2>/dev/null)"
-    [ "${busy:-0}" -ge 20 ]; do
-    if [ "$SECONDS" -ge "$until" ]; then
-      echo "pre-push: the machine is busy (CPU pressure $busy %); the frame gate may fail for that alone"
-      return
-    fi
-    sleep 5
-  done
-}
-# Live pictures: every picture of a video shown, and nothing copied or
-# repainted for a window at rest or a pin nobody sees. A busy machine cannot
-# draw the videos at their pace, so this waits for a calm one too. A branch
-# from before it has no such script.
-live() {
-  timeout 200 dev/live-bench.sh --bin "$gate_bin" --gate 2>/dev/null | tail -20
-  case "${PIPESTATUS[0]}" in
-    0) ;;
-    2) echo "pre-push: live pictures not measured (no GPU here)" ;;
-    *) return 1 ;;
-  esac
-}
-if [ -x dev/live-bench.sh ]; then
-  nix develop -c cargo build --quiet -p posture-jump --example video || exit 1
-  calm
-  live || { calm; live; } || { echo "pre-push: live pictures failed (dev/live-bench.sh --gate)"; exit 1; }
+if can_fail tests || can_fail soak; then
+  nix develop -c sccache --start-server </dev/null >/dev/null 2>&1 9>&- || true
 fi
-for try in 1 2; do
-  calm
-  if timeout 300 dev/frame-bench.sh --bin "$gate_bin" --sway "$sway_bin" --gate 2>/dev/null | tail -4; then
-    exit 0
+
+if can_fail tests; then
+  # A branch older than a script gets this hook's copy of it. A failure prints
+  # what failed, so nobody runs it again to find out.
+  check=dev/check.sh; [ -x "$check" ] || check="$here/dev/check.sh"
+  "$check" </dev/null || exit 1
+  # What that compiled, for the next new worktree to start from. Not having it
+  # costs time only. Not from a branch older than dev/warm.sh: its tests have
+  # their worktree's path compiled in.
+  [ -n "${CARGO_TARGET_DIR:-}" ] || [ ! -x dev/warm.sh ] || dev/warm.sh save || true
+else
+  echo "pre-push: format, tests and clippy: nothing new to check"
+fi
+
+if can_fail soak; then
+  if [ -n "${PSTR_SKIP_GATE:-}" ]; then
+    echo "pre-push: leak soak skipped"
+  else
+    # The dev build: the tests compiled nearly all of it already.
+    nix develop -c cargo build --quiet </dev/null || exit 1
+    soak=dev/leak-soak.sh; grep -qs -e --split "$soak" || soak="$here/dev/leak-soak.sh"
+    # nix develop for notify-send; the session's sway stays on PATH.
+    timeout 600 nix develop -c "$soak" --bin "$target/debug/posture" --reps 10 --split \
+      </dev/null 2>&1 | tail -n 30 || { echo "pre-push: leak soak failed"; exit 1; }
+    mkdir -p "$target" && echo "$tree" >"$target/passed-soak"
   fi
-  echo "pre-push: frame gate failed (try $try)"
-done
-exit 1
+fi
+
+if can_fail drawing; then
+  echo "pre-push: this can change how something is drawn: dev/gate.sh measures it, on a calm computer"
+fi
+exit 0
