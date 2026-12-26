@@ -31,3 +31,17 @@ jobs:
       - name: Install test
         if: ${{ !cancelled() }}
         run: nix build --print-build-logs .#install-test
+      # With the newest Poise. It runs its machine outside of Nix, to keep the
+      # pictures of a run that failed.
+      - name: Poise and Posture together
+        if: ${{ !cancelled() }}
+        timeout-minutes: 60
+        run: dev/pair-test.sh "$RUNNER_TEMP/pair"
+      - name: Pictures of each step
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pair-test
+          path: ${{ runner.temp }}/pair
+          if-no-files-found: ignore
+          retention-days: 7
