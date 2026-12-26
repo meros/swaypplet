@@ -1,0 +1,21 @@
+[Unit]
+Description=Posture desktop shell: bar, launcher, panel, notifications
+PartOf=graphical-session.target
+After=graphical-session.target
+# Only in a session that speaks sway's IPC: a GNOME or KDE login on the same
+# computer reaches graphical-session.target too. And not for a login screen
+# that runs under sway or Poise.
+ConditionEnvironment=SWAYSOCK
+ConditionUser=!@system
+# A crash is saved on this computer, or counted when it was seen before
+# (docs/QUALITY.md). Nothing is sent.
+OnFailure=posture-crash-report.service
+
+[Service]
+ExecStart=/usr/bin/posture
+SyslogIdentifier=posture
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=graphical-session.target

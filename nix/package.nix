@@ -61,6 +61,19 @@ let
 
   isOwn = name: lib.hasPrefix "posture-" name;
 
+  # What Posture starts by name. brightnessctl needs no udev rule: logind
+  # sets the backlight for whoever sits at the screen.
+  helpers = [
+    pkgs.brightnessctl
+    pkgs.dconf # the light or dark mode of other apps
+    pkgs.ffmpeg-headless # casting, with wf-recorder
+    pkgs.pipewire # pw-dump: which device a sound output is
+    pkgs.systemd # loginctl, systemctl, and coredumpctl for a crash report
+    pkgs.wayvnc # an extra screen on a VNC viewer
+    pkgs.wf-recorder # screen recording
+    pkgs.xdg-utils # xdg-open
+  ];
+
   # The binary crate: main.rs alone, so the per-commit inputs below
   # recompile only it.
   bin = attrs: {
@@ -74,6 +87,12 @@ let
     # The commit the Settings · System tab says is running and a crash report
     # names (crates/base-core/src/build.rs).
     POSTURE_REV = rev;
+    # The programs it runs, after the session's own on PATH, so that they
+    # work from a unit, a key binding and a terminal alike.
+    preFixup = ''
+      ${attrs.preFixup or ""}
+      gappsWrapperArgs+=(--suffix PATH : ${lib.makeBinPath helpers})
+    '';
     # Installed after the fixup phase, so wrapGAppsHook wraps only the
     # binary. The scripts exec it; wrapping each of them too cost 0.8 s
     # apiece (9 s of a 16 s rebuild).
@@ -81,14 +100,8 @@ let
       ${attrs.postFixup or ""}
       install -Dm755 scripts/posture-toggle.sh $out/bin/posture-toggle
       install -Dm755 scripts/posture-launcher.sh $out/bin/posture-launcher
-      # A command per verb that sway binds or another program calls
-      # (crates/posture/src/main.rs): the OSD client, the polkit agent,
-      # screenshots, Jump (Super+Tab), naming a workspace, pinning one, the
-      # keybinding sheet and the session locker.
-      for verb in osd polkit-agent screenshot jump label pin keybinds lock; do
-        printf '#!/bin/sh\nexec %s %s "$@"\n' "$out/bin/posture" "$verb" > "$out/bin/posture-$verb"
-        chmod +x "$out/bin/posture-$verb"
-      done
+      # The units and the short commands, the same list for every packager.
+      sh ${../dist}/install.sh $out
       patchShebangs $out/bin
     '';
   };

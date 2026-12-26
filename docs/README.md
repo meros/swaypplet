@@ -11,6 +11,7 @@ December 2026, and commits and issues from before then use that name.
 
 | Document | Covers |
 |---|---|
+| [INSTALL.md](INSTALL.md) | Installing Posture on NixOS, updating, going back, and what to do when something is wrong |
 | [DEVELOPMENT.md](DEVELOPMENT.md) | The render harness, the checks and the crate layout |
 | [design-system.md](design-system.md) | Tokens, modes, the wallpaper tint, glass, contrast, components, enforcement |
 | [MOTION.md](MOTION.md) | Motion tokens and what each duration means |
