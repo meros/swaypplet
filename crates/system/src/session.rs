@@ -13,18 +13,18 @@ pub enum Session {
 }
 
 impl Session {
-    /// The command and its arguments.
-    fn argv(self) -> (&'static str, &'static [&'static str]) {
+    /// The command and its arguments; `None` for the compositor's own `exit`.
+    fn argv(self) -> Option<[&'static str; 2]> {
         match self {
-            Session::Lock => ("loginctl", &["lock-session"]),
-            Session::Suspend => ("systemctl", &["suspend"]),
-            Session::Logout => ("swaymsg", &["exit"]),
-            Session::Reboot => ("systemctl", &["reboot"]),
-            Session::Poweroff => ("systemctl", &["poweroff"]),
+            Session::Lock => Some(["loginctl", "lock-session"]),
+            Session::Suspend => Some(["systemctl", "suspend"]),
+            Session::Logout => None,
+            Session::Reboot => Some(["systemctl", "reboot"]),
+            Session::Poweroff => Some(["systemctl", "poweroff"]),
         }
     }
 
-    /// Start the command and return; nothing waits on it.
+    /// Start it and return; nothing waits on it.
     pub fn run(self) {
         // The render harness (dev/render.sh) runs the real binary as the
         // real user, and a typed "restart" there must not restart the
@@ -33,9 +33,12 @@ impl Session {
             log::info!("session: {self:?} (dry run)");
             return;
         }
-        let (cmd, args) = self.argv();
-        if let Err(e) = std::process::Command::new(cmd).args(args).spawn() {
-            log::error!("Failed to spawn {} {:?}: {}", cmd, args, e);
+        let Some([cmd, arg]) = self.argv() else {
+            posture_base_core::sway::ipc::run_command("exit");
+            return;
+        };
+        if let Err(e) = std::process::Command::new(cmd).arg(arg).spawn() {
+            log::error!("Failed to spawn {cmd} {arg}: {e}");
         }
     }
 }
@@ -46,10 +49,10 @@ mod tests {
 
     #[test]
     fn each_action_runs_its_own_command() {
-        assert_eq!(Session::Lock.argv(), ("loginctl", &["lock-session"][..]));
-        assert_eq!(Session::Suspend.argv(), ("systemctl", &["suspend"][..]));
-        assert_eq!(Session::Logout.argv(), ("swaymsg", &["exit"][..]));
-        assert_eq!(Session::Reboot.argv(), ("systemctl", &["reboot"][..]));
-        assert_eq!(Session::Poweroff.argv(), ("systemctl", &["poweroff"][..]));
+        assert_eq!(Session::Lock.argv(), Some(["loginctl", "lock-session"]));
+        assert_eq!(Session::Suspend.argv(), Some(["systemctl", "suspend"]));
+        assert_eq!(Session::Logout.argv(), None);
+        assert_eq!(Session::Reboot.argv(), Some(["systemctl", "reboot"]));
+        assert_eq!(Session::Poweroff.argv(), Some(["systemctl", "poweroff"]));
     }
 }
