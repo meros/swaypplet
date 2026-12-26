@@ -55,7 +55,7 @@ weakly.
 ### Structure
 
 7. **One process holds the long-lived and the transient.** The panel
-   process hosts the bars, the Helm, the launcher, settings, the OSD, the
+   process hosts the bars, the Helm, settings, the OSD, the
    popups, the tray host and the `org.freedesktop.Notifications` server.
    Its restart blinks the bar, loses notification history (memory only) and
    drops the bus name for about two seconds. Lock, greet, idle, polkit and
@@ -143,7 +143,7 @@ order (alpha handle first) keeps holding.
   (`Type=dbus`, `BusName=org.freedesktop.Notifications`) that keeps history
   in `$XDG_STATE_HOME`; the popups and the Helm list become its clients.
   Settings runs on demand and exits on close, which bounds any leak in its
-  many short-lived trees to one visit. The bar, Helm, launcher and OSD stay
+  many short-lived trees to one visit. The bar, Helm and OSD stay
   together: they share the resolved theme and the handoff that measures the
   bar to place the Helm. The hourly memcheck becomes `MemoryHigh`,
   `MemoryMax` and `Restart=always` in the unit.
