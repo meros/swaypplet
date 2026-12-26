@@ -146,7 +146,7 @@ Most of what Posture does can be assembled from separate tools. What one program
 - **The look is generated.** Colour scales are computed in OKLCH from a few inputs and emitted as CSS tokens. Components use semantic tokens only, and a lint test enforces it.
 - **Contrast is proven.** Every text colour is checked with APCA against a model of the compositor's glass shader over white, grey and black backdrops across every input combination. The same model holds dark and light mode close in how much backdrop colour comes through.
 - **Motion has meaning.** Seven durations (state, expand, enter, exit, move, travel and page) each cover one kind of change. One setting and reduced motion scale all of them together.
-- **Smoothness is measured.** `dev/frame-bench.sh --gate` times every frame of the panel and notifications in a nested session. The pre-push hook fails any push that drops frames.
+- **Smoothness is measured.** `dev/frame-bench.sh --gate` times every frame of the panel and notifications in a nested session. `dev/gate.sh` runs it before an install, and a build that drops frames fails.
 - **The shell records its own bugs.** A crash leaves a folder with its backtrace and log, and the same crash again is counted instead of repeated. A manual report adds a screenshot. All of it stays on your computer.
 
 The rules behind this are in [docs/design-system.md](docs/design-system.md).
