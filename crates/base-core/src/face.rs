@@ -36,6 +36,12 @@ use std::time::Duration;
 const SOCKET: &str = "/run/faced/session.sock";
 const INTERFACE: &str = "se.meros.Face1";
 
+/// Whether this computer has faced. Its socket is there from the boot on,
+/// also while the service itself sleeps.
+pub fn exists() -> bool {
+    std::path::Path::new(SOCKET).exists()
+}
+
 /// What the panel is asked to show.
 #[derive(Clone, Debug)]
 pub struct Request {

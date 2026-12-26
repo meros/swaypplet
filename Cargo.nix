@@ -6390,6 +6390,10 @@ rec {
             packageId = "log";
           }
           {
+            name = "posture-host";
+            packageId = "posture-host";
+          }
+          {
             name = "posture-model";
             packageId = "posture-model";
           }
