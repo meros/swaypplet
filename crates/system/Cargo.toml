@@ -10,6 +10,7 @@ posture-model.workspace = true
 glib.workspace = true
 gio.workspace = true
 zbus.workspace = true
+futures-util.workspace = true
 tokio.workspace = true
 serde.workspace = true
 serde_json.workspace = true

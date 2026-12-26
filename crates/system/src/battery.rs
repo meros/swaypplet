@@ -108,7 +108,7 @@ fn estimate(secs: Option<i64>) -> Option<u64> {
 /// One read per UPower change on the DisplayDevice, sysfs for the numbers
 /// and UPower for the estimates.
 async fn follow(path: &str, tx: &async_channel::Sender<Option<BatteryState>>) -> zbus::Result<()> {
-    use zbus::export::futures_util::StreamExt;
+    use futures_util::StreamExt;
     let conn = zbus::Connection::system().await?;
     let device = DeviceProxy::new(&conn).await?;
     device.is_present().await?;

@@ -231,7 +231,7 @@ async fn follow(
     tx: &async_channel::Sender<Option<MediaState>>,
     controls: &async_channel::Receiver<Control>,
 ) -> zbus::Result<()> {
-    use zbus::export::futures_util::StreamExt;
+    use futures_util::StreamExt;
 
     let conn = zbus::Connection::session().await?;
     let dbus = zbus::fdo::DBusProxy::new(&conn).await?;
@@ -341,7 +341,7 @@ async fn player_props(conn: &zbus::Connection, name: &str) -> Option<HashMap<Str
         .await
         .ok()?;
     let iface = zbus::names::InterfaceName::from_static_str_unchecked(PLAYER);
-    props.get_all(Some(iface).into()).await.ok()
+    props.get_all(iface).await.ok()
 }
 
 /// A player's properties as the bar draws them. `None` for a player that is

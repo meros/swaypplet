@@ -7,7 +7,7 @@
 
 use std::sync::mpsc::Sender;
 
-use zbus::export::futures_util::StreamExt;
+use futures_util::StreamExt;
 use zbus::zvariant::OwnedFd;
 
 use posture_base_core::logind::{ManagerProxy, inhibit_sleep, session};

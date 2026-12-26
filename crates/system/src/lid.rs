@@ -17,7 +17,7 @@
 
 use std::sync::mpsc;
 
-use zbus::export::futures_util::StreamExt;
+use futures_util::StreamExt;
 
 #[zbus::proxy(
     interface = "org.freedesktop.UPower",

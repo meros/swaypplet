@@ -14,7 +14,7 @@
 //! it is mapped and drops it when it is not, so a closed panel costs
 //! nothing, not even a subscription.
 
-use zbus::export::futures_util::StreamExt;
+use futures_util::StreamExt;
 
 /// A running subscription. Dropping it ends the thread.
 pub struct Watch {
