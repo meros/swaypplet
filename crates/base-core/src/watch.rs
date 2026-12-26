@@ -80,6 +80,10 @@ pub fn files_within(
 /// that otherwise never touches GLib. The rules are the same as [`files`]:
 /// the parent directory is watched, events for other names are dropped, and
 /// a burst settles for [`SETTLE`] before the one call.
+///
+/// Unlike there, a parent directory that is missing is made first: GIO looks
+/// for it now and then, inotify cannot watch what is not there, and on a new
+/// account the settings' directory comes with the first change.
 pub fn files_on_thread(paths: Vec<PathBuf>, on_change: impl Fn() + Send + 'static) {
     let spawned = std::thread::Builder::new()
         .name("file-watch".into())
@@ -122,6 +126,9 @@ fn inotify_loop(paths: &[PathBuf], settle: Duration, on_change: &dyn Fn()) -> st
         let (Some(dir), Some(name)) = (path.parent(), path.file_name()) else {
             continue;
         };
+        if let Err(e) = std::fs::create_dir_all(dir) {
+            log::warn!("watch: cannot make {}: {e}", dir.display());
+        }
         let Ok(c_dir) = std::ffi::CString::new(dir.as_os_str().as_bytes()) else {
             continue;
         };
@@ -237,5 +244,21 @@ mod tests {
         assert!(rx.recv_timeout(Duration::from_millis(300)).is_err());
 
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A new account has no `~/.config/posture` when the session starts.
+    #[test]
+    fn a_file_in_a_directory_that_is_not_there_yet_is_seen() {
+        let root = std::env::temp_dir().join(format!("pstr-watch-new-{}", std::process::id()));
+        let target = root.join("posture").join("settings.json");
+        let (tx, rx) = mpsc::channel();
+        files_on_thread(vec![target.clone()], move || {
+            let _ = tx.send(());
+        });
+        std::thread::sleep(Duration::from_millis(100));
+        std::fs::create_dir_all(target.parent().unwrap()).unwrap();
+        std::fs::write(&target, b"{}").unwrap();
+        assert!(rx.recv_timeout(Duration::from_secs(2)).is_ok());
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

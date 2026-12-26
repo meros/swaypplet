@@ -151,6 +151,9 @@ fn apply(req: Request) {
     }
     if let Some(pct) = req.brightness {
         let value = format!("{pct}%");
-        run_cmd_timed(req.scope, "brightnessctl", &["set", &value, "-n"], waited);
+        // The class: without a backlight it would take the first light it
+        // finds, such as a keyboard's Scroll Lock.
+        let args = ["--class=backlight", "set", &value, "-n"];
+        run_cmd_timed(req.scope, "brightnessctl", &args, waited);
     }
 }
