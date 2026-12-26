@@ -1,230 +1,163 @@
-<h1 align="center">Posture</h1>
+# Posture
 
-<p align="center">
-  <b>A whole desktop shell in one Rust program, made of glass.</b><br>
-  Bar, launcher, control panel, notifications, lock screen, switcher and settings,<br>
-  on one design system that follows the sun.<br>
-  Made as a pair with the Poise compositor. Runs on any sway-compatible one.
-</p>
+Posture is a desktop shell for sway-compatible Wayland compositors that gives you a bar, launcher,
+notifications, lock screen and settings in one Rust and GTK 4 program.
 
-<p align="center">
-  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-3a7d6e"></a>
-  <img alt="Rust and GTK 4" src="https://img.shields.io/badge/Rust-GTK%204-b7410e">
-  <a href="https://github.com/meros/poise"><img alt="Pairs with Poise" src="https://img.shields.io/badge/pairs%20with-Poise-5b5fc7"></a>
-  <img alt="Works with sway and SwayFX" src="https://img.shields.io/badge/works%20with-sway%20%C2%B7%20SwayFX-4a5568">
-</p>
+[Install](#install) · [Features](#features) · [Limitations](#limitations) · [Roadmap](#roadmap) ·
+[Documentation](#documentation)
 
-<p align="center">
-  <a href="#posture-and-poise">Posture and Poise</a> ·
-  <a href="#a-tour">Tour</a> ·
-  <a href="#why-one-program">Why one program</a> ·
-  <a href="#get-started">Get started</a> ·
-  <a href="docs/README.md">Docs</a>
-</p>
+![Network page over two terminals, wiping between dark and light](docs/screenshots/hero.webp)
 
-<p align="center">
-  <img src="docs/screenshots/hero.webp" alt="The network page over two terminals, wiping from dark mode to light mode and back" width="100%">
-</p>
+When you put together a tiling desktop, you often combine a bar, a launcher, a notification daemon,
+a locker, a night light and an output profile tool, each with its own configuration and look.
+Posture brings those parts into one program with a single settings store and colour set, so a theme
+change reaches all of them at the same time.
 
-A tiling Wayland desktop usually ends up as six small tools wired together: a bar, a launcher, a notification daemon, a locker, a night-light daemon and an output-profile daemon. Six configs, six looks, and six slightly different ideas of what dark mode means.
+Posture is made as a pair with the [Poise](https://github.com/meros/poise) compositor. Poise places
+your windows and draws glass behind Posture's cards, and each program works without the other.
+Posture is an early version (0.1.0), and [Limitations](#limitations) lists what is tested and what
+is not supported yet.
 
-Posture is one Rust and GTK 4 program that replaces all six. Every surface reads one settings store, one set of colour, contrast and motion rules, and one liquid-glass material drawn by the compositor. When the theme changes, everything changes together.
+## Features
 
-- **Liquid glass, drawn by the compositor.** Refraction through a bevelled slab, frost, dispersion and a Fresnel rim, using the same material on every card.
-- **Dark and light, by the sun.** Automatic mode waits until nobody is looking, then fades the whole shell and your apps together over one motion token.
-- **Nothing to glue together.** One binary, one settings file, defaults from Nix, and `posture settings set` to change any setting from a script or key binding.
-- **Paired with Poise, compatible with sway.** Posture and Poise are built together, and because Posture speaks sway's IPC, it also runs on SwayFX and plain sway.
+### On the desktop
 
-## Posture and Poise
+- **Launcher and control panel.** `Super+Space` (with the key binding below) opens one search field
+  that lists your apps, open windows, commands, settings and pages together. You can change a
+  switch or choice setting directly in the list. `=` calculates, `>` runs a command and `:` opens a
+  page for network, audio, Bluetooth, displays, clipboard history, notifications, power or media.
 
-Posture and **[Poise](https://github.com/meros/poise)** are built as a pair: Poise places the windows and draws the glass, and Posture is everything you touch around them. Poise is a sway-compatible Wayland tiling compositor in Rust that reads a sway config and speaks sway's IPC. It is early. It is tested with Intel graphics on NixOS, and no support is promised. Posture talks to the compositor over sway's IPC and standard Wayland protocols, so it also runs on any other sway-compatible window manager.
+![Typing "dark" shows mode, accent and contrast controls in the list, half dark and half light](docs/screenshots/panel.webp)
 
-| Compositor | What you get |
-|---|---|
-| [Poise](https://github.com/meros/poise) (recommended) | Full shell with compositor-drawn liquid glass and transitions. Early; tested with Intel graphics on NixOS. |
-| SwayFX with patches | Full shell with liquid glass and transitions, via SwayFX and scenefx patches that are not published yet. |
-| Plain sway or another sway-compatible WM | The shell runs. Cards are drawn without the glass, and the workspace transitions and the lock's cross-fade are left out. |
+- **Bar.** The bar shows your workspaces with live previews on hover, along with the app tray,
+  media, battery and clock.
+- **Notifications.** Notifications are grouped by app and collected in a notification centre, and
+  you can set quiet hours. Posture holds notifications while you share or mirror your screen or run
+  a full-screen app, then shows one card afterwards to tell you what arrived. Urgent notifications
+  always show.
+- **Window switcher.** `Super+Tab` goes back through the workspaces you came from, shown as
+  pictures; on Poise they are live. You can also pin a workspace as a small live view in a corner
+  of the screen.
 
-## A tour
+<img src="docs/screenshots/notifications.webp" alt="Grouped notifications, one urgent" width="480">
 
-### The bar
+### Session and tools
 
-<p align="center"><img src="docs/screenshots/bar.webp" alt="The right end of the bar in dark and light mode" width="560"></p>
+- **Lock screen.** Password and fingerprint unlock work side by side, and the password dialog
+  (polkit agent) uses the same card. Posture refuses to lock when no password could unlock the
+  screen, and says why.
+- **Screenshots and recording.** You can capture a region, a window, a screen or a colour, and you
+  can mark up or pixelate an image before you share it. A chooser with live pictures lets you pick
+  what to share in a call.
+- **Light and dark.** The theme can follow the sun or stay on a fixed choice, and apps that follow
+  the desktop colour scheme change too. Posture also includes a night light.
+- **Settings.** Settings live inside the shell, are searchable from the launcher and apply at once.
+  You can use `posture settings get|set` from scripts. Posture saves display layouts as profiles
+  and applies them when your screens connect.
+- **Reports stay local.** Problem and crash reports are saved on your computer; nothing is sent.
 
-The bar stays quiet until something needs you. On the left are the start button and your workspaces, which can be named. Hover a workspace to see a live picture of it. The right end is a single track with the clock and status marks that appear only when they matter: app tray icons, media, battery, chat messages, backup, a waiting system update and the light/dark/auto switch.
+![Lock screen, half dark and half light](docs/screenshots/lock.webp)
 
-### The control panel is the launcher
+See the tour in [docs/TOUR.md](docs/TOUR.md) for more pictures.
 
-Super+Space opens a single search pill floating over a softly veiled desktop, with nothing else on screen until you type. As you type, one ranked list appears underneath with apps, open windows, commands, settings and pages, learning what you launch most. Settings that are a switch or a choice, such as "no sleep" or "night light", change right in the list without opening anything. Prefixes turn the same pill into a calculator, a drop-down command line or a shortcut to the shell's pages, and Tab switches the results to a wide deck of live windows. The pages cover network (`:wifi`), audio (`:audio`), Bluetooth (`:bt`), displays (`:disp`), clipboard history (`:clip`), notifications (`:notif`), power (`:power`) and now playing (`:media`).
+## Compositors
 
-<p align="center"><img src="docs/screenshots/panel.webp" alt="Typing dark shows the mode, accent and contrast controls in place, half in dark mode and half in light mode" width="100%"></p>
+| Compositor | Support |
+| --- | --- |
+| [Poise](https://github.com/meros/poise) | Everything, with glass and transitions drawn by the compositor. The glass needs settings in Poise's config. |
+| sway | Tested: the bar, notifications, settings, the lock screen and the password dialog. Not tested yet: the launcher, the switcher, sound and brightness keys, screenshots and screen sharing. No glass, blur or workspace transitions, so cards are see-through and hard to read over a busy wallpaper. |
+| SwayFX | Not tested. No glass. |
+| Other compositors with sway's IPC | Support matches sway where the needed Wayland protocols exist, but it is not tested. |
 
-| Type | Get |
-|---|---|
-| Plain words | One ranked list of apps, open windows, commands, settings and pages; switches and choices change in place |
-| `=` | Calculator with units and currencies; Enter copies the result |
-| `>` | Drops a command line from the top of the screen; Enter runs the command, Ctrl+Enter runs it and streams the output there |
-| `:` | Opens a page by name, or lists every page when typed on its own |
-| Tab | Turns the results into a wide deck of live windows; Enter flies the chosen one to its real place on the screen |
+Hyprland, niri, GNOME and KDE are not supported.
 
-<table>
-  <tr>
-    <td width="33%"><img src="docs/screenshots/audio.webp" alt="Audio: outputs, per-app volume and inputs"></td>
-    <td width="33%"><img src="docs/screenshots/bluetooth.webp" alt="Bluetooth: pairing in place"></td>
-    <td width="34%"><img src="docs/screenshots/calc.webp" alt="The calculator"><br><br><img src="docs/screenshots/power.webp" alt="Power: battery, draw, health and profile"></td>
-  </tr>
-</table>
+## Limitations
 
-- **Network**: Wi-Fi with signal, security and band, saved networks, VPNs, Tailscale with an exit node, and airplane mode.
-- **Audio**: the output picker, Bluetooth headset profiles, per-app volume, the microphone and a level test.
-- **Bluetooth**: connect, forget and pair in place, with the pairing code shown on the card.
-- **Power**: charge, draw, battery health, the charge limit and the power profile.
+- Posture is an early version (0.1.0). Tested on NixOS with Intel graphics, partly in virtual
+  machines. AMD and NVIDIA are not tested yet.
+- Other distributions are not supported: the lock screen from Nix does not work with their PAM.
+- Only compositors with sway's IPC are supported, and glass and transitions need Poise (see
+  [Compositors](#compositors)).
+- Fingerprint unlock needs `fprintd`. Face unlock, and locking when you walk away, need a camera
+  service that is not published yet.
+- Results for files, web search, commands on `PATH` and unit conversion come from the optional
+  program [elephant](https://github.com/abenz1267/elephant).
+- Clipboard history holds text only, and it is gone after a restart on purpose: it is never written
+  to disk.
+- The login screen and switching users are in the code, but not supported yet.
+- Posture has no translations, so the interface is in English.
+- Posture has no plugins.
+- It takes about 1.2 GB in the Nix store, and Nix builds it on your computer; there is no binary
+  cache.
 
-### Super+Tab and the key sheet
+## Install
 
-<p align="center"><img src="docs/screenshots/switcher.webp" alt="The Super+Tab switcher with live workspace pictures" width="100%"></p>
-
-Super+Tab (`posture jump`) lays out every workspace as a live picture and grows the one you pick to full size. You can also pin a workspace (`posture pin`) as a small live view in the corner of another. No guessing which workspace holds the terminal you left running.
-
-Hold Super to pull up a sheet of every active key binding. It is generated from the sway config that is loaded right now, so it never drifts out of date.
-
-### Notifications that know when to wait
-
-<table>
-  <tr>
-    <td width="58%"><img src="docs/screenshots/notifications.webp" alt="Grouped notifications, one of them urgent"></td>
-    <td>
-      Notifications group by app and wait in a notification centre until you want them. Quiet hours hold them at night, and Posture holds them on its own while you share your screen, mirror an output or run something full screen. When you are back, one card tells you what arrived.<br><br>
-      Volume and brightness keys raise a small on-screen card, and Caps Lock briefly confirms what it did.<br><br>
-      <img src="docs/screenshots/osd.webp" alt="The Caps Lock card above the bar">
-    </td>
-  </tr>
-</table>
-
-### Lock screen, face unlock and polkit
-
-<p align="center"><img src="docs/screenshots/lock.webp" alt="The lock screen, half in dark mode and half in light mode" width="100%"></p>
-
-The lock screen leaves your wallpaper untouched, setting the clock directly on it over a soft shade that darkens only what sits behind it. Password, fingerprint and face unlock run at the same time, and whichever finishes first unlocks the session. The lock cross-fades in from the desktop and out again when you return. At login, the greeter uses the same card.
-
-<table>
-  <tr>
-    <td width="40%"><img src="docs/screenshots/lock-face.webp" alt="Face unlock looking for you"></td>
-    <td><img src="docs/screenshots/polkit.webp" alt="The polkit authentication card"><br><br>The polkit agent asks for administrator rights on the same authentication card, with the fingerprint reader as an alternative to the password.</td>
-  </tr>
-</table>
-
-### Screenshots and recording
-
-One selector handles regions, windows, whole screens, a colour picker and screen recording. It opens in screenshot mode, and pressing Tab (or using the switch at the top) turns the same drag into a recording of that region, which you stop with the screenshot key or the red glyph in the bar. Pressing the key while a selector is already open does nothing, so selectors never stack. Before you save or copy, the annotation editor lets you crop, draw arrows, boxes and highlights, and pixelate what should not be shared.
-
-### Settings, inside the shell
-
-<p align="center"><img src="docs/screenshots/glass.webp" alt="The Glass settings tab, half in dark mode and half in light mode" width="100%"></p>
-
-Settings opens in place of the control panel, over whatever you are doing. Its ten tabs (Appearance, Glass, Idle & Lock, Bar, Input, Alerts, Launcher, Displays, System and Quality) are all searchable straight from the launcher. Nix supplies the defaults, and `posture settings get|set` reads or changes any value from a script or a key binding.
-
-- **Glass** tunes the material with presets, clarity, frost and bevel controls, calibrated so one tuning means the same thing in dark and light mode.
-- **Displays** arranges your screens on live pictures of them, and names them by what they are.
-- **Quality** lists your problem reports and crashes. Super+Alt+Print saves a report with a screenshot and the recent log, and a crash saves one by itself. They stay on your computer and nothing is sent; copy a report's path to have an agent on your machine look at it.
-
-### Displays and extra screens
-
-<p align="center"><img src="docs/screenshots/displays.webp" alt="The Displays settings tab, with a live picture of the screen" width="100%"></p>
-
-In Settings, Displays saves your output layouts as profiles and applies the matching one by itself when its screens connect. You can also add an extra screen that is not a monitor. It can be a virtual output shown on a VNC viewer such as a tablet, or a screen cast to a TV or Nest Hub on the network. Because others may see it, nothing of the shell appears there unless you switch it on.
-
-<sub>Every picture here is made by `dev/readme-shots.sh`, which runs Posture under an offscreen Poise at scale 2 over a generated gradient (the Super+Tab one under SwayFX). Devices, networks and notifications are invented test data.</sub>
-
-## Why one program
-
-Most of what Posture does can be assembled from separate tools. What one program adds is agreement: everything on screen comes from the same numbers at the same moment.
-
-- **One theme, one answer.** The panel resolves the theme (dark or light by the sun, accent, contrast and wallpaper hues) and publishes it once, so the lock screen, polkit agent and compositor glass always agree. Automatic mode waits for lock, idle or ten minutes with nothing open, then fades the shell and your apps together.
-- **The look is generated.** Colour scales are computed in OKLCH from a few inputs and emitted as CSS tokens. Components use semantic tokens only, and a lint test enforces it.
-- **Contrast is proven.** Every text colour is checked with APCA against a model of the compositor's glass shader over white, grey and black backdrops across every input combination. The same model holds dark and light mode close in how much backdrop colour comes through.
-- **Motion has meaning.** Seven durations (state, expand, enter, exit, move, travel and page) each cover one kind of change. One setting and reduced motion scale all of them together.
-- **Smoothness is measured.** `dev/frame-bench.sh --gate` times every frame of the panel and notifications in a nested session. `dev/gate.sh` runs it before an install, and a build that drops frames fails.
-- **The shell records its own bugs.** A crash leaves a folder with its backtrace and log, and the same crash again is counted instead of repeated. A manual report adds a screenshot. All of it stays on your computer.
-
-The rules behind this are in [docs/design-system.md](docs/design-system.md).
-
-## Get started
-
-### Requirements
-
-- **Compositor**: [Poise](https://github.com/meros/poise) (early, tested with Intel graphics on NixOS) or SwayFX with patches (to SwayFX and scenefx, not published yet) for liquid glass, the fill key, workspace transitions and the lock screen's cross-fade. Plain sway or another sway-compatible window manager runs the shell without those effects.
-- **Libraries**: GTK 4.14 or newer, gtk4-layer-shell, gtk4-session-lock, PAM, PipeWire with its PulseAudio server, NetworkManager, BlueZ, UPower and logind.
-- **Optional**: [elephant](https://github.com/abenz1267/elephant) for more launcher results (commands, clipboard, files, unit conversion), and fprintd for fingerprint unlock. Face unlock needs a camera daemon, `faced`, that is not published, so it is not available yet.
-
-### The lock screen's password
-
-The lock screen checks the password with a PAM service named `posture-lock`, which your system has to define. Without it no password could unlock the screen, so Posture refuses to lock: it says so in a notification when the session starts and at every lock, and `posture lock` ends with exit code 3. On NixOS:
+Only NixOS is supported. Posture installs with a NixOS module, on `nixos-unstable` with flakes.
 
 ```nix
-security.pam.services.posture-lock = { };
+{
+  inputs.posture.url = "github:meros/posture";
+
+  # in the modules of your system:
+  #   posture.nixosModules.default
+  #   { programs.sway.enable = true; programs.posture.enable = true; }
+}
 ```
 
-On other systems, create `/etc/pam.d/posture-lock`. Most have a stack to include: `auth include system-auth` on Arch and Fedora, `@include common-auth` on Debian. Then run `posture lock --check`.
+Use Poise's module in place of sway's if you want Poise. Then run `sudo nixos-rebuild switch`, log
+out and log in again.
 
-### Build
+The module starts the shell, the idle manager and the password dialog, and sets up the lock
+screen's password, sound, battery, fonts and screen sharing. It does not turn on NetworkManager
+(network page) or BlueZ (Bluetooth page). `posture lock --check` says whether a password can open
+the lock.
 
-With Nix:
+[docs/INSTALL.md](docs/INSTALL.md) has the full steps, what to turn off in a sway config of your
+own, and the way back.
 
-```sh
-nix build github:meros/posture   # the package, in ./result
-nix develop                      # in a clone: the toolchain and the libraries
-```
+Add these key bindings to your sway or Poise config:
 
-The flake also has an overlay, `overlays.default`, that adds `pkgs.posture`.
-
-With Cargo, inside `nix develop` or with the libraries above installed:
-
-```sh
-cargo build --release
-```
-
-### Run
-
-`posture` with no arguments starts the shell: bar, panel, notifications and OSD. Run it as a systemd user service in a Poise or sway session, and bind keys to the rest:
-
-```
+```text
 bindsym Mod4+space nop posture toggle
 bindsym --no-repeat Mod4+Tab exec posture jump step
 bindsym Print exec posture screenshot region
 ```
 
-| Command | What it does |
-|---|---|
-| `posture launcher` | open the launcher |
-| `posture jump` | the Super+Tab switcher |
-| `posture share` | the chooser for screen sharing, run by xdg-desktop-portal-wlr ([docs/SHARING.md](docs/SHARING.md)) |
-| `posture screenshot [region\|window\|screen\|pick\|record]` | take a screenshot or a recording |
-| `posture pin` | pin the current workspace as a live picture |
-| `posture osd …` | volume and brightness keys, with the on-screen display |
-| `posture lock` / `idle` / `greet` | the lock screen, the idle manager, the greeter |
-| `posture lock --check` | whether a password could unlock the screen here: exit code 0, or 3 and the reason. It locks nothing and needs no display |
-| `posture polkit-agent` | the polkit authentication agent |
-| `posture settings get\|set …` | read and change settings from a script or a key binding |
-| `posture report [region\|window\|screen]` | a screenshot and a description, saved on this computer ([docs/QUALITY.md](docs/QUALITY.md)) |
-| `posture cast list` | the Cast devices on the network (TVs, Nest Hubs, speakers), from avahi |
-| `posture crash-report` | what systemd runs when the service fails: a crash report, saved on this computer |
+`Mod4+space` opens or closes the launcher and control panel. `Mod4+Tab` goes back through the
+workspaces you came from. `Print` takes a screenshot of a region.
+
+## Roadmap
+
+- **Now:** Key bindings that ship with Posture, glass that sets itself up on Poise, and solid cards
+  where there is no glass.
+- **Next:** Things that live in two places moving between them instead of fading. An emoji and
+  character picker that types into the focused window.
+- **Later:** A version of the look without glass for reduced transparency and power saving.
+  Colours exported to terminals and other apps.
+
+You can read the full roadmap in [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Documentation
 
-| Document | Covers |
-|---|---|
-| [docs/design-system.md](docs/design-system.md) | How anything on screen is built: tokens, glass, contrast, components |
-| [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | The render harness, the checks and the crate layout |
-| [docs/QUALITY.md](docs/QUALITY.md) | Problem reports and crash reports |
-| [docs/ROADMAP.md](docs/ROADMAP.md) | What is in progress, what is next, and what was rejected and why |
+| Page | What it answers |
+| --- | --- |
+| [docs/INSTALL.md](docs/INSTALL.md) | Installing, updating, going back, and what to do when something is wrong |
+| [docs/TOUR.md](docs/TOUR.md) | More pictures: audio, Bluetooth, power, settings and more |
+| [docs/COMMANDS.md](docs/COMMANDS.md) | What each `posture` command does |
+| [docs/SETTINGS.md](docs/SETTINGS.md) | How to change Posture's settings in the shell or from scripts |
+| [docs/LAUNCHER.md](docs/LAUNCHER.md) | How to use the launcher and its search prefixes |
+| [docs/SHARING.md](docs/SHARING.md) | How to choose what to share in a call |
+| [docs/QUALITY.md](docs/QUALITY.md) | How local problem and crash reports work |
+| [docs/README.md](docs/README.md) | Where to find all documentation pages |
 
-[docs/README.md](docs/README.md) indexes the rest.
+If you are working on the code, read [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) and
+[docs/design-system.md](docs/design-system.md). GitHub checks every pull request.
 
-## The name
+## Support and licence
 
-Posture was called swaypplet until December 2026. On first start, it copies your settings over by itself and leaves the old files in place.
+Much of the code is written with AI.
 
-## License
+Posture was called swaypplet until December 2026, and it copies old settings over at the first
+start.
 
-[MIT](LICENSE)
+Posture is available under the MIT licence ([LICENSE](LICENSE)).
