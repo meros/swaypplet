@@ -164,6 +164,7 @@ fn subtitle_for(label: &str) -> Option<&'static str> {
         "Screen off after" => "Counted while the lock screen is up",
         "Screen off on battery" => "A shorter wait on battery",
         "Suspend after" => "On battery only",
+        "Lock when I walk away" => "Uses the presence sensor",
         "Face for administrator access" => "The camera can answer admin prompts",
         "Card for terminal sudo" => "A password card for sudo, too",
         "Pill under the lens" => "Says what the camera sees",
@@ -198,13 +199,38 @@ struct State {
     opens: Clock,
     closes: Clock,
     dim_level: gtk4::Scale,
-    walk_away: gtk4::Switch,
-    face: gtk4::Switch,
-    /// One per [`ELEVATE`] entry, in order.
-    elevate: Vec<gtk4::Switch>,
+    /// The [`LOCK`] entries that the host has ([`on_host`]). A switch that is
+    /// not on the page must not be kept: its handler holds this state, and
+    /// only what is in the tree is cut loose when settings close.
+    lock: Vec<(&'static LockSwitch, gtk4::Switch)>,
+    /// The [`ELEVATE`] entries that the host has.
+    elevate: Vec<(&'static Toggle, gtk4::Switch)>,
     status: gtk4::Label,
     guard: form::Sync,
 }
+
+/// One switch on the Lock group: which field it edits.
+struct LockSwitch {
+    label: &'static str,
+    hint: &'static str,
+    get: fn(&Idle) -> bool,
+    set: fn(&mut Idle, bool),
+}
+
+static LOCK: [LockSwitch; 2] = [
+    LockSwitch {
+        label: "Lock when I walk away",
+        hint: "Lock a few seconds after the presence sensor sees you leave. Off, walking away is no different from sitting still.",
+        get: |i| i.walk_away_lock,
+        set: |i, v| i.walk_away_lock = v,
+    },
+    LockSwitch {
+        label: "Face unlock",
+        hint: "Try the camera while the lock screen is up. Takes effect from the next lock.",
+        get: |i| i.face_unlock,
+        set: |i, v| i.face_unlock = v,
+    },
+];
 
 /// One switch on the Administrator access group: which field it edits.
 struct Toggle {
@@ -214,7 +240,7 @@ struct Toggle {
     set: fn(&mut Elevate, bool),
 }
 
-const ELEVATE: [Toggle; 4] = [
+static ELEVATE: [Toggle; 4] = [
     Toggle {
         label: "Face for administrator access",
         hint: "Let the camera answer when administrator rights are asked for. Off, the fingerprint and the password remain; nothing here makes it easier than the password.",
@@ -290,10 +316,11 @@ impl State {
             }
         }
         self.dim_level.set_value(f64::from(idle.dim_level));
-        self.walk_away.set_active(idle.walk_away_lock);
-        self.face.set_active(idle.face_unlock);
+        for (row, switch) in &self.lock {
+            switch.set_active((row.get)(&idle));
+        }
         let elevate = settings.elevate();
-        for (toggle, switch) in ELEVATE.iter().zip(&self.elevate) {
+        for (toggle, switch) in &self.elevate {
             switch.set_active((toggle.get)(&elevate));
         }
         form::set_source(
@@ -392,22 +419,14 @@ impl IdlePane {
             "Lock",
             "What locks besides the timer, and what unlocks. The password and the fingerprint always work.",
         );
-        let (walk_row, walk_away) = switch_row(
-            "Lock when I walk away",
-            "Lock a few seconds after the presence sensor sees you leave. Off, walking away is no different from sitting still.",
-            idle.walk_away_lock,
-        );
-        form::subtitle(&walk_row, "Uses the presence sensor");
-        if on_host("Lock when I walk away", host) {
-            lock.append(&walk_row);
-        }
-        let (face_row, face) = switch_row(
-            "Face unlock",
-            "Try the camera while the lock screen is up. Takes effect from the next lock.",
-            idle.face_unlock,
-        );
-        if on_host("Face unlock", host) {
-            lock.append(&face_row);
+        let mut lock_switches = Vec::new();
+        for entry in LOCK.iter().filter(|t| on_host(t.label, host)) {
+            let (row, switch) = switch_row(entry.label, entry.hint, (entry.get)(&idle));
+            if let Some(line) = subtitle_for(entry.label) {
+                form::subtitle(&row, line);
+            }
+            lock.append(&row);
+            lock_switches.push((entry, switch));
         }
 
         // Administrator access. Read by the polkit agent, which draws the
@@ -419,15 +438,13 @@ impl IdlePane {
         );
         let elevate_now = store::current().elevate();
         let mut elevate = Vec::new();
-        for toggle in &ELEVATE {
+        for toggle in ELEVATE.iter().filter(|t| on_host(t.label, host)) {
             let (row, switch) = switch_row(toggle.label, toggle.hint, (toggle.get)(&elevate_now));
             if let Some(line) = subtitle_for(toggle.label) {
                 form::subtitle(&row, line);
             }
-            if on_host(toggle.label, host) {
-                admin.append(&row);
-            }
-            elevate.push(switch);
+            admin.append(&row);
+            elevate.push((toggle, switch));
         }
 
         let reset = form::ResetButtons::new(
@@ -455,18 +472,17 @@ impl IdlePane {
                 rungs: closes_rungs,
             },
             dim_level: dim_level.clone(),
-            walk_away: walk_away.clone(),
-            face: face.clone(),
+            lock: lock_switches,
             elevate,
             status,
             guard: form::Sync::default(),
         });
 
-        for (index, switch) in state.elevate.iter().enumerate() {
-            let state = state.clone();
+        for (toggle, switch) in &state.elevate {
+            let (toggle, state) = (*toggle, state.clone());
             switch.connect_active_notify(move |s| {
                 let on = s.is_active();
-                state.edit_elevate(|e| (ELEVATE[index].set)(e, on));
+                state.edit_elevate(|e| (toggle.set)(e, on));
             });
         }
 
@@ -530,18 +546,11 @@ impl IdlePane {
                 state.edit(|idle| set(idle, m));
             });
         }
-        {
-            let state = state.clone();
-            walk_away.connect_active_notify(move |s| {
+        for (entry, switch) in &state.lock {
+            let (entry, state) = (*entry, state.clone());
+            switch.connect_active_notify(move |s| {
                 let on = s.is_active();
-                state.edit(|idle| idle.walk_away_lock = on);
-            });
-        }
-        {
-            let state = state.clone();
-            face.connect_active_notify(move |s| {
-                let on = s.is_active();
-                state.edit(|idle| idle.face_unlock = on);
+                state.edit(|idle| (entry.set)(idle, on));
             });
         }
         {
@@ -694,6 +703,23 @@ mod tests {
             seen,
             ["cue", "face", "terminal_card", "typing_abandons_face"]
         );
+    }
+
+    #[test]
+    fn every_lock_switch_moves_its_own_field() {
+        let changed = |entry: &LockSwitch| {
+            let mut i = Idle::default();
+            let was = (entry.get)(&i);
+            (entry.set)(&mut i, !was);
+            assert_eq!((entry.get)(&i), !was, "{}", entry.label);
+            let base = Idle::default();
+            (
+                i.walk_away_lock != base.walk_away_lock,
+                i.face_unlock != base.face_unlock,
+            )
+        };
+        assert_eq!(changed(&LOCK[0]), (true, false));
+        assert_eq!(changed(&LOCK[1]), (false, true));
     }
 
     /// Which field a `Timer` moved, or every field it moved if it moved
