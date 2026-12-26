@@ -11,6 +11,8 @@ use posture_notifyd::store::NotificationStore;
 use posture_ui::ui;
 use posture_widgets::tiles;
 
+use super::OnSettings;
+use super::search_sheet::QuickHost;
 use super::sections::{Sections, state_line_str};
 
 fn inhibitor_of(spec: &tiles::TileSpec) -> Option<posture_system::inhibit::Inhibitor> {
@@ -266,4 +268,102 @@ pub(super) fn shot(
     glib::timeout_add_local_once(std::time::Duration::from_millis(120), move || {
         posture_screenshot::screenshot::take(&app, &store, shot);
     });
+}
+
+/// What a row of the search sheet may ask of the switches.
+pub(super) fn quick_host(
+    sections: &Rc<Sections>,
+    hide: Rc<dyn Fn()>,
+    on_settings: OnSettings,
+) -> QuickHost {
+    let weak = Rc::downgrade(sections);
+    let find =
+        |s: &Sections, label: &str| s.switches.iter().find(|sw| sw.spec.label == label).cloned();
+    QuickHost {
+        switch_state: {
+            let sections = weak.clone();
+            Rc::new(move |id: &str| {
+                let s = sections.upgrade()?;
+                if id == "dnd" {
+                    let (on, text) = tiles::dnd_view(&s.store.borrow());
+                    return Some((on, "󰂛", state_line_str(on, &text)));
+                }
+                let sw = find(&s, id.strip_prefix("tile:")?)?;
+                let on = sw.active.get();
+                Some((on, sw.spec.icon, state_line_str(on, &sw.status.borrow())))
+            })
+        },
+        toggle_switch: {
+            let sections = weak.clone();
+            Rc::new(move |id: &str| {
+                let s = sections.upgrade()?;
+                if id == "dnd" {
+                    let mut st = s.store.borrow_mut();
+                    let next = !st.is_dnd();
+                    st.set_dnd(next);
+                    let (on, text) = tiles::dnd_view(&st);
+                    return Some((on, state_line_str(on, &text)));
+                }
+                let sw = find(&s, id.strip_prefix("tile:")?)?;
+                sw.toggle();
+                let on = sw.active.get();
+                let sub = state_line_str(on, &sw.status.borrow());
+                Some((on, sub))
+            })
+        },
+        arm_inhibitor: {
+            let sections = weak.clone();
+            Rc::new(move |label: &str, minutes: Option<u32>| {
+                let which = posture_system::inhibit::Inhibitor::ALL
+                    .into_iter()
+                    .find(|w| w.label() == label);
+                if let Some(which) = which {
+                    if let Some(sw) = sections.upgrade().and_then(|s| find(&s, label)) {
+                        sw.active.set(true);
+                    }
+                    posture_base_core::spawn::spawn_work(
+                        move || which.arm_for(true, minutes),
+                        |_| {},
+                    );
+                }
+                hide();
+            })
+        },
+        is_armed: Rc::new(move |id: &str| weak.upgrade().is_some_and(|s| is_armed(&s, id))),
+        on_settings,
+    }
+}
+
+/// Offer the switches and the session actions beside the search's results.
+pub(super) fn offer(
+    launcher: &Rc<LauncherView>,
+    sections: &Rc<Sections>,
+    window: &gtk4::Window,
+    store: &Rc<RefCell<NotificationStore>>,
+) {
+    let list = {
+        let sections = Rc::downgrade(sections);
+        let entry = launcher.entry().downgrade();
+        move || {
+            let query = entry
+                .upgrade()
+                .map(|e| e.text().to_string())
+                .unwrap_or_default();
+            sections
+                .upgrade()
+                .map(|s| deck_actions(&s, &query))
+                .unwrap_or_default()
+        }
+    };
+    let run = {
+        let sections = Rc::downgrade(sections);
+        let weak = Rc::downgrade(launcher);
+        let window = window.clone();
+        let store = store.clone();
+        move |id: &str| match (sections.upgrade(), weak.upgrade()) {
+            (Some(s), Some(l)) => run_deck_action(&s, &window, &store, &l, id),
+            _ => Ran::Hide,
+        }
+    };
+    launcher.set_actions(list, run);
 }

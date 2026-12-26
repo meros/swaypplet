@@ -3,17 +3,20 @@
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
+use std::time::Instant;
 
 use gtk4::prelude::*;
 
 use posture_launcher::route::{self, Route};
 use posture_settings::Open;
+use posture_ui::anim;
 use posture_ui::ui::{self, Kind, Text, Tone};
-use posture_widgets::PageDefault;
+use posture_widgets::{PageDefault, power};
 
 use crate::phase::{Phase, PhaseController};
 
-use super::keys::show_ring;
+use super::keys::{first_focusable, show_ring};
+use super::sections::Sections;
 use super::{FIELD_PLACEHOLDER, OnSettings};
 
 /// A page of the Helm: its stack name, its title, and the omnibox prefixes that
@@ -207,6 +210,145 @@ pub(super) fn build_page(
     container.append(&ui::scroll_fade(&scroller));
 
     (container, back_btn)
+}
+
+/// How far a page's content settles from on sub-sheet switches.
+const PAGE_SETTLE: f64 = 8.0;
+
+/// The pages and the glass slab that shows one of them.
+pub(super) struct Deck {
+    pub(super) pager: Rc<Pager>,
+    pub(super) slab: gtk4::Box,
+}
+
+/// `opened` is when the Helm was last opened, if it was.
+pub(super) fn build_deck(
+    sections: &Rc<Sections>,
+    entry: &gtk4::SearchEntry,
+    phase_ctrl: &PhaseController,
+    opened: &Rc<Cell<Option<Instant>>>,
+) -> Deck {
+    let stack = gtk4::Stack::new();
+    stack.set_transition_type(gtk4::StackTransitionType::None);
+    // The slab receives an explicit Pose from `SpatialStage`; keeping
+    // the stack non-homogeneous avoids measuring all 9 page trees on
+    // every layout pass.
+    stack.set_hhomogeneous(false);
+    stack.set_vhomogeneous(false);
+    stack.add_css_class("helm-deck-stack");
+    // Empty while no page shows.
+    stack.add_named(&ui::vbox(0), Some("launcher"));
+
+    let prefix_list = build_prefix_list();
+    let pager = Rc::new(Pager {
+        stack: stack.clone(),
+        entry: entry.clone(),
+        phase_ctrl: phase_ctrl.clone(),
+        door: Cell::new(Door::Typed),
+        quiet: Cell::new(false),
+        marked: RefCell::default(),
+        defaults: RefCell::new(Some(default_controls(sections, &prefix_list))),
+        backs: RefCell::default(),
+    });
+    PAGER.with(|p| *p.borrow_mut() = Rc::downgrade(&pager));
+
+    for page in PAGES {
+        let pager_w = Rc::downgrade(&pager);
+        let content = page_content(page.name, sections, &prefix_list);
+        let (sheet, back) = build_page(page.title, &content, move || {
+            if let Some(pager) = pager_w.upgrade() {
+                pager.back();
+            }
+        });
+        pager.backs.borrow_mut().push((page.name, back));
+        stack.add_named(&sheet, Some(page.name));
+    }
+
+    let slab = ui::vbox(0);
+    ui::card::adopt(&slab, ui::Card::Floating);
+    slab.add_css_class("helm-card");
+    slab.set_overflow(gtk4::Overflow::Hidden);
+    slab.append(&settle_between_pages(&stack, opened));
+    slab.set_visible(false);
+    Deck { pager, slab }
+}
+
+fn page_content(name: &str, sections: &Sections, prefix_list: &gtk4::Box) -> gtk4::Widget {
+    match name {
+        "wifi" => sections.network.widget().clone().upcast(),
+        "bluetooth" => sections.bluetooth.widget().clone().upcast(),
+        "displays" => sections.display.widget().clone().upcast(),
+        "audio" => sections.audio.widget().clone().upcast(),
+        "clipboard" => sections.clipboard.widget().clone().upcast(),
+        "notifications" => sections.notifications.widget().clone().upcast(),
+        "power" => {
+            let page = ui::vbox(4);
+            page.append(&power::build_session_enders());
+            page.append(sections.power.widget());
+            page.append(sections.users.widget());
+            page.append(sections.backup.widget());
+            page.upcast()
+        }
+        "media" => sections.media.widget().clone().upcast(),
+        _ => prefix_list.clone().upcast(),
+    }
+}
+
+/// The stack, in a bin that lets a page settle when it takes another's place.
+fn settle_between_pages(stack: &gtk4::Stack, opened: &Rc<Cell<Option<Instant>>>) -> anim::SlideBin {
+    let settle = anim::SlideBin::new();
+    settle.set_child(stack);
+    settle.set_overflow(gtk4::Overflow::Hidden);
+    settle.set_vexpand(true);
+
+    let settle_w = settle.downgrade();
+    let opened = opened.clone();
+    let was = RefCell::new(Some("launcher".to_string()));
+    stack.connect_visible_child_name_notify(move |stack| {
+        let Some(settle) = settle_w.upgrade() else {
+            return;
+        };
+        let now = stack.visible_child_name().map(|n| n.to_string());
+        let before = was.replace(now.clone());
+        if before == now {
+            return;
+        }
+        let entering = opened.get().is_some_and(|t| {
+            t.elapsed().as_secs_f64() * 1000.0 < anim::ms(posture_tokens::motion::ENTER)
+        });
+        // When arriving from Rest ("launcher"), SpatialStage already
+        // glides the page slab upward; only run the inner settle when
+        // switching between two live pages.
+        if entering || before.as_deref() == Some("launcher") || now.as_deref() == Some("launcher") {
+            settle.jump_to(0.0);
+            return;
+        }
+        settle.jump_to(PAGE_SETTLE);
+        settle.slide_to_with(0.0, posture_tokens::motion::ENTER, anim::decelerate);
+    });
+    settle
+}
+
+/// What Enter and the first arrow land on, for each page.
+fn default_controls(sections: &Rc<Sections>, prefix_list: &gtk4::Box) -> Defaults {
+    let sections = Rc::downgrade(sections);
+    let prefix_list = prefix_list.clone();
+    let first = |w: &gtk4::Widget| first_focusable(w).map(|w| (w, None));
+    Rc::new(move |page: &str| {
+        let s = sections.upgrade()?;
+        match page {
+            "wifi" => s.network.first_network(),
+            "bluetooth" => s.bluetooth.first_device(),
+            "clipboard" => s.clipboard.first_entry(),
+            "media" => s.media.play_pause(),
+            "power" => s.power.mode_choice().map(|w| (w, None)),
+            "prefixes" => first(prefix_list.upcast_ref()),
+            "displays" => first(s.display.widget().upcast_ref()),
+            "audio" => first(s.audio.widget().upcast_ref()),
+            "notifications" => first(s.notifications.widget().upcast_ref()),
+            _ => None,
+        }
+    })
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

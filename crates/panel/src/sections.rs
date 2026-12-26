@@ -12,6 +12,8 @@ use posture_widgets::{
     users::UserSection,
 };
 
+use super::HelmServices;
+
 /// Cached state of one quick-action switch (`Wi-Fi`, `Bluetooth`, `Night Light`,
 /// `No Sleep`, `No Lock`) surfaced in the Search sheet without keeping hidden
 /// FlightDeck widgets alive at rest.
@@ -28,6 +30,19 @@ impl SwitchEntry {
             active: Cell::new(false),
             status: RefCell::new(String::new()),
         })
+    }
+
+    /// Follow a section that knows the state itself: Wi-Fi and Bluetooth.
+    fn follower(self: &Rc<Self>) -> impl Fn(&str, Option<bool>) + 'static {
+        let weak = Rc::downgrade(self);
+        move |text, on| {
+            if let Some(entry) = weak.upgrade() {
+                if let Some(on) = on {
+                    entry.active.set(on);
+                }
+                *entry.status.borrow_mut() = text.to_string();
+            }
+        }
     }
 
     pub(super) fn refresh(self: &Rc<Self>) {
@@ -109,6 +124,45 @@ pub(super) struct Sections {
 }
 
 impl Sections {
+    pub(super) fn start(
+        services: &HelmServices,
+        store: &Rc<RefCell<NotificationStore>>,
+    ) -> Rc<Self> {
+        let sections = Self {
+            audio: AudioSection::new(services.audio.clone()),
+            brightness: BrightnessSection::new(),
+            network: NetworkSection::new(),
+            bluetooth: BluetoothSection::new(services.bluetooth.clone()),
+            display: DisplaySection::new(),
+            media: MediaSection::new(services.mpris.clone()),
+            notifications: NotificationsSection::new(store.clone()),
+            clipboard: ClipboardSection::new(),
+            power: PowerSection::new(),
+            users: UserSection::new(),
+            backup: BackupSection::new(&services.backup),
+            switches: [tiles::wifi_spec(), tiles::bluetooth_spec()]
+                .into_iter()
+                .chain(tiles::deck_specs())
+                .map(SwitchEntry::new)
+                .collect(),
+            store: store.clone(),
+            armed: Cell::new(None),
+        };
+        sections.audio.expand_for_page();
+        sections.network.expand_for_page();
+        sections.bluetooth.expand_for_page();
+        sections.display.expand_for_page();
+        sections.clipboard.expand_for_page();
+        sections.power.expand_for_page();
+        sections.notifications.expand_for_page();
+        let [wifi, bluetooth, ..] = sections.switches.as_slice() else {
+            unreachable!("two switches come first");
+        };
+        sections.network.connect_tile_status(wifi.follower());
+        sections.bluetooth.connect_tile_status(bluetooth.follower());
+        Rc::new(sections)
+    }
+
     pub(super) fn refresh(&self) {
         self.audio.refresh();
         self.brightness.refresh();
