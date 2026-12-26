@@ -1891,7 +1891,7 @@ rec {
           "regex" = [ "dep:regex" ];
           "std" = [ "log/std" "regex?/std" ];
         };
-        resolvedDefaultFeatures = [ "regex" "std" ];
+        resolvedDefaultFeatures = [ "std" ];
       };
       "env_logger" = rec {
         crateName = "env_logger";
@@ -1939,7 +1939,7 @@ rec {
           "regex" = [ "env_filter/regex" ];
           "unstable-kv" = [ "kv" ];
         };
-        resolvedDefaultFeatures = [ "auto-color" "color" "default" "humantime" "regex" ];
+        resolvedDefaultFeatures = [ "auto-color" "color" "humantime" ];
       };
       "equivalent" = rec {
         crateName = "equivalent";
@@ -5609,6 +5609,8 @@ rec {
           {
             name = "env_logger";
             packageId = "env_logger";
+            usesDefaultFeatures = false;
+            features = [ "auto-color" "humantime" ];
           }
           {
             name = "gio";

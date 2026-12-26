@@ -87,7 +87,8 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 async-channel = "2"
 log = "0.4"
-env_logger = "0.11"
+# Without its regex engine, which serves only a pattern after a `/` in RUST_LOG.
+env_logger = { version = "0.11", default-features = false, features = ["auto-color", "humantime"] }
 libc = "0.2"
 greetd_ipc = { version = "0.10.3", features = ["sync-codec"] }
 wayland-client = "0.31"

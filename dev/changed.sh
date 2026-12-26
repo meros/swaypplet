@@ -27,7 +27,7 @@ while IFS= read -r path; do
     docs/design-system.md | docs/DEVELOPMENT.md) tests=1 ;;
     # A change to the checks runs them all.
     .github/workflows/checks.yml) tests=1 soak=1 ;;
-    docs/* | README.md | LICENSE | .gitignore | .github/*) ;;
+    docs/* | README.md | LICENSE | .gitignore | .gitattributes | .github/*) ;;
     .githooks/*) ;;
     dev/check.sh) tests=1 ;;
     dev/leak-soak.sh | dev/private-session.sh) soak=1 ;;
