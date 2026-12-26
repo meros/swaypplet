@@ -41,6 +41,8 @@ jobs:
           mkdir -p "$RUNNER_TEMP/trials/install"
           TMPDIR="$(mktemp -d)"
           export TMPDIR
+          # The machine's disk: this computer is not thrown away after the run.
+          trap 'rm -rf "$TMPDIR"' EXIT
           driver="$(nix build --no-link --print-out-paths --print-build-logs .#install-test.driver)"
           "$driver/bin/nixos-test-driver" --output_directory "$RUNNER_TEMP/trials/install"
       # With the newest Poise.
