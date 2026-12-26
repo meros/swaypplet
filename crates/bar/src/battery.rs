@@ -77,7 +77,7 @@ struct Ui {
 }
 
 /// `None` on machines without a battery — the caller skips the segment so
-/// the board keeps the track's rounded left end. `on_state` rides the
+/// the next one keeps the track's rounded left end. `on_state` rides the
 /// same 30 s poll (it feeds the decision slot's battery occupant, which
 /// adds no poll of its own).
 pub fn build(on_state: impl Fn(&BatteryState) + 'static) -> Option<gtk4::Button> {

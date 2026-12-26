@@ -3,10 +3,9 @@
 
    The bar's pieces: the categorical tones, geometric dots, the receded
    group, the meter, the segmented tray and its floating segments, inset
-   dividers, crisp overlaid ribbons, marks, hazard capsules, the task bays
-   and the rail.
+   dividers, marks, hazard capsules and the rail.
 
-   owns: ui-cat-1 ui-cat-2 ui-cat-3 ui-cat-4 ui-cat-5 ui-cat-6 ui-dot ui-bar-divider ui-ribbon ui-hazard ui-receded ui-meter ui-segmented ui-segment ui-mark ui-bay ui-bay-chip ui-rail
+   owns: ui-cat-1 ui-cat-2 ui-cat-3 ui-cat-4 ui-cat-5 ui-cat-6 ui-dot ui-bar-divider ui-hazard ui-receded ui-meter ui-segmented ui-segment ui-mark ui-rail
    ══════════════════════════════════════════════════════════════════════ */
 
 /* Categorical tones: identity only (§3.2), never state. */
@@ -45,7 +44,7 @@
 .ui-dot.cat-6 { background-color: var(--cat-6); }
 
 /* Vertically inset 1 px hairline between distinct functional groups in a
-   segmented bar track (status cluster │ task board │ clock). */
+   segmented bar track (status cluster │ clock). */
 .ui-bar-divider {
     min-width: 1px;
     min-height: 12px;
@@ -79,7 +78,7 @@
     opacity: 0.58;
 }
 
-/* A Cairo-drawn meter (a hairline, a bay's progress) takes its fill from
+/* A Cairo-drawn meter (a hairline, a level) takes its fill from
    this colour, so the meter is the slider's accent without a literal. */
 .ui-meter {
     color: var(--accent-bg);
@@ -236,27 +235,6 @@ button.ui-segment.danger:active,
     color: inherit;
 }
 
-/* ── Task ribbon: a razor-straight 2 px pill-capped bar overlaid along the
-   foot of a workspace pill, inset 8 px horizontally so it stays strictly
-   inside the flat bottom chord of the 12 px semicircular pill ends. */
-.ui-ribbon {
-    min-height: 2px;
-    margin: 0 var(--space-3) var(--space-1);
-    border-radius: var(--radius-pill);
-    background-color: transparent;
-    transition: background-color var(--motion-state);
-}
-
-.ui-ribbon.ribbon-working { background-color: var(--border-strong); }
-
-.ui-ribbon.ribbon-cat-1 { background-color: var(--cat-1); }
-
-.ui-ribbon.ribbon-cat-2 { background-color: var(--cat-2); }
-
-.ui-ribbon.ribbon-cat-3 { background-color: var(--cat-3); }
-
-.ui-ribbon.ribbon-cat-4 { background-color: var(--cat-4); }
-
 /* ── Mark: a quiet glyph button straight on thin glass, no fill at rest. */
 
 button.ui-mark {
@@ -301,121 +279,6 @@ button.ui-mark.danger,
 button.ui-mark.danger:hover,
 button.ui-mark.danger:active {
     background-color: var(--danger-bg);
-    color: var(--on-status);
-}
-
-/* ── Bay: one task's slot on the board. Position and numeral carry
-   identity; every state stays distinct in grayscale, and hue (the task's
-   categorical tone) only reinforces. Uses inset box-shadow rings instead
-   of borders so every bay stays strictly 24 px tall inside the 28 px tray
-   with zero bar height change when toggled on. */
-
-button.ui-bay {
-    min-height: 0;
-    border: none;
-    border-radius: var(--radius-pill);
-    background-color: transparent;
-    background-image: none;
-    box-shadow: none;
-    color: var(--fg-muted);
-    font-size: var(--type-label);
-    font-weight: var(--w-regular);
-    transition: background-color var(--motion-state),
-                color var(--motion-state),
-                box-shadow var(--motion-state);
-}
-
-/* Flat under the pointer and when pressed too: the state rules below give
-   the fill, and a generic button:hover or :active must not. */
-button.ui-bay:hover {
-    background-color: transparent;
-    background-image: linear-gradient(var(--state-hover), var(--state-hover));
-}
-
-button.ui-bay:active {
-    background-color: transparent;
-    background-image: linear-gradient(var(--state-pressed), var(--state-pressed));
-}
-
-button.ui-bay:focus-visible {
-    outline: 2px solid var(--focus-ring);
-    outline-offset: -2px;
-}
-
-.ui-bay-chip {
-    font-size: var(--type-caption);
-}
-
-/* No session: hollow recessed socket, inset hairline and readable faint
-   numeral so empty bays stay crisp over both dark and light glass. */
-button.ui-bay.socket {
-    background-color: transparent;
-    box-shadow: inset 0 0 0 1px var(--border-subtle);
-    color: var(--fg-faint);
-}
-
-/* Working: a calm neutral filled capsule; busy needs nothing from the owner. */
-button.ui-bay.working {
-    background-color: var(--fill-2);
-    box-shadow: none;
-    color: var(--fg-muted);
-}
-
-/* Stopped: near-off; the slot is taken, the session done. */
-button.ui-bay.stopped {
-    box-shadow: none;
-    color: var(--fg-faint);
-}
-
-/* Stale: data invalid, a hollow warning outline, never a filled state. */
-button.ui-bay.stale {
-    background-color: transparent;
-    box-shadow: inset 0 0 0 1px var(--warning);
-    color: var(--warning);
-}
-
-/* Waiting, acknowledged: the task's tint, seen but not yet served. */
-button.ui-bay.cat-1.waiting { background-color: var(--cat-1-tint); box-shadow: none; color: var(--fg); }
-
-button.ui-bay.cat-2.waiting { background-color: var(--cat-2-tint); box-shadow: none; color: var(--fg); }
-
-button.ui-bay.cat-3.waiting { background-color: var(--cat-3-tint); box-shadow: none; color: var(--fg); }
-
-button.ui-bay.cat-4.waiting { background-color: var(--cat-4-tint); box-shadow: none; color: var(--fg); }
-
-/* Waiting, unacknowledged: the task's full fill. */
-button.ui-bay.cat-1.waiting.unacked { background-color: var(--cat-1-bg); box-shadow: none; color: var(--on-status); font-weight: var(--w-strong); }
-
-button.ui-bay.cat-2.waiting.unacked { background-color: var(--cat-2-bg); box-shadow: none; color: var(--on-status); font-weight: var(--w-strong); }
-
-button.ui-bay.cat-3.waiting.unacked { background-color: var(--cat-3-bg); box-shadow: none; color: var(--on-status); font-weight: var(--w-strong); }
-
-button.ui-bay.cat-4.waiting.unacked { background-color: var(--cat-4-bg); box-shadow: none; color: var(--on-status); font-weight: var(--w-strong); }
-
-/* Overdue: one static luminance step over the fill, never a loop. */
-button.ui-bay.waiting.unacked.overdue {
-    background-image: linear-gradient(var(--state-pressed), var(--state-pressed));
-}
-
-/* Blocked rides the unacked fill; the marker and the weight separate it. */
-button.ui-bay.blocked {
-    font-weight: var(--w-heavy);
-}
-
-/* The bay of the task on this screen: a crisp inset ring in the task's
-   tone and stronger numeral, staying strictly inside the 24 px bay box. */
-button.ui-bay.cat-1.local { box-shadow: inset 0 0 0 1px var(--cat-1); color: var(--fg); font-weight: var(--w-strong); }
-
-button.ui-bay.cat-2.local { box-shadow: inset 0 0 0 1px var(--cat-2); color: var(--fg); font-weight: var(--w-strong); }
-
-button.ui-bay.cat-3.local { box-shadow: inset 0 0 0 1px var(--cat-3); color: var(--fg); font-weight: var(--w-strong); }
-
-button.ui-bay.cat-4.local { box-shadow: inset 0 0 0 1px var(--cat-4); color: var(--fg); font-weight: var(--w-strong); }
-
-button.ui-bay.cat-1.waiting.unacked.local,
-button.ui-bay.cat-2.waiting.unacked.local,
-button.ui-bay.cat-3.waiting.unacked.local,
-button.ui-bay.cat-4.waiting.unacked.local {
     color: var(--on-status);
 }
 

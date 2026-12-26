@@ -1,9 +1,8 @@
 //! The bar's components: categorical tones, the segmented track and its
-//! segments, marks, the task bays, the meter, the rail, and the receded group.
+//! segments, marks, the meter, the rail, and the receded group.
 //!
 //! `ui::segmented()`, `ui::segment::adopt(&w, quiet)`, `ui::mark(child,
-//! quiet)`, `ui::mark::adopt(&b, quiet)`, `ui::bay(child, task)`,
-//! `ui::bay_chip()`, `ui::meter::adopt(&area)`, `ui::rail(slot)`; the
+//! quiet)`, `ui::mark::adopt(&b, quiet)`, `ui::meter::adopt(&area)`, `ui::rail(slot)`; the
 //! `set_*` below at runtime.
 
 use gtk4::prelude::*;
@@ -30,15 +29,10 @@ pub fn dot(n: usize) -> gtk4::Box {
         .halign(Align::Center)
         .css_classes(["ui-dot"])
         .build();
-    set_dot_category(&d, n);
+    if (1..=CATEGORIES).contains(&n) {
+        d.add_css_class(&format!("cat-{n}"));
+    }
     d
-}
-
-/// Change a [`dot`]'s categorical slot (`n` in 1..=6; 0 clears it).
-pub fn set_dot_category(w: &impl IsA<gtk4::Widget>, n: usize) {
-    let family: Vec<String> = (1..=CATEGORIES).map(|i| format!("cat-{i}")).collect();
-    let one = (1..=CATEGORIES).contains(&n).then(|| format!("cat-{n}"));
-    swap(w, family.iter().map(String::as_str), one.as_deref());
 }
 
 /// A quiet, vertically inset hairline separating distinct functional groups
@@ -130,38 +124,6 @@ pub fn set_danger(w: &impl IsA<gtk4::Widget>, danger: bool) {
     toggle(w, "danger", danger);
 }
 
-/// What a segment's ribbon lane says.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Ribbon {
-    Off,
-    /// A line: something is live here.
-    Working,
-    /// The categorical tone `n` (1..=4): this one wants you.
-    Category(usize),
-}
-
-/// A crisp 2 px pill-capped indicator bar overlaid along the foot of a
-/// workspace segment so task ribbons stay razor-straight and never curve
-/// around rounded capsule corners.
-pub fn ribbon() -> gtk4::Box {
-    gtk4::Box::builder()
-        .valign(Align::End)
-        .halign(Align::Fill)
-        .can_target(false)
-        .visible(false)
-        .css_classes(["ui-ribbon"])
-        .build()
-}
-
-/// Set what a [`ribbon`] bar says; [`Ribbon::Off`] hides it cleanly.
-pub fn set_ribbon(w: &impl IsA<gtk4::Widget>, r: Ribbon) {
-    w.set_visible(r != Ribbon::Off);
-    toggle(w, "ribbon-working", r == Ribbon::Working);
-    for n in 1..=4 {
-        toggle(w, &format!("ribbon-cat-{n}"), r == Ribbon::Category(n));
-    }
-}
-
 /// A quiet button straight on thin glass: no fill at rest, muted, ink
 /// under the pointer. `quiet` sits it one level lower, at faint.
 pub fn mark(child: &impl IsA<gtk4::Widget>, quiet: bool) -> gtk4::Button {
@@ -178,69 +140,6 @@ pub mod mark {
         b.add_css_class("ui-mark");
         super::set_quiet(b, quiet);
     }
-}
-
-/// One task's slot on the board; `task` (1..=4) picks its tone.
-pub fn bay(child: &impl IsA<gtk4::Widget>, task: usize) -> gtk4::Button {
-    let b = gtk4::Button::builder().child(child).build();
-    b.add_css_class("ui-bay");
-    b.add_css_class(&format!("cat-{task}"));
-    b
-}
-
-/// A bay's state, as the classes the component styles.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum BayState {
-    Socket,
-    Working,
-    /// Halted on a prompt; rides the unacked fill.
-    Blocked,
-    Waiting {
-        acked: bool,
-        overdue: bool,
-    },
-    Stopped,
-    Stale,
-}
-
-impl BayState {
-    /// Every class a state can set, so a change can clear the old one.
-    const FAMILY: [&'static str; 8] = [
-        "socket", "working", "waiting", "blocked", "unacked", "overdue", "stopped", "stale",
-    ];
-
-    pub fn classes(self) -> &'static [&'static str] {
-        match self {
-            BayState::Socket => &["socket"],
-            BayState::Working => &["working"],
-            BayState::Blocked => &["waiting", "unacked", "blocked"],
-            BayState::Waiting { acked: true, .. } => &["waiting"],
-            BayState::Waiting {
-                acked: false,
-                overdue: false,
-            } => &["waiting", "unacked"],
-            BayState::Waiting {
-                acked: false,
-                overdue: true,
-            } => &["waiting", "unacked", "overdue"],
-            BayState::Stopped => &["stopped"],
-            BayState::Stale => &["stale"],
-        }
-    }
-}
-
-pub fn set_bay_state(b: &gtk4::Button, state: BayState, local: bool) {
-    for c in BayState::FAMILY {
-        toggle(b, c, state.classes().contains(&c));
-    }
-    toggle(b, "local", local);
-}
-
-/// The age chip beside a bay's numeral.
-pub fn bay_chip() -> gtk4::Label {
-    let l = gtk4::Label::new(None);
-    l.add_css_class("ui-bay-chip");
-    l
 }
 
 /// A thin pill down a card's leading edge, in categorical slot `n`
