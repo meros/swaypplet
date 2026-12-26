@@ -6,10 +6,10 @@
 
 use gtk4::prelude::*;
 
-use super::card::{self, Card};
-use super::class::toggle;
-use super::field::entry;
-use super::hbox;
+use crate::ui::card::{self, Card};
+use crate::ui::class::toggle;
+use crate::ui::field::entry;
+use crate::ui::hbox;
 
 /// The persistent floating glass search pill (`#viewfinder`): morphing aperture
 /// glyph on the left, borderless `SearchEntry` in the center, optional mode

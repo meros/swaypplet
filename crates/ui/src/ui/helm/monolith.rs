@@ -12,11 +12,11 @@
 
 use gtk4::prelude::*;
 
-use super::card::{self, Card};
-use super::class::toggle;
-use super::text::{Tone, overline};
 use super::viewfinder::alt_keycap;
-use super::{hbox, vbox};
+use crate::ui::card::{self, Card};
+use crate::ui::class::toggle;
+use crate::ui::text::{Tone, overline};
+use crate::ui::{hbox, vbox};
 
 /// Centered Braun Calculator Monolith (`Card::Floating`) mounted in
 /// `SpatialStage`.

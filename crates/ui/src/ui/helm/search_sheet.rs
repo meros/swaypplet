@@ -12,12 +12,12 @@
 
 use gtk4::prelude::*;
 
-use super::card::{self, Card};
-use super::chip::key_quiet;
-use super::class::{swap, toggle};
-use super::scroll_fade::scroll_fade;
-use super::text::{Text, Tone, text};
-use super::{hbox, vbox};
+use crate::ui::card::{self, Card};
+use crate::ui::chip::key_quiet;
+use crate::ui::class::{swap, toggle};
+use crate::ui::scroll_fade::scroll_fade;
+use crate::ui::text::{Text, Tone, text};
+use crate::ui::{hbox, vbox};
 
 /// Maximum number of pre-allocated hint slots in the Search sheet's quiet footer.
 pub const FOOTER_HINT_SLOTS: usize = 3;

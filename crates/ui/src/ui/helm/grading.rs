@@ -8,10 +8,10 @@
 
 use gtk4::prelude::*;
 
-use super::card::{self, Card};
-use super::class::toggle;
 use super::viewfinder::alt_keycap;
-use super::{hbox, separator, vbox};
+use crate::ui::card::{self, Card};
+use crate::ui::class::toggle;
+use crate::ui::{hbox, separator, vbox};
 
 /// Bottom `16 px` DaVinci Grading Rail (`Card::Floating`) mounted in
 /// `SpatialStage`.

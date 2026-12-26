@@ -6,11 +6,11 @@
 
 use gtk4::prelude::*;
 
-use super::card::{self, Card};
-use super::class::toggle;
-use super::media::lifted;
 use super::viewfinder::alt_keycap;
-use super::{hbox, vbox};
+use crate::ui::card::{self, Card};
+use crate::ui::class::toggle;
+use crate::ui::media::lifted;
+use crate::ui::{hbox, vbox};
 
 /// Top Workspace Rail floating glass pill mounted beside `#viewfinder`.
 #[derive(Clone)]
