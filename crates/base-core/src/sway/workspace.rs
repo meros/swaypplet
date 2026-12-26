@@ -37,19 +37,33 @@ const GENERIC_LABELS: &[(i32, &str)] = &[
     (38, "󰗃 y"),
 ];
 
-/// Task strip membership: `Some((task 1–4, "1¹".."4⁴"))` for nums 1–16.
-pub fn task_label(num: i32) -> Option<(usize, String)> {
+/// Task strip membership: `Some((task 1–4, "1¹".."4⁴"))` for nums 1–16 whose
+/// name says so ("6:t2b"). A workspace that is only a number, as in sway's own
+/// config, belongs to no task: "2" is 2, not the second screen of task 1.
+pub fn task_label(num: i32, name: &str) -> Option<(usize, String)> {
     if !(1..=16).contains(&num) {
         return None;
     }
     let task = ((num - 1) / 4) as usize + 1;
     let screen = ((num - 1) % 4) as usize;
+    let letter = ["a", "b", "c", "d"][screen];
+    if name != format!("{num}:t{task}{letter}") {
+        return None;
+    }
     Some((task, format!("{task}{}", TASK_SUPERSCRIPTS[screen])))
 }
 
-/// Label for non-task workspaces.
+/// Label for non-task workspaces: the table's for a name of its kind
+/// ("19:wb", the key last), else the name.
 pub fn generic_label(num: i32, name: &str) -> &str {
-    match GENERIC_LABELS.iter().find(|(n, _)| *n == num) {
+    let named = |label: &str| {
+        let key = label.chars().last().unwrap_or_default();
+        name == format!("{num}:w{key}")
+    };
+    match GENERIC_LABELS
+        .iter()
+        .find(|(n, label)| *n == num && named(label))
+    {
         Some((_, label)) => label,
         // Waybar's default icon was blank; the name keeps ad-hoc
         // workspaces visible instead of rendering an empty button.
@@ -61,7 +75,7 @@ pub fn generic_label(num: i32, name: &str) -> &str {
 /// "1¹", anything else its generic label. The Super+Tab rows and the bar's
 /// pins popover print it, so every surface names a workspace identically.
 pub fn label_text(num: i32, name: &str) -> String {
-    match task_label(num) {
+    match task_label(num, name) {
         Some((_, text)) => text,
         None => generic_label(num, name).to_string(),
     }
@@ -118,12 +132,32 @@ mod tests {
 
     #[test]
     fn task_workspaces_carry_task_index_and_superscript() {
-        assert_eq!(task_label(1), Some((1, "1¹".into())));
-        assert_eq!(task_label(16), Some((4, "4⁴".into())));
+        assert_eq!(task_label(1, "1:t1a"), Some((1, "1¹".into())));
+        assert_eq!(task_label(16, "16:t4d"), Some((4, "4⁴".into())));
         // Task boundary: num 5 is task 2, screen 1.
-        assert_eq!(task_label(5), Some((2, "2¹".into())));
-        assert_eq!(task_label(17), None);
-        assert_eq!(task_label(-1), None);
+        assert_eq!(task_label(5, "5:t2a"), Some((2, "2¹".into())));
+        assert_eq!(task_label(17, "17:w3"), None);
+        assert_eq!(task_label(-1, "mail"), None);
+    }
+
+    /// Sway's own config numbers its workspaces 1 to 10, and anybody may go
+    /// on to 19: a number is shown as that number.
+    #[test]
+    fn a_plain_number_is_shown_as_it_is() {
+        for num in 1..=40 {
+            let name = num.to_string();
+            assert_eq!(task_label(num, &name), None);
+            assert_eq!(label_text(num, &name), name);
+        }
+        assert_eq!(label_text(2, "2:web"), "2:web");
+    }
+
+    #[test]
+    fn every_label_of_the_table_has_its_name() {
+        for (num, label) in GENERIC_LABELS {
+            let key = label.chars().last().unwrap();
+            assert_eq!(generic_label(*num, &format!("{num}:w{key}")), *label);
+        }
     }
 
     #[test]
