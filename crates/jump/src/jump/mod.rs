@@ -589,7 +589,7 @@ struct Session {
 fn read_session() -> Option<Session> {
     let mut conn = posture_base_core::sway::ipc::connect().ok()?;
     let tree = conn.get_tree().ok()?;
-    let config = conn.get_config().ok().map(|c| c.config).unwrap_or_default();
+    let config = posture_base_core::sway::ipc::config_from(&mut conn).unwrap_or_default();
     let places = place::mru(&tree);
     let output = places.first().map(|p| p.output.clone()).unwrap_or_default();
     let rect = |r: swayipc::Rect| {

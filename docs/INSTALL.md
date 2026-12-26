@@ -39,9 +39,6 @@ Add Posture to your flake and turn it on:
 Then `sudo nixos-rebuild switch`, log out, and log in to sway again. The bar
 is at the bottom of the screen.
 
-With sway's default config, sway's own bar stays at the top. It goes away
-when you have a config of your own without a `bar { }` block.
-
 On plain sway, cards are see-through without blur, because sway has none. They
 are hard to read over a busy wallpaper; a plain one helps.
 
@@ -57,6 +54,10 @@ not include. Add this line, if it is not there:
 ```
 include /etc/sway/config.d/*
 ```
+
+It brings Posture's keys too, see below. Of two lines for the same key, the
+last one counts: put the `include` above your own keys to keep them. With
+Poise, include `/etc/poise/config.d/*.conf` instead.
 
 Home Manager's sway module starts the target by itself.
 
@@ -76,6 +77,25 @@ To keep your own instead, turn off a part of Posture:
 systemd.user.services.posture-idle.enable = false;          # dim, lock, suspend
 systemd.user.services.posture-polkit-agent.enable = false;  # the password dialog
 ```
+
+## Keys
+
+`Super` is the key with the logo. `Super+F1` shows every key that works now,
+your own too.
+
+| Key | Does |
+|---|---|
+| `Super+Space`, `Super+D` | Launcher |
+| `Super+Tab` | The workspace you came from; keep Super held and tap on to go further back |
+| Volume, mute and brightness keys | What they say, also on the lock screen |
+| `Print` | Screenshot: drag a region, or Enter for the whole screen |
+| `Super+Ctrl+L` | Lock |
+| `Super+Shift+E` | Log out, after a question |
+| `Super+F1` | All keys; again to put them away |
+
+They are lines in `/etc/sway/config.d/posture.conf`, for sway and SwayFX, and
+in `/etc/poise/config.d/posture.conf`. Without NixOS, include
+`share/posture/sway/posture.conf` from the package.
 
 ## What the module does
 
