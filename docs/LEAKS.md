@@ -102,8 +102,8 @@ the rule above still holds there.
 
 `posture_ui::gtk_test` (crates/ui/src/gtk_test.rs). The tests build real
 widgets only with a display; with `POSTURE_REQUIRE_DISPLAY=1` a missing
-one is a failure rather than a skip. `checks.tests` runs them in a
-headless sway with it set, and so does `dev/check.sh`.
+one is a failure rather than a skip. `dev/check.sh` runs them in a
+headless sway with it set, here and on GitHub.
 
 - `run(what, || …)`: every widget test runs its body on the one GTK thread.
 - `assert_freed(what, root)`: drops `root` and fails, naming the surviving
@@ -161,7 +161,8 @@ failing the gate.
 
 It runs in two places: the pre-push hook, against the debug binary the
 tests just built (`--reps 10`, when a crate changed; skipped with
-`PSTR_SKIP_GATE=1`), and `nix flake check` as `checks.soak`, against the package,
+`PSTR_SKIP_GATE=1`), and GitHub on every commit on `main`
+(`nix build .#checks.x86_64-linux.soak`), against the package,
 inside the build sandbox on software rendering (nix/headless-session.sh).
 
 ```
