@@ -242,7 +242,11 @@ pkgs.testers.runNixOSTest {
         )
 
     with step("Print takes a picture"):
-        machine.send_key("meta_l-print")
+        machine.send_key("print")
+        machine.sleep(4)
+        shot("screenshot")
+        # Return: the whole screen.
+        machine.send_key("ret")
         machine.wait_until_succeeds("ls /home/alice/Pictures/Screenshots/screenshot-*.png", timeout=60)
         machine.sleep(1)
         shot("after-a-screenshot")
