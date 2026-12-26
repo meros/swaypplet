@@ -1,8 +1,9 @@
 //! What a query asks for, and where its results come from.
 //!
-//! The launcher has two kinds of source. **Remote** results come from
-//! elephant over its socket, after the debounce; which providers are asked is
-//! [`providers`], from the query's prefix and the Launcher settings.
+//! The launcher has two kinds of source. **Remote** results come from a
+//! worker, after the debounce: the installed apps (`apps.rs`), and
+//! elephant over its socket when it runs; which providers it is asked for
+//! is [`providers`], from the query's prefix and the Launcher settings.
 //! **Local** results are made here, on the main thread, in the frame the key
 //! was typed in: the calculator, the command row and the pages of the panel.
 //! They cost microseconds and need nothing but the query. The settings
@@ -12,7 +13,7 @@
 use crate::elephant::SearchResult;
 use posture_model::store::Launcher;
 
-use super::calc;
+use super::{apps, calc};
 
 /// The providers of the rows the launcher makes itself.
 pub const CALC: &str = "posture-calc";
@@ -65,13 +66,8 @@ impl Query<'_> {
 /// elephant is not asked at all.
 pub fn providers(l: &Launcher, q: Query) -> Vec<&'static str> {
     match q {
-        Query::Empty => {
-            if l.apps {
-                vec!["desktopapplications"]
-            } else {
-                Vec::new()
-            }
-        }
+        // The empty query lists apps, and those are read here.
+        Query::Empty => Vec::new(),
         // Only what the local calculator cannot read goes to elephant.
         Query::Calc(expr) => {
             if l.calculator && !expr.is_empty() && calc::eval(expr).is_none() {
@@ -89,18 +85,24 @@ pub fn providers(l: &Launcher, q: Query) -> Vec<&'static str> {
         }
         Query::Plain(_) => PROVIDERS
             .iter()
+            .filter(|(p, _)| *p != apps::PROVIDER)
             .filter_map(|(p, on)| on(l).then_some(*p))
             .collect(),
     }
 }
 
+/// Whether `q` lists applications under the settings `l`.
+pub fn wants_apps(l: &Launcher, q: Query) -> bool {
+    l.apps && matches!(q, Query::Empty | Query::Plain(_))
+}
+
 /// The Launcher setting that switches a provider on.
 type Switch = fn(&Launcher) -> bool;
 
-/// Every elephant provider a plain query asks, in the order asked, and the
-/// Launcher setting that switches it.
+/// Every provider of a plain query, in the order asked, and the Launcher
+/// setting that switches it. All are elephant's but the apps.
 const PROVIDERS: &[(&str, Switch)] = &[
-    ("desktopapplications", |l| l.apps),
+    (apps::PROVIDER, |l| l.apps),
     ("calc", |l| l.calculator),
     ("runner", |l| l.commands),
     ("windows", |l| l.windows),
@@ -434,8 +436,9 @@ fn settings_in(
 }
 
 /// What to try when nothing on the computer matched `text` (R1-18): the
-/// web, the shell, settings (only in a host that opens them) and files.
-pub fn ways_forward(text: &str, settings: bool) -> Vec<SearchResult> {
+/// web, the shell, settings (only in a host that opens them) and files
+/// (only with elephant, which has the index).
+pub fn ways_forward(text: &str, settings: bool, files: bool) -> Vec<SearchResult> {
     let mut out = vec![
         row(
             FORWARD,
@@ -458,13 +461,30 @@ pub fn ways_forward(text: &str, settings: bool) -> Vec<SearchResult> {
             "Search every setting".into(),
         ));
     }
-    out.push(row(
-        FORWARD,
-        FORWARD_FILES.into(),
-        "Search files".into(),
-        "File names on this computer".into(),
-    ));
+    if files {
+        out.push(row(
+            FORWARD,
+            FORWARD_FILES.into(),
+            "Search files".into(),
+            "File names on this computer".into(),
+        ));
+    }
     out
+}
+
+/// The address that searches the web for `text`, for a computer without
+/// elephant's own web search.
+pub fn web_search_url(text: &str) -> String {
+    use std::fmt::Write as _;
+    let mut url = String::from("https://duckduckgo.com/?q=");
+    for b in text.bytes() {
+        if b.is_ascii_alphanumeric() || b"-_.~".contains(&b) {
+            url.push(char::from(b));
+        } else {
+            let _ = write!(url, "%{b:02X}");
+        }
+    }
+    url
 }
 
 /// `r` with a subtitle that is words (R1-21). Elephant puts an app's `Exec`
@@ -513,11 +533,24 @@ pub fn sh_quote(cmd: &str) -> String {
 }
 
 /// The sway command that runs `cmd` in `shell`. Sway leaves an `exec`
-/// line's quotes alone and hands it to `sh -c`, so the quoting above is the
-/// only quoting there is; the command is then the compositor's child, not
-/// the panel's, and outlives a panel restart.
+/// line's quotes alone and hands it to `sh -c`; the command is then the
+/// compositor's child, not the panel's, and outlives a panel restart.
+///
+/// Before that it splits its command list at `;` and `,` and fills in its
+/// own `$variables`, and it does not read an escaped quote as a shell does:
+/// `'it'\''s; x'` became two commands. A line with any of that in it goes
+/// as octal escapes, which `printf` turns back in the shell.
 pub fn exec_line(shell: &str, cmd: &str) -> String {
-    format!("exec {} -c {}", sh_quote(shell), sh_quote(cmd))
+    use std::fmt::Write as _;
+    let run = format!("exec {} -c {}", sh_quote(shell), sh_quote(cmd));
+    if !cmd.contains(['\'', '"', '\\', '$', '\n']) {
+        return run;
+    }
+    let mut octal = String::with_capacity(run.len() * 5);
+    for b in run.bytes() {
+        let _ = write!(octal, "\\0{b:03o}");
+    }
+    format!("exec eval \"$(printf %b '{octal}')\"")
 }
 
 #[cfg(test)]
@@ -525,22 +558,32 @@ mod tests {
 
     #[test]
     fn nothing_matched_offers_four_ways_forward() {
-        let ids = |settings| -> Vec<String> {
-            ways_forward("qwzx", settings)
+        let ids = |settings, files| -> Vec<String> {
+            ways_forward("qwzx", settings, files)
                 .into_iter()
                 .map(|r| r.identifier)
                 .collect()
         };
         assert_eq!(
-            ids(true),
+            ids(true, true),
             [FORWARD_WEB, FORWARD_RUN, FORWARD_SETTINGS, FORWARD_FILES]
         );
         // A host that cannot open settings does not offer them.
-        assert_eq!(ids(false), [FORWARD_WEB, FORWARD_RUN, FORWARD_FILES]);
-        let run = &ways_forward("qwzx", true)[1];
+        assert_eq!(ids(false, true), [FORWARD_WEB, FORWARD_RUN, FORWARD_FILES]);
+        // No elephant, no file index.
+        assert_eq!(ids(false, false), [FORWARD_WEB, FORWARD_RUN]);
+        let run = &ways_forward("qwzx", true, true)[1];
         assert_eq!(
             (run.text.as_str(), run.subtext.as_str()),
             ("Run as a command", ">qwzx")
+        );
+    }
+
+    #[test]
+    fn a_web_search_address_escapes_what_was_typed() {
+        assert_eq!(
+            web_search_url("a b&c='å'"),
+            "https://duckduckgo.com/?q=a%20b%26c%3D%27%C3%A5%27"
         );
     }
 
@@ -586,7 +629,10 @@ mod tests {
     fn the_switches_choose_the_providers() {
         let all = Launcher::default();
         let p = providers(&all, Query::Plain("x"));
-        assert!(p.contains(&"desktopapplications") && p.contains(&"websearch"));
+        assert!(p.contains(&"websearch"));
+        // The apps are read here, never asked for.
+        assert!(!p.contains(&apps::PROVIDER) && wants_apps(&all, Query::Plain("x")));
+        assert!(wants_apps(&all, Query::Empty) && !wants_apps(&all, Query::Command("x")));
         assert!(!p.contains(&"files"));
         let only_apps = Launcher {
             calculator: false,
@@ -597,16 +643,13 @@ mod tests {
             web_search: false,
             ..all
         };
-        assert_eq!(
-            providers(&only_apps, Query::Plain("x")),
-            ["desktopapplications", "providerlist"]
-        );
+        assert_eq!(providers(&only_apps, Query::Plain("x")), ["providerlist"]);
         // Arithmetic the local calculator reads never reaches elephant.
         assert!(providers(&all, Query::Calc("2+2")).is_empty());
         assert_eq!(providers(&all, Query::Calc("5 usd in sek")), ["calc"]);
         assert_eq!(providers(&all, Query::Command("ls")), ["runner"]);
         let no_apps = Launcher { apps: false, ..all };
-        assert!(providers(&no_apps, Query::Empty).is_empty());
+        assert!(!wants_apps(&no_apps, Query::Empty) && !allows(&no_apps, apps::PROVIDER));
     }
 
     #[test]
@@ -758,9 +801,19 @@ mod tests {
     fn a_command_reaches_the_shell_as_typed() {
         assert_eq!(sh_quote("it's"), r"'it'\''s'");
         assert_eq!(
-            exec_line("/bin/zsh", "echo 'a; b' && ls"),
-            r"exec '/bin/zsh' -c 'echo '\''a; b'\'' && ls'"
+            exec_line("/bin/zsh", "make; ls"),
+            "exec '/bin/zsh' -c 'make; ls'"
         );
+        // Nothing the compositor would split at or fill in is left, and the
+        // shell it hands the line to runs the command as typed.
+        let line = exec_line("sh", "x='a; b, å'; printf '%s|%s' \"$x\" 'it'\\''s'");
+        let line = line.strip_prefix("exec ").unwrap();
+        assert!(!line.contains([';', ',']) && !line.contains("$x"), "{line}");
+        let ran = std::process::Command::new("sh")
+            .args(["-c", line])
+            .output()
+            .unwrap();
+        assert_eq!(String::from_utf8_lossy(&ran.stdout), "a; b, å|it's");
         // What sh makes of the quoted word is the command, byte for byte.
         let out = std::process::Command::new("sh")
             .arg("-c")

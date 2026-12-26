@@ -156,8 +156,8 @@ The rules behind this are in [docs/design-system.md](docs/design-system.md).
 ### Requirements
 
 - **Compositor**: [Poise](https://github.com/meros/poise) (early, tested on one laptop) or SwayFX with patches (to SwayFX and scenefx, not published yet) for liquid glass, the fill key, workspace transitions and the lock screen's cross-fade. Plain sway or another sway-compatible window manager runs the shell without those effects.
-- **Libraries**: GTK 4.12 or newer, gtk4-layer-shell, gtk4-session-lock, PAM, PipeWire with its PulseAudio server, NetworkManager, BlueZ, UPower and logind.
-- **Optional**: [elephant](https://github.com/abenz1267/elephant) as the launcher's search backend, fprintd for fingerprint unlock, an IR camera with a `howdy-verify <user>` helper for face unlock, and `gh`, `jq` and the [Claude Code](https://claude.com/claude-code) CLI for issue reports and auto-fix.
+- **Libraries**: GTK 4.14 or newer, gtk4-layer-shell, gtk4-session-lock, PAM, PipeWire with its PulseAudio server, NetworkManager, BlueZ, UPower and logind.
+- **Optional**: [elephant](https://github.com/abenz1267/elephant) for more launcher results (commands, clipboard, files, unit conversion), fprintd for fingerprint unlock, an IR camera with a `howdy-verify <user>` helper for face unlock, and `gh`, `jq` and the [Claude Code](https://claude.com/claude-code) CLI for issue reports and auto-fix.
 
 ### The lock screen's password
 

@@ -133,6 +133,9 @@ export POSTURE_DROP_AFTER_MS=300
 # settings and actions. A late fill can still come from elsewhere, which is
 # what the halves below are for.
 export POSTURE_ELEPHANT_SOCKET="$WORK/no-elephant.sock"
+# Nor the host's apps, for the same reason: what is installed decides how
+# many rows a query draws.
+export POSTURE_APP_DIRS=/nonexistent
 # No screen reader here, and the a11y bus would only time out.
 export GTK_A11Y=none
 "$BIN" >"$WORK/app.log" 2>&1 &

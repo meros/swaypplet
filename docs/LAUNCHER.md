@@ -23,9 +23,19 @@ to the results. On a row with no windows, the row shakes.
 
 ## Where results come from
 
-Elephant (the walker daemon) is asked over its socket for the providers the
-Launcher settings switch on (`sources::providers`). The launcher makes three
-kinds of row itself, on the main thread: the calculator (`calc.rs`, a
+The installed apps are read from their desktop entries (`apps.rs`): the
+user's data directory first, then `XDG_DATA_DIRS`, each time the launcher
+opens. An app is started by the compositor's `exec`, so it outlives the panel;
+a terminal program runs in `xdg-terminal-exec`, `$TERMINAL`, or the first
+known terminal installed.
+
+Elephant (the walker daemon) is optional. When it runs, it is asked over its
+socket for the other providers the Launcher settings switch on
+(`sources::providers`): commands on `PATH`, clipboard, web search, files, and
+units and currencies. Without its socket those kinds are left out, "Search
+the web" opens the browser, and nothing says anything is wrong; a socket that
+does not answer gets a line above the list. The launcher makes three kinds
+of row itself, on the main thread: the calculator (`calc.rs`, a
 recursive-descent parser over `f64`, no code evaluated), the command row, and
 the pages by name. Open windows come from sway's tree, on a worker
 (`windows.rs`).
@@ -45,7 +55,7 @@ generation number. Nothing on the main thread waits on a socket or a file.
 ## Ranking by use
 
 `frecency.rs`: one score per launched item that gains 1 per launch and halves
-every 7 days, decayed lazily when read. A row keeps elephant's order and moves
+every 7 days, decayed lazily when read. A row keeps the order it was found in (the apps the query names, then those it describes and elephant's rows, and never out of its own part) and moves
 up 3 places per unit of `ln(1 + score)`: ten launches this week lift a row
 about seven places, one launch a month ago barely moves it. Frecency reorders
 what matched and never adds what did not. Elephant is asked for twice the

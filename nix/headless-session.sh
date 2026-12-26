@@ -25,6 +25,9 @@ export XDG_CACHE_HOME="$HOME/.cache" XDG_CONFIG_HOME="$HOME/.config"
 
 export WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1
 export GDK_BACKEND=wayland GSK_RENDERER=cairo GTK_A11Y=none
+# No apps in the launcher: which queries find one must not depend on what
+# this computer has installed.
+export POSTURE_APP_DIRS=/nonexistent
 export GSETTINGS_BACKEND=memory GDK_DEBUG=no-portals
 unset DISPLAY WAYLAND_DISPLAY SWAYSOCK I3SOCK
 # The environment alone, for a harness that boots its own compositor and
