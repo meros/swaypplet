@@ -217,7 +217,7 @@ checkbutton.ui-check:disabled check {
 /* ── Level ──
    One value on one line of a card's band (`ui::level`): a row tall, the
    quietest fill, a row's capsule; 8px between the value and its
-   chevron (the Helm's volume and brightness, spec §3.5). */
+   chevron (the Helm's volume and brightness). */
 .ui-level {
     min-height: var(--row-height);
     padding: 0 var(--space-2) 0 var(--space-2);

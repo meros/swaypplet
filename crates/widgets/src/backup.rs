@@ -3,7 +3,7 @@
 //! The bar's segment (`crates/bar/src/backup.rs`) carries one glyph and a tooltip. This
 //! is the same snapshot spelled out: a row per job with when it last ran,
 //! how much it held and which snapshot that was, then what the repository
-//! costs on backup-server and what is left beside it.
+//! costs on the backup server and what is left beside it.
 //!
 //! "Back up now" starts both units ([`backup::start_now`]), on a worker
 //! thread so the polkit round trip cannot stall a frame.
@@ -129,7 +129,7 @@ fn draw(
         Some(job) if job.repo_bytes > 0 => {
             target.set_visible(true);
             target.set_label(&format!(
-                "backup-server   {} used · {} free",
+                "backup server   {} used · {} free",
                 posture_base_core::fmt::bytes(job.repo_bytes),
                 posture_base_core::fmt::bytes(job.target_avail_bytes)
             ));

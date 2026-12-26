@@ -27,7 +27,7 @@
 //! navigates the receiver itself to the page. With `force: false` DashCast
 //! (an https page) loads ours (plain http) in an iframe, which the browser
 //! blocks as mixed content: the TV sat on "loading http..." and never asked
-//! for the page (2026-10-23, Living room TV). The prototype that worked
+//! for the page (2026-10-23). The prototype that worked
 //! was cast by `catt`, so it had used `force: true` all along.
 //! [`LivePage::force`] is the switch.
 //!

@@ -4,10 +4,10 @@
 //! text are pure, in `posture_model::wallpaper`.
 //!
 //! sway owns the wallpaper: `output * bg <path> <mode>` from the config,
-//! which Nix writes (`users/modules/sway.nix`). A pick here is the same
+//! which posture does not write. A pick here is the same
 //! command sent live over IPC, so it lands on every output at once and the
 //! lock screen follows for free — the compositor draws the lock's backdrop
-//! from the background layer (`glass-config.nix`, "session-lock"). The
+//! from the background layer (`layer_effects "session-lock"`). The
 //! greeter is another sway with its own config and is not reached.
 //!
 //! The system default is not guessed and not stored: [`system_default`]
@@ -89,8 +89,7 @@ pub fn apply_blocking(w: &Wallpaper, speed: f64) -> Result<(), String> {
 
 // ── The video a still stands for ────────────────────────────────────────
 
-/// The user unit that plays the wallpaper video (nixos
-/// `users/modules/wallpaper-video.nix`).
+/// The user unit that plays the wallpaper video.
 const VIDEO_UNIT: &str = "wallpaper-video.service";
 
 fn video_unit() -> Unit {

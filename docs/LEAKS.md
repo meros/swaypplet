@@ -195,11 +195,11 @@ finalized (not a weak reference: GObject notifies those at dispose).
 - Every five minutes the panel logs `rss_mb=… anon_mb=… widgets=… grown
   since start: …` under the `posture::metrics` target
   (`journalctl --user -t posture -g rss_mb`): the slope, without a debugger.
-- The nixos repo's `posture-memcheck` is the last resort: past 1 GB of
-  anonymous memory it runs `posture crash-report --leak MB` first, which
-  saves a report on this computer (or counts it again) with the census, keyed
-  by the type that grew most, so a leak lands in the Quality tab; then it restarts
-  the panel and logs the restart at warning.
+- A timer of your own can be the last resort: past 1 GB of anonymous
+  memory, run `posture crash-report --leak MB` before you restart the
+  panel. It saves a report on this computer (or counts it again) with the
+  census, keyed by the type that grew most, so the leak lands in the Quality
+  tab.
 
 ## Finding one
 

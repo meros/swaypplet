@@ -126,7 +126,7 @@ impl NotificationsSection {
                     &store,
                     &on_activate,
                 );
-                // Nothing to clear: Clear all says so (R2-19).
+                // Nothing to clear: Clear all says so.
                 clear.set_sensitive(has_notifications);
                 // Auto-expand when new notifications arrive
                 if has_notifications && !section.revealer.reveals_child() {

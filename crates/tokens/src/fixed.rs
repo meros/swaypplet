@@ -28,7 +28,7 @@ pub const TYPE: [(&str, u32); 8] = [
 /// is derived, not chosen: the row is a capsule, a fill nested
 /// [`NEST`] inside it, a card's corner fill [`CARD_GUTTER`] + [`CARD_BORDER`]
 /// inside the card, and the bar's pills [`BAR_INSET`] inside the bar. The
-/// numbers stay literals because the nixos cross-repo guard reads them out of
+/// numbers stay literals because the owner's system config reads them out of
 /// this file; `the_radius_ladder_is_concentric` holds them to the derivation.
 ///
 /// - `mark`: a glyph-sized shape that nests in nothing (a check box, a
@@ -102,7 +102,8 @@ pub const DURATION: [(&str, u32); 5] = [
 ];
 
 /// The fill key: what a glass card paints so the compositor finds its
-/// shape, and drops. `glass.nix` `fillKey`; the cross-repo guard checks it.
+/// shape, and drops. The session's glass config
+/// has to name the same colour.
 pub const SURFACE_KEY: (Rgb, f64) = (Rgb::hex(0x32302f), 0.5);
 
 /// Component tokens (§3.9): `--<name>` in px.

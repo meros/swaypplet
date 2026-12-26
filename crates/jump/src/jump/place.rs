@@ -271,7 +271,7 @@ mod tests {
     #[test]
     fn the_recorded_session_reproduces_its_own_focus_order() {
         let raw = std::fs::read_to_string("tests/fixtures/sessions/typical/tree.json")
-            .expect("recorded fixture must exist; run dev/record-session.sh");
+            .expect("recorded fixture must exist");
         let tree: Node = serde_json::from_str(&raw).expect("recorded tree must deserialize");
 
         let places = mru(&tree);

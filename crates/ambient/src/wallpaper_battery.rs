@@ -30,7 +30,7 @@
 //!   The player resumes only after that first frame because of mpvpaper's
 //!   `-p`: it pauses a playing mpv that sends no frame for 2 s, and resumes
 //!   it only on a frame callback, which a paused mpv never causes. A track
-//!   that took 15 s to come back after a resume (example-laptop, 2026-10-07)
+//!   that took 15 s to come back after a resume (2026-10-07)
 //!   left the wallpaper paused on its first frame for good.
 //!
 //! The fade is not the player's own (contrast and saturation over IPC, as it
@@ -62,7 +62,7 @@
 //! Paused or black and settled, the player's unit is frozen (systemd's
 //! cgroup freezer, `posture_system::wallpaper::freeze_video`): mpvpaper polls on a
 //! 10 ms timer whether mpv plays or not, about 200 wake-ups a second and
-//! 0.7 % of a core paused (example-laptop, 2026-10-03), and none frozen. Its
+//! 0.7 % of a core paused (2026-10-03), and none frozen. Its
 //! last frame, the paused video or black, stays on screen and behind the
 //! lock card. Every connection to the socket thaws it first, so the tick
 //! thaws, finds nothing to do, and freezes it again.
@@ -124,7 +124,7 @@ const SHOWN: Duration = Duration::from_millis(50);
 /// The longest wait for mpv to show a frame, or stop showing one, before
 /// carrying on regardless. A video track coming back takes about 0.9 s on
 /// the 4K loop (seek, decoder, first frame), measured in a nested sway, and
-/// took 15 s once just after a resume from suspend (VA-API, example-laptop,
+/// took 15 s once just after a resume from suspend (VA-API,
 /// 2026-10-07). The player is resumed only after this wait: resumed with no
 /// frame yet, mpvpaper's `-p` pauses it for good.
 const FRAME_WAIT: Duration = Duration::from_secs(20);

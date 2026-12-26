@@ -1,7 +1,7 @@
 //! TaskStateService — the bar's shared Claude task-state store.
 //!
 //! One scan feeds every consumer (task pill today; board, decision slot
-//! and ribbons per docs/BAR_VISION.md) instead of a /proc walk per
+//! and ribbons per docs/BAR.md) instead of a /proc walk per
 //! output. The file contract is unchanged: ~/.local/state/claude-tasks/
 //! holds pid-<PID> (description), status-<PID> (working|waiting|stopped),
 //! progress-<PID> and manual-t<N> rename overrides — the ~/.claude hooks
@@ -47,7 +47,7 @@ pub enum Activity {
     Stopped,
     /// Data invalid — unknown status value or missing status file. Rendered
     /// as the amber OFF-flag, never as Waiting: a channel that can't say
-    /// "I don't know" can't be trusted when it says "act" (vision P9).
+    /// "I don't know" can't be trusted when it says "act" (docs/BAR.md P9).
     Stale,
 }
 
@@ -94,7 +94,7 @@ pub struct SessionState {
     pub workspace: String,
     /// mtime of status-<PID> — waiting age; may be suspend-skewed.
     pub status_mtime: Option<SystemTime>,
-    /// Focus-as-acknowledgment (vision P10): true once this waiting
+    /// Focus-as-acknowledgment (docs/BAR.md P10): true once this waiting
     /// episode's workspace (or task) has been focused. Meaningful only
     /// while `activity` is Waiting; ack drops luminance, the state stays
     /// "waiting" until the hook writes working/stopped.
@@ -130,7 +130,7 @@ pub struct TaskStateService {
     state: Observed<TaskSnapshot>,
     sway: Rc<SwayService>,
     dir: PathBuf,
-    /// Armed only while some session is Waiting (vision P7); one-shot,
+    /// Armed only while some session is Waiting (docs/BAR.md P7); one-shot,
     /// aimed at the next whole-minute age boundary (clock.rs pattern).
     age_timer: posture_base_core::spawn::Timeout,
     /// Acked waiting episodes, pid → status mtime at ack. Sticky for the
@@ -335,7 +335,7 @@ fn scan_with(
     snapshot
 }
 
-/// Focus is acknowledgment (vision P10, the input the owner already
+/// Focus is acknowledgment (docs/BAR.md P10, the input the owner already
 /// produces hundreds of times a day): a waiting session whose workspace —
 /// or any workspace of its task, the stated fallback — is focused becomes
 /// acked, and stays acked for that waiting episode (keyed by status
@@ -405,7 +405,7 @@ pub fn parent_pid(pid: i32) -> Option<i32> {
 
 /// pid → owning workspace through the live /proc parent chain — the
 /// entry point for callers outside the scan (stop-notification
-/// attribution, vision O2).
+/// attribution).
 pub fn workspace_of_pid(pid: i32, pid_workspaces: &HashMap<i32, String>) -> Option<String> {
     window_workspace(pid, pid_workspaces, parent_pid)
 }
@@ -430,8 +430,7 @@ fn window_workspace(
 // ── Pure helpers (unit-tested below) ────────────────────────────────────
 
 /// The ":tN" infix is the one piece coupled to the workspace naming scheme
-/// ("N:tXY", workspace-config.nix in the nixos repo) — the same coupling
-/// the shell scripts documented.
+/// ("N:tXY", in the sway config).
 pub fn task_of_name(name: &str) -> Option<u8> {
     let rest = &name[name.find(":t")? + 2..];
     let digit = rest.chars().next()?.to_digit(10)?;

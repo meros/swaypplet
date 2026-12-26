@@ -27,8 +27,8 @@
 //! — *source outputs*, which is a recording application by another name.
 //!
 //! The dependency is real and worth stating: if pulse compatibility is ever
-//! turned off, this goes quiet. It is asserted on the nixos side rather than
-//! discovered at runtime.
+//! turned off, this goes quiet. Nothing here can tell that from a
+//! silent system.
 //!
 //! # Shape
 //!
@@ -187,7 +187,7 @@ impl AudioState {
     /// Read by the hazard lane once the microphone indicator lands; the
     /// tests below are its only other caller today.
     ///
-    /// The hazard lane's microphone glyph (BAR_VISION P9/P10) is exactly this
+    /// The hazard lane's microphone glyph (docs/BAR.md P9/P10) is exactly this
     /// question, and its stand-down is the same list going empty.
     pub fn microphone_in_use(&self) -> bool {
         !self.recorders.is_empty()

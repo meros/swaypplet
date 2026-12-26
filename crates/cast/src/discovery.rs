@@ -235,8 +235,7 @@ mod tests {
         entries.iter().map(|e| e.as_bytes().to_vec()).collect()
     }
 
-    /// The records a Chromecast and a speaker on this network sent
-    /// (avahi-browse, 2026-10-23), as bytes.
+    /// Records as a Chromecast and a speaker send them, as bytes.
     fn chromecast() -> Vec<Vec<u8>> {
         txt(&[
             "id=0123456789abcdef0123456789abcdef",
@@ -256,8 +255,7 @@ mod tests {
 
     #[test]
     fn a_chromecast_is_a_screen_with_its_owners_name() {
-        let d =
-            Device::from_record("Chromecast-0123", "192.0.2.7", 8009, &chromecast()).unwrap();
+        let d = Device::from_record("Chromecast-0123", "192.0.2.7", 8009, &chromecast()).unwrap();
         assert_eq!(d.name, "Living room TV");
         assert_eq!(d.model.as_deref(), Some("Chromecast"));
         assert_eq!(d.id, "0123456789abcdef0123456789abcdef");
@@ -330,12 +328,12 @@ mod tests {
             dev("b", "Bedroom Hub", true),
             dev("a", "Living room TV", true),
             dev("b", "Bedroom Hub", true),
-            dev("c", "Ateljé", false),
+            dev("c", "Attic", false),
         ]);
         let names: Vec<&str> = list.iter().map(|d| d.name.as_str()).collect();
         assert_eq!(
             names,
-            ["Bedroom Hub", "Living room TV", "Ateljé", "Soundbar"]
+            ["Bedroom Hub", "Living room TV", "Attic", "Soundbar"]
         );
     }
 }

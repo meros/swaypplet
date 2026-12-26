@@ -1,5 +1,5 @@
 //! Hazard lane — standing amber conditions, right cluster between the
-//! tray and the instrument track (docs/BAR_VISION.md, increment 7).
+//! tray and the instrument track (docs/BAR.md).
 //!
 //! Zero width when healthy: the lane owns no margins or padding; each
 //! glyph carries its own inside a 200 ms Revealer, so an empty lane
@@ -294,7 +294,7 @@ fn banned_tooltip(banned: &[String]) -> Option<String> {
 }
 
 /// One appear-only hazard capsule: a warning-tinted micro-pill (armed, not
-/// act-now: red stays "act now", vision P3) behind a 200 ms structural
+/// act-now: red stays "act now", docs/BAR.md P3) behind a 200 ms structural
 /// Revealer, collapsed to zero width when its condition is clear.
 fn hazard(glyph: &str) -> (gtk4::Revealer, gtk4::Label) {
     let label = gtk4::Label::builder()

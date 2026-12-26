@@ -212,7 +212,7 @@ struct LauncherState {
     only: Option<(&'static str, String)>,
     /// Where the pointer last was over the list, and whether it has moved
     /// since the rows were last rebuilt: a resting pointer never steals
-    /// the selection while typing (R1-15).
+    /// the selection while typing.
     pointer: Option<(f64, f64)>,
     pointer_live: bool,
     /// The app ids with a window open, read once per open (`reset`).
@@ -278,7 +278,7 @@ impl LauncherView {
         // GtkSearchEntry waits 150 ms after a key before it says the text
         // changed (its `search-delay`); the local rows cost microseconds, so
         // they draw on the key's own frame and only elephant is asked later
-        // (DEBOUNCE_MS, on a worker). Spec §5.4, R3-15.
+        // (DEBOUNCE_MS, on a worker).
         log::debug!("launcher: GTK search delay was {} ms", entry.search_delay());
         entry.set_search_delay(0);
 
@@ -822,7 +822,7 @@ fn bump_generation(state: &Rc<RefCell<LauncherState>>) -> u64 {
 
 /// Real pointer motion over the list selects the row under it. Motion GTK
 /// reports when the rows change under a still pointer, or a wobble under
-/// [`POINTER_SLOP`] px since the last rebuild, does not (R1-15).
+/// [`POINTER_SLOP`] px since the last rebuild, does not.
 fn pointer_moved(state: &Rc<RefCell<LauncherState>>, results_box: &gtk4::Box, x: f64, y: f64) {
     // Travel is measured in the scroller, which does not move: a list
     // scrolled by the keyboard moves under a still pointer.
@@ -1429,7 +1429,7 @@ fn run_search(
             } else {
                 apps::Found::default()
             };
-            // A subtitle is words, never a path (R1-21).
+            // A subtitle is words, never a path.
             let words = |rows: Vec<SearchResult>| -> Vec<SearchResult> {
                 rows.into_iter().map(sources::words_only).collect()
             };
@@ -1551,7 +1551,7 @@ fn rebuild_results_ui(
     is_local_pass: bool,
 ) {
     // The rows change under the pointer: it selects again only once it
-    // moves (R1-15).
+    // moves.
     state.borrow_mut().pointer_live = false;
     if state.borrow().headless_list {
         notify_results(state, on_activate, is_local_pass);
@@ -1605,10 +1605,10 @@ fn start_live(state: &Rc<RefCell<LauncherState>>) {
     s.feed.replace(sub);
 }
 
-/// A running-window row's picture, at most this box, trailing (R1-14).
+/// A running-window row's picture, at most this box, trailing.
 const WINDOW_THUMB_W: i32 = 80;
 const WINDOW_THUMB_H: i32 = 50;
-/// A running-window row stands this tall, for its picture (spec §5.3).
+/// A running-window row stands this tall, for its picture.
 const WINDOW_ROW_H: i32 = 64;
 
 /// A running-window row: the window live where the icon would be, "Go to"

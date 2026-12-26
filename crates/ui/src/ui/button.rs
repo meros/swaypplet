@@ -140,7 +140,7 @@ pub fn set_button_kind(b: &(impl IsA<gtk4::Button> + IsA<gtk4::Widget>), kind: K
 }
 
 /// How long an armed button waits for its second press: one window for
-/// every ask, the Helm's and settings' alike (spec §7.1, R3-7).
+/// every ask, the Helm's and settings' alike.
 pub const ARMED: std::time::Duration = std::time::Duration::from_secs(3);
 
 /// A button that asks before it acts: its first press arms it (its face

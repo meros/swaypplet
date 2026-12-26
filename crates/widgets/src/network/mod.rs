@@ -58,7 +58,7 @@ const FIRST_ROWS: usize = 8;
 
 /// A signal is only coloured when it is a problem: weak is a warning, none
 /// is danger, and anything usable stays in the icon's own tone.
-/// The Wi-Fi tile's status line (spec §9.1): the network in use, joining,
+/// The Wi-Fi tile's status line: the network in use, joining,
 /// not connected; off, or off while a cable carries the traffic; airplane
 /// mode. Empty when there is nothing to say (the service down: the tile
 /// is unavailable and says why itself).
@@ -137,7 +137,7 @@ struct Current {
 struct Inner {
     /// The Helm's Wi-Fi tile's status line, told on every draw.
     tile_status: crate::TileStatus,
-    /// The Helm is shown: the watch runs (R3-11), for the tile's status;
+    /// The Helm is shown: the watch runs, for the tile's status;
     /// the page's rows and scan still wait for the page.
     helm_shown: Cell<bool>,
     /// The page is on screen.
@@ -563,7 +563,7 @@ impl NetworkSection {
         }
     }
 
-    /// Tell `f` the Wi-Fi tile's status line (spec §9.1) and whether the
+    /// Tell `f` the Wi-Fi tile's status line and whether the
     /// radio is on (`None` when there is no radio to switch), on every draw.
     pub fn connect_tile_status(&self, f: impl Fn(&str, Option<bool>) + 'static) {
         *self.0.tile_status.borrow_mut() = Some(Box::new(f));
@@ -1156,7 +1156,7 @@ impl NetworkSection {
         i.section.summary.set_label(&text);
     }
 
-    /// The page's default (spec §4.2): the first network row shown, and
+    /// The page's default: the first network row shown, and
     /// what Enter does there, which is something only when its verb is Join.
     pub fn first_network(&self) -> Option<crate::PageDefault> {
         let i = &self.0;

@@ -1617,7 +1617,7 @@ mod tests {
             source: "claude",
             id: id.into(),
             severity,
-            title: "[acme] a customer's name".into(),
+            title: "[acme] a private name".into(),
             detail: None,
             since: None,
         }

@@ -52,11 +52,11 @@ pub enum Height {
     Max(i32),
     /// One height per output for a card with a stage ([`Part::Stage`]): the
     /// chrome around the stage is measured, and the stage gets what the rule
-    /// gives it (the Helm, docs/helm/spec.md §2.2).
+    /// gives it (the Helm).
     Stage(StageRule),
 }
 
-/// The fixed stage's rule (spec §2.2): `list` is the stage's room past its
+/// The fixed stage's rule: `list` is the stage's room past its
 /// own minimum, `cap` is `list_full` on an output at least `short_below`
 /// tall and `list_short` below it, and a list under `compact_under` with
 /// full pads asks the card for compact pads and settles at `list_min` or
@@ -89,7 +89,7 @@ pub struct StageFit {
     pub narrow: bool,
 }
 
-/// Under this card width, lines that share a row take two (spec §2.4).
+/// Under this card width, lines that share a row take two.
 pub const NARROW_UNDER: i32 = 720;
 
 /// Where a stage card lands: its pads, its list, its height, its top.
@@ -101,7 +101,7 @@ pub struct StagePlace {
     pub top: i32,
 }
 
-/// The fixed stage (spec §2.2) for a surface `usable` px tall. `chrome`
+/// The fixed stage for a surface `usable` px tall. `chrome`
 /// measures the card around the stage with full pads (`false`) or compact
 /// ones (`true`); it is called with `false` first, and with `true` only
 /// when the card has to go compact, so the last call leaves the pads the
@@ -578,7 +578,7 @@ mod tests {
         assert_eq!(believed_height(Some(1440), 1080), 1080);
     }
 
-    /// The Helm's rule (spec §2.2) and its measured chrome: 328 with full
+    /// The Helm's rule and its measured chrome: 328 with full
     /// pads, 280 compact, 352 on a narrow card.
     const HELM: StageRule = StageRule {
         list_full: 280,
@@ -592,7 +592,7 @@ mod tests {
         stage_fit(usable, &HELM, |compact| if compact { 280 } else { full })
     }
 
-    /// Spec §2.4, with the bar's 61 px exclusive zone taken off each output.
+    /// One height per output, with the bar's 61 px exclusive zone taken off each output.
     #[test]
     fn one_card_height_per_output() {
         let p = |compact, list, card, top| StagePlace {

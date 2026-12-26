@@ -2433,8 +2433,8 @@ mod tests {
         assert_eq!(WallpaperMode::parse("cover"), None);
     }
 
-    /// `crates/model/data/settings-defaults.json` is what `cross-repo-guard.nix` checks
-    /// `theme/settings.nix` against, so it has to be exactly the shape and
+    /// `crates/model/data/settings-defaults.json` is what a Nix config checks
+    /// its settings against, so it has to be exactly the shape and
     /// the defaults this build carries. Regenerate it with
     /// `cargo test -- --ignored write_settings_defaults` when a field is
     /// added.

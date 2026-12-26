@@ -463,7 +463,7 @@ pub(crate) mod tests {
         }
     }
 
-    /// The two profiles kanshi.nix had.
+    /// Two profiles as kanshi writes them.
     fn kanshi() -> Vec<DisplayProfile> {
         let desk = OutputMatch {
             make: Some("NON".into()),

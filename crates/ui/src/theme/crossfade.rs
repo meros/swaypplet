@@ -4,7 +4,7 @@
 //! The token fade (`fade.rs`) moves the colours themselves, so every frame
 //! of it is a custom property on `:root` changing, and that restyles every
 //! widget in the process: 3–6 ms with the bar alone, 25–60 ms with the Helm
-//! open on every page (the Helm spec's §14 risk, measured by
+//! open on every page (measured by
 //! `dev/frame-bench.sh --steps theme`). Here the stylesheet changes once,
 //! at the start, and the frames after it restyle nothing: each window keeps
 //! the render node it drew last ([`ThemeWindow`]), and while a fade runs it

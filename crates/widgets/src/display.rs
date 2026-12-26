@@ -400,7 +400,7 @@ pub struct DisplaySection {
 }
 
 impl DisplaySection {
-    /// The page's default (spec §4.2): the extra screen's first control,
+    /// The page's default: the extra screen's first control,
     /// Stop when one is on, else the first target's Start. Never acts on
     /// Enter.
     pub fn extra_screen_first(&self) -> Option<gtk4::Widget> {

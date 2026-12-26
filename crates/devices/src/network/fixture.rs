@@ -68,10 +68,10 @@ fn base() -> Snapshot {
         networks: vec![
             wifi("Example 5G", 82, "WPA3", 5180, true, true),
             wifi("Example", 74, "WPA2", 2437, true, false),
-            wifi("Kafé Torget", 61, "", 2412, false, false),
+            wifi("Demo Café", 61, "", 2412, false, false),
             wifi("Router-4F2C", 55, "WPA2", 5500, false, false),
-            wifi("iPhone (Ada)", 44, "WPA2 WPA3", 5745, false, false),
-            wifi("Hus 12 gäst", 28, "WPA2", 2462, false, false),
+            wifi("Demo phone", 44, "WPA2 WPA3", 5745, false, false),
+            wifi("Guest network", 28, "WPA2", 2462, false, false),
         ],
         saved: vec![
             SavedNetwork {
@@ -146,7 +146,7 @@ pub fn snapshot(name: &str) -> Snapshot {
         }
         "portal" => {
             s.active = ActiveConnection::Wifi {
-                ssid: "Kafé Torget".into(),
+                ssid: "Demo Café".into(),
                 signal: 61,
                 device: "wlp0s20f3".into(),
                 freq_mhz: Some(2412),
@@ -155,7 +155,7 @@ pub fn snapshot(name: &str) -> Snapshot {
                 d.freq_mhz = Some(2412);
                 d.bitrate_mbps = Some(72);
                 d.security = String::new();
-                d.connection_id = Some("Kafé Torget".into());
+                d.connection_id = Some("Demo Café".into());
                 d.metered = Metered::GuessYes;
             }
             s.connectivity = ConnectivityState::Portal;

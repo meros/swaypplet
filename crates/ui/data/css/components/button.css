@@ -152,7 +152,7 @@ button.ui-btn.selected {
    danger fill, and along its foot a 2px bar that drains once over the
    window the second press has (`ui::ARMED`, 3 s), so the one thing on
    screen that will act on the next press says so, and for how long. It
-   never repeats and never fades the fill (spec §7.1, §8). */
+   never repeats and never fades the fill. */
 
 button.ui-btn.armed {
     background-color: var(--danger-bg);

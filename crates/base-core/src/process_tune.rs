@@ -15,7 +15,7 @@
 //!   some thirty threads, nearly all of them idle pollers. Two arenas.
 //! - After a surface unmaps, `trim_soon` hands free heap pages back.
 //!
-//! Measured 2026-12-13 on example-laptop (Arc 140V, xe), in the nested
+//! Measured 2026-12-13 on a laptop (Arc 140V, xe), in the nested
 //! headless sway of dev/frame-bench.sh, PSS after the open and theme steps
 //! and 30 s at rest, two or three runs each:
 //!
