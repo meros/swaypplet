@@ -10,7 +10,6 @@ pub mod glass_fade;
 #[doc(hidden)]
 pub mod gtk_test;
 pub mod preset;
-pub mod scatter;
 pub mod shell;
 pub mod teardown;
 pub mod theme;

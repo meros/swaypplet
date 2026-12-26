@@ -1,7 +1,7 @@
-//! Slider, switch and check: controls that hold a value.
+//! Slider and switch: controls that hold a value.
 //!
 //! `ui::slider_row(..)`, `ui::slider::adopt(&scale, Density, Arrows)`,
-//! `ui::switch()`, `ui::switch_row(..)`, `ui::check(label)`;
+//! `ui::switch()`, `ui::switch_row(..)`;
 //! `ui::set_over_range` at runtime.
 
 use gtk4::prelude::*;
@@ -191,15 +191,4 @@ pub fn switch_row(title: &str, subtitle: &str) -> (Row, gtk4::Switch) {
     let s = switch();
     r.end.append(&s);
     (r, s)
-}
-
-/// A check box with its label; accent when checked.
-///
-/// A component of the system with no surface using it since the Glass
-/// tab lost its fill checks; kept, with its stylesheet, for the next one.
-#[allow(dead_code)]
-pub fn check(label: &str) -> gtk4::CheckButton {
-    let c = gtk4::CheckButton::with_label(label);
-    c.add_css_class("ui-check");
-    c
 }

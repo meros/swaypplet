@@ -7,11 +7,11 @@ version = "0.1.0"
 edition = "2024"
 license = "MIT"
 
-# Cheap lints that pass today and stay passing: `nix flake check` runs
-# clippy with -D warnings (flake.nix `checks.clippy`), so a warning here is
-# a failed check. Candidates that do not pass yet, with today's count:
-# unused_qualifications (130), clippy::undocumented_unsafe_blocks (53),
-# clippy::mem_forget (12), trivial_casts (7).
+# Cheap lints that pass today and stay passing: dev/check.sh and GitHub run
+# clippy with -D warnings, so a warning here is a failed check.
+# Candidates that do not pass yet, with today's count: unused_qualifications
+# (130), clippy::undocumented_unsafe_blocks (53), clippy::mem_forget (12),
+# trivial_casts (7).
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "warn"
 missing_unsafe_on_extern = "warn"
@@ -81,14 +81,16 @@ glib = "0.22"
 gio = "0.22"
 gdk4 = "0.11"
 cairo-rs = "0.22"
-zbus = { version = "4", default-features = false, features = ["tokio"] }
+zbus = { version = "5", default-features = false, features = ["tokio", "blocking-api"] }
+# What zbus re-exported before version 5.
+futures-util = { version = "0.3", default-features = false }
 tokio = { version = "1", features = ["rt", "net", "time", "macros", "io-util", "sync"] }
-protobuf = "3.7"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 async-channel = "2"
 log = "0.4"
-env_logger = "0.11"
+# Without its regex engine, which serves only a pattern after a `/` in RUST_LOG.
+env_logger = { version = "0.11", default-features = false, features = ["auto-color", "humantime"] }
 libc = "0.2"
 greetd_ipc = { version = "0.10.3", features = ["sync-codec"] }
 wayland-client = "0.31"
@@ -104,112 +106,25 @@ wayland-protocols-wlr = { version = "0.3", features = ["client"] }
 gbm = { version = "0.18", default-features = false }
 khronos-egl = { version = "6", features = ["static", "1_5"] }
 glow = "0.18"
-protobuf-codegen = "3.7"
 
 # Symbols stay in a release build (the default strip removes debug info
 # only), so a crash's frames have function names (crates/screenshot/src/quality/crash.rs).
 # Line tables are left out: they cost 43 MB for posture's own code.
 [profile.release]
 strip = "debuginfo"
-# The pre-push hook's frame-gate build recompiles in seconds after an edit
-# instead of 2.5 min. The Nix build turns it off (flake.nix): a sandbox
-# has no earlier session to reuse.
+# dev/gate.sh's build recompiles in seconds after an edit instead of 2.5 min.
+# The Nix build does not read this: a sandbox has no earlier build to reuse.
 incremental = true
-
-# posture's own crates at opt-level 1, its dependencies at the profile's
-# level. LLVM spends about 130 of the crate's 155 s at opt-level 2; level 1
-# builds it in 105 s. Measured 2026-10-01 with dev/frame-bench.sh, three
-# runs each: late frames 3.3-4.3 % (level 1) against 3.3-5.2 % (level 2),
+# Our own crates at 1. LLVM spends about 130 of the crate's 155 s at level 2;
+# level 1 builds it in 105 s. Measured 2026-10-01 with dev/frame-bench.sh,
+# three runs each: late frames 3.3-4.3 % (level 1) against 3.3-5.2 % (level 2),
 # p95 work 0.72-0.78 ms against 0.66-0.98 ms. Level 0 (23 s) had a run at
 # 9.1 % late with a 19.6 ms frame, so it stays off.
-[profile.release.package.posture-base-core]
 opt-level = 1
-[profile.release.package.posture-base-gtk]
-opt-level = 1
-[profile.release.package.posture-tokens]
-opt-level = 1
-[profile.release.package.posture-model]
-opt-level = 1
-[profile.release.package.posture-ui]
-opt-level = 1
-[profile.release.package.posture-system]
-opt-level = 1
-[profile.release.package.posture-host]
-opt-level = 1
-[profile.release.package.posture-audio]
-opt-level = 1
-[profile.release.package.posture-devices]
-opt-level = 1
-[profile.release.package.posture-notifyd]
-opt-level = 1
-[profile.release.package.posture-displays]
-opt-level = 1
-[profile.release.package.posture-ambient]
-opt-level = 1
-[profile.release.package.posture-jump]
-opt-level = 1
-[profile.release.package.posture-screenshot]
-opt-level = 1
-[profile.release.package.posture-fp]
-opt-level = 1
-[profile.release.package.posture-switch-user]
-opt-level = 1
-[profile.release.package.posture-auth-card]
-opt-level = 1
-[profile.release.package.posture-lock]
-opt-level = 1
-[profile.release.package.posture-greet]
-opt-level = 1
-[profile.release.package.posture-idle]
-opt-level = 1
-[profile.release.package.posture-polkit]
-opt-level = 1
-[profile.release.package.posture-notifications]
-opt-level = 1
-[profile.release.package.posture-widgets]
-opt-level = 1
-[profile.release.package.posture-settings-kit]
-opt-level = 1
-[profile.release.package.posture-launcher]
-opt-level = 1
-[profile.release.package.posture-settings-alerts]
-opt-level = 1
-[profile.release.package.posture-settings-bar]
-opt-level = 1
-[profile.release.package.posture-settings-displays]
-opt-level = 1
-[profile.release.package.posture-settings-glass]
-opt-level = 1
-[profile.release.package.posture-settings-idle]
-opt-level = 1
-[profile.release.package.posture-settings-input]
-opt-level = 1
-[profile.release.package.posture-settings-launcher]
-opt-level = 1
-[profile.release.package.posture-settings-look]
-opt-level = 1
-[profile.release.package.posture-settings-quality]
-opt-level = 1
-[profile.release.package.posture-settings-system]
-opt-level = 1
-[profile.release.package.posture-settings]
-opt-level = 1
-[profile.release.package.posture-bar]
-opt-level = 1
-[profile.release.package.posture-panel]
-opt-level = 1
-[profile.release.package.posture-osd]
-opt-level = 1
-[profile.release.package.posture-dmenu]
-opt-level = 1
-[profile.release.package.posture-share]
-opt-level = 1
-[profile.release.package.posture-label]
-opt-level = 1
-[profile.release.package.posture-app]
-opt-level = 1
-[profile.release.package.posture]
-opt-level = 1
+
+# Every crate that is not ours, as the installed package has it (nix/package.nix).
+[profile.release.package."*"]
+opt-level = 2
 
 [profile.dev]
 opt-level = 0

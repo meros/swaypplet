@@ -26,6 +26,7 @@ mod calc;
 pub mod command_stream;
 pub mod elephant;
 pub mod frecency;
+mod protobuf;
 pub mod route;
 pub mod sources;
 mod windows;

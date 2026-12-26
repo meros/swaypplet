@@ -28,6 +28,11 @@ use posture_base_core::fmt::{self, Ago, bytes};
 use posture_base_core::service::{Changes, Observed};
 
 const DIR: &str = "/var/lib/backup-status";
+
+/// Whether this computer has backup jobs that report here.
+pub fn exists() -> bool {
+    std::path::Path::new(DIR).exists()
+}
 /// Read order, which is also display order: the big one first.
 const JOBS: [&str; 2] = ["home", "locked"];
 /// The jobs run nightly. One missed night is noise (a laptop that stayed

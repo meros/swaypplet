@@ -29,7 +29,7 @@ pub mod verify;
 
 use std::time::Duration;
 
-use zbus::export::futures_util::{FutureExt, StreamExt};
+use futures_util::{FutureExt, StreamExt};
 use zbus::proxy;
 
 use posture_base_core::logind::take_sleep_inhibitor;
@@ -41,7 +41,7 @@ use posture_base_core::logind::take_sleep_inhibitor;
     default_service = "net.reactivated.Fprint",
     default_path = "/net/reactivated/Fprint/Manager"
 )]
-pub(crate) trait Manager {
+pub trait Manager {
     fn get_default_device(&self) -> zbus::Result<zbus::zvariant::OwnedObjectPath>;
 }
 
@@ -49,7 +49,7 @@ pub(crate) trait Manager {
     interface = "net.reactivated.Fprint.Device",
     default_service = "net.reactivated.Fprint"
 )]
-pub(crate) trait Device {
+pub trait Device {
     /// Empty username = the calling user (polkit-gated to active local sessions).
     fn claim(&self, username: &str) -> zbus::Result<()>;
     fn release(&self) -> zbus::Result<()>;
@@ -176,6 +176,16 @@ async fn device_proxy(conn: &zbus::Connection) -> Result<DeviceProxy<'static>, S
 }
 
 // --- shared verify engine --------------------------------------------------
+
+/// How long to wait after fprintd did not answer. D-Bus starts fprintd on
+/// demand, so `ServiceUnknown` says that it is not installed: ask rarely then.
+fn resolve_retry(err: &str) -> Duration {
+    Duration::from_secs(if err.contains("ServiceUnknown") {
+        60
+    } else {
+        2
+    })
+}
 
 /// Progress reported by [`verify_engine`] to its caller's sink.
 pub enum EngineEvent {
@@ -382,7 +392,7 @@ pub async fn verify_engine(
                     } else {
                         log::debug!("fprintd resolve retry {resolve_fails}: {err}");
                     }
-                    tokio::time::sleep(Duration::from_secs(2)).await;
+                    tokio::time::sleep(resolve_retry(&err)).await;
                     continue 'link;
                 }
             }
@@ -825,6 +835,13 @@ mod tests {
         let mut owed = 1;
         // A reader that vanished needs the reclaim path, echo or not.
         assert!(!absorb_echo(&mut owed, &Verify::Disconnected));
+    }
+
+    #[test]
+    fn a_computer_without_fprintd_is_asked_rarely() {
+        let unknown = zbus::Error::FDO(Box::new(zbus::fdo::Error::ServiceUnknown("x".into())));
+        assert_eq!(resolve_retry(&unknown.to_string()), Duration::from_secs(60));
+        assert_eq!(resolve_retry("no reply in 5s"), Duration::from_secs(2));
     }
 
     #[test]

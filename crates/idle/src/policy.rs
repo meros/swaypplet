@@ -599,10 +599,11 @@ fn event(s: &mut State, ev: Ev, w: &impl World, out: &mut Vec<Effect>) {
             // Sitting still is not being away. While the sensor sees someone
             // the 300 s tier is suppressed and the absence path owns locking
             // instead; nothing re-arms this tier until input resumes, which
-            // is the intent.
+            // is the intent. With the walk-away lock off nothing would lock
+            // after the departure, so then the timer alone decides.
             if w.no_lock() {
                 log::info!("idle.lock: skip (No Lock)");
-            } else if s.present == Some(true) {
+            } else if s.cfg.walk_away_lock && s.present == Some(true) {
                 log::info!("idle.lock: skip (present)");
             } else {
                 log::info!("idle.lock: {}s idle — fire", s.cfg.lock_after_s);
@@ -962,8 +963,12 @@ mod tests {
         }
     }
 
+    /// With the walk-away lock on, which is not the default.
     fn state(w: &Fake) -> State {
-        let cfg = Idle::default();
+        let cfg = Idle {
+            walk_away_lock: true,
+            ..Idle::default()
+        };
         State::new(cfg, cfg, w.now() + Duration::from_secs(60), false)
     }
 
@@ -1403,6 +1408,20 @@ mod tests {
             &w,
         );
         assert!(step(&mut s, Input::Event(Ev::Idled(Timeout::Lock)), &w).is_empty());
+    }
+
+    /// The sensor must not hold the timer off when nothing locks on leaving:
+    /// the computer would stay open.
+    #[test]
+    fn without_the_walk_away_lock_the_timer_locks_whatever_the_sensor_sees() {
+        let w = Fake::new();
+        let cfg = Idle::default();
+        let mut s = State::new(cfg, cfg, w.now() + Duration::from_secs(60), false);
+        sensor(&mut s, &w, true);
+        assert_eq!(
+            step(&mut s, Input::Event(Ev::Idled(Timeout::Lock)), &w),
+            [Effect::StartLocker("idle")]
+        );
     }
 
     fn sensor(s: &mut State, w: &Fake, present: bool) -> Vec<Effect> {

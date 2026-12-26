@@ -119,6 +119,10 @@ pub struct Inputs {
     /// What the wallpaper is behind text that stands on it, when the panel
     /// has measured it (§3.3, `backdrop.rs`).
     pub backdrop: Option<Backdrop>,
+    /// Nothing draws glass behind a card, so a card is a plain opaque
+    /// surface (§4).
+    #[serde(default)]
+    pub solid: bool,
 }
 
 impl Default for Inputs {
@@ -131,6 +135,7 @@ impl Default for Inputs {
             motion: 100,
             tint: Tint::Off,
             backdrop: None,
+            solid: false,
         }
     }
 }
@@ -186,6 +191,7 @@ pub(super) mod every {
                                 motion: 100,
                                 tint,
                                 backdrop: None,
+                                solid: false,
                             });
                         }
                     }

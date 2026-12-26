@@ -276,7 +276,8 @@ These are the only colour names a rule may use.
 
 | Token | Value | Use |
 |---|---|---|
-| `--surface-key` | `#32302f` at 0.50 | what a glass card paints, and only so the compositor finds its shape (§4). Never shown. |
+| `--surface-key` | `#32302f` at 0.50 | what a glass card paints, and only so the compositor finds its shape (§4). Never shown. Where the compositor draws no glass: `--neutral-4`, opaque. |
+| `--card-edge` | transparent | a card's 1px border. Where the compositor draws no glass: `--border-strong`. |
 | `--surface-raised` | `--neutral-4` | a surface with no glass behind it (the `.no-glass` fallback, the greeter's bare card) |
 | `--scrim` | black at 0.20 | the ground of a well and of an editor's canvas |
 
@@ -693,7 +694,7 @@ The API has three shapes (the module docs of `crates/ui/src/ui/mod.rs`):
 | Expander (`expander`) | `ui::section(icon, title, summary)` → `Section`, `ui::disclosure(label)` → `Expander`; `set_open`, `Section::show_as_page` | | | `.ui-section` (`.open`, `.page`) and its parts, `.ui-disclosure(.open)`, `.ui-chevron` |
 | Toggle tile (`tile`) | `ui::tile_toggle(icon, title)` | | `set_loading` | `.ui-tile(.on)`, `.ui-tile-toggle(.loading)`, `.ui-tile-title` |
 | Split tile (`tile`) | `ui::tile_split(icon, title)` → `SplitTile { root, toggle, detail, status }` | | `set_tile_status`, `set_loading` | `.ui-tile-split(.on)`, `.ui-tile-body`, `.ui-tile-detail`, `.ui-tile-status`: the body toggles, the chevron opens the detail, never the other way round |
-| Slider, switch, check (`slider`) | `ui::slider_row(icon, min, max, step)` → `SliderRow` (`icon_button(tooltip)`), `ui::switch()`, `ui::switch_row(..)`, `ui::check(label)` | `ui::slider::adopt(&scale, Density)` | `set_over_range` | `.ui-slider` (`.dense`, `.over`), `.ui-slider-row` and its parts, `.ui-switch`, `.ui-check` |
+| Slider, switch (`slider`) | `ui::slider_row(icon, min, max, step)` → `SliderRow` (`icon_button(tooltip)`), `ui::switch()`, `ui::switch_row(..)` | `ui::slider::adopt(&scale, Density)` | `set_over_range` | `.ui-slider` (`.dense`, `.over`), `.ui-slider-row` and its parts, `.ui-switch` |
 | Field (`field`) | `ui::field(label, &input)`, `ui::text_area(lines)` → `(ScrolledWindow, TextView)`, `ui::dropdown(choices)` | `ui::entry::adopt(&e, FieldSize)`, `ui::dropdown::adopt(&d)` | `set_field_state(FieldState, on)` | `.ui-field` (`.armed`, `.busy`, `.reject`), `.ui-field-label`, `.ui-entry(.large)`, `.ui-text-area`, `.ui-dropdown` |
 | Menu (`menu`) | `ui::menu()`, `ui::menu_item(label, accel, danger)` | | | `.ui-menu`, `.ui-menu-item(.danger)`, `.ui-menu-accel` |
 | Popover (`popover`) | `ui::popover(&child, position)` (its child is a `Card::Solid`) | | | `.ui-popover` |

@@ -39,8 +39,8 @@ Add Posture to your flake and turn it on:
 Then `sudo nixos-rebuild switch`, log out, and log in to sway again. The bar
 is at the bottom of the screen.
 
-On plain sway, cards are see-through without blur, because sway has none. They
-are hard to read over a busy wallpaper; a plain one helps.
+The glass is Poise's: Posture asks the compositor for it and sets it up by
+itself. On sway and SwayFX the cards are plain and opaque.
 
 Do not give Posture your own nixpkgs with `follows` at first: it is built and
 tested with the one in its lock file.
@@ -138,6 +138,11 @@ programs.posture.settings = {
 
 `posture settings` prints every name with its value.
 
+Settings show only what this computer has. On a laptop with a presence sensor
+there is a switch "Lock when I walk away". It is off until you turn it on.
+A fingerprint reader works on the lock screen when `services.fprintd.enable`
+is on and your finger is enrolled (`fprintd-enroll`).
+
 ## Update
 
 `nix flake update posture`, then rebuild. The running shell stays the old one
@@ -176,9 +181,8 @@ fonts Ubuntu Sans Nerd Font, Ubuntu Sans and JetBrains Mono.
 
 ## Not supported
 
-Face unlock, and locking when you walk away, need a camera service that is
-not published yet. Without it their settings do nothing, and the password
-works as always.
+Face unlock needs a camera service that is not published yet. Settings show it
+only where that service runs.
 
 The login screen (`posture greet`), fingerprints there, and switching users
 exist in the code, but nobody outside the project has read them. The module

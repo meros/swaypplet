@@ -69,7 +69,7 @@ static SEGMENTS: [Segment; 9] = [
     },
     Segment {
         label: "Presence",
-        hint: "Whether the presence sensor sees you. A machine without the sensor shows nothing here anyway.",
+        hint: "Whether the presence sensor sees you. Shows while Lock when I walk away is on (Idle & Lock).",
         get: |b| b.presence,
         set: |b, v| b.presence = v,
     },
@@ -103,6 +103,8 @@ static SEGMENTS: [Segment; 9] = [
 /// show gets no switch.
 fn on_host(label: &str, host: Host) -> bool {
     match label {
+        "Presence" => host.presence,
+        "Backup" => host.backup,
         "Fyr" => host.fyr,
         "System update" => host.nx,
         _ => true,
@@ -417,8 +419,11 @@ pub fn search(host: Host) -> &'static [Entry] {
 mod tests {
     use super::*;
 
+    /// The segments that need something of the host.
+    const PARTS: [&str; 4] = ["Presence", "Backup", "Fyr", "System update"];
+
     #[test]
-    fn only_a_host_with_fyr_and_nx_has_their_switches() {
+    fn only_a_host_with_the_part_has_its_switch() {
         posture_ui::gtk_test::run("bar pane by host", || {
             let labels = |host| -> Vec<&str> {
                 let pane = BarPane::on(host);
@@ -426,20 +431,20 @@ mod tests {
             };
             let (full, bare) = (labels(Host::FULL), labels(Host::BARE));
             assert_eq!(full.len(), SEGMENTS.len());
-            assert_eq!(bare.len(), SEGMENTS.len() - 2);
-            assert!(!bare.contains(&"Fyr") && !bare.contains(&"System update"));
+            assert_eq!(bare.len(), SEGMENTS.len() - PARTS.len());
+            assert!(PARTS.iter().all(|p| !bare.contains(p)));
         });
     }
 
     #[test]
     fn a_row_the_host_does_not_have_is_not_searched() {
         let has = |host, title: &str| search(host).iter().any(|e| e.title == title);
-        for title in ["Fyr", "System update"] {
+        for title in PARTS {
             assert!(has(Host::FULL, title), "{title}");
             assert!(!has(Host::BARE, title), "{title}");
         }
         assert_eq!(search(Host::FULL).len(), SEARCH.len());
-        assert_eq!(search(Host::BARE).len(), SEARCH.len() - 2);
+        assert_eq!(search(Host::BARE).len(), SEARCH.len() - PARTS.len());
     }
 
     #[test]

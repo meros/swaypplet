@@ -139,6 +139,12 @@ pub fn open_from(widget: &impl IsA<gtk4::Widget>) {
     };
     posture_base_core::spawn::spawn_work(
         move || {
+            // One that lists its features and not this one does not have it.
+            if posture_base_core::sway::features::known_or_ask()
+                .is_some_and(|f| f.denies("handoff"))
+            {
+                return Ok(());
+            }
             let usable = placement.connector.as_deref().and_then(usable_area);
             let (ox, oy) = placement.origin(usable);
             posture_base_core::sway::ipc::run_command_blocking(&format!(

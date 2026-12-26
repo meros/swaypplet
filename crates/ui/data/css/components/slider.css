@@ -4,7 +4,7 @@
    Controls that hold a value: the slider (normal and dense, its marks and
    its over-range fill), the switch and the check.
 
-   owns: ui-slider ui-slider-row ui-slider-icon ui-slider-value ui-switch ui-check ui-level ui-level-value ui-level-open
+   owns: ui-slider ui-slider-row ui-slider-icon ui-slider-value ui-switch ui-level ui-level-value ui-level-open
    ══════════════════════════════════════════════════════════════════════ */
 
 scale.ui-slider {
@@ -166,52 +166,6 @@ scale.ui-slider.dense slider {
     min-width: 12px;
     min-height: 12px;
     margin: calc(-1 * var(--space-2)) 0;
-}
-
-/* ── Check ──
-   A check box and its label. Accent means on, as on a switch. */
-
-checkbutton.ui-check {
-    color: var(--fg);
-    font-size: var(--type-label);
-}
-
-checkbutton.ui-check check {
-    min-width: 14px;
-    min-height: 14px;
-    border: 1px solid var(--border-strong);
-    border-radius: var(--radius-mark);
-    background-color: var(--fill-1);
-    background-image: none;
-    box-shadow: none;
-    color: var(--on-accent);
-    transition: background-color var(--motion-state), background-image var(--motion-state);
-}
-
-checkbutton.ui-check check:hover {
-    background-image: linear-gradient(var(--state-hover), var(--state-hover));
-}
-
-checkbutton.ui-check check:checked {
-    border-color: transparent;
-    background-color: var(--accent-bg);
-}
-
-checkbutton.ui-check:focus-visible {
-    outline: none;
-}
-
-checkbutton.ui-check:focus-visible check {
-    outline: 2px solid var(--focus-ring);
-    outline-offset: 2px;
-}
-
-checkbutton.ui-check:disabled {
-    opacity: 0.5;
-}
-
-checkbutton.ui-check:disabled check {
-    background-image: none;
 }
 
 /* ── Level ──

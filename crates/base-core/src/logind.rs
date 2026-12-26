@@ -9,7 +9,7 @@
 
 use std::time::Duration;
 
-use zbus::export::futures_util::StreamExt;
+use futures_util::StreamExt;
 use zbus::zvariant::{OwnedFd, OwnedObjectPath};
 
 /// ListSessions row: (session_id, uid, user, seat, object_path).

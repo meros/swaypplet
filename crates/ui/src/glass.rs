@@ -4,10 +4,13 @@
 //! Nix owns the shipped material (`glass.nix`) and
 //! writes it, the four geometries and the namespace table to
 //! `/etc/posture/glass.json`. That file is the *system default*: the state a
-//! Reset returns to, and the baseline an override is an override of. Its
-//! absence means this host does not configure glass, and the pane hides the
-//! group rather than editing numbers it had to invent — the same feature-flag
-//! shape `switch_user::config()` uses.
+//! Reset returns to, and the baseline an override is an override of.
+//!
+//! Without that file nobody has configured the compositor, and Posture does
+//! it: where the compositor promises `liquid_glass` (`sway::features`) it
+//! gets the shipped material and everything the sway config would have said
+//! ([`System::builtin`]); where it does not, cards are opaque
+//! ([`meet_compositor`]) and the pane has nothing to edit.
 //!
 //! An edit goes two places. It goes at the compositor immediately, over IPC,
 //! because a material you cannot see while you drag the slider is not being
@@ -27,7 +30,7 @@
 //! `blur_ignore_transparent` or `corner_radius`. The first belongs to
 //! `anim::set_layer_blur`, which counts a namespace's live surfaces and
 //! toggles the material at the population boundaries; the other two belong to
-//! the sway config. All three survive a write from here because
+//! the sway config, where there is one for glass. All three survive a write from here because
 //! `layer_criteria_add` clones a namespace's existing effects before parsing
 //! the new list — which is also why this module may send a partial material
 //! and get a whole one.
@@ -427,14 +430,64 @@ pub struct System {
     /// the sway config's `layer_effects` blocks are, so a live edit reaches
     /// exactly the surfaces the config configures.
     pub surfaces: BTreeMap<String, String>,
+    /// No sway config sets up these surfaces, so a push says all of it: that
+    /// there is glass, which paint is only the mask, and the corners.
+    #[serde(skip)]
+    pub whole: bool,
+}
+
+/// Where the system's glass is configured, if it is.
+fn system_config() -> String {
+    std::env::var("POSTURE_GLASS_CONFIG").unwrap_or_else(|_| SYSTEM_CONFIG.to_string())
+}
+
+fn configured() -> bool {
+    std::path::Path::new(&system_config()).exists()
+}
+
+/// Learn whether the compositor draws glass, and set the cards to it. The
+/// process that owns the theme calls this before its first stylesheet, so
+/// that no card is seen see-through first. It waits for one answer over the
+/// socket, at most half a second, and not at all where the system configures
+/// glass.
+pub fn meet_compositor() {
+    if !configured() {
+        posture_base_core::sway::features::ask_now();
+    }
+    settle();
+}
+
+/// The same after a reload: the compositor may be another build now. Where
+/// Posture sets up the glass, a reload has also taken it away. The system's
+/// own is [`apply_saved`]'s, which does not wait for this.
+pub fn meet_compositor_again() {
+    posture_base_core::sway::features::ask(|_| {
+        super::anim::ask_about_motion_again();
+        if configured() {
+            return;
+        }
+        settle();
+        crate::theme::changed();
+        apply_saved();
+    });
+}
+
+fn settle() {
+    let bare = !configured()
+        && posture_base_core::sway::features::known().is_some_and(|f| !f.has("liquid_glass"));
+    crate::theme::set_solid(bare);
 }
 
 impl System {
-    /// The shipped material and its surfaces, or `None` on a host that does
-    /// not configure glass.
+    /// The shipped material and its surfaces, or `None` where there is no
+    /// glass.
     pub fn load() -> Option<System> {
-        let path =
-            std::env::var("POSTURE_GLASS_CONFIG").unwrap_or_else(|_| SYSTEM_CONFIG.to_string());
+        if !configured() {
+            return posture_base_core::sway::features::known()
+                .is_some_and(|f| f.has("liquid_glass"))
+                .then(System::builtin);
+        }
+        let path = system_config();
         let raw = std::fs::read(&path).ok()?;
         match serde_json::from_slice::<System>(&raw) {
             Ok(system) => {
@@ -448,6 +501,59 @@ impl System {
                 None
             }
         }
+    }
+
+    /// The glass Posture ships: the preset of that name, the bevel of each
+    /// class, and every surface that [`Namespace::glass`] gives one.
+    ///
+    /// [`Namespace::glass`]: crate::shell::Namespace::glass
+    pub fn builtin() -> System {
+        use crate::shell::Namespace;
+        let geometry = |bezel, thickness| Geometry { bezel, thickness };
+        System {
+            material: crate::preset::plain(),
+            mask_threshold: 0.40,
+            geometries: [
+                ("thin", geometry(18.0, 84.0)),
+                ("panel", geometry(30.0, 150.0)),
+                ("lock", geometry(30.0, 150.0)),
+            ]
+            .map(|(class, g)| (class.to_string(), g))
+            .into(),
+            surfaces: Namespace::ALL
+                .into_iter()
+                .filter_map(|ns| Some((ns.as_str().to_string(), ns.glass()?.to_string())))
+                .collect(),
+            whole: true,
+        }
+    }
+
+    /// What a sway config would have said about `namespace` besides the
+    /// material, each effect with its separator in front.
+    ///
+    /// `blur_ignore_transparent` is not optional: a surface is far bigger
+    /// than the card on it, and without this the whole of it is one slab.
+    /// The key's tolerance is one step of 8 bits, what rounding costs the
+    /// paint on its way to the compositor.
+    fn setup(namespace: &str) -> String {
+        use crate::shell::Namespace;
+        let (key, alpha) = posture_tokens::SURFACE_KEY;
+        let mut out = format!(
+            "; liquid_glass enable; blur_ignore_transparent enable; \
+             liquid_glass_fill_key {}; liquid_glass_fill_key_alpha {alpha}; \
+             liquid_glass_fill_key_tolerance {:.6}",
+            key.css(),
+            1.0 / 255.0
+        );
+        let corner = match Namespace::parse(namespace) {
+            Some(Namespace::Bar) => Some("thin"),
+            Some(Namespace::SessionLock) => Some("card"),
+            _ => None,
+        };
+        if let Some(name) = corner {
+            let _ = write!(out, "; corner_radius {}", posture_tokens::radius(name));
+        }
+        out
     }
 
     /// Where the shipped `surfaces` table and [`Namespace::glass`] disagree,
@@ -536,6 +642,9 @@ impl System {
             m.surface.as_str(),
             m.fill_color
         );
+        if self.whole {
+            out.push_str(&System::setup(namespace));
+        }
         Some(out)
     }
 
@@ -579,6 +688,21 @@ impl System {
             Some(_) => m.fill_color.clone(),
             None => posture_tokens::SURFACE_KEY.0.css(),
         };
+        if self.whole {
+            // The bar's own, but the squircle: on a strip this short and this
+            // wide the droplet's contours meet in a dark line along it.
+            let mut strip = tuning.clone();
+            strip.material.surface = SurfaceKind::ConvexSquircle;
+            strip.material.fill_color = fill;
+            strip.material.fill_alpha = m.fill_alpha.max(TAB_STRIP_FILL);
+            let bare = System {
+                whole: false,
+                ..self.clone()
+            };
+            let effects = bare.effects(crate::shell::Namespace::Bar.as_str(), &strip)?;
+            let setup = System::setup("tab-strip");
+            return Some(format!("layer_effects \"tab-strip\" \"{effects}{setup}\""));
+        }
         Some(format!(
             "layer_effects \"tab-strip\" \"liquid_glass_fill_color {fill}; \
              liquid_glass_fill_alpha {:.6}; liquid_glass_absorb {:.6}; \
@@ -708,7 +832,7 @@ fn replay(inputs: posture_tokens::Inputs, on_config: bool) {
     };
     let preview = LIVE_PREVIEW.with(|p| p.borrow().clone());
     let saved = preview.or_else(load_override);
-    if config_already_shows(on_config, saved.is_some(), inputs) {
+    if config_already_shows(on_config && !system.whole, saved.is_some(), inputs) {
         // Nothing to send, but a later mode switch fades from it.
         super::glass_fade::assume(for_mode(Tuning::system(&system), inputs));
         return;
@@ -924,7 +1048,41 @@ mod tests {
                 (Namespace::Bar.as_str().into(), "thin".into()),
                 (Namespace::Panel.as_str().into(), "panel".into()),
             ]),
+            whole: false,
         }
+    }
+
+    /// Posture's own setup says everything a sway config would, for every
+    /// surface and for the tab strip; a configured system hears none of it.
+    #[test]
+    fn the_built_in_glass_says_all_of_it() {
+        let sys = System::builtin();
+        assert_eq!(sys.drift(), Vec::<String>::new());
+        let cmd = sys.command(&Tuning::system(&sys));
+        let blocks: Vec<&str> = cmd.split("layer_effects ").skip(1).collect();
+        assert_eq!(blocks.len(), sys.surfaces.len() + 1);
+        for block in &blocks {
+            for effect in [
+                "liquid_glass enable",
+                "blur_ignore_transparent enable",
+                "liquid_glass_fill_key #32302f;",
+                "liquid_glass_bezel",
+            ] {
+                assert!(block.contains(effect), "{effect} missing in {block}");
+            }
+        }
+        let of = |ns: &str| {
+            let start = format!("\"{ns}\" ");
+            *blocks.iter().find(|b| b.starts_with(&start)).unwrap()
+        };
+        assert!(of("posture-bar").contains("corner_radius 19"));
+        assert!(of("session-lock").contains("corner_radius 33"));
+        assert!(of("tab-strip").contains("liquid_glass_surface convex_squircle"));
+        assert!(!of("tab-strip").contains("fill_color none"));
+
+        let configured = system();
+        let cmd = configured.command(&Tuning::system(&configured));
+        assert!(!cmd.contains("fill_key") && !cmd.contains("liquid_glass enable"));
     }
 
     /// The table as the code describes it: what `/etc/posture/glass.json`

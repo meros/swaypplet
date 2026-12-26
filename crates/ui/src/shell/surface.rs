@@ -47,9 +47,6 @@ use super::layer::{self, LayerShellConfig};
 use super::namespace::Namespace;
 use crate::{anim, anim::SlideBin};
 
-/// Cached integer input-region rectangles for deduplicating Wayland requests.
-type InputKey = Vec<(i32, i32, i32, i32)>;
-
 /// A layer surface and what is on it. Cloning shares it; the surface is
 /// destroyed with the last handle (see the module docs).
 #[derive(Clone)]
@@ -72,9 +69,6 @@ struct Inner {
     slide: Option<SlideBin>,
     /// Present for single-card and multi-card glass surfaces.
     reveal: Option<anim::Reveal>,
-    /// Last input-region rectangle list sent to the current `gdk::Surface`,
-    /// to avoid redundant Wayland `set_input_region` requests.
-    last_input: Rc<RefCell<Option<InputKey>>>,
     /// Set once [`Surface::teardown`] has run: the window is gone already.
     torn: std::cell::Cell<bool>,
     /// Counts down to [`Inner::release_buffers`] while hidden.
@@ -196,7 +190,6 @@ pub struct Builder<'a> {
     /// `.no_card()`.
     card: Option<CardMode>,
     slide: Option<(gtk4::Orientation, f64)>,
-    scatter: bool,
     wrap: Option<Wrap<'a>>,
     apron: Option<(gtk4::Align, &'a str)>,
 }
@@ -221,7 +214,6 @@ impl Surface {
             resizable: None,
             card: None,
             slide: None,
-            scatter: false,
             wrap: None,
             apron: None,
         }
@@ -258,15 +250,6 @@ impl Surface {
         if !cards.iter().any(|c| c.upgrade().as_ref() == Some(w)) {
             cards.push(w.downgrade());
         }
-    }
-
-    /// Stop tracking a slab previously passed to [`Self::track_card`].
-    pub fn untrack_card(&self, card: &impl IsA<gtk4::Widget>) {
-        let w = card.upcast_ref();
-        self.inner
-            .cards
-            .borrow_mut()
-            .retain(|c| c.upgrade().is_some_and(|live| &live != w));
     }
 
     /// The bin the card slides in, for a surface built with
@@ -421,124 +404,6 @@ impl Surface {
         });
         self.inner.root.add_controller(gesture);
     }
-
-    /// Set the Wayland input region on this surface's `gdk::Surface`, or pass
-    /// `None` to accept input across the whole surface again.
-    pub fn set_input_region(&self, region: Option<&gdk::cairo::Region>) {
-        *self.inner.last_input.borrow_mut() = None;
-        if let Some(surface) = self.inner.window.surface() {
-            surface.set_input_region(region);
-        }
-    }
-
-    /// Clip pointer input to the union of `rects` in surface-local logical
-    /// coordinates; everything outside falls through to whatever sits behind
-    /// this layer surface. Skips the Wayland request when `rects` matches the
-    /// region already applied to the live `gdk::Surface`.
-    pub fn set_input_rects(&self, rects: &[gdk::cairo::RectangleInt]) {
-        let Some(surface) = self.inner.window.surface() else {
-            return;
-        };
-        let key: Vec<(i32, i32, i32, i32)> = rects
-            .iter()
-            .filter(|r| r.width() > 0 && r.height() > 0)
-            .map(|r| (r.x(), r.y(), r.width(), r.height()))
-            .collect();
-        if self.inner.last_input.borrow().as_ref() == Some(&key) {
-            return;
-        }
-        let region = input_region(rects.iter().copied());
-        surface.set_input_region(Some(&region));
-        *self.inner.last_input.borrow_mut() = Some(key);
-    }
-
-    /// Make the whole surface click-through (`true`, empty input region) or
-    /// restore full-surface input (`false`).
-    pub fn set_click_through(&self, click_through: bool) {
-        if click_through {
-            self.set_input_rects(&[]);
-        } else {
-            self.clear_input_clip();
-        }
-    }
-
-    /// Restore full-surface pointer input (modal click-to-dismiss mode).
-    pub fn clear_input_clip(&self) {
-        self.set_input_region(None);
-    }
-
-    /// Clip pointer input to the union of the current visual bounds of
-    /// `widgets` (including any `GskTransform` allocation transforms), letting
-    /// clicks in the air gaps between slabs pass straight through to the
-    /// desktop behind the surface.
-    pub fn clip_input_to_widgets(&self, widgets: &[&gtk4::Widget]) {
-        let (ox, oy) = self.inner.window.surface_transform();
-        let rects: Vec<gdk::cairo::RectangleInt> = widgets
-            .iter()
-            .filter(|w| w.is_drawable())
-            .filter_map(|w| {
-                let b = w.compute_bounds(&self.inner.window)?;
-                rect_int(
-                    f64::from(b.x()) + ox,
-                    f64::from(b.y()) + oy,
-                    f64::from(b.width()),
-                    f64::from(b.height()),
-                )
-            })
-            .collect();
-        self.set_input_rects(&rects);
-    }
-
-    /// Clip pointer input to every drawable card on this surface (the outer
-    /// card if present, any slab registered with [`Self::track_card`], and
-    /// every top-level `.ui-card` descendant under [`Self::root`]).
-    pub fn clip_input_to_cards(&self) {
-        let mut widgets: Vec<gtk4::Widget> = Vec::new();
-        if let Some(card) = &self.inner.card {
-            widgets.push(card.clone().upcast());
-        } else {
-            collect_cards(self.inner.root.upcast_ref(), &mut widgets);
-            for weak in self.inner.cards.borrow().iter() {
-                if let Some(w) = weak.upgrade()
-                    && !widgets.contains(&w)
-                {
-                    widgets.push(w);
-                }
-            }
-        }
-        let refs: Vec<&gtk4::Widget> = widgets.iter().collect();
-        self.clip_input_to_widgets(&refs);
-    }
-}
-
-/// Build a `cairo::Region` covering the union of `rects`, ignoring empty
-/// rectangles (`width <= 0` or `height <= 0`).
-pub fn input_region(
-    rects: impl IntoIterator<Item = gdk::cairo::RectangleInt>,
-) -> gdk::cairo::Region {
-    let region = gdk::cairo::Region::create();
-    for r in rects {
-        if r.width() > 0 && r.height() > 0 {
-            let _ = region.union_rectangle(&r);
-        }
-    }
-    region
-}
-
-/// Convert logical floating-point bounds to an integer rectangle covering the
-/// whole box (flooring top-left, ceiling bottom-right), or `None` when the box
-/// has no area or is non-finite.
-pub fn rect_int(x: f64, y: f64, w: f64, h: f64) -> Option<gdk::cairo::RectangleInt> {
-    if !(x.is_finite() && y.is_finite() && w.is_finite() && h.is_finite()) || w <= 0.0 || h <= 0.0 {
-        return None;
-    }
-    let left = x.floor() as i32;
-    let top = y.floor() as i32;
-    let right = (x + w).ceil() as i32;
-    let bottom = (y + h).ceil() as i32;
-    let rw = right - left;
-    let rh = bottom - top;
-    (rw > 0 && rh > 0).then(|| gdk::cairo::RectangleInt::new(left, top, rw, rh))
 }
 
 fn hit_on_card(
@@ -566,20 +431,6 @@ fn hit_on_card(
         cur = w.parent();
     }
     false
-}
-
-/// Depth-first walk collecting top-level `.ui-card` widgets under `node`
-/// (without descending past a card already found).
-fn collect_cards(node: &gtk4::Widget, out: &mut Vec<gtk4::Widget>) {
-    let mut child = node.first_child();
-    while let Some(c) = child {
-        if crate::ui::card::is_card(&c) {
-            out.push(c.clone());
-        } else {
-            collect_cards(&c, out);
-        }
-        child = c.next_sibling();
-    }
 }
 
 impl<'a> Builder<'a> {
@@ -688,14 +539,6 @@ impl<'a> Builder<'a> {
         self
     }
 
-    /// EXPERIMENT (`crate::scatter`): with `POSTURE_SCATTER=1`, the card
-    /// enters and leaves through a mist instead of the fade and the slide.
-    /// Without the variable this does nothing.
-    pub fn scatter(mut self) -> Self {
-        self.scatter = true;
-        self
-    }
-
     /// Put something between the root and the card (or its slide bin): `f`
     /// is given that widget and returns what the root holds instead. For a
     /// card placed inside its surface by a parent of its own (a notification
@@ -793,23 +636,6 @@ impl<'a> Builder<'a> {
             (Some(card), None) => Some(card.clone().upcast()),
             _ => None,
         };
-        // EXPERIMENT (crates/ui/src/scatter.rs): a surface that asked for
-        // it condenses out of a mist instead of sliding, when
-        // POSTURE_SCATTER=1.
-        let scatter = (self.scatter && card.is_some() && crate::scatter::enabled()).then(|| {
-            let bin = crate::scatter::ScatterBin::new();
-            // The hidden pose, as the slide bin's: a surface presented
-            // before its first show must not draw a frame of the card.
-            bin.set_progress(1.0);
-            bin
-        });
-        let held = match (held, &scatter) {
-            (Some(held), Some(bin)) => {
-                bin.set_child(&held);
-                Some(bin.clone().upcast())
-            }
-            (held, _) => held,
-        };
         if let Some(held) = held {
             let held = match self.wrap {
                 Some(wrap) => wrap(&held),
@@ -822,26 +648,14 @@ impl<'a> Builder<'a> {
         let reveal = match card_mode {
             CardMode::Single(_) => card.as_ref().map(|card| {
                 let reveal = anim::Reveal::new(&window, card);
-                let reveal = match &slide {
+                match &slide {
                     Some((bin, px)) => reveal.slide(bin, *px),
-                    None => reveal,
-                };
-                match &scatter {
-                    Some(bin) => reveal.scatter(bin),
                     None => reveal,
                 }
             }),
             CardMode::Multi => Some(anim::Reveal::new(&window, &root)),
             CardMode::None => None,
         };
-
-        let last_input: Rc<RefCell<Option<InputKey>>> = Rc::new(RefCell::new(None));
-        let last_input_weak = Rc::downgrade(&last_input);
-        window.connect_unrealize(move |_| {
-            if let Some(slot) = last_input_weak.upgrade() {
-                *slot.borrow_mut() = None;
-            }
-        });
 
         let inner = Rc::new(Inner {
             window,
@@ -850,7 +664,6 @@ impl<'a> Builder<'a> {
             cards: RefCell::new(Vec::new()),
             slide: slide.map(|(bin, _)| bin),
             reveal,
-            last_input,
             torn: std::cell::Cell::new(false),
             rest: Timeout::new(),
         });
@@ -869,32 +682,6 @@ impl<'a> Builder<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn input_region_unions_non_empty_rects_and_leaves_gaps_transparent() {
-        let r1 = rect_int(10.2, 20.8, 100.1, 50.0).unwrap();
-        assert_eq!((r1.x(), r1.y(), r1.width(), r1.height()), (10, 20, 101, 51));
-        let r2 = rect_int(300.0, 20.0, 80.0, 40.0).unwrap();
-        let region = input_region([r1, gdk::cairo::RectangleInt::new(0, 0, 0, 50), r2]);
-        assert!(!region.is_empty());
-        // Inside slab 1 (including its lower overhang past slab 2) and slab 2.
-        assert!(region.contains_point(50, 40));
-        assert!(region.contains_point(50, 65));
-        assert!(region.contains_point(340, 35));
-        assert!(!region.contains_point(340, 65));
-        // Air gap between slabs falls through.
-        assert!(!region.contains_point(200, 40));
-        // Empty input region is completely click-through.
-        assert!(input_region([]).is_empty());
-    }
-
-    #[test]
-    fn rect_int_drops_empty_or_non_finite_bounds() {
-        assert!(rect_int(0.0, 0.0, 0.0, 10.0).is_none());
-        assert!(rect_int(0.0, 0.0, 10.0, -1.0).is_none());
-        assert!(rect_int(f64::NAN, 0.0, 10.0, 10.0).is_none());
-        assert!(rect_int(0.0, 0.0, f64::INFINITY, 10.0).is_none());
-    }
 
     /// Hidden for a while, a surface has a new renderer without buffers, and
     /// shows as before; shown, it keeps what it has.
@@ -963,11 +750,6 @@ mod tests {
                 &[slab_b.clone().upcast()],
                 child_b.upcast_ref()
             ));
-
-            let mut collected = Vec::new();
-            collect_cards(root.upcast_ref(), &mut collected);
-            assert_eq!(collected.len(), 1);
-            assert_eq!(collected[0], slab_a.upcast::<gtk4::Widget>());
         });
     }
 }

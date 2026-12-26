@@ -19,7 +19,7 @@ use std::hash::{Hash, Hasher};
 use std::os::unix::net::UnixStream;
 use std::path::PathBuf;
 use std::rc::Rc;
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime};
 
 use swayipc::{Connection, EventType, Node, NodeType};
 
@@ -71,7 +71,8 @@ pub struct SwayState {
     /// Current binding mode ("default" at rest; "" only before the first
     /// snapshot). The hazard lane shows non-default modes (docs/BAR.md).
     pub binding_mode: String,
-    /// How many times sway reloaded its config on this connection. A reload
+    /// How many times sway reloaded its config or this connection was made
+    /// again (a Poise replaced by another build says reload too). A reload
     /// puts every layer_effects back to the config's, dropping what this
     /// process set at runtime (the glass tuning); a change here is the cue
     /// to set it again.
@@ -93,10 +94,15 @@ pub struct SwayState {
 /// `sway-ipc.*.sock` actually lying in `$XDG_RUNTIME_DIR`, newest first. A
 /// live socket accepts and a stale one refuses, which is the whole test.
 pub fn connect() -> Result<Connection, swayipc::Error> {
+    connect_stream().map(Connection::from)
+}
+
+/// [`connect`], the bare socket: for a caller that sets a time limit on it.
+pub(super) fn connect_stream() -> Result<UnixStream, swayipc::Error> {
     let mut failure = None;
     for path in socket_candidates() {
         match UnixStream::connect(&path) {
-            Ok(stream) => return Ok(Connection::from(stream)),
+            Ok(stream) => return Ok(stream),
             Err(e) => failure = Some(e),
         }
     }
@@ -303,12 +309,6 @@ pub fn run_commands(cmds: Vec<String>) {
     );
 }
 
-/// Ordered work item executed sequentially on an [`OrderedQueue`] worker.
-enum QueueMsg {
-    Run(Vec<String>),
-    FocusedWorkspace(async_channel::Sender<Option<String>>),
-}
-
 /// A serialized FIFO Sway IPC queue backed by a single lazily-spawned worker
 /// thread and a reconnecting socket.
 ///
@@ -319,7 +319,7 @@ enum QueueMsg {
 /// the queue closes the channel so the worker drains pending commands and exits.
 pub struct OrderedQueue {
     name: &'static str,
-    tx: RefCell<Option<std::sync::mpsc::Sender<QueueMsg>>>,
+    tx: RefCell<Option<std::sync::mpsc::Sender<Vec<String>>>>,
 }
 
 impl OrderedQueue {
@@ -333,24 +333,11 @@ impl OrderedQueue {
     /// Queue `cmds` to run in exact FIFO order on the worker thread.
     pub fn run_commands(&self, cmds: Vec<String>) {
         if !cmds.is_empty() {
-            self.send(QueueMsg::Run(cmds));
+            self.send(cmds);
         }
     }
 
-    /// Query the currently focused workspace name in exact FIFO order relative
-    /// to previously queued commands, delivering the answer on the GTK main
-    /// thread.
-    pub fn focused_workspace(&self, on_done: impl FnOnce(Option<String>) + 'static) {
-        let (tx, rx) = async_channel::bounded::<Option<String>>(1);
-        self.send(QueueMsg::FocusedWorkspace(tx));
-        glib::spawn_future_local(async move {
-            if let Ok(ws) = rx.recv().await {
-                on_done(ws);
-            }
-        });
-    }
-
-    fn send(&self, mut msg: QueueMsg) {
+    fn send(&self, mut msg: Vec<String>) {
         let mut slot = self.tx.borrow_mut();
         if let Some(tx) = slot.as_ref() {
             match tx.send(msg) {
@@ -361,7 +348,7 @@ impl OrderedQueue {
                 }
             }
         }
-        let (tx, rx) = std::sync::mpsc::channel::<QueueMsg>();
+        let (tx, rx) = std::sync::mpsc::channel::<Vec<String>>();
         if tx.send(msg).is_ok() {
             crate::spawn::spawn_thread(self.name, move || ordered_worker_loop(rx));
             *slot = Some(tx);
@@ -369,32 +356,19 @@ impl OrderedQueue {
     }
 }
 
-fn ordered_worker_loop(rx: std::sync::mpsc::Receiver<QueueMsg>) {
+fn ordered_worker_loop(rx: std::sync::mpsc::Receiver<Vec<String>>) {
     let mut conn: Option<Connection> = None;
-    ordered_worker_loop_with(
-        rx,
-        &mut conn,
-        run_one_with_reconnect,
-        focused_workspace_with_reconnect,
-    );
+    ordered_worker_loop_with(rx, &mut conn, run_one_with_reconnect);
 }
 
 fn ordered_worker_loop_with<S>(
-    rx: std::sync::mpsc::Receiver<QueueMsg>,
+    rx: std::sync::mpsc::Receiver<Vec<String>>,
     state: &mut S,
     mut run_cmd: impl FnMut(&mut S, &str),
-    mut query_focused: impl FnMut(&mut S) -> Option<String>,
 ) {
-    while let Ok(msg) = rx.recv() {
-        match msg {
-            QueueMsg::Run(cmds) => {
-                for cmd in cmds {
-                    run_cmd(state, &cmd);
-                }
-            }
-            QueueMsg::FocusedWorkspace(reply) => {
-                let _ = reply.send_blocking(query_focused(state));
-            }
+    while let Ok(cmds) = rx.recv() {
+        for cmd in cmds {
+            run_cmd(state, &cmd);
         }
     }
 }
@@ -423,25 +397,6 @@ fn run_one_with_reconnect(conn: &mut Option<Connection>, cmd: &str) {
             }
         }
     }
-}
-
-fn focused_workspace_with_reconnect(conn: &mut Option<Connection>) -> Option<String> {
-    for _ in 0..2 {
-        if conn.is_none() {
-            *conn = connect().ok();
-            conn.as_ref()?;
-        }
-        let c = conn.as_mut()?;
-        match c.get_workspaces() {
-            Ok(workspaces) => {
-                return workspaces.into_iter().find(|w| w.focused).map(|w| w.name);
-            }
-            Err(_) => {
-                *conn = None;
-            }
-        }
-    }
-    None
 }
 
 /// Ask whether the compositor is a sway that refuses `cmd`, for a question
@@ -547,12 +502,25 @@ pub fn tree_json() -> Result<serde_json::Value, String> {
     json(GET_TREE, "get_tree")
 }
 
+/// `get_version` as the compositor sends it, waiting at most `patience` for
+/// each part of the answer. swayipc's `Version` drops `poise_features`.
+pub(super) fn version_json(patience: Duration) -> Result<serde_json::Value, String> {
+    ask(GET_VERSION, "get_version", Some(patience))
+}
+
 fn json(kind: u32, name: &str) -> Result<serde_json::Value, String> {
+    ask(kind, name, None)
+}
+
+fn ask(kind: u32, name: &str, patience: Option<Duration>) -> Result<serde_json::Value, String> {
     let mut failure = "no sway socket".to_string();
     for path in socket_candidates() {
         match UnixStream::connect(&path) {
             Ok(stream) => {
-                return raw_request(stream, kind)
+                return stream
+                    .set_read_timeout(patience)
+                    .and_then(|()| stream.set_write_timeout(patience))
+                    .and_then(|()| raw_request(stream, kind))
                     .map_err(|e| format!("sway ipc: {name} failed: {e}"));
             }
             Err(e) => failure = e.to_string(),
@@ -562,6 +530,7 @@ fn json(kind: u32, name: &str) -> Result<serde_json::Value, String> {
 }
 
 const GET_TREE: u32 = 4;
+const GET_VERSION: u32 = 7;
 const GET_INPUTS: u32 = 100;
 
 /// One i3-ipc message with an empty payload, and its reply parsed. The
@@ -610,11 +579,12 @@ type Snapshot = (SwayState, u64, Vec<ClientWindow>);
 
 fn run(tx: async_channel::Sender<Snapshot>) {
     let mut connections = 0;
+    let reloads = Cell::new(None);
     reconnect(
         "sway ipc",
         || {
             connections += 1;
-            session(&tx, connections)
+            session(&tx, connections, &reloads)
         },
         |_| true,
     );
@@ -624,13 +594,22 @@ fn run(tx: async_channel::Sender<Snapshot>) {
 /// means the socket dropped and the caller should reconnect. `connection`
 /// counts them: a new one counts as a change to the windows, since another
 /// build of the compositor may be at the other end (Poise's live switch).
-fn session(tx: &async_channel::Sender<Snapshot>, connection: u64) -> Result<(), swayipc::Error> {
+/// `reloads` is [`SwayState::reloads`], `None` before the first connection.
+fn session(
+    tx: &async_channel::Sender<Snapshot>,
+    connection: u64,
+    reloads: &Cell<Option<u32>>,
+) -> Result<(), swayipc::Error> {
     let mut query = connect()?;
     let mut snapshot = || {
         snapshot(&mut query)
             .map(|(state, windows, clients)| (state, windows.wrapping_add(connection), clients))
     };
-    if tx.send_blocking(snapshot()?).is_err() {
+    let mut first = snapshot()?;
+    let mut count = reloads.get().map_or(0, |n| n + 1);
+    reloads.set(Some(count));
+    first.0.reloads = count;
+    if tx.send_blocking(first).is_err() {
         return Ok(());
     }
 
@@ -643,15 +622,15 @@ fn session(tx: &async_channel::Sender<Snapshot>, connection: u64) -> Result<(), 
         EventType::Tick,
         EventType::Mode,
     ])?;
-    let mut reloads = 0;
     for event in events {
         if let swayipc::Event::Workspace(ws) = event?
             && ws.change == swayipc::WorkspaceChange::Reload
         {
-            reloads += 1;
+            count += 1;
+            reloads.set(Some(count));
         }
         let (mut state, windows, clients) = snapshot()?;
-        state.reloads = reloads;
+        state.reloads = count;
         if tx.send_blocking((state, windows, clients)).is_err() {
             return Ok(());
         }
@@ -1344,50 +1323,30 @@ mod tests {
     }
 
     #[test]
-    fn ordered_queue_runs_commands_and_lookups_in_strict_fifo_order() {
-        let (tx, rx) = std::sync::mpsc::channel::<QueueMsg>();
-        let (q_tx, q_rx) = async_channel::bounded::<Option<String>>(1);
-        let log = std::sync::Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
-        let log_worker = log.clone();
-
+    fn ordered_queue_runs_commands_in_strict_fifo_order() {
+        let (tx, rx) = std::sync::mpsc::channel::<Vec<String>>();
         let handle = std::thread::spawn(move || {
-            let mut unit = ();
-            ordered_worker_loop_with(
-                rx,
-                &mut unit,
-                |_, cmd| log_worker.lock().unwrap().push(cmd.to_string()),
-                |_| {
-                    log_worker.lock().unwrap().push("QUERY".to_string());
-                    Some("1".to_string())
-                },
-            );
+            let mut log = Vec::<String>::new();
+            ordered_worker_loop_with(rx, &mut log, |log, cmd| log.push(cmd.to_string()));
+            log
         });
 
-        tx.send(QueueMsg::Run(vec![
-            "workspace_transform \"1\" 1 1 0 0".into(),
-        ]))
-        .unwrap();
-        tx.send(QueueMsg::FocusedWorkspace(q_tx)).unwrap();
-        tx.send(QueueMsg::Run(vec![
+        tx.send(vec!["workspace_transform \"1\" 1 1 0 0".into()])
+            .unwrap();
+        tx.send(vec![
             "workspace_transform \"1\" 0.965 0.82 0 0".into(),
-        ]))
-        .unwrap();
-        tx.send(QueueMsg::Run(vec![
             "workspace_transform \"1\" 1 1 0 0".into(),
-        ]))
+        ])
         .unwrap();
         drop(tx);
 
-        assert_eq!(q_rx.recv_blocking().unwrap(), Some("1".to_string()));
-        handle
+        let log = handle
             .join()
             .expect("worker drains queued commands and exits on drop");
-
         assert_eq!(
-            *log.lock().unwrap(),
+            log,
             vec![
                 "workspace_transform \"1\" 1 1 0 0",
-                "QUERY",
                 "workspace_transform \"1\" 0.965 0.82 0 0",
                 "workspace_transform \"1\" 1 1 0 0",
             ]
