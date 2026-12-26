@@ -1,6 +1,6 @@
 //! The Bar tab: what the bar does that is a matter of taste, where a volume
 //! or brightness press draws, and the pins and peeks the bar keeps. How far
-//! a press goes is on the Input tab (`posture_settings_input`), with the
+//! a press goes is on the Input tab (`crate::panes::input`), with the
 //! rest of the keys.
 //!
 //! Two sections, `bar` and `pins`, on one tab with one footer, the way
@@ -505,7 +505,7 @@ mod search_anchors {
         posture_settings_kit::search::anchors::check(
             "bar",
             super::SEARCH,
-            &[include_str!("lib.rs")],
+            &[include_str!("bar.rs")],
             &[],
         );
     }

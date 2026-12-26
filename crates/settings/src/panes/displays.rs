@@ -23,9 +23,9 @@ use std::rc::Rc;
 
 use gtk4::prelude::*;
 
-use crate::arrange::{Draft, Rect};
-use crate::canvas::Canvas;
-use crate::keep::{Effect, End, Keep, Why};
+use crate::panes::displays::arrange::{Draft, Rect};
+use crate::panes::displays::canvas::Canvas;
+use crate::panes::displays::keep::{Effect, End, Keep, Why};
 use posture_devices as devices;
 use posture_displays as displays;
 use posture_displays::{HeadPlan, HeadState, Outcome};
@@ -1078,7 +1078,7 @@ mod search_anchors {
         posture_settings_kit::search::anchors::check(
             "displays",
             super::SEARCH,
-            &[include_str!("lib.rs")],
+            &[include_str!("displays.rs")],
             &["Display"],
         );
     }

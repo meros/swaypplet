@@ -8,13 +8,13 @@
 //! namespace), so the Glass pane still changes the surface it is drawn on,
 //! live.
 //!
-//! Nine panes in two groups. Settings: Appearance, Glass, Idle & Lock,
+//! Ten panes (`panes/`) in two groups. Settings: Appearance, Glass, Idle & Lock,
 //! Bar, Input, Alerts, Launcher and Displays edit `posture_model::store::Settings`, one
 //! file with one to three sections each (Glass keeps its own file,
-//! `glass.rs`; Displays keeps its profiles in the `displays` section,
-//! `displays_pane.rs`). This machine: System shows this host's build
-//! against origin/main and runs nx (`system_pane.rs`), and Quality shows
-//! the reports and crashes on this computer (`quality_pane.rs`); they edit
+//! `panes/glass.rs`; Displays keeps its profiles in the `displays` section,
+//! `panes/displays.rs`). This machine: System shows this host's build
+//! against origin/main and runs nx (`panes/system.rs`), and Quality shows
+//! the reports and crashes on this computer (`panes/quality.rs`); they edit
 //! nothing, and say so by where they sit. Every settings pane applies live
 //! and saves after the fact, and each has one Reset that puts the defaults
 //! back and removes its sections from the file, so there is always a way
@@ -27,6 +27,7 @@
 
 #[cfg(test)]
 mod index_tests;
+mod panes;
 pub mod window;
 
 use std::cell::OnceCell;
@@ -74,7 +75,7 @@ static PANES: [Pane; 10] = [
         prefixes: &[
             ":look", ":appear", ":wall", ":bg", ":paper", ":motion", ":theme",
         ],
-        search: posture_settings_look::SEARCH,
+        search: panes::look::SEARCH,
     },
     Pane {
         name: "glass",
@@ -82,7 +83,7 @@ static PANES: [Pane; 10] = [
         glyph: "󰂵",
         group: Group::Settings,
         prefixes: &[":glass", ":material"],
-        search: posture_settings_glass::SEARCH,
+        search: panes::glass::SEARCH,
     },
     Pane {
         name: "idle",
@@ -92,7 +93,7 @@ static PANES: [Pane; 10] = [
         prefixes: &[
             ":idle", ":lock", ":timeout", ":sleep", ":sudo", ":elevate", ":admin",
         ],
-        search: posture_settings_idle::SEARCH,
+        search: panes::idle::SEARCH,
     },
     Pane {
         name: "bar",
@@ -100,7 +101,7 @@ static PANES: [Pane; 10] = [
         glyph: "󰍜",
         group: Group::Settings,
         prefixes: &[":bar", ":clock", ":osd", ":pins"],
-        search: posture_settings_bar::SEARCH,
+        search: panes::bar::SEARCH,
     },
     Pane {
         name: "input",
@@ -115,7 +116,7 @@ static PANES: [Pane; 10] = [
             ":mouse",
             ":keys",
         ],
-        search: posture_settings_input::SEARCH,
+        search: panes::input::SEARCH,
     },
     Pane {
         name: "alerts",
@@ -123,7 +124,7 @@ static PANES: [Pane; 10] = [
         glyph: posture_ui::ui::icons::NOTIFICATION,
         group: Group::Settings,
         prefixes: &[":alerts", ":shot", ":capture"],
-        search: posture_settings_alerts::SEARCH,
+        search: panes::alerts::SEARCH,
     },
     Pane {
         name: "launcher",
@@ -131,7 +132,7 @@ static PANES: [Pane; 10] = [
         glyph: "󰍉",
         group: Group::Settings,
         prefixes: &[":launch", ":search"],
-        search: posture_settings_launcher::SEARCH,
+        search: panes::launcher::SEARCH,
     },
     Pane {
         name: "displays",
@@ -139,7 +140,7 @@ static PANES: [Pane; 10] = [
         glyph: posture_ui::ui::icons::DISPLAY,
         group: Group::Settings,
         prefixes: &[":monitor", ":output", ":arrange"],
-        search: posture_settings_displays::SEARCH,
+        search: panes::displays::SEARCH,
     },
     Pane {
         name: "system",
@@ -147,8 +148,8 @@ static PANES: [Pane; 10] = [
         // [`Pane::glyph`] on a machine that is not NixOS.
         glyph: "󱄅",
         group: Group::Machine,
-        prefixes: posture_settings_system::PREFIXES,
-        search: posture_settings_system::SEARCH,
+        prefixes: panes::system::PREFIXES,
+        search: panes::system::SEARCH,
     },
     Pane {
         name: "quality",
@@ -156,7 +157,7 @@ static PANES: [Pane; 10] = [
         glyph: "󰃤",
         group: Group::Machine,
         prefixes: &[":quality", ":report", ":crash"],
-        search: posture_settings_quality::SEARCH,
+        search: panes::quality::SEARCH,
     },
 ];
 
@@ -172,16 +173,16 @@ impl Pane {
 
     fn prefixes(&self, host: Host) -> &'static [&'static str] {
         match self.name {
-            "system" => posture_settings_system::prefixes(host),
+            "system" => panes::system::prefixes(host),
             _ => self.prefixes,
         }
     }
 
     fn search(&self, host: Host) -> &'static [posture_settings_kit::search::Entry] {
         match self.name {
-            "system" => posture_settings_system::search(host),
-            "bar" => posture_settings_bar::search(host),
-            "idle" => posture_settings_idle::search(host),
+            "system" => panes::system::search(host),
+            "bar" => panes::bar::search(host),
+            "idle" => panes::idle::search(host),
             _ => self.search,
         }
     }
@@ -269,16 +270,16 @@ pub struct SettingsSection {
     // Each pane is built the first time it is shown: all ten at once were
     // about 4 000 widgets, kept for the life of the process, for a surface
     // that is open a few minutes a week and on one pane at a time.
-    look: OnceCell<posture_settings_look::LookPane>,
-    idle: OnceCell<posture_settings_idle::IdlePane>,
-    bar: OnceCell<posture_settings_bar::BarPane>,
-    input: OnceCell<posture_settings_input::InputPane>,
-    alerts: OnceCell<posture_settings_alerts::AlertsPane>,
-    launcher: OnceCell<posture_settings_launcher::LauncherPane>,
-    displays: OnceCell<posture_settings_displays::DisplaysPane>,
-    glass: OnceCell<posture_settings_glass::GlassPane>,
-    system: OnceCell<posture_settings_system::SystemPane>,
-    quality: OnceCell<posture_settings_quality::QualityPane>,
+    look: OnceCell<panes::look::LookPane>,
+    idle: OnceCell<panes::idle::IdlePane>,
+    bar: OnceCell<panes::bar::BarPane>,
+    input: OnceCell<panes::input::InputPane>,
+    alerts: OnceCell<panes::alerts::AlertsPane>,
+    launcher: OnceCell<panes::launcher::LauncherPane>,
+    displays: OnceCell<panes::displays::DisplaysPane>,
+    glass: OnceCell<panes::glass::GlassPane>,
+    system: OnceCell<panes::system::SystemPane>,
+    quality: OnceCell<panes::quality::QualityPane>,
 }
 
 impl SettingsSection {
@@ -456,61 +457,61 @@ impl SettingsSection {
         let widget: gtk4::Widget = match name {
             "look" => self
                 .look
-                .get_or_init(posture_settings_look::LookPane::new)
+                .get_or_init(panes::look::LookPane::new)
                 .widget()
                 .clone()
                 .upcast(),
             "glass" => self
                 .glass
-                .get_or_init(posture_settings_glass::GlassPane::new)
+                .get_or_init(panes::glass::GlassPane::new)
                 .widget()
                 .clone()
                 .upcast(),
             "idle" => self
                 .idle
-                .get_or_init(posture_settings_idle::IdlePane::new)
+                .get_or_init(panes::idle::IdlePane::new)
                 .widget()
                 .clone()
                 .upcast(),
             "bar" => self
                 .bar
-                .get_or_init(posture_settings_bar::BarPane::new)
+                .get_or_init(panes::bar::BarPane::new)
                 .widget()
                 .clone()
                 .upcast(),
             "input" => self
                 .input
-                .get_or_init(posture_settings_input::InputPane::new)
+                .get_or_init(panes::input::InputPane::new)
                 .widget()
                 .clone()
                 .upcast(),
             "alerts" => self
                 .alerts
-                .get_or_init(posture_settings_alerts::AlertsPane::new)
+                .get_or_init(panes::alerts::AlertsPane::new)
                 .widget()
                 .clone()
                 .upcast(),
             "launcher" => self
                 .launcher
-                .get_or_init(posture_settings_launcher::LauncherPane::new)
+                .get_or_init(panes::launcher::LauncherPane::new)
                 .widget()
                 .clone()
                 .upcast(),
             "displays" => self
                 .displays
-                .get_or_init(posture_settings_displays::DisplaysPane::new)
+                .get_or_init(panes::displays::DisplaysPane::new)
                 .widget()
                 .clone()
                 .upcast(),
             "system" => self
                 .system
-                .get_or_init(posture_settings_system::SystemPane::new)
+                .get_or_init(panes::system::SystemPane::new)
                 .widget()
                 .clone()
                 .upcast(),
             "quality" => self
                 .quality
-                .get_or_init(posture_settings_quality::QualityPane::new)
+                .get_or_init(panes::quality::QualityPane::new)
                 .widget()
                 .clone()
                 .upcast(),

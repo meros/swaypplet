@@ -447,7 +447,7 @@ mod search_anchors {
         posture_settings_kit::search::anchors::check(
             "alerts",
             super::SEARCH,
-            &[include_str!("lib.rs")],
+            &[include_str!("alerts.rs")],
             &[],
         );
     }

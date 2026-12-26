@@ -5,26 +5,26 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
+posture-base-core.workspace = true
 posture-tokens.workspace = true
 posture-model.workspace = true
 posture-ui.workspace = true
+posture-system.workspace = true
 posture-host.workspace = true
+posture-devices.workspace = true
+posture-displays.workspace = true
+posture-jump.workspace = true
+posture-screenshot.workspace = true
+posture-widgets.workspace = true
 posture-settings-kit.workspace = true
-posture-settings-alerts.workspace = true
-posture-settings-bar.workspace = true
-posture-settings-displays.workspace = true
-posture-settings-glass.workspace = true
-posture-settings-idle.workspace = true
-posture-settings-input.workspace = true
-posture-settings-launcher.workspace = true
-posture-settings-look.workspace = true
-posture-settings-quality.workspace = true
-posture-settings-system.workspace = true
+posture-launcher.workspace = true
 gtk4.workspace = true
 gtk4-layer-shell.workspace = true
 glib.workspace = true
+gio.workspace = true
 serde_json.workspace = true
 log.workspace = true
+libc.workspace = true
 
 [lints]
 workspace = true
