@@ -114,6 +114,9 @@ fn main() {
     state.free = true;
     let start = Instant::now();
     let mut n: u32 = 0;
+    // Of the pictures drawn, not of `n`: one drawn after some were skipped
+    // must still look different from the one before.
+    let mut drawn: usize = 0;
     while !state.closed {
         let due = start + Duration::from_secs(u64::from(n)) / fps.max(1);
         let now = Instant::now();
@@ -124,9 +127,10 @@ fn main() {
                 if let Some(p) = &state.presentation {
                     p.feedback(&surface, &qh, ());
                 }
-                surface.attach(Some(&buffers[n as usize % 4].1), 0, 0);
+                surface.attach(Some(&buffers[drawn % 4].1), 0, 0);
                 surface.damage_buffer(0, 0, w as i32, h as i32);
                 surface.commit();
+                drawn += 1;
                 say(format_args!("draw"));
             } else {
                 say(format_args!("skip"));

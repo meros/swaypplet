@@ -44,7 +44,23 @@ there and not the percentages.
 | ten at 30 | 908 / 855 | 9.5 + 4.1 % | 928 / 928 | 18.4 + 5.9 % |
 | ten at 60 | 1033 / 1019 | 10.0 + 4.6 % | 1722 / 1704 | 19.9 + 8.8 % |
 
-The full-size copy in the compositor is the larger part in every row.
+The full-size copy in the compositor is the larger part in every row. Ten
+windows are tiled side by side on one screen, so sway copies each at 192x1080
+and the ten together are one full screen of pixels.
+
+Under Poise a window out of sight was told to draw too late, so its pin was
+slow whatever Posture did. Poise 0.9.0, then a build with that fixed, both
+offscreen at 60 Hz with this Posture:
+
+| Scene | Poise 0.9.0: drawn / sent | With the fix: drawn / sent |
+|---|---|---|
+| one at 30 | 55 / 55 | 91 / 91 |
+| one at 60 | 80 / 79 | 140 / 141 |
+| ten at 30 | 463 / 464 | 674 / 674 |
+
+Poise copies the tiled ten at their own full 1920x1080, ten times the pixels
+of sway's: 27 % of the GPU in Poise and 52 % in Posture with the fix, against
+18 % and 6 % on sway. The ideas below would save most there.
 
 `dev/live-bench.sh --gate` is in the push check. It fails when a video's
 pictures are lost, or when a window at rest or a hidden pin causes copies or
