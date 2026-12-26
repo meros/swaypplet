@@ -120,6 +120,45 @@ pkgs.testers.runNixOSTest {
         machine.send_chars("correct horse\n")
         wait_for_log("posture-idle", "lock: clean unlock")
 
+    with subtest("the keys work without a line of config"):
+        def sway_says(what, jq):
+            get = alice(f"SWAYSOCK=$(ls /run/user/1000/sway-ipc.*.sock) swaymsg -r -t {what}")
+            machine.wait_until_succeeds(f"{get} | ${pkgs.jq}/bin/jq -e '{jq}'", timeout=30)
+
+        # A program from the launcher.
+        machine.send_key("meta_l-spc")
+        machine.sleep(3)
+        machine.send_chars("foot")
+        machine.sleep(3)
+        machine.screenshot("launcher")
+        machine.send_key("ret")
+        sway_says("get_tree", '[.. | .app_id? // empty] | index("foot") != null')
+        # The key sheet, which the same key puts away.
+        machine.send_key("meta_l-f1")
+        machine.sleep(4)
+        machine.screenshot("keys")
+        machine.send_key("meta_l-f1")
+        machine.sleep(2)
+        # Back to the workspace with the window.
+        in_sway("workspace 2")
+        sway_says("get_workspaces", "any(.[]; .focused and .num == 2)")
+        machine.sleep(2)
+        machine.send_key("meta_l-tab")
+        sway_says("get_workspaces", "any(.[]; .focused and .num == 1)")
+        machine.sleep(2)
+        # The whole screen.
+        machine.send_key("print")
+        machine.sleep(4)
+        machine.send_key("ret")
+        machine.wait_until_succeeds(
+            "ls /home/alice/Pictures/Screenshots/screenshot-*.png", timeout=30
+        )
+        machine.send_key("meta_l-ctrl-l")
+        wait_for_log("posture-idle", "session locked", 2)
+        machine.sleep(2)
+        machine.send_chars("correct horse\n")
+        wait_for_log("posture-idle", "lock: clean unlock", 2)
+
     with subtest("a question for an administrator is one password dialog"):
         in_sway("exec systemctl start errand")
         wait_for_log("posture-polkit-agent", "polkit: starting helper")
