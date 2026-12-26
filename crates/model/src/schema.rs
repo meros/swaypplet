@@ -362,9 +362,6 @@ pub struct Bar {
     /// material, which is why this is a setting and not a build flag.
     #[serde(default)]
     pub osd_in_bar: bool,
-    /// The four-bay task board in the bar's right track (`bar/board.rs`).
-    #[serde(default)]
-    pub board: bool,
     /// The other segments of the right cluster. Hidden, not removed: the
     /// widget is still built and its service still runs.
     #[serde(default = "yes")]
@@ -408,7 +405,6 @@ impl Default for Bar {
             clock_24h: true,
             clock_date: false,
             osd_in_bar: false,
-            board: false,
             media: true,
             tray: true,
             messages: true,
@@ -1471,6 +1467,13 @@ pub fn migrate(value: &mut Value) {
     {
         root.remove("alerts");
     }
+    // The bar's task board (gone 2026-12-26).
+    if let Some(bar) = root.get_mut("bar").and_then(Value::as_object_mut)
+        && bar.remove("board").is_some()
+        && bar.is_empty()
+    {
+        root.remove("bar");
+    }
     if let Some(profiles) = root
         .get_mut("displays")
         .and_then(|d| d.get_mut("profiles"))
@@ -2161,7 +2164,7 @@ mod tests {
     fn reset_drops_one_section_or_all() {
         let mut s = Settings::default();
         s.set("idle.dim_level", serde_json::json!(40)).unwrap();
-        s.set("bar.board", serde_json::json!(true)).unwrap();
+        s.set("bar.clock_date", serde_json::json!(true)).unwrap();
         s.reset(Some("idle")).unwrap();
         assert!(s.idle.is_none() && s.bar.is_some());
         assert!(s.reset(Some("glass")).is_err());
@@ -2417,6 +2420,26 @@ mod tests {
             migrate(&mut v);
             assert_eq!(v, same);
         }
+    }
+
+    /// A file from before the bar's task board went keeps the bar's other
+    /// settings.
+    #[test]
+    fn a_file_with_the_task_board_loads_with_the_rest_of_it() {
+        use serde_json::json;
+        let mut v = json!({"bar": {"board": true, "clock_date": true, "tray": false}});
+        migrate(&mut v);
+        assert!(unknown_keys(&v).is_empty(), "{:?}", unknown_keys(&v));
+        let s: Settings = serde_json::from_value(v).unwrap();
+        assert!(s.bar().clock_date);
+        assert!(!s.bar().tray);
+        // A bar that held only the old switch follows the system again.
+        let mut v = json!({"bar": {"board": false}});
+        migrate(&mut v);
+        assert_eq!(v, json!({}));
+        let mut v = json!({"bar": {}});
+        migrate(&mut v);
+        assert_eq!(v, json!({"bar": {}}));
     }
 
     #[test]

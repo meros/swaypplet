@@ -199,8 +199,8 @@ and Bar tabs is `nix <section>` into the clipboard.
 ## How an edit reaches its reader
 
 - **Bar** rows are read in this process. `store::update` publishes through
-  `store::observe`, so the clock (`bar/clock.rs`), the board (`bar/mod.rs`)
-  and the OSD route (`app.rs`) follow at once. The panel also stats the
+  `store::observe`, so the clock (`bar/clock.rs`), the segments
+  (`bar/lib.rs`) and the OSD route (`app.rs`) follow at once. The panel also stats the
   file once a second (`store::watch`), so a CLI or hand edit lands in the
   live copy without a restart.
 - **Look**: the wallpaper is one `output * bg` command over sway IPC;

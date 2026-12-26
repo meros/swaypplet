@@ -35,7 +35,6 @@
     "clock_24h": true,
     "clock_date": false,
     "osd_in_bar": false,
-    "board": false,
     "media": true,
     "tray": true,
     "messages": true,

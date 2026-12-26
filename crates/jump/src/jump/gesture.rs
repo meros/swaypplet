@@ -8,13 +8,8 @@
 //! into [`Ev`] and applies [`Action`]s to widgets, and decides nothing.
 //!
 //! The rule the whole design rests on: **stepping never moves you.** No
-//! workspace command is issued until the modifier is released. That is not
-//! only about not disturbing the view. `posture_system::task_state` treats focusing a
-//! waiting session's workspace as acknowledging it, permanently for that
-//! episode - so a switcher that previewed by focusing would silently clear the
-//! very "task 2 is waiting" state the row exists to show, for every place you
-//! stepped past on the way. Commit-on-release makes that unreachable rather
-//! than merely avoided.
+//! workspace command is issued until the modifier is released, so walking the
+//! row never flashes the places you step past, and Escape has nothing to undo.
 
 /// What the outside world reports.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -201,8 +196,7 @@ mod tests {
 
     #[test]
     fn stepping_never_moves_you() {
-        // The rule task_state.rs's acking behaviour depends on. Every step
-        // before the release must issue nothing at all.
+        // Every step before the release must issue nothing at all.
         let a = run(5, &[Ev::Step, Ev::Step, Ev::Step]);
         assert!(runs(&a).is_empty(), "a step issued a command: {a:?}");
     }
