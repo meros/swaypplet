@@ -35,8 +35,8 @@ use posture_ui::anim;
 use posture_ui::ui::{self, MedallionTone, SearchPillTone, SearchSheetCard, Text, Tone};
 
 use crate::OnSettings;
+use crate::geometry::StageGeometry;
 use crate::grading::{self, PreviewGuard};
-use crate::phase::StageGeometry;
 
 /// Minimum pointer travel (px) after a list rebuild before hover may steal
 /// keyboard selection.

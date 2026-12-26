@@ -30,7 +30,7 @@ use posture_ui::glass::{self, System, Tuning, TuningField};
 use posture_ui::ui::{self, GradingPod, GradingRailCard, SpatialStage};
 
 use crate::OnSettings;
-use crate::phase::StageGeometry;
+use crate::geometry::StageGeometry;
 
 /// Coalesce glass IPC pushes during rapid slider scrubbing (matching
 /// `settings-glass`).

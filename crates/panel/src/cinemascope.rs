@@ -25,7 +25,8 @@ use posture_jump::jump::live::Want;
 use posture_launcher::{LauncherView, WindowEntry};
 use posture_ui::ui::{self, Pose, SpatialStage};
 
-use crate::phase::{Phase, PhaseController, StageGeometry};
+use crate::geometry::StageGeometry;
+use crate::phase::{Phase, PhaseController};
 use crate::search_sheet::CinemaTrigger;
 
 /// Physical reusable card slot on `SpatialStage` (left flank, center, right flank).

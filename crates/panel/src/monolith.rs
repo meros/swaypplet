@@ -18,7 +18,7 @@ use posture_base_core::spawn::Timeout;
 use posture_launcher::{SearchSnapshot, elephant::SearchResult};
 use posture_ui::ui::{self, MonolithCard, MonolithTapeChip, SpatialStage};
 
-use crate::phase::StageGeometry;
+use crate::geometry::StageGeometry;
 
 /// Maximum number of recent calculations shown in the tape strip.
 const MAX_TAPE: usize = 5;
