@@ -39,7 +39,6 @@ use gtk4_layer_shell::Edge;
 use super::card::{age_label, populate_card, set_critical_class};
 use super::card_surface::CardSurface;
 use super::timers::{Timer, cancel_timer, make_timer, pause_timers, resume_timers};
-use posture_base_core::naming::display::is_virtual;
 use posture_base_core::sway::ipc::SwayService;
 use posture_model::store::{Alerts, Corner};
 use posture_notifyd::group;
@@ -125,9 +124,6 @@ pub(super) struct State {
     /// bar): where the focused output is read from, instead of a blocking
     /// round trip per notification.
     pub(super) sway: Option<Rc<SwayService>>,
-    /// The screen (not an extra screen) the last popup went on: where a
-    /// popup goes while the focus is on an extra screen (`shell::extra::place`).
-    pub(super) last_screen: Option<String>,
 }
 
 impl State {
@@ -154,7 +150,6 @@ impl PopupManager {
             hovered: false,
             age_timer: None,
             sway: None,
-            last_screen: None,
         }));
 
         // For good: the popup stack is one per process.
@@ -243,17 +238,7 @@ fn show(st: &Rc<RefCell<State>>, notif: &Notification) {
     // notification arriving on one display pushed the other display's cards
     // down. Ask sway, pin the surface, and keep the name for `reflow`.
     let sway = st.borrow().sway.clone();
-    let focused = posture_base_core::sway::ipc::focused_output_from(sway.as_deref());
-    // Not on an extra screen unless switched on (`shell::extra`).
-    let output = posture_ui::shell::extra::place(
-        focused.as_deref(),
-        &posture_ui::shell::layer::connectors(),
-        posture_ui::shell::extra::Kind::Notifications.allowed(),
-        st.borrow().last_screen.as_deref(),
-    );
-    if let Some(o) = output.as_deref().filter(|o| !is_virtual(o)) {
-        st.borrow_mut().last_screen = Some(o.to_string());
-    }
+    let output = posture_base_core::sway::ipc::focused_output_from(sway.as_deref());
     let monitor = output
         .as_deref()
         .and_then(posture_ui::shell::layer::monitor_by_connector);

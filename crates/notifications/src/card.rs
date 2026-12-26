@@ -877,7 +877,6 @@ mod tests {
                 hovered: false,
                 age_timer: None,
                 sway: None,
-                last_screen: None,
             }));
             let notif = Notification {
                 id: 7,

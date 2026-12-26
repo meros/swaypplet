@@ -82,7 +82,6 @@ button.lock-user {
 .lock-card.lock-handoff,
 .lock-switch-user.lock-handoff,
 .lock-status-pill.lock-handoff,
-.lock-sessions.lock-handoff,
 .lock-user-row.lock-handoff {
     transition: opacity var(--motion-exit);
     opacity: 0;
@@ -100,7 +99,6 @@ button.lock-user {
 .lock-card:not(.ui-shake),
 .lock-switch-user,
 .lock-status-pill,
-.lock-sessions,
 .lock-user-row {
     animation: auth-card-enter var(--motion-enter);
 }
@@ -114,7 +112,6 @@ button.lock-user {
 .lock-crossfade .lock-card:not(.ui-shake),
 .lock-crossfade .lock-switch-user,
 .lock-crossfade .lock-status-pill,
-.lock-crossfade .lock-sessions,
 .lock-crossfade .lock-user-row {
     animation: none;
 }

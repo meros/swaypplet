@@ -7,12 +7,10 @@
 //!
 //! The default posture process hosts the bar (`posture_app`); `posture bar`
 //! (own GApplication id) still runs it standalone for development next to
-//! a live panel, and `POSTURE_NO_BAR=1` keeps the hosted bar off while
-//! an external bar owns the strip (see `posture_app`).
+//! a live panel.
 
 mod backup;
 mod battery;
-mod board;
 mod clock;
 mod decision;
 mod fyr;
@@ -39,7 +37,6 @@ use gtk4::prelude::*;
 use gtk4_layer_shell::{Edge, Layer};
 
 use posture_base_core::sway::ipc::SwayService;
-use posture_system::task_state::TaskStateService;
 use posture_ui::anim;
 use posture_ui::shell::{Namespace, PerMonitor, Surface};
 use posture_ui::theme;
@@ -62,7 +59,6 @@ pub struct BarManager {
     /// One sound-server connection per bar process; the hazard lane's
     /// microphone glyph is its only reader here.
     audio: Rc<posture_audio::AudioService>,
-    tasks: Rc<TaskStateService>,
     /// One status watcher per bar process; every output's backup segment
     /// reads the same snapshot.
     backup: Rc<posture_system::backup::BackupStatusService>,
@@ -83,10 +79,6 @@ pub struct BarManager {
     /// `panel.toggle()`; the standalone bar passes the cross-process
     /// SIGUSR1 fallback (see `start::toggle_panel_fallback`).
     toggle_panel: Rc<dyn Fn()>,
-    /// What a click on the extra-screen hazard does: the Helm's Displays
-    /// page, where Stop is. `None` in the standalone bar, which has no
-    /// panel and no cast of its own to show.
-    open_displays: Option<Rc<dyn Fn()>>,
 }
 
 impl BarManager {
@@ -96,9 +88,7 @@ impl BarManager {
         audio: Rc<posture_audio::AudioService>,
         notifications: Option<posture_notifyd::store::StoreRef>,
         toggle_panel: Rc<dyn Fn()>,
-        open_displays: Option<Rc<dyn Fn()>>,
     ) -> Rc<Self> {
-        let tasks = TaskStateService::start(&sway);
         let tray = posture_system::tray::TrayService::start();
         let messages = messages::Messages::start(&sway, &tray, notifications.as_ref());
         let manager = Rc::new(Self {
@@ -106,7 +96,6 @@ impl BarManager {
             windows: PerMonitor::new(),
             sway,
             audio,
-            tasks,
             backup: posture_system::backup::BackupStatusService::start(),
             mpris: posture_system::mpris::MprisService::start(),
             tray,
@@ -114,14 +103,11 @@ impl BarManager {
             notifications,
             messages,
             toggle_panel,
-            open_displays,
         });
 
         // One bar per output, following hotplug. Weak: the manager owns
         // the set, and the set's build must not own the manager.
-        // None on an extra screen unless switched on (`shell::extra`); the
-        // extra-screen hazard lives on the bars of the person's own screens.
-        posture_ui::shell::extra::follow(&manager.windows, posture_ui::shell::extra::Kind::Bar);
+        manager.windows.once_named();
         let weak = Rc::downgrade(&manager);
         manager.windows.watch(move |monitor| {
             let manager = weak.upgrade().expect("the bar manager outlives its bars");
@@ -149,7 +135,6 @@ fn build_bar_window(bar: &BarManager, monitor: &gdk::Monitor) -> (Surface, decis
         app,
         sway,
         audio,
-        tasks,
         backup,
         mpris,
         tray,
@@ -157,7 +142,6 @@ fn build_bar_window(bar: &BarManager, monitor: &gdk::Monitor) -> (Surface, decis
         notifications,
         messages,
         toggle_panel,
-        open_displays,
         ..
     } = bar;
     let toggle_panel = toggle_panel.clone();
@@ -209,13 +193,13 @@ fn build_bar_window(bar: &BarManager, monitor: &gdk::Monitor) -> (Surface, decis
     left.append(&start::build(toggle_panel));
     // No per-output argument: the strip states the world identically on
     // every bar, and its groups say which screen each workspace is on.
-    left.append(&workspaces::build(sway, tasks));
-    // Center: the decision slot — priority-muxed single occupant, empty
-    // at nominal (`decision.rs`).
+    left.append(&workspaces::build(sway));
+    // Center: the decision slot — the critical battery, empty at nominal
+    // (`decision.rs`).
     let center = gtk4::Box::builder()
         .orientation(gtk4::Orientation::Horizontal)
         .build();
-    let decision = decision::DecisionSlot::build(tasks);
+    let decision = decision::DecisionSlot::build();
     center.append(decision.widget());
     let right = gtk4::Box::builder()
         .orientation(gtk4::Orientation::Horizontal)
@@ -230,8 +214,8 @@ fn build_bar_window(bar: &BarManager, monitor: &gdk::Monitor) -> (Surface, decis
     // item that the tray below never shows.
     right.append(&messages::build(messages, tray));
     right.append(&tray::build(tray));
-    right.append(&hazards::build(sway, audio, open_displays.clone()));
-    // Battery + board + status instruments + clock sit in one unified glass
+    right.append(&hazards::build(sway, audio));
+    // Battery + status instruments + clock sit in one unified glass
     // tray, separated only at true semantic boundaries by subtle inset
     // hairlines rather than per-icon table fences.
     let track = posture_ui::ui::segmented();
@@ -244,24 +228,6 @@ fn build_bar_window(bar: &BarManager, monitor: &gdk::Monitor) -> (Surface, decis
     }) {
         track.append(&follow_setting(bat, |bar| bar.battery));
     }
-    // gdk connector names match sway output names under wlroots.
-    let board = board::build(
-        sway,
-        tasks,
-        monitor.connector().map(|c| c.to_string()),
-        &root,
-    );
-    // Hidden by default rather than removed: the bays were not earning their
-    // width, but the instrument may come back, and an invisible child costs
-    // one layout skip. GTK gives no clicks to a hidden widget, so the bay
-    // popovers are unreachable too.
-    track.append(&follow_setting(posture_ui::ui::bar_divider(), |bar| {
-        bar.board
-    }));
-    track.append(&follow_setting(board, |bar| bar.board));
-    track.append(&follow_setting(posture_ui::ui::bar_divider(), |bar| {
-        bar.board
-    }));
     if let Some(presence) = presence::build() {
         track.append(&follow_setting(presence, |bar| bar.presence));
     }
@@ -352,7 +318,6 @@ pub fn run() {
             // The standalone bar has no notification daemon of its own.
             None,
             Rc::new(start::toggle_panel_fallback),
-            None,
         ));
     });
 

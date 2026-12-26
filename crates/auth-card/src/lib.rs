@@ -18,7 +18,6 @@ use gtk4::prelude::*;
 
 use posture_switch_user as switch_user;
 use posture_system::power::ChargeState;
-use posture_system::status::{Severity, StatusItem};
 use posture_system::{battery, inhibit, inhibit::Inhibitor};
 use posture_ui::anim::animations_enabled;
 use posture_ui::auth_field::{AuthField, Caption, Tone, caps_lock_on, on_caps_lock_change_forever};
@@ -229,9 +228,8 @@ impl WakeCmd {
 /// Whether a pointer motion is someone moving the mouse.
 ///
 /// GTK sends a motion at the pointer's last place whenever the layout under
-/// it changes, to refresh hover state: the clock does that every minute and
-/// the sessions line whenever it changes. The compositor also sends one after
-/// `enter`. Neither is a person, and counting them as input powered the
+/// it changes, to refresh hover state: the clock does that every minute.
+/// The compositor also sends one after `enter`. Neither is a person, and counting them as input powered the
 /// blanked screens back on a minute after they went off, and kept the
 /// fingerprint pulse breathing (and the compositor drawing) all night.
 #[derive(Default)]
@@ -302,8 +300,6 @@ struct Surface {
     caption: Caption,
     clock: gtk4::Label,
     date: gtk4::Label,
-    /// The Claude Code line under the clock (`set_sessions`).
-    sessions: SessionLine,
     /// Quiet top-right telemetry capsule (keyboard layout, active inhibitors,
     /// laptop battery). Hidden completely when nothing is present to report.
     status_pill: StatusPill,
@@ -508,86 +504,6 @@ impl StatusPill {
     }
 }
 
-/// "1 waiting for you · 2 working" in a thin liquid-glass pill below the
-/// clock: how many Claude Code sessions want the owner and how many work,
-/// never what they are called. Anyone at the machine can read the lock screen,
-/// and a task label can name a customer or an issue.
-///
-/// Hosted in a fixed-height transparent lane outside `clock_shade`, so the
-/// pill gets real compositor liquid glass (never darkened by the shade) and
-/// toggling it never shifts the clock or the auth card.
-#[derive(Clone)]
-struct SessionLine {
-    lane: gtk4::Box,
-    pill: gtk4::Box,
-    dot: gtk4::Label,
-    text: gtk4::Label,
-}
-
-impl SessionLine {
-    fn new() -> Self {
-        let lane = ui::vbox(0);
-        lane.set_halign(gtk4::Align::Center);
-        lane.set_valign(gtk4::Align::Center);
-        lane.set_can_focus(false);
-        lane.set_can_target(false);
-        lane.add_css_class("lock-sessions-lane");
-
-        let pill = ui::hbox(3);
-        pill.set_halign(gtk4::Align::Center);
-        pill.set_valign(gtk4::Align::Center);
-        pill.set_can_focus(false);
-        pill.set_can_target(false);
-        ui::card::adopt(&pill, ui::Card::Thin);
-        pill.add_css_class("lock-sessions");
-
-        let dot = ui::text("\u{25CF}", ui::Text::Caption, ui::Tone::Warning);
-        let text = ui::text("", ui::Text::Label, ui::Tone::Fg);
-        ui::set_weight(&text, ui::Weight::Strong);
-        pill.append(&dot);
-        pill.append(&text);
-        lane.append(&pill);
-
-        let line = Self {
-            lane,
-            pill,
-            dot,
-            text,
-        };
-        line.show(None);
-        line
-    }
-
-    fn show(&self, line: Option<&(bool, String)>) {
-        match line {
-            Some((attention, words)) => {
-                self.dot.set_visible(*attention);
-                self.text.set_label(words);
-                self.pill.set_visible(true);
-            }
-            None => {
-                self.dot.set_visible(false);
-                self.pill.set_visible(false);
-            }
-        }
-    }
-}
-
-/// What the session line says for `items`, or `None` when no session wants
-/// the owner or works. Idle sessions are not counted: they ask for nothing.
-pub fn session_line(items: &[StatusItem]) -> Option<(bool, String)> {
-    let count = |severity| items.iter().filter(|i| i.severity == severity).count();
-    let (waiting, working) = (count(Severity::Attention), count(Severity::Active));
-    let parts: Vec<String> = [
-        (waiting > 0).then(|| format!("{waiting} waiting for you")),
-        (working > 0).then(|| format!("{working} working")),
-    ]
-    .into_iter()
-    .flatten()
-    .collect();
-    (!parts.is_empty()).then(|| (waiting > 0, parts.join(" \u{00B7} ")))
-}
-
 #[derive(Clone, Default)]
 pub struct SurfaceSet {
     inner: Rc<RefCell<Vec<Surface>>>,
@@ -616,8 +532,6 @@ pub struct SurfaceSet {
     caps: Rc<Cell<bool>>,
     /// Which of the two colours every surface's commit pixel is drawing.
     pulse: Rc<Cell<u32>>,
-    /// The session line as last set, for a surface built after it.
-    sessions: Rc<RefCell<Option<(bool, String)>>>,
     /// Active keyboard layout (multi-layout only), mirrored to every surface.
     layout: Rc<RefCell<Option<String>>>,
     /// Laptop battery readout, mirrored to every surface.
@@ -751,9 +665,6 @@ impl SurfaceSet {
         plate.set_child(Some(&clock_shade()));
         plate.add_overlay(&stamp);
 
-        let sessions = SessionLine::new();
-        sessions.show(self.sessions.borrow().as_ref());
-
         // spacing 0: every gap below is an explicit margin in 10-lock.css,
         // because the gaps are deliberately unequal and a GtkBox has exactly
         // one spacing to give.
@@ -849,7 +760,6 @@ impl SurfaceSet {
 
         stage.append(&spacer());
         stage.append(&plate);
-        stage.append(&sessions.lane);
         stage.append(&spacer());
         stage.append(&spacer());
         stage.append(&spacer());
@@ -997,7 +907,6 @@ impl SurfaceSet {
             caption,
             clock,
             date,
-            sessions,
             status_pill,
         };
         self.update_surface_clock(&surface);
@@ -1043,15 +952,6 @@ impl SurfaceSet {
         for s in self.inner.borrow().iter() {
             s.commit_pixel.queue_draw();
         }
-    }
-
-    /// The Claude Code line under the clock, on every surface.
-    pub fn set_sessions(&self, items: &[StatusItem]) {
-        let line = session_line(items);
-        for s in self.inner.borrow().iter() {
-            s.sessions.show(line.as_ref());
-        }
-        *self.sessions.borrow_mut() = line;
     }
 
     /// Active keyboard layout code (shown only on multi-layout setups).
@@ -1290,7 +1190,6 @@ impl SurfaceSet {
             // when the VT cut lands.
             s.card.add_css_class("lock-handoff");
             s.status_pill.root.add_css_class("lock-handoff");
-            s.sessions.pill.add_css_class("lock-handoff");
             if let Some(row) = &s.switch_row {
                 row.add_css_class("lock-handoff");
             }
@@ -1325,7 +1224,6 @@ impl SurfaceSet {
         for s in self.inner.borrow().iter() {
             s.card.remove_css_class("lock-handoff");
             s.status_pill.root.remove_css_class("lock-handoff");
-            s.sessions.pill.remove_css_class("lock-handoff");
             if let Some(row) = &s.switch_row {
                 row.remove_css_class("lock-handoff");
             }
@@ -1576,7 +1474,7 @@ mod tests {
     use super::*;
 
     // GTK re-sends a motion at the pointer's last place whenever the card's
-    // layout changes (the clock at every minute, the sessions line): that is
+    // layout changes (the clock at every minute): that is
     // not someone at the machine, and it used to power the blanked screens
     // back on and keep the fingerprint pulse breathing all night.
     #[test]
@@ -1610,45 +1508,6 @@ mod tests {
             moved.check(10.0, 10.0),
             "back over the card at the same place"
         );
-    }
-
-    fn item(id: &str, severity: Severity) -> StatusItem {
-        StatusItem {
-            source: "claude",
-            id: id.into(),
-            severity,
-            title: "[acme] a private name".into(),
-            detail: None,
-            since: None,
-        }
-    }
-
-    #[test]
-    fn the_line_counts_and_never_names() {
-        let items = [
-            item("1", Severity::Attention),
-            item("2", Severity::Active),
-            item("3", Severity::Active),
-            item("4", Severity::Info),
-        ];
-        assert_eq!(
-            session_line(&items),
-            Some((true, "1 waiting for you \u{00B7} 2 working".into()))
-        );
-    }
-
-    #[test]
-    fn working_alone_has_no_dot() {
-        assert_eq!(
-            session_line(&[item("1", Severity::Active)]),
-            Some((false, "1 working".into()))
-        );
-    }
-
-    #[test]
-    fn idle_sessions_leave_the_line_empty() {
-        assert_eq!(session_line(&[item("1", Severity::Info)]), None);
-        assert_eq!(session_line(&[]), None);
     }
 
     #[test]

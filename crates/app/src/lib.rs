@@ -15,7 +15,6 @@ use posture_bar::BarManager;
 use posture_base_core::sway::ipc::SwayService;
 use posture_jump::jump::Jump;
 use posture_jump::keybinds::Keybinds;
-use posture_launcher::Launcher;
 use posture_notifications::stack::PopupManager;
 use posture_notifyd::dbus;
 use posture_notifyd::store::NotificationStore;
@@ -48,7 +47,6 @@ struct AppState {
     /// of the Helm, never with it.
     surfaces: Option<Rc<surfaces::Surfaces>>,
     osd: Option<Osd>,
-    launcher: Option<Launcher>,
     keybinds: Option<Rc<Keybinds>>,
     jump: Option<Rc<Jump>>,
     pins: Option<posture_jump::jump::pin::Pins>,
@@ -63,6 +61,13 @@ struct AppState {
 fn toggle_panel(state: &RefCell<AppState>) {
     if let Some(surfaces) = surfaces(state) {
         surfaces.toggle_panel();
+    }
+}
+
+/// `posture launcher`: the Helm, which opens on its search.
+fn toggle_search(state: &RefCell<AppState>) {
+    if let Some(surfaces) = surfaces(state) {
+        surfaces.toggle_search();
     }
 }
 
@@ -274,10 +279,8 @@ fn dispatch(
 ) {
     match command {
         PanelCommand::Launcher => {
-            ensure_built(app, state, |st| st.launcher.is_some());
-            if let Some(ref launcher) = state.borrow().launcher {
-                launcher.toggle();
-            }
+            ensure_built(app, state, |st| st.built);
+            toggle_search(state);
         }
         PanelCommand::Jump(action) => {
             // Every press is its own client, so the surface has to exist
@@ -467,7 +470,6 @@ pub fn run() {
         built: false,
         surfaces: None,
         osd: None,
-        launcher: None,
         keybinds: None,
         jump: None,
         pins: None,
@@ -530,10 +532,6 @@ pub fn run() {
         // compositor reports and applied in one step (`posture_displays`).
         posture_displays::start(displays_notify(&store_startup));
 
-        // An extra screen for a TV (`posture_cast`); this removes one the
-        // panel before this one left behind.
-        posture_cast::start();
-
         // Keyboard, touchpad and mouse: the saved `input` section on sway,
         // again after a hotplug or a reload (`posture_devices::input`).
         posture_devices::input::follow();
@@ -554,12 +552,10 @@ pub fn run() {
             glib::ControlFlow::Continue
         });
 
-        // SIGUSR2 toggles launcher
+        // SIGUSR2 toggles the Helm's search (`posture-launcher`)
         let s = state_clone.clone();
         posture_base_core::glib_unix::signal_add_local(12 /* SIGUSR2 */, move || {
-            if let Some(ref launcher) = s.borrow().launcher {
-                launcher.toggle();
-            }
+            toggle_search(&s);
             glib::ControlFlow::Continue
         });
 
@@ -608,19 +604,6 @@ pub fn run() {
         let osd = Osd::new(app);
         osd.set_audio(audio.clone());
 
-        // ── Launcher ────────────────────────────────────────────────────────
-        let launcher = Launcher::new(app);
-        // A settings row found from the launcher card opens in the panel,
-        // which holds the settings.
-        {
-            let surfaces = Rc::downgrade(&surfaces);
-            launcher.set_on_setting(move |id| {
-                if let Some(surfaces) = surfaces.upgrade() {
-                    surfaces.panel().open_setting(id);
-                }
-            });
-        }
-
         // ── Keybinding sheet ────────────────────────────────────────────────
         let keybinds = Keybinds::new(app);
 
@@ -646,116 +629,95 @@ pub fn run() {
         posture_screenshot::quality::report::install(&store_activate);
 
         // ── Native bar (one card per output, crates/bar/src/) ──────────────────────
-        // POSTURE_NO_BAR=1 skips it so an external bar (waybar) can keep
-        // the strip — the nixos side sets this only during the migration
-        // window. Delete the guard once waybar is gone from the config.
-        let mut sway_model = None;
-        if std::env::var_os("POSTURE_NO_BAR").is_none_or(|v| v != "1") {
-            // In-process hosting: the start button toggles the panel
-            // directly instead of the standalone bar's SIGUSR1 fallback.
-            let toggle: Rc<dyn Fn()> = {
-                let surfaces = Rc::downgrade(&surfaces);
-                Rc::new(move || {
-                    if let Some(surfaces) = surfaces.upgrade() {
-                        surfaces.panel().toggle();
-                    }
-                })
-            };
-            let sway = SwayService::start();
-            sway_model = Some(sway.clone());
-            // Once: the compositor keeps it over a reload.
-            posture_base_core::sway::ipc::run_commands(
-                posture_ui::shell::Namespace::without_windows_commands(),
-            );
-            pins.set_sway(sway.clone());
-            popups.set_sway(sway.clone());
-            // A `swaymsg reload` puts every layer_effects and the window
-            // borders back to the config, so the glass tuned in the settings pane would last only until
-            // the next one. Put it back each time.
-            {
-                let last = std::cell::Cell::new(0);
-                let watched = sway.clone();
-                sway.changes().forever(move || {
-                    let reloads = watched.snapshot().reloads;
-                    if reloads != last.replace(reloads) {
-                        posture_ui::glass::apply_saved();
-                        posture_ui::theme::reapply_borders();
-                        posture_displays::on_reload();
-                    }
-                });
-            }
-            // Stop-notification policy: the store resolves a
-            // notification's claude-pid hint to task + visibility here,
-            // where the sway model lives — same /proc parent-chain hop and
-            // ":tN" parse the task scan uses. Bar disabled → no resolver →
-            // hinted notifications follow normal rules.
-            {
-                let sway = sway.clone();
-                store_activate
-                    .borrow_mut()
-                    .set_task_resolver(Box::new(move |pid| {
-                        let snap = sway.snapshot();
-                        let ws = posture_system::task_state::workspace_of_pid(
-                            pid,
-                            &snap.pid_workspaces,
-                        )?;
-                        let task = posture_system::task_state::task_of_name(&ws)?;
-                        let visible = snap.workspaces.iter().any(|w| w.name == ws && w.visible);
-                        Some(posture_notifyd::store::TaskRef { task, visible })
-                    }));
-            }
-            // The extra-screen hazard's click: the Helm on its Displays
-            // page, where the running cast's Stop is.
-            let open_displays: Rc<dyn Fn()> = {
-                let surfaces = Rc::downgrade(&surfaces);
-                Rc::new(move || {
-                    if let Some(surfaces) = surfaces.upgrade() {
-                        surfaces.panel().open_page(":disp");
-                    }
-                })
-            };
-            let bar = BarManager::new(
-                app,
-                sway.clone(),
-                audio.clone(),
-                Some(store_activate.clone()),
-                toggle,
-                Some(open_displays),
-            );
-            // Workspace names: a pill that follows the workspace on each
-            // output (crates/label/src/). Needs the sway model, so it lives with
-            // the bar.
-            st.labels = Some(posture_label::Labels::new(app, sway.clone()));
-            // OSD interjection (docs/BAR.md): volume and brightness
-            // render in the bar's decision slot rather than as the
-            // center-screen card.
-            //
-            // Off by default. The interjection was the better trade while
-            // the card was a frosted slab that covered the middle of the
-            // screen to say one number; it is a worse one against a material
-            // you can read through, where the card costs a glance and the bar
-            // costs a saccade to the bottom edge and back. The card is also
-            // the only one of the two that can show a level while the bar is
-            // busy with something else.
-            //
-            // The Bar tab of the settings pane turns it on, and the route
-            // reads the setting per press rather than being installed
-            // conditionally: which one reads better depends on the material,
-            // and the material is editable from the same pane.
-            {
-                let bar = bar.clone();
-                osd.set_bar_route(move |icon, fraction, text| {
-                    if !posture_model::store::with(|s| s.bar().osd_in_bar) {
-                        return false;
-                    }
-                    if sway.snapshot().focused_fullscreen {
-                        return false;
-                    }
-                    bar.interject(icon, fraction, text)
-                });
-            }
-            st._bar = Some(bar);
+        // In-process hosting: the start button toggles the panel
+        // directly instead of the standalone bar's SIGUSR1 fallback.
+        let toggle: Rc<dyn Fn()> = {
+            let surfaces = Rc::downgrade(&surfaces);
+            Rc::new(move || {
+                if let Some(surfaces) = surfaces.upgrade() {
+                    surfaces.panel().toggle();
+                }
+            })
+        };
+        let sway = SwayService::start();
+        let sway_model = sway.clone();
+        // Once: the compositor keeps it over a reload.
+        posture_base_core::sway::ipc::run_commands(
+            posture_ui::shell::Namespace::without_windows_commands(),
+        );
+        pins.set_sway(sway.clone());
+        popups.set_sway(sway.clone());
+        // A `swaymsg reload` puts every layer_effects and the window
+        // borders back to the config, so the glass tuned in the settings pane would last only until
+        // the next one. Put it back each time.
+        {
+            let last = std::cell::Cell::new(0);
+            let watched = sway.clone();
+            sway.changes().forever(move || {
+                let reloads = watched.snapshot().reloads;
+                if reloads != last.replace(reloads) {
+                    posture_ui::glass::apply_saved();
+                    posture_ui::theme::reapply_borders();
+                    posture_displays::on_reload();
+                }
+            });
         }
+        // Stop-notification policy: the store resolves a
+        // notification's claude-pid hint to task + visibility here,
+        // where the sway model lives.
+        {
+            let sway = sway.clone();
+            store_activate
+                .borrow_mut()
+                .set_task_resolver(Box::new(move |pid| {
+                    let snap = sway.snapshot();
+                    let ws =
+                        posture_system::pid_workspace::workspace_of_pid(pid, &snap.pid_workspaces)?;
+                    let task = posture_system::pid_workspace::task_of_name(&ws)?;
+                    let visible = snap.workspaces.iter().any(|w| w.name == ws && w.visible);
+                    Some(posture_notifyd::store::TaskRef { task, visible })
+                }));
+        }
+        let bar = BarManager::new(
+            app,
+            sway.clone(),
+            audio.clone(),
+            Some(store_activate.clone()),
+            toggle,
+        );
+        // Workspace names: a pill that follows the workspace on each
+        // output (crates/label/src/). Needs the sway model, so it lives with
+        // the bar.
+        st.labels = Some(posture_label::Labels::new(app, sway.clone()));
+        // OSD interjection (docs/BAR.md): volume and brightness
+        // render in the bar's decision slot rather than as the
+        // center-screen card.
+        //
+        // Off by default. The interjection was the better trade while
+        // the card was a frosted slab that covered the middle of the
+        // screen to say one number; it is a worse one against a material
+        // you can read through, where the card costs a glance and the bar
+        // costs a saccade to the bottom edge and back. The card is also
+        // the only one of the two that can show a level while the bar is
+        // busy with something else.
+        //
+        // The Bar tab of the settings pane turns it on, and the route
+        // reads the setting per press rather than being installed
+        // conditionally: which one reads better depends on the material,
+        // and the material is editable from the same pane.
+        {
+            let bar = bar.clone();
+            osd.set_bar_route(move |icon, fraction, text| {
+                if !posture_model::store::with(|s| s.bar().osd_in_bar) {
+                    return false;
+                }
+                if sway.snapshot().focused_fullscreen {
+                    return false;
+                }
+                bar.interject(icon, fraction, text)
+            });
+        }
+        st._bar = Some(bar);
 
         // Quiet by context: popups held while a screen is shared, mirrored
         // or fullscreen, and one card at the end if anything was held.
@@ -772,35 +734,28 @@ pub fn run() {
             let read = {
                 let (sway, capture, audio) = (sway_model.clone(), capture.clone(), audio.clone());
                 move || {
-                    let (fullscreen, mirrored) = sway.as_ref().map_or((false, false), |s| {
-                        let s = s.snapshot();
-                        (s.fullscreen_on_focused_output, s.mirrored)
-                    });
+                    let s = sway.snapshot();
                     let c = capture.snapshot();
                     posture_notifyd::context::Signals {
                         sharing: c.screen,
-                        mirrored,
+                        mirrored: s.mirrored,
                         call: posture_notifyd::context::in_a_call(
                             c.camera,
                             &audio.snapshot().recorder_names(),
                         ),
-                        fullscreen,
+                        fullscreen: s.fullscreen_on_focused_output,
                     }
                 }
             };
             // The quiet context lives as long as the panel: for good.
-            let mut on_change: Vec<posture_notifyd::context::OnChange> = vec![
+            let on_change: Vec<posture_notifyd::context::OnChange> = vec![
                 Box::new(move |f: Rc<dyn Fn()>| capture.changes().forever(move || f())),
                 {
                     let audio = audio.clone();
                     Box::new(move |f: Rc<dyn Fn()>| audio.changes().forever(move || f()))
                 },
+                Box::new(move |f: Rc<dyn Fn()>| sway_model.changes().forever(move || f())),
             ];
-            if let Some(sway) = sway_model {
-                on_change.push(Box::new(move |f: Rc<dyn Fn()>| {
-                    sway.changes().forever(move || f())
-                }));
-            }
             posture_notifyd::context::install(
                 store_activate.clone(),
                 posture_notifyd::context::Sources {
@@ -814,7 +769,6 @@ pub fn run() {
         }
 
         st.osd = Some(osd);
-        st.launcher = Some(launcher);
         st.keybinds = Some(keybinds);
         st.jump = Some(jump);
         st.pins = Some(pins);

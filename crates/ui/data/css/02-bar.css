@@ -1,7 +1,7 @@
 /* ── Bar: bottom thin card, one per output (crates/bar/src/) ──
    A thin glass card (ui::card::adopt Thin; the compositor frosts the wallpaper
    behind the "posture-bar" namespace). Colour, type and shape come from
-   the components (crates/ui/data/css/components/): segments, marks, bays, the popover
+   the components (crates/ui/data/css/components/): segments, marks, the popover
    chassis. This file places them.
 
    Height budget: the window asks for 38 px, the card's border takes 1 px
@@ -100,8 +100,8 @@
     min-width: 28px;
 }
 
-/* Battery, board, presence, backup, mode and clock fused into one instrument
-   tray; every status icon locks onto a 24 px square grid matching the bays. */
+/* Battery, presence, backup, mode and clock fused into one instrument tray;
+   every status icon locks onto a 24 px square grid. */
 .bar-track {
     margin: var(--space-2) var(--space-2) var(--space-2) var(--space-1);
 }
@@ -118,36 +118,6 @@
 .bar-battery-pct,
 .bar-battery-eta {
     margin-left: var(--space-2);
-}
-
-/* The board (crates/bar/src/board.rs). */
-.bar-track > .bar-seg.bar-board {
-    padding: 0;
-}
-
-.bar-bay {
-    margin: 0;
-    padding: 0 var(--space-2);
-    /* a11y floor: a >= 24 px hit target per bay. */
-    min-width: 24px;
-}
-
-/* The bay of this screen's task is a step wider as well as ringed:
-   workspace hopping is the highest-frequency event, so no animation. */
-.bar-bay.local {
-    min-width: 28px;
-}
-
-.bar-bay-marker {
-    margin-right: var(--space-1);
-}
-
-.bar-bay-chip {
-    margin-left: var(--space-2);
-}
-
-.bar-bay-fill {
-    margin: 0 var(--space-2) var(--space-1);
 }
 
 /* ── Read-layer popovers (crates/bar/src/popover.rs) ── */

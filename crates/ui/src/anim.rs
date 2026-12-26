@@ -1428,7 +1428,7 @@ impl Spring {
     }
 }
 
-/// Onset nudge travel/duration (board bays, battery critical).
+/// Onset nudge travel/duration (battery critical).
 const NUDGE_PX: f64 = -3.0;
 const NUDGE_MS: f64 = 100.0;
 

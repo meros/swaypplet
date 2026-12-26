@@ -84,7 +84,7 @@ pub fn is_open() -> bool {
     OPEN.with(|o| o.borrow().is_some())
 }
 
-/// Open the sheet on every screen pins may stand on, for a card `size` big.
+/// Open the sheet on every screen, for a card `size` big.
 /// `fixed` says whether the pin is fixed now, which offers "Follow focus".
 /// `done` runs once, with what was chosen; nothing happens while a sheet is
 /// already open.
@@ -98,13 +98,8 @@ pub fn choose(
     if is_open() {
         return;
     }
-    let connected = layer::connectors();
-    let allowed = posture_ui::shell::extra::Kind::Pins.allowed();
     let mut sheets = Vec::new();
-    for output in &connected {
-        if !posture_ui::shell::extra::shows(allowed, output, &connected) {
-            continue;
-        }
+    for output in &layer::connectors() {
         let monitor = layer::monitor_by_connector(output);
         let surface = Surface::builder(app, Namespace::PinSpot)
             .monitor(monitor.as_ref())
@@ -151,7 +146,6 @@ pub fn choose(
     for sheet in &session.sheets {
         sheet.surface.window().present();
     }
-    seed(&session);
 }
 
 /// Close the sheet with `choice`. Safe to call twice: the second finds
@@ -297,44 +291,6 @@ fn wire(session: &Rc<Session>, index: usize) {
         glib::Propagation::Proceed
     });
     sheet.surface.window().add_controller(keys);
-}
-
-/// Harness hook: the nested session in `dev/render.sh` has no pointer, so
-/// `PSTR_PIN_SPOT=x,y` draws the outline as if the pointer were there on the
-/// first screen, and `PSTR_PIN_SPOT_DROP=1` clicks there a moment later.
-fn seed(session: &Rc<Session>) {
-    let Ok(spec) = std::env::var("PSTR_PIN_SPOT") else {
-        return;
-    };
-    let v: Vec<f64> = spec
-        .split(',')
-        .filter_map(|n| n.trim().parse().ok())
-        .collect();
-    let [px, py] = v[..] else { return };
-    let size = session.size;
-    let sheet = &session.sheets[0];
-    let (ghost, area, output) = (
-        sheet.ghost.clone(),
-        sheet.area.clone(),
-        sheet.output.clone(),
-    );
-    glib::timeout_add_local_once(std::time::Duration::from_millis(400), move || {
-        let screen = (f64::from(area.width()), f64::from(area.height()));
-        let at = ghost_at((px, py), size, screen);
-        ghost.set(Some(at));
-        area.queue_draw();
-        if std::env::var("PSTR_PIN_SPOT_DROP").is_ok_and(|v| !v.is_empty()) {
-            glib::timeout_add_local_once(std::time::Duration::from_millis(1200), move || {
-                let (corner, x, y) = spot_for(at, size, screen);
-                finish(Choice::Here(Spot {
-                    output,
-                    corner,
-                    x,
-                    y,
-                }));
-            });
-        }
-    });
 }
 
 /// The outline's top-left corner for the pointer at `p`: centred on it,
