@@ -518,19 +518,32 @@ pub fn focused_output() -> Option<String> {
 /// reply, which drops `accel_profile` and the keyboard's repeat settings,
 /// the values the Input tab shows beside its rows.
 pub fn inputs_json() -> Result<serde_json::Value, String> {
+    json(GET_INPUTS, "get_inputs")
+}
+
+/// `get_tree` as the compositor sends it, on a fresh connection.
+///
+/// Blocking, for a worker thread. swayipc's `Node` drops what it does not
+/// know, such as Poise's `poise_private`.
+pub fn tree_json() -> Result<serde_json::Value, String> {
+    json(GET_TREE, "get_tree")
+}
+
+fn json(kind: u32, name: &str) -> Result<serde_json::Value, String> {
     let mut failure = "no sway socket".to_string();
     for path in socket_candidates() {
         match UnixStream::connect(&path) {
             Ok(stream) => {
-                return raw_request(stream, GET_INPUTS)
-                    .map_err(|e| format!("sway ipc: get_inputs failed: {e}"));
+                return raw_request(stream, kind)
+                    .map_err(|e| format!("sway ipc: {name} failed: {e}"));
             }
             Err(e) => failure = e.to_string(),
         }
     }
-    Err(format!("sway ipc: get_inputs cannot connect: {failure}"))
+    Err(format!("sway ipc: {name} cannot connect: {failure}"))
 }
 
+const GET_TREE: u32 = 4;
 const GET_INPUTS: u32 = 100;
 
 /// One i3-ipc message with an empty payload, and its reply parsed. The

@@ -6,7 +6,7 @@
 //! does not have (a compositor that names no toplevels) is shown by the
 //! title the portal gave.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use gio::prelude::*;
 use swayipc::{Node, Output};
@@ -35,6 +35,20 @@ pub struct Facts {
     pub key: Option<DeviceKey>,
     /// In the tree: only such a window can be seen to close.
     pub found: bool,
+    /// The compositor keeps this window out of shares (Poise's
+    /// `poise_private`), and refuses to share it alone.
+    pub private: bool,
+}
+
+impl Facts {
+    /// The line under the title: where it is, or why it cannot be picked.
+    pub fn note(&self) -> &str {
+        if self.private {
+            "Private, so it is not shared"
+        } else {
+            &self.detail
+        }
+    }
 }
 
 /// The screen the chooser opens on, and what is on it.
@@ -50,6 +64,8 @@ pub struct Here {
 pub struct Snapshot {
     pub facts: Vec<Facts>,
     pub here: Option<Here>,
+    /// Every private window, by identifier, whether it was offered or not.
+    pub private: HashSet<String>,
 }
 
 /// Name and icon per app, by the ids a window may give.
@@ -57,14 +73,48 @@ pub type Apps = HashMap<String, (String, String)>;
 
 /// Everything known about `sources` now. Blocks on the compositor's socket.
 pub fn read(sources: &[Source]) -> Snapshot {
-    let (tree, outputs) = match posture_base_core::sway::ipc::connect() {
-        Ok(mut c) => (c.get_tree().ok(), c.get_outputs().unwrap_or_default()),
+    let outputs = match posture_base_core::sway::ipc::connect() {
+        Ok(mut c) => c.get_outputs().unwrap_or_default(),
         Err(e) => {
             log::info!("share: no compositor socket: {e}");
-            (None, Vec::new())
+            Vec::new()
         }
     };
-    snapshot(sources, tree.as_ref(), &outputs, &installed())
+    let (tree, private) = tree().map_or((None, HashSet::new()), |(t, p)| (Some(t), p));
+    let mut snapshot = snapshot(sources, tree.as_ref(), &outputs, &installed());
+    for (facts, source) in snapshot.facts.iter_mut().zip(sources) {
+        facts.private = matches!(source, Source::Window { id, .. } if private.contains(id));
+    }
+    snapshot.private = private;
+    snapshot
+}
+
+/// The compositor's tree, and the private windows in it. Blocks on its
+/// socket.
+pub fn tree() -> Option<(Node, HashSet<String>)> {
+    let json = posture_base_core::sway::ipc::tree_json()
+        .inspect_err(|e| log::info!("share: {e}"))
+        .ok()?;
+    let mut private = HashSet::new();
+    private_windows(&json, &mut private);
+    let tree = serde_json::from_value(json)
+        .inspect_err(|e| log::warn!("share: the tree does not read: {e}"))
+        .ok()?;
+    Some((tree, private))
+}
+
+/// The identifiers of the windows that say `poise_private`, whatever its
+/// value: a level this build does not know is private too.
+fn private_windows(node: &serde_json::Value, out: &mut HashSet<String>) {
+    let says = node.get("poise_private").is_some_and(|v| !v.is_null());
+    if says && let Some(id) = node["foreign_toplevel_identifier"].as_str() {
+        out.insert(id.to_string());
+    }
+    for list in ["nodes", "floating_nodes"] {
+        for child in node[list].as_array().into_iter().flatten() {
+            private_windows(child, out);
+        }
+    }
 }
 
 /// The installed apps, by desktop file name.
@@ -133,7 +183,11 @@ pub fn snapshot(
         rect: (o.rect.x, o.rect.y, o.rect.width, o.rect.height),
         scene: tree.and_then(|t| scene::scene(t, o.current_workspace.as_deref()?)),
     });
-    Snapshot { facts, here }
+    Snapshot {
+        facts,
+        here,
+        private: HashSet::new(),
+    }
 }
 
 /// Every window's title as it is now, by identifier.
@@ -178,6 +232,7 @@ fn screen(connector: &str, description: &str, outputs: &[Output]) -> Facts {
             &o.name, &o.make, &o.model, &o.serial,
         ))),
         found: false,
+        private: false,
     }
 }
 
@@ -207,6 +262,7 @@ fn window(found: Option<(scene::Window, String)>, title: String, apps: &Apps) ->
         size: (win.w > 0 && win.h > 0).then_some((win.w, win.h)),
         key: None,
         found: true,
+        private: false,
     }
 }
 
@@ -318,6 +374,20 @@ mod tests {
             let f = &s.facts[0];
             assert_eq!((f.title.as_str(), f.found, f.size), ("inbox", false, None));
         }
+    }
+
+    #[test]
+    fn private_windows_are_found_wherever_they_are() {
+        let mut shown = view(20, Some("p-1"), "foot", "a");
+        shown["poise_private"] = json!("on");
+        let mut later = view(21, Some("p-2"), "foot", "b");
+        later["poise_private"] = json!("a level to come");
+        let mut plain = view(22, Some("p-3"), "foot", "c");
+        plain["poise_private"] = Value::Null;
+        let ws = node(json!({"nodes": [shown, plain], "floating_nodes": [later]}));
+        let mut found = HashSet::new();
+        private_windows(&node(json!({"nodes": [ws]})), &mut found);
+        assert_eq!(found, HashSet::from(["p-1".into(), "p-2".into()]));
     }
 
     #[test]
