@@ -22,7 +22,6 @@ posture-auth-card.workspace = true
 posture-polkit.workspace = true
 posture-notifications.workspace = true
 posture-widgets.workspace = true
-posture-launcher.workspace = true
 posture-settings.workspace = true
 posture-bar.workspace = true
 posture-panel.workspace = true

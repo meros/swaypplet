@@ -147,11 +147,6 @@ pub(super) fn open_app_ids() -> Vec<String> {
         .collect()
 }
 
-/// Whether `app` has a window among `open` (an [`open_app_ids`] read).
-pub(super) fn has_windows(app: &SearchResult, open: &[String]) -> bool {
-    open_window_count(app, open) > 0
-}
-
 /// How many open windows in `open` belong to `app` (for `Tab ▸ N` badges).
 pub(super) fn open_window_count(app: &SearchResult, open: &[String]) -> usize {
     let names = app_names(app);

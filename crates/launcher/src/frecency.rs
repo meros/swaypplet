@@ -12,7 +12,7 @@
 //! and a thing used once a month ago barely moves. A good match still beats a
 //! habit: frecency reorders what matched and never adds what did not.
 //!
-//! One store per process (the Helm card and the standalone launcher share
+//! One store per process (the Helm and the settings that forget it share
 //! it), in memory once loaded. The file is read on a worker the first time a
 //! launcher is built and written on a worker [`SAVE_DEBOUNCE_MS`] after the
 //! last launch, atomically, and never larger than [`MAX_ENTRIES`].

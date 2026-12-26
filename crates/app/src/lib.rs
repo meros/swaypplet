@@ -15,7 +15,6 @@ use posture_bar::BarManager;
 use posture_base_core::sway::ipc::SwayService;
 use posture_jump::jump::Jump;
 use posture_jump::keybinds::Keybinds;
-use posture_launcher::Launcher;
 use posture_notifications::stack::PopupManager;
 use posture_notifyd::dbus;
 use posture_notifyd::store::NotificationStore;
@@ -48,7 +47,6 @@ struct AppState {
     /// of the Helm, never with it.
     surfaces: Option<Rc<surfaces::Surfaces>>,
     osd: Option<Osd>,
-    launcher: Option<Launcher>,
     keybinds: Option<Rc<Keybinds>>,
     jump: Option<Rc<Jump>>,
     pins: Option<posture_jump::jump::pin::Pins>,
@@ -63,6 +61,13 @@ struct AppState {
 fn toggle_panel(state: &RefCell<AppState>) {
     if let Some(surfaces) = surfaces(state) {
         surfaces.toggle_panel();
+    }
+}
+
+/// `posture launcher`: the Helm, which opens on its search.
+fn toggle_search(state: &RefCell<AppState>) {
+    if let Some(surfaces) = surfaces(state) {
+        surfaces.toggle_search();
     }
 }
 
@@ -274,10 +279,8 @@ fn dispatch(
 ) {
     match command {
         PanelCommand::Launcher => {
-            ensure_built(app, state, |st| st.launcher.is_some());
-            if let Some(ref launcher) = state.borrow().launcher {
-                launcher.toggle();
-            }
+            ensure_built(app, state, |st| st.built);
+            toggle_search(state);
         }
         PanelCommand::Jump(action) => {
             // Every press is its own client, so the surface has to exist
@@ -467,7 +470,6 @@ pub fn run() {
         built: false,
         surfaces: None,
         osd: None,
-        launcher: None,
         keybinds: None,
         jump: None,
         pins: None,
@@ -550,12 +552,10 @@ pub fn run() {
             glib::ControlFlow::Continue
         });
 
-        // SIGUSR2 toggles launcher
+        // SIGUSR2 toggles the Helm's search (`posture-launcher`)
         let s = state_clone.clone();
         posture_base_core::glib_unix::signal_add_local(12 /* SIGUSR2 */, move || {
-            if let Some(ref launcher) = s.borrow().launcher {
-                launcher.toggle();
-            }
+            toggle_search(&s);
             glib::ControlFlow::Continue
         });
 
@@ -603,19 +603,6 @@ pub fn run() {
         // ── OSD overlay ──────────────────────────────────────────────────────
         let osd = Osd::new(app);
         osd.set_audio(audio.clone());
-
-        // ── Launcher ────────────────────────────────────────────────────────
-        let launcher = Launcher::new(app);
-        // A settings row found from the launcher card opens in the panel,
-        // which holds the settings.
-        {
-            let surfaces = Rc::downgrade(&surfaces);
-            launcher.set_on_setting(move |id| {
-                if let Some(surfaces) = surfaces.upgrade() {
-                    surfaces.panel().open_setting(id);
-                }
-            });
-        }
 
         // ── Keybinding sheet ────────────────────────────────────────────────
         let keybinds = Keybinds::new(app);
@@ -798,7 +785,6 @@ pub fn run() {
         }
 
         st.osd = Some(osd);
-        st.launcher = Some(launcher);
         st.keybinds = Some(keybinds);
         st.jump = Some(jump);
         st.pins = Some(pins);

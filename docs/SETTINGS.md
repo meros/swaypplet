@@ -424,7 +424,7 @@ The Launcher pane's "Pages and settings" switch turns the rows off.
   pane a canned state, and its buttons play a canned log instead of running
   nx; Quality lists `$XDG_STATE_HOME/posture/reports`, which the
   harness starts empty.
-- `PSTR_SETTLE=4 POSTURE_PANEL_QUERY=dark dev/render.sh --mode launcher`
+- `PSTR_SETTLE=4 POSTURE_PANEL_QUERY=dark dev/render.sh --mode panel`
   shows the search results; `POSTURE_PANEL_ACTIVATE=1` also presses
   Enter, for the row lit on its pane (a larger number is the delay in
   milliseconds). The light holds 1.2 s and the harness's first shot comes
