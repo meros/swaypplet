@@ -76,6 +76,15 @@ impl Cards {
         self.quake.cancel_stream();
     }
 
+    /// The number beside each thing Alt and a digit choose, while Alt is held.
+    pub(super) fn alt_hints(&self, on: bool) {
+        self.search_sheet.set_alt_hints(on);
+        self.cinemascope.set_alt_hints(on);
+        self.grading.set_alt_hints(on);
+        self.monolith.set_alt_hints(on);
+        self.quake.set_alt_hints(on);
+    }
+
     pub(super) fn dismiss(&self) {
         self.stop();
         self.veil.fade_out();
@@ -125,10 +134,7 @@ impl Cards {
         window.connect_unmap(move |_| {
             network.set_helm_shown(false);
             cards.stop();
-            cards.search_sheet.set_alt_hints(false);
-            cards.cinemascope.set_alt_hints(false);
-            cards.grading.set_alt_hints(false);
-            cards.quake.set_alt_hints(false);
+            cards.alt_hints(false);
             cards.veil.hide_now();
         });
     }

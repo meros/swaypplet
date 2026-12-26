@@ -118,7 +118,7 @@ impl Keys {
             let keys = keys.clone();
             controller.connect_key_released(move |_, key, _, _| {
                 if is_alt_key(key) {
-                    keys.alt_hints(false);
+                    keys.cards.alt_hints(false);
                 }
             });
         }
@@ -126,18 +126,10 @@ impl Keys {
         // Clear Alt keycap glow if the surface loses focus while Alt is held.
         window.connect_is_active_notify(move |w| {
             if !w.is_active() {
-                keys.alt_hints(false);
+                keys.cards.alt_hints(false);
             }
         });
         trace_focus(&window);
-    }
-
-    fn alt_hints(&self, on: bool) {
-        self.cards.search_sheet.set_alt_hints(on);
-        self.cards.cinemascope.set_alt_hints(on);
-        self.cards.grading.set_alt_hints(on);
-        self.cards.monolith.set_alt_hints(on);
-        self.cards.quake.set_alt_hints(on);
     }
 
     /// One step down the ladder of [`escape_step`].
@@ -239,7 +231,7 @@ impl Keys {
     /// in a page: the letter goes to the field.
     fn in_window(&self, key: Key, mods: ModifierType) -> Propagation {
         if is_alt_key(key) {
-            self.alt_hints(true);
+            self.cards.alt_hints(true);
             return Propagation::Proceed;
         }
         if self.anywhere(key, mods) {
