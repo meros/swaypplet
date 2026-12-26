@@ -1,97 +1,33 @@
 #!/usr/bin/env bash
-# Before a push: the checks that what is pushed can fail (dev/changed.sh
-# decides), and nothing for a document.
-#
-#   format, tests, clippy   dev/check.sh, unless these files passed it already
-#   leak soak               dev/leak-soak.sh, when a crate changed: the class
-#                           of leak no test caught (docs/LEAKS.md)
-#
-# The measurements that need a GPU and a calm computer are not here. They are
-# dev/gate.sh, before an install and after a change to how something is drawn.
+# Before a push: what takes seconds, so that a slip does not cost a round on
+# GitHub. Format, shell scripts and Cargo.nix (dev/rules.sh), and nothing for
+# a document. GitHub runs clippy, the tests and the leak soak on the pull
+# request (.github/workflows/checks.yml).
 #
 # Enable once per clone: git config core.hooksPath .githooks
-# Skip the soak once, knowingly: PSTR_SKIP_GATE=1 git push
 set -uo pipefail
 # This hook's own checkout: core.hooksPath may point every worktree at one
 # clone, so the branch being pushed may be older than the hook.
 here="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$(git rev-parse --show-toplevel)" || exit 1
-target="${CARGO_TARGET_DIR:-target}"
 
 # What git is about to send, a line for each ref. A deleted one has no commit.
-pushed=()
+kinds=""
 while read -r _ sha _ _; do
-  case "$sha" in *[!0]*) pushed+=("$sha") ;; esac
-done
-[ "${#pushed[@]}" -gt 0 ] || exit 0
-
-# can_fail KIND: can what is pushed fail this check? Not when nothing it reads
-# differs from main, or from the files that passed it last in this worktree.
-# Those are compared as whole trees, so a pass never covers another Cargo.lock
-# or another toolchain (flake.lock).
-can_fail() {
-  local sha from kinds
-  for sha in "${pushed[@]}"; do
-    for from in "$(git merge-base origin/main "$sha" 2>/dev/null)" \
-      "$(cat "$target/passed-$1" 2>/dev/null)"; do
-      [ -n "$from" ] && git cat-file -e "$from" 2>/dev/null || continue
-      kinds="$("$here/dev/changed.sh" "$from" "$sha")" || continue
-      grep -qx "$1" <<<"$kinds" || continue 2
-    done
-    return 0
-  done
-  return 1
-}
-
-if can_fail scripts; then
-  for f in .githooks/* dev/*.sh nix/*.sh crates/*/scripts/*.sh; do
-    [ ! -f "$f" ] || bash -n "$f" || { echo "pre-push: $f does not parse"; exit 1; }
-  done
-fi
-
-# The checks read the files on disk.
-tree="$("$here/dev/changed.sh" --tree)" || exit 1
-for sha in "${pushed[@]}"; do
-  [ "$tree" = "$(git rev-parse "$sha^{tree}")" ] ||
-    echo "pre-push: the files here differ from ${sha:0:9}; the checks read the files"
+  case "$sha" in *[!0]*) ;; *) continue ;; esac
+  # A clone without origin/main has nothing to compare with: check it all.
+  base="$(git merge-base origin/main "$sha" 2>/dev/null)" ||
+    base="$(git hash-object -t tree /dev/null)"
+  kinds+="$("$here/dev/changed.sh" "$base" "$sha")"$'\n' || exit 1
 done
 
-# The compiler cache's server, started here with nothing of ours: cargo
-# would start it on first use, and a daemon holds every descriptor it was
-# born with. Born under `nx`, it held the pipe nx reads the push through
-# (nx waited for an end of output that never came) and nx's own lock.
-if can_fail tests || can_fail soak; then
-  nix develop -c sccache --start-server </dev/null >/dev/null 2>&1 9>&- || true
+# A branch from before dev/rules.sh is checked by GitHub alone.
+if [ -n "${kinds//$'\n'/}" ] && [ -x dev/rules.sh ]; then
+  # The tools alone: the dev shell would fill a new worktree's target/ first.
+  nix shell --inputs-from . nixpkgs#cargo nixpkgs#rustfmt nixpkgs#shellcheck \
+    -c dev/rules.sh </dev/null || exit 1
 fi
-
-if can_fail tests; then
-  # A branch older than a script gets this hook's copy of it. A failure prints
-  # what failed, so nobody runs it again to find out.
-  check=dev/check.sh; [ -x "$check" ] || check="$here/dev/check.sh"
-  "$check" </dev/null || exit 1
-  # What that compiled, for the next new worktree to start from. Not having it
-  # costs time only. Not from a branch older than dev/warm.sh: its tests have
-  # their worktree's path compiled in.
-  [ -n "${CARGO_TARGET_DIR:-}" ] || [ ! -x dev/warm.sh ] || dev/warm.sh save || true
-else
-  echo "pre-push: format, tests and clippy: nothing new to check"
-fi
-
-if can_fail soak; then
-  if [ -n "${PSTR_SKIP_GATE:-}" ]; then
-    echo "pre-push: leak soak skipped"
-  else
-    # The dev build: the tests compiled nearly all of it already.
-    nix develop -c cargo build --quiet </dev/null || exit 1
-    soak=dev/leak-soak.sh; grep -qs -e --split "$soak" || soak="$here/dev/leak-soak.sh"
-    # nix develop for notify-send; the session's sway stays on PATH.
-    timeout 600 nix develop -c "$soak" --bin "$target/debug/posture" --reps 10 --split \
-      </dev/null 2>&1 | tail -n 30 || { echo "pre-push: leak soak failed"; exit 1; }
-    mkdir -p "$target" && echo "$tree" >"$target/passed-soak"
-  fi
-fi
-
-if can_fail drawing; then
+if grep -qx drawing <<<"$kinds"; then
   echo "pre-push: this can change how something is drawn: dev/gate.sh measures it, on a calm computer"
 fi
 exit 0

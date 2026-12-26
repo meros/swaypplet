@@ -9,17 +9,17 @@ own variables, `POSTURE_` the program's.
 | When | Command | What it says |
 |---|---|---|
 | After an edit | `dev/check.sh` | format, clippy and every test |
-| Before a pull request | `git push` | what the change can break, and nothing for a document (`.githooks/pre-push`, on with `git config core.hooksPath .githooks`): `dev/check.sh`, unless these files passed it already, then the leak soak when a crate changed |
-| On a pull request | GitHub (`.github/workflows/checks.yml`) | format, shell scripts, clippy and every test, on a clean computer. You do not need to run them again |
+| With each push | `git push` | format, shell scripts and `Cargo.nix`, in seconds, and nothing for a document (`.githooks/pre-push`, on with `git config core.hooksPath .githooks`) |
+| On a pull request | GitHub (`.github/workflows/checks.yml`) | the same, clippy, every test, and the leak soak when a crate changed |
 | On `main` | GitHub (`.github/workflows/main.yml`) | the Nix package, and the leak soak against it |
-| Before an install or a release, and after a change to how something is drawn | `dev/gate.sh` | hidden buffers, live pictures and frame times. Needs a GPU and a calm computer, about three minutes |
+| Before an install or a release, and after a change to how something is drawn | `dev/gate.sh` | the leak soak, hidden buffers, live pictures and frame times. Needs a GPU and a calm computer, about five minutes |
 
-`dev/changed.sh` decides what a change can break. A file it does not know counts as code. A push that can change a picture ends with a line that names `dev/gate.sh`; say in the pull request whether you ran it.
+`dev/check.sh` is for you, while you work: nothing waits for it, and GitHub answers for the pull request. `dev/changed.sh` decides what a change can break; a file it does not know counts as code. A push that can change a picture ends with a line that names `dev/gate.sh`: say in the pull request whether you ran it.
 
 ## Tools
 
 - `dev/check.sh` is the one command to run after an edit: format, every test (the widget tests in a headless sway of their own) and clippy. It always takes the whole workspace, since cargo compiles only what an edit reaches. `cargo test -p <crate>` is slower: it picks other dependency features and compiles about sixty crates again.
-- A new worktree's `target/` starts from the output of the last push that passed (`dev/warm.sh`, run by the dev shell). For that to be safe, no code may compile its worktree's path in: read `CARGO_MANIFEST_DIR` with `std::env::var` when the test runs. `crates/posture/tests/layering.rs` checks it.
+- A new worktree's `target/` starts from the output of a worktree whose `dev/check.sh` passed (`dev/warm.sh`: the check saves it once for each new `main`, and the dev shell loads it). For that to be safe, no code may compile its worktree's path in: read `CARGO_MANIFEST_DIR` with `std::env::var` when the test runs. `crates/posture/tests/layering.rs` checks it.
 - `dev/render.sh --mode <surface>` renders one surface in a nested headless sway and saves a PNG. `PSTR_COMPOSITOR=poise` renders under Poise, offscreen. `PSTR_LOOK=live` takes the look of the running session's sway config, `PSTR_BEFORE` opens windows behind the glass, and `PSTR_SCALE=2` renders at HiDPI. `dev/render-all.sh capture DIR` renders every surface in dark and light over two backdrops. All of it draws in software (llvmpipe), except `--mode jump` and `--mode share`, whose live window pictures exist only on the GPU; `PSTR_GPU=1` draws the rest there too.
 - `dev/readme-shots.sh` makes every picture in the README, from invented data.
 - `dev/frame-bench.sh` measures frame timing. `--gate` fails over the limits, and `dev/gate.sh` runs it.
