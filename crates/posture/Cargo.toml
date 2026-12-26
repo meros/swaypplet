@@ -7,7 +7,6 @@ default-run = "posture"
 
 [dependencies]
 posture-base-core.workspace = true
-posture-model.workspace = true
 posture-cast.workspace = true
 posture-screenshot.workspace = true
 posture-fp.workspace = true

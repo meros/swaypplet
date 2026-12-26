@@ -218,42 +218,6 @@ impl CinemaScope {
         }
     }
 
-    /// Open CinemaScope directly showing all open Sway windows (used by the
-    /// render harness `POSTURE_PANEL_CINEMASCOPE=1` and global deck).
-    pub fn open_all(&self, query: String) {
-        let Some(launcher) = self.inner.launcher.upgrade() else {
-            return;
-        };
-        let generation = {
-            let mut s = self.inner.state.borrow_mut();
-            s.fetch_gen = s.fetch_gen.wrapping_add(1);
-            s.zooming = false;
-            s.ws_filter = None;
-            s.base_query = query.clone();
-            s.extra_filter.clear();
-            s.active = 0;
-            s.fetch_gen
-        };
-        self.inner.phase_ctrl.force(Phase::CinemaScope);
-
-        let weak = Rc::downgrade(&self.inner);
-        launcher.query_all_window_entries(query, None, move |(workspaces, entries)| {
-            let Some(inner) = weak.upgrade() else { return };
-            if inner.state.borrow().fetch_gen != generation {
-                return;
-            }
-            {
-                let mut s = inner.state.borrow_mut();
-                s.workspaces = workspaces;
-                s.all_windows = entries;
-                s.ws_filter = None;
-                s.active = 0;
-                recompute_visible(&mut s);
-            }
-            sync_all(&inner, true, false);
-        });
-    }
-
     /// Handle a query change while `Phase::CinemaScope` is active. Returns
     /// `true` if CinemaScope consumed the query (live-filtering windows and
     /// Workspace Rail counts), or `false` if the user replaced the query and

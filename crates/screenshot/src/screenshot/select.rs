@@ -295,7 +295,7 @@ fn present(
 
     let session = Rc::new(Session {
         sheets,
-        mode: Rc::new(std::cell::Cell::new(seed_mode(mode, switchable))),
+        mode: Rc::new(std::cell::Cell::new(mode)),
         switchable,
         done: RefCell::new(Some(done)),
     });
@@ -348,15 +348,6 @@ fn seed_rect(sheet: &Sheet) {
     if let [x, y, w, h] = parts[..] {
         *sheet.rect.borrow_mut() = Some((x, y, x + w, y + h));
         sheet.area.queue_draw();
-    }
-}
-
-/// Dev hook: `PSTR_SELECT_MODE=record` opens a switchable selector on the
-/// Record side, for the headless harness, which has no Tab key to press.
-fn seed_mode(mode: Mode, switchable: bool) -> Mode {
-    match std::env::var("PSTR_SELECT_MODE").as_deref() {
-        Ok("record") if switchable => Mode::Record,
-        _ => mode,
     }
 }
 

@@ -12,7 +12,6 @@ posture-ui.workspace = true
 posture-audio.workspace = true
 gtk4.workspace = true
 gtk4-layer-shell.workspace = true
-glib.workspace = true
 log.workspace = true
 
 [lints]

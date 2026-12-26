@@ -1298,15 +1298,6 @@ fn activate_async(provider: String, identifier: String, action: String, query: S
         }
         return;
     }
-    // Harness hook: `POSTURE_LAUNCH_EXEC=<cmd>` starts `cmd` in place of
-    // the app chosen, after the same hand-off.
-    if provider == "desktopapplications"
-        && let Ok(cmd) = std::env::var("POSTURE_LAUNCH_EXEC")
-        && !cmd.is_empty()
-    {
-        posture_base_core::sway::ipc::run_command(&format!("exec {cmd}"));
-        return;
-    }
     if provider == apps::PROVIDER {
         std::thread::spawn(move || {
             if let Err(e) = apps::launch(&identifier) {

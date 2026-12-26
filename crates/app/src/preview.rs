@@ -63,15 +63,11 @@ pub fn run(component: &str) {
         }
 
         // The report card (crates/screenshot/src/quality/report.rs), on its own glass.
-        // `POSTURE_PREVIEW_IMAGE=<png>` stands in for the capture; without
-        // one the card opens as it does after Escape. Save prints the draft
+        // It opens without a picture, as after Escape. Save prints the draft
         // and saves it, in the harness's own state folder.
         if component == "report" {
-            let image = std::env::var("POSTURE_PREVIEW_IMAGE")
-                .ok()
-                .and_then(|p| posture_screenshot::screenshot::deliver::load_png(std::path::Path::new(&p)).ok());
             let store = store.clone();
-            let surface = posture_screenshot::quality::report::card(app, image, move |draft| {
+            let surface = posture_screenshot::quality::report::card(app, None, move |draft| {
                 eprintln!(
                     "report preview: save {} chars, picture {}, log {}",
                     draft.description.len(),
@@ -126,17 +122,14 @@ pub fn run(component: &str) {
             if let Some(first) = users.first() {
                 set.enable_greeter(first);
                 // Mock avatar data so the preview exercises the new chips:
-                // the first user shows a logged-in presence dot, and
-                // POSTURE_PREVIEW_AVATAR=<image> gives it a real picture
-                // (the others keep the monogram fallback).
-                let icon = std::env::var("POSTURE_PREVIEW_AVATAR").ok();
+                // the first user shows a logged-in presence dot.
                 let chips: Vec<posture_auth_card::UserChip> = users
                     .iter()
                     .enumerate()
                     .map(|(i, u)| posture_auth_card::UserChip {
                         user: u.clone(),
                         logged_in: i == 0,
-                        icon: if i == 0 { icon.clone() } else { None },
+                        icon: None,
                     })
                     .collect();
                 let sel = set.clone();
@@ -320,22 +313,11 @@ pub fn run(component: &str) {
         // sway harness) pre-filled with sample items, so the card, the prompt
         // header and the row rhythm can be screenshotted without a pipe.
         if component == "dmenu" {
-            let items: Vec<String> = std::env::var("POSTURE_PREVIEW_ITEMS")
-                .ok()
-                .filter(|v| !v.is_empty())
-                .map(|v| v.split(',').map(|s| s.trim().to_string()).collect())
-                .unwrap_or_else(|| {
-                    ["Personal", "Work", "Clients", "Consulting", "Testing"]
-                        .iter()
-                        .map(|s| s.to_string())
-                        .collect()
-                });
-            let prompt =
-                std::env::var("POSTURE_PREVIEW_PROMPT").unwrap_or_else(|_| "Chrome Profile".into());
-            let picker = posture_dmenu::present_picker(app, &prompt, items, |_| std::process::exit(0));
-            if let Ok(query) = std::env::var("POSTURE_PREVIEW_QUERY") {
-                picker.set_query(&query);
-            }
+            let items = ["Personal", "Work", "Clients", "Consulting", "Testing"]
+                .map(String::from)
+                .to_vec();
+            let picker =
+                posture_dmenu::present_picker(app, "Chrome Profile", items, |_| std::process::exit(0));
             std::mem::forget(picker);
             return;
         }
@@ -390,17 +372,6 @@ pub fn run(component: &str) {
                     .column_spacing(posture_tokens::space(3))
                     .column_homogeneous(true)
                     .build();
-                // `POSTURE_PREVIEW_TILES=on` draws every tile on with a
-                // status line, from made-up words: no reading, and no
-                // action (`set_active` emits `toggled`; the actions are on
-                // `clicked`).
-                let fixture = std::env::var_os("POSTURE_PREVIEW_TILES").is_some();
-                let fixture_status = |label: &str| match label {
-                    "Night Light" => "Sun · 3500 K",
-                    "No Sleep" => "Until 14:30",
-                    "No Lock" => "Until turned off",
-                    _ => "",
-                };
                 let specs = tiles::tile_specs();
                 let mut col = 0i32;
                 let mut row = 0i32;
@@ -415,77 +386,25 @@ pub fn run(component: &str) {
                 for spec in specs.iter() {
                     if spec.status.is_some() {
                         let tile = tiles::build_split(spec, |_| {});
-                        if fixture {
-                            tile.toggle.set_active(true);
-                            posture_ui::ui::set_tile_status(&tile, fixture_status(spec.label));
-                        } else {
-                            tiles::init_tile_state(&tile.toggle, spec);
-                            tiles::refresh_status(&tile.status, spec);
-                        }
+                        tiles::init_tile_state(&tile.toggle, spec);
+                        tiles::refresh_status(&tile.status, spec);
                         place(tile.root.upcast_ref());
                     } else {
                         let btn = tiles::build_tile(spec);
-                        if fixture {
-                            btn.set_active(true);
-                        } else {
-                            tiles::init_tile_state(&btn, spec);
-                        }
+                        tiles::init_tile_state(&btn, spec);
                         place(btn.upcast_ref());
                     }
                 }
                 let dnd = tiles::build_dnd_split(store.clone(), |_| {});
-                if fixture {
-                    dnd.toggle.set_active(true);
-                    posture_ui::ui::set_tile_status(&dnd, "Until 07:00");
-                }
                 place(dnd.root.upcast_ref());
                 host.append(&grid);
-                // `POSTURE_PREVIEW_TILES=states`: the five states of a tile
-                // side by side: off, on, working, failed,
-                // unavailable.
-                if std::env::var("POSTURE_PREVIEW_TILES").as_deref() == Ok("states") {
-                    let states = gtk4::Grid::builder()
-                        .row_spacing(posture_tokens::space(3))
-                        .column_spacing(posture_tokens::space(3))
-                        .column_homogeneous(true)
-                        .build();
-                    states.set_margin_top(posture_tokens::space(5));
-                    let cases: [(&str, &str); 5] = [
-                        ("Off", "Off"),
-                        ("On", "Home-5G"),
-                        ("Working", "Turning on…"),
-                        ("Failed", "Couldn't turn on"),
-                        ("Unavailable", ""),
-                    ];
-                    for (i, (name, status)) in cases.iter().enumerate() {
-                        let t = posture_ui::ui::tile_split("󰤨", name);
-                        posture_ui::ui::set_tile_status(&t, status);
-                        match *name {
-                            "On" => t.toggle.set_active(true),
-                            "Working" => posture_ui::ui::set_loading(&t.toggle, true),
-                            "Failed" => posture_ui::ui::set_failed(&t.toggle, true),
-                            "Unavailable" => {
-                                posture_ui::ui::set_unavailable(&t.toggle, Some("No Wi-Fi hardware"))
-                            }
-                            _ => {}
-                        }
-                        states.attach(&t.root, (i % 3) as i32, (i / 3) as i32, 1, 1);
-                    }
-                    host.append(&states);
-                }
             }
             // Audio and Bluetooth draw fixtures: every state worth a look at
             // once, and nothing a click in the preview could change on the
-            // real sound server or adapter. POSTURE_PREVIEW_LIVE=1 reads
-            // the real ones instead.
+            // real sound server or adapter.
             "audio" => {
-                let service = if live() {
-                    posture_audio::AudioService::start()
-                } else {
-                    let s = posture_audio::AudioService::fixture(fixtures::audio());
-                    s.set_fixture_level(0.42);
-                    s
-                };
+                let service = posture_audio::AudioService::fixture(fixtures::audio());
+                service.set_fixture_level(0.42);
                 let s = Box::leak(Box::new(AudioSection::new(service)));
                 s.expand_for_preview();
                 host.append(s.widget());
@@ -513,23 +432,10 @@ pub fn run(component: &str) {
                 if let Some(tab) = c.strip_prefix("settings.") {
                     s.show(tab);
                 }
-                // POSTURE_PREVIEW_REVEAL=<tab>\t<group>\t<title>: open on that
-                // row, scrolled into view, as a search hit does.
-                if let Some(id) = std::env::var_os("POSTURE_PREVIEW_REVEAL") {
-                    let id = id.to_string_lossy().replace("\\t", "\t");
-                    s.reveal(&id);
-                }
                 // The Input tab reads the devices on refresh, as the panel
                 // does when it opens.
                 if c == "settings.input" {
                     s.refresh();
-                    // POSTURE_PREVIEW_LAYOUT_QUERY=dvorak: the layout
-                    // picker open on that search.
-                    if let Some(q) = std::env::var_os("POSTURE_PREVIEW_LAYOUT_QUERY")
-                        .filter(|q| !q.is_empty())
-                    {
-                        s.demo_layout_pick(&q.to_string_lossy());
-                    }
                 }
                 // POSTURE_PREVIEW_DISPLAYS_APPLY=1: after two seconds the
                 // Displays tab moves an output and applies it, so the keep
@@ -575,57 +481,11 @@ pub fn run(component: &str) {
                 host.append(s.widget());
             }
             "bluetooth" => {
-                let service = if live() {
-                    posture_devices::bluetooth::BluetoothService::start()
-                } else {
-                    posture_devices::bluetooth::BluetoothService::fixture(fixtures::bluetooth())
-                };
+                let service =
+                    posture_devices::bluetooth::BluetoothService::fixture(fixtures::bluetooth());
                 let s = BluetoothSection::new(service);
                 s.expand_for_page();
                 host.append(s.widget());
-                // `POSTURE_BT_FOLD=1`: the first row's fold out and its
-                // Forget armed, for a shot of both (the preview has no
-                // pointer to press them with).
-                if std::env::var_os("POSTURE_BT_FOLD").is_some() {
-                    fn find(
-                        w: &gtk4::Widget,
-                        f: &dyn Fn(&gtk4::Button) -> bool,
-                    ) -> Option<gtk4::Button> {
-                        if let Some(b) = w.downcast_ref::<gtk4::Button>()
-                            && f(b)
-                        {
-                            return Some(b.clone());
-                        }
-                        let mut c = w.first_child();
-                        while let Some(child) = c {
-                            if let Some(found) = find(&child, f) {
-                                return Some(found);
-                            }
-                            c = child.next_sibling();
-                        }
-                        None
-                    }
-                    let root: gtk4::Widget = s.widget().clone().upcast();
-                    let at_map = root.clone();
-                    at_map.connect_map(move |_| {
-                    let root = root.clone();
-                    glib::timeout_add_local_once(std::time::Duration::from_millis(400), move || {
-                        if let Some(more) = find(&root, &|b| {
-                            b.tooltip_text().as_deref() == Some("Rename or forget")
-                        }) {
-                            more.emit_clicked();
-                        }
-                        let root = root.clone();
-                        glib::timeout_add_local_once(std::time::Duration::from_millis(400), move || {
-                            if let Some(forget) = find(&root, &|b| {
-                                b.label().as_deref() == Some("Forget") && b.is_mapped()
-                            }) {
-                                forget.emit_clicked();
-                            }
-                        });
-                    });
-                    });
-                }
                 std::mem::forget(s);
             }
             "display" => {
@@ -768,11 +628,6 @@ pub fn run(component: &str) {
     app.run_with_args(&["posture"]);
 }
 
-/// Whether a preview reads the real services rather than fixtures.
-fn live() -> bool {
-    std::env::var_os("POSTURE_PREVIEW_LIVE").is_some()
-}
-
 /// Made-up states for the previews: every row state at once.
 mod fixtures {
     use posture_audio::{AudioState, Card, Device, DeviceKind, Profile, Stream, VolumeState};
@@ -887,7 +742,7 @@ mod fixtures {
         ]
         .into_iter()
         .collect();
-        let mut state = BtState {
+        BtState {
             snapshot: Snapshot {
                 available: true,
                 powered: true,
@@ -896,21 +751,6 @@ mod fixtures {
                 adapter: Some("/org/bluez/hci0".into()),
             },
             ops,
-        };
-        // `POSTURE_BT_FIXTURE=unavailable` (no adapter or no bluetoothd)
-        // or `=nothing` (a finished look that found no one new).
-        match std::env::var("POSTURE_BT_FIXTURE").as_deref() {
-            Ok("unavailable") => {
-                state.snapshot = Snapshot::default();
-                state.ops.clear();
-            }
-            Ok("nothing") => {
-                state.snapshot.discovering = false;
-                state.snapshot.devices.retain(|d| d.paired);
-                state.ops.clear();
-            }
-            _ => {}
         }
-        state
     }
 }

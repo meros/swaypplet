@@ -5645,10 +5645,6 @@ rec {
             packageId = "posture-lock";
           }
           {
-            name = "posture-model";
-            packageId = "posture-model";
-          }
-          {
             name = "posture-polkit";
             packageId = "posture-polkit";
           }
@@ -6097,11 +6093,6 @@ rec {
           {
             name = "wayland-client";
             packageId = "wayland-client";
-          }
-          {
-            name = "wayland-protocols";
-            packageId = "wayland-protocols";
-            features = [ "client" "staging" ];
           }
           {
             name = "zbus";
@@ -6718,10 +6709,6 @@ rec {
             packageId = "posture-settings-kit";
           }
           {
-            name = "posture-system";
-            packageId = "posture-system";
-          }
-          {
             name = "posture-ui";
             packageId = "posture-ui";
           }
@@ -6976,10 +6963,6 @@ rec {
         src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/osd; };
         libName = "posture_osd";
         dependencies = [
-          {
-            name = "glib";
-            packageId = "glib";
-          }
           {
             name = "gtk4";
             packageId = "gtk4";
@@ -7470,10 +7453,6 @@ rec {
         libName = "posture_settings_glass";
         dependencies = [
           {
-            name = "glib";
-            packageId = "glib";
-          }
-          {
             name = "gtk4";
             packageId = "gtk4";
             features = [ "v4_14" ];
@@ -7817,10 +7796,6 @@ rec {
           {
             name = "posture-jump";
             packageId = "posture-jump";
-          }
-          {
-            name = "posture-tokens";
-            packageId = "posture-tokens";
           }
           {
             name = "posture-ui";
