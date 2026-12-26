@@ -24,19 +24,6 @@
     margin-top: 0;
 }
 
-/* Fixed-height lane below the clock's shade for the active-sessions glass
-   pill: reserving the lane outside `clock_shade` ensures the pill gets real
-   compositor liquid glass (never darkened by the shade) and never moves the
-   clock when sessions start or finish. */
-.lock-sessions-lane {
-    min-height: var(--control-height);
-    margin-top: calc(-1 * var(--space-5));
-}
-
-.lock-sessions {
-    padding: var(--space-2) var(--space-4);
-}
-
 /* Quiet top-right telemetry capsule (battery, active keyboard layout on
    multi-layout setups, armed inhibitors): thin liquid glass on the same top
    rail as the face pill, hidden completely when nothing is present. */

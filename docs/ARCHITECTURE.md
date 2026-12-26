@@ -133,7 +133,7 @@ order (alpha handle first) keeps holding.
 
 - **Layers, enforced.** L0 pure core (model, schema, naming, fmt, time, sway
   and lock protocol types; no gtk4/glib/gio), L1 adapters (system, audio,
-  devices, displays, notifyd, cast, fp, switch-user; glib for channels, no
+  devices, displays, notifyd, fp, switch-user; glib for channels, no
   gtk4), L2 view kit (`ui` split into theme, shell and components), L3
   features and panes, L4 surfaces and processes. A test reads
   `cargo metadata` against a layer table and fails on an upward edge;

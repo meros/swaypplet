@@ -10,30 +10,25 @@
 //! Dropping an entry is its teardown, so an entry that owns a
 //! [`Surface`](super::Surface) needs nothing else to leave cleanly.
 //!
-//! [`only`](PerMonitor::only) narrows "every monitor" to the ones a rule
-//! allows (an extra screen gets no bar unless asked, `shell::extra`). The
-//! rule is asked again at every reconciliation, so a monitor it stops
-//! allowing loses its entry and one it starts allowing gets one; an owner
-//! whose rule reads a setting calls [`refresh`](PerMonitor::refresh) when
-//! the setting changes.
+//! [`once_named`](PerMonitor::once_named) holds a monitor back until its
+//! output has said its name, for a surface that reads the connector when it
+//! is built (the bar shows the workspaces of its own output).
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
 
 use gtk4::prelude::*;
 use gtk4::{gdk, gio};
 
 type Build<T> = Box<dyn Fn(&gdk::Monitor) -> T>;
-/// Whether a monitor gets an entry: its connector, and every connector.
-type Only = Box<dyn Fn(&str, &[String]) -> bool>;
 
 pub struct PerMonitor<T> {
     entries: RefCell<Vec<(gdk::Monitor, T)>>,
     build: RefCell<Option<Build<T>>>,
     after: RefCell<Option<Box<dyn Fn()>>>,
-    only: RefCell<Option<Only>>,
+    once_named: Cell<bool>,
     /// Monitors seen without a connector yet, each waiting on its
-    /// `notify::connector` to be judged.
+    /// `notify::connector`.
     unnamed: RefCell<Vec<gdk::Monitor>>,
     me: RefCell<Weak<Self>>,
 }
@@ -47,24 +42,16 @@ impl<T: 'static> PerMonitor<T> {
             entries: RefCell::new(Vec::new()),
             build: RefCell::new(None),
             after: RefCell::new(None),
-            only: RefCell::new(None),
+            once_named: Cell::new(false),
             unnamed: RefCell::new(Vec::new()),
             me: RefCell::new(Weak::new()),
         })
     }
 
-    /// Build entries only for the monitors `rule` allows, given a monitor's
-    /// connector and every connector. Set it before [`watch`](Self::watch).
-    pub fn only(&self, rule: impl Fn(&str, &[String]) -> bool + 'static) {
-        *self.only.borrow_mut() = Some(Box::new(rule));
-    }
-
-    /// Reconcile again: the rule given to [`only`](Self::only) may answer
-    /// differently now.
-    pub fn refresh(&self) {
-        if let Some(display) = gdk::Display::default() {
-            self.sync(&display.monitors());
-        }
+    /// Build a monitor's entry only once it has a connector. Set it before
+    /// [`watch`](Self::watch).
+    pub fn once_named(&self) {
+        self.once_named.set(true);
     }
 
     /// Run `f` after every reconciliation that added or dropped an entry
@@ -100,25 +87,17 @@ impl<T: 'static> PerMonitor<T> {
             .iter::<gdk::Monitor>()
             .filter_map(Result::ok)
             .collect();
-        let current: Vec<gdk::Monitor> = match &*self.only.borrow() {
-            None => all,
-            Some(rule) => {
-                // GDK lists a monitor before its output has said its name,
-                // and a rule about names cannot judge one without it: it
-                // waits, and is judged when the name arrives. Built at once,
-                // an extra screen got a bar for as long as nothing asked
-                // again.
-                for m in all.iter().filter(|m| m.connector().is_none()) {
-                    self.judge_when_named(m);
-                }
-                let names: Vec<String> = all
-                    .iter()
-                    .filter_map(|m| m.connector().map(|c| c.to_string()))
-                    .collect();
-                all.into_iter()
-                    .filter(|m| m.connector().is_some_and(|c| rule(&c, &names)))
-                    .collect()
+        // GDK lists a monitor before its output has said its name; one held
+        // back for it is built when the name arrives.
+        let current: Vec<gdk::Monitor> = if self.once_named.get() {
+            let (named, unnamed): (Vec<_>, Vec<_>) =
+                all.into_iter().partition(|m| m.connector().is_some());
+            for m in &unnamed {
+                self.build_when_named(m);
             }
+            named
+        } else {
+            all
         };
 
         // Taken out before they drop: an entry's teardown may call back into
@@ -152,7 +131,7 @@ impl<T: 'static> PerMonitor<T> {
     }
 
     /// Reconcile once `monitor` has a connector.
-    fn judge_when_named(&self, monitor: &gdk::Monitor) {
+    fn build_when_named(&self, monitor: &gdk::Monitor) {
         if self.unnamed.borrow().contains(monitor) {
             return;
         }
@@ -161,7 +140,9 @@ impl<T: 'static> PerMonitor<T> {
         monitor.connect_connector_notify(move |m| {
             if let Some(this) = weak.upgrade() {
                 this.unnamed.borrow_mut().retain(|u| u != m);
-                this.refresh();
+                if let Some(display) = gdk::Display::default() {
+                    this.sync(&display.monitors());
+                }
             }
         });
     }

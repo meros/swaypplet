@@ -1094,7 +1094,9 @@ impl Panel {
                     "media" => s.media.play_pause(),
                     "power" => s.power.mode_choice().map(|w| (w, None)),
                     "prefixes" => first_focusable(prefix_list.upcast_ref()).map(|w| (w, None)),
-                    "displays" => s.display.extra_screen_first().map(|w| (w, None)),
+                    "displays" => {
+                        first_focusable(s.display.widget().upcast_ref()).map(|w| (w, None))
+                    }
                     "audio" => first_focusable(s.audio.widget().upcast_ref()).map(|w| (w, None)),
                     "notifications" => {
                         first_focusable(s.notifications.widget().upcast_ref()).map(|w| (w, None))

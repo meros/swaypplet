@@ -702,26 +702,9 @@ pub fn run(args: impl Iterator<Item = String>) -> ! {
             surfaces.tick();
             surfaces.follow_caps_lock();
             surfaces.follow_hardware();
-            // The Claude Code line under the date. The directory watch sees
-            // every hook write; the tick sees a session whose process died
-            // without one.
-            let status = posture_system::status::StatusService::start(vec![Box::new(
-                posture_system::status::claude::ClaudeSource::new(),
-            )]);
-            surfaces.set_sessions(&status.items());
-            // One lock screen per process.
-            status.changes().forever({
-                let (surfaces, status) = (surfaces.clone(), Rc::downgrade(&status));
-                move || {
-                    if let Some(status) = status.upgrade() {
-                        surfaces.set_sessions(&status.items());
-                    }
-                }
-            });
             let clock_surfaces = surfaces.clone();
             glib::timeout_add_seconds_local(1, move || {
                 clock_surfaces.tick();
-                status.refresh();
                 glib::ControlFlow::Continue
             });
 

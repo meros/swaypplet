@@ -25,18 +25,9 @@
 //! the group dimming on purpose: two channels for the single most-read
 //! state in the bar.
 //!
-//! Everything here is achromatic. Hue belongs to task identity — the dot
-//! and the ribbon — and a cursor that also carried hue would put two
-//! meanings on one channel (docs/BAR.md P3: position and numeral first, hue as
-//! reinforcement only).
-//!
-//! Task ribbons (docs/BAR.md) live in the bottom
-//! 2 px lane, so selection (a fill step) and task state never collide. The
-//! buttons are fused segments, so per-button borders read as one ribbon
-//! across a task's four workspaces: off = no session, dim solid = the
-//! task is live, task hue = *this* workspace holds a waiting session
-//! ([`TaskRibbon`]). The lane tells you which task wants you, the bright
-//! segment tells you which key to press.
+//! Everything here is achromatic. Hue belongs to task identity (the dot),
+//! and a cursor that also carried hue would put two meanings on one channel
+//! (docs/BAR.md P3: position and numeral first, hue as reinforcement only).
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -48,13 +39,12 @@ use posture_base_core::sway::{
     ipc,
     ipc::{OutputInfo, SwayService, SwayState, WorkspaceInfo},
 };
-use posture_system::task_state::{Activity, TaskSnapshot, TaskStateService, task_of_name};
 use posture_ui::ui;
 
 /// Marks the pin glyph inside a segment, so `set_pinned` can find it.
 const PIN_MARK_CLASS: &str = "bar-ws-pin-glyph";
 
-pub fn build(sway: &Rc<SwayService>, tasks: &Rc<TaskStateService>) -> gtk4::Box {
+pub fn build(sway: &Rc<SwayService>) -> gtk4::Box {
     // Read at hover time, for the peek: a workspace already on a screen gets
     // none.
     let sway_peek = sway.clone();
@@ -65,23 +55,16 @@ pub fn build(sway: &Rc<SwayService>, tasks: &Rc<TaskStateService>) -> gtk4::Box 
             .iter()
             .any(|w| w.name == name && w.visible)
     });
-    let (sway_cb, tasks_cb) = (sway.clone(), tasks.clone());
-    let (container, sync) = strip(
-        move || sway_cb.snapshot(),
-        move || tasks_cb.snapshot(),
-        on_screen,
-    );
-    let sync_cb = sync.clone();
-    sway.changes().watch(&container, move |_| sync_cb());
-    tasks.changes().watch(&container, move |_| sync());
+    let sway_cb = sway.clone();
+    let (container, sync) = strip(move || sway_cb.snapshot(), on_screen);
+    sway.changes().watch(&container, move |_| sync());
     container
 }
 
-/// The strip, and what brings it up to date: `sway` and `tasks` read the
-/// state, and the caller calls the returned function on every change.
+/// The strip, and what brings it up to date: `sway` reads the state, and
+/// the caller calls the returned function on every change.
 fn strip(
     sway: impl Fn() -> SwayState + 'static,
-    tasks: impl Fn() -> TaskSnapshot + 'static,
     on_screen: Rc<dyn Fn(&str) -> bool>,
 ) -> (gtk4::Box, Rc<dyn Fn()>) {
     // Holder for the per-screen group trays; 4 px separates sibling screens
@@ -108,18 +91,17 @@ fn strip(
         let mut workspaces = snap.workspaces;
         sort_workspaces(&mut workspaces);
         let groups = group_by_output(&workspaces, &snap.outputs);
-        let plans = ribbon_plans(&tasks());
 
         let mut pills = pills_cb.borrow_mut();
         // Widgets are recreated only when the *shape* changes: workspaces
         // appearing, vanishing or moving screen. Everything else — focus,
-        // current, urgent, ribbons — is a class diff on live widgets, so
+        // current, urgent — is a class diff on live widgets, so
         // a workspace switch no longer destroys the button under the
         // pointer and the 150 ms tier transitions actually get to play.
         if !matches_layout(&pills, &groups) {
             *pills = raise(&container, &groups, &on_screen);
         }
-        apply(&pills, &groups, &plans);
+        apply(&pills, &groups);
     });
     sync();
     // A name is saved or removed, here or by another process.
@@ -162,11 +144,7 @@ struct Pill {
 /// that changes nothing touches no CSS (the PillView cache pattern).
 struct Segment {
     workspace: String,
-    /// Task strip membership, fixed for the workspace's lifetime.
-    task: Option<usize>,
     button: gtk4::Button,
-    /// Overlaid 2 px pill-capped task ribbon at the foot of the capsule.
-    ribbon: gtk4::Box,
     /// The workspace's saved name (`posture-label`), drawn after the mark
     /// while a screen is on it.
     name: gtk4::Label,
@@ -189,8 +167,6 @@ impl Segment {
         if let Some(mark) = self
             .button
             .child()
-            .and_then(|c| c.downcast::<gtk4::Overlay>().ok())
-            .and_then(|o| o.child())
             .and_then(|c| c.last_child())
             .filter(|m| m.has_css_class(PIN_MARK_CLASS))
         {
@@ -204,7 +180,6 @@ impl Segment {
 struct SegView {
     state: WsState,
     urgent: bool,
-    ribbon: Ribbon,
 }
 
 impl SegView {
@@ -213,7 +188,6 @@ impl SegView {
     const UNWRITTEN: Self = Self {
         state: WsState::Unwritten,
         urgent: false,
-        ribbon: Ribbon::Off,
     };
 }
 
@@ -266,12 +240,9 @@ fn raise(
                     pin_mark.add_css_class(PIN_MARK_CLASS);
                     pin_mark.set_visible(posture_jump::jump::pin::is_pinned(&ws.name));
                     content.append(&pin_mark);
-                    let ribbon = ui::ribbon();
-                    let overlay = gtk4::Overlay::builder().child(&content).build();
-                    overlay.add_overlay(&ribbon);
                     let button = gtk4::Button::builder()
                         .css_classes(["bar-ws"])
-                        .child(&overlay)
+                        .child(&content)
                         .build();
                     // Quiet: an idle label sits muted so the selected
                     // segment is the only loud element on the left.
@@ -283,9 +254,7 @@ fn raise(
                     widget.append(&button);
                     Segment {
                         workspace: ws.name.clone(),
-                        task: task_label(ws.num).map(|(task, _)| task),
                         button,
-                        ribbon,
                         name,
                         view: Cell::new(SegView::UNWRITTEN),
                     }
@@ -303,7 +272,7 @@ fn raise(
 
 /// Write current state onto the live widgets. Callers guarantee the
 /// shapes match ([`matches_layout`]).
-fn apply(pills: &[Pill], groups: &[Group], plans: &[TaskRibbon; 4]) {
+fn apply(pills: &[Pill], groups: &[Group]) {
     for (pill, group) in pills.iter().zip(groups) {
         if pill.active.replace(group.active) != group.active {
             ui::set_receded(&pill.widget, !group.active);
@@ -312,12 +281,9 @@ fn apply(pills: &[Pill], groups: &[Group], plans: &[TaskRibbon; 4]) {
             let view = SegView {
                 state: ws_state(ws),
                 urgent: ws.urgent,
-                ribbon: seg
-                    .task
-                    .map_or(Ribbon::Off, |task| ribbon_for(&plans[task - 1], &ws.name)),
             };
             if seg.view.replace(view) != view {
-                write_seg(&seg.button, &seg.ribbon, seg.task, view);
+                write_seg(&seg.button, view);
                 seg.set_name();
             }
         }
@@ -325,9 +291,9 @@ fn apply(pills: &[Pill], groups: &[Group], plans: &[TaskRibbon; 4]) {
 }
 
 /// Selection tiers are achromatic steps of the fill ladder: hue is spoken
-/// for by the dot and the ribbon, which carry task identity, so the cursor
-/// cannot also be a hue without the two colliding. Urgent is the one red.
-fn write_seg(btn: &gtk4::Button, ribbon: &gtk4::Box, task: Option<usize>, view: SegView) {
+/// for by the dot, which carries task identity, so the cursor cannot also be
+/// a hue without the two colliding. Urgent is the one red.
+fn write_seg(btn: &gtk4::Button, view: SegView) {
     ui::set_selection(
         btn,
         match view.state {
@@ -337,14 +303,6 @@ fn write_seg(btn: &gtk4::Button, ribbon: &gtk4::Box, task: Option<usize>, view: 
         },
     );
     ui::set_danger(btn, view.urgent);
-    ui::set_ribbon(
-        ribbon,
-        match (task, view.ribbon) {
-            (None, _) | (_, Ribbon::Off) => ui::Ribbon::Off,
-            (Some(_), Ribbon::Working) => ui::Ribbon::Working,
-            (Some(task), Ribbon::Waiting) => ui::Ribbon::Category(task),
-        },
-    );
 }
 
 // ── Pure helpers (unit-tested below) ────────────────────────────────────
@@ -442,71 +400,6 @@ fn ws_state(ws: &WorkspaceInfo) -> WsState {
     }
 }
 
-/// One task's ribbon — the coarse cross-room glance; the board carries
-/// the detail.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-enum Ribbon {
-    #[default]
-    Off,
-    Working,
-    Waiting,
-}
-
-/// One task's ribbon, resolved down to the workspace holding the session
-/// (PINPOINT). The old ribbon painted the task hue under all four of a
-/// task's workspaces, so it said "task 2 wants you" without saying
-/// whether that is `2¹` or `2⁴` — the strip's only verb is "go there",
-/// and it was withholding the where. `SessionState.workspace` already
-/// carries it, so the hue now lands on the one segment you would press.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
-struct TaskRibbon {
-    /// Any session working: the dim lane, unchanged in meaning.
-    working: bool,
-    /// Workspace names holding a waiting session.
-    waiting_on: Vec<String>,
-    /// A waiting session sits on a workspace outside its own task strip
-    /// (moved by hand, or a generic workspace). No segment can point at
-    /// it, so the whole group keeps the old whole-lane hue rather than
-    /// losing the signal.
-    waiting_unplaced: bool,
-}
-
-/// Stopped and stale sessions leave no ribbon: three encodings is the
-/// whole vocabulary, and stale must not impersonate a live state (P9) —
-/// the board's OFF-flag carries it.
-fn ribbon_plans(snap: &TaskSnapshot) -> [TaskRibbon; 4] {
-    std::array::from_fn(|i| {
-        let task = i as u8 + 1;
-        let sessions = &snap.tasks[i].sessions;
-        let mut plan = TaskRibbon {
-            working: sessions.iter().any(|s| s.activity == Activity::Working),
-            ..Default::default()
-        };
-        // Blocked and waiting both read as the task hue here: a 2 px lane
-        // has one thing to say, which is "this workspace wants you". The
-        // board bay and the decision slot carry the urgency split.
-        for waiting in sessions.iter().filter(|s| s.activity.wants_owner()) {
-            match task_of_name(&waiting.workspace) == Some(task) {
-                true => plan.waiting_on.push(waiting.workspace.clone()),
-                false => plan.waiting_unplaced = true,
-            }
-        }
-        plan
-    })
-}
-
-/// The ribbon one workspace draws: the task's hue only where the waiting
-/// session actually sits, the dim lane across its siblings.
-fn ribbon_for(plan: &TaskRibbon, workspace: &str) -> Ribbon {
-    if plan.waiting_unplaced || plan.waiting_on.iter().any(|w| w == workspace) {
-        Ribbon::Waiting
-    } else if plan.working || !plan.waiting_on.is_empty() {
-        Ribbon::Working
-    } else {
-        Ribbon::Off
-    }
-}
-
 /// Numbered workspaces in numeric order, named-only ones (num -1) last,
 /// alphabetically — matches waybar's default sort.
 fn sort_workspaces(list: &mut [WorkspaceInfo]) {
@@ -590,7 +483,7 @@ mod tests {
             );
             let before = {
                 let pills = raise(&container, &groups, &on_screen);
-                apply(&pills, &groups, &ribbon_plans(&TaskSnapshot::default()));
+                apply(&pills, &groups);
                 posture_ui::gtk_test::watch(&pills[0].widget)
             };
             let groups = group_by_output(&[shown(3, "3", "eDP-1", true)], &[]);
@@ -610,29 +503,24 @@ mod tests {
                 workspaces: vec![shown(1, "1", "eDP-1", true), ws(2, "2")],
                 ..SwayState::default()
             });
-            let tasks = TaskStateService::fixture(&sway, TaskSnapshot::default());
             let counts = || {
                 (
                     sway.changes().len(),
-                    tasks.changes().len(),
                     posture_label::slot_count(),
                     posture_jump::jump::pin::slot_count(),
                 )
             };
             let before = counts();
-            let container = build(&sway, &tasks);
-            assert_eq!(
-                counts(),
-                (before.0 + 1, before.1 + 1, before.2 + 1, before.3 + 1)
-            );
+            let container = build(&sway);
+            assert_eq!(counts(), (before.0 + 1, before.1 + 1, before.2 + 1));
             posture_ui::gtk_test::assert_freed("workspace strip", container);
             assert_eq!(counts(), before);
             sway.changes().fire();
         });
     }
 
-    /// The sway and task services outlive a bar unplugged with its output
-    /// and keep its update function: that must not keep the strip.
+    /// The sway service outlives a bar unplugged with its output and keeps
+    /// its update function: that must not keep the strip.
     #[test]
     fn a_dropped_strip_is_freed_while_its_update_lives_on() {
         posture_ui::gtk_test::run("workspace strip freed", || {
@@ -640,11 +528,7 @@ mod tests {
                 workspaces: vec![shown(1, "1", "eDP-1", true), ws(2, "2")],
                 ..SwayState::default()
             };
-            let (container, sync) = strip(
-                move || state.clone(),
-                TaskSnapshot::default,
-                Rc::new(|_| false),
-            );
+            let (container, sync) = strip(move || state.clone(), Rc::new(|_| false));
             posture_ui::gtk_test::assert_freed("workspace strip", container);
             sync();
         });
@@ -724,97 +608,6 @@ mod tests {
         assert_eq!(ws_state(&left), WsState::Current);
         assert_eq!(ws_state(&right), WsState::Focused);
         assert_eq!(ws_state(&ws(9, "9:t3a")), WsState::Idle);
-    }
-
-    fn session(activity: Activity, workspace: &str) -> posture_system::task_state::SessionState {
-        posture_system::task_state::SessionState {
-            pid: 1,
-            desc: "d".into(),
-            activity,
-            progress: None,
-            workspace: workspace.into(),
-            status_mtime: None,
-            acked: false,
-        }
-    }
-
-    /// Task 2's four workspaces, in strip order.
-    const T2: [&str; 4] = ["5:t2a", "6:t2b", "7:t2c", "8:t2d"];
-
-    fn lane(plan: &TaskRibbon) -> Vec<Ribbon> {
-        T2.iter().map(|w| ribbon_for(plan, w)).collect()
-    }
-
-    #[test]
-    fn stopped_and_stale_tasks_draw_no_ribbon() {
-        let mut snap = TaskSnapshot::default();
-        snap.tasks[1].sessions = vec![
-            session(Activity::Stopped, "5:t2a"),
-            session(Activity::Stale, "6:t2b"),
-        ];
-        assert_eq!(lane(&ribbon_plans(&snap)[1]), [Ribbon::Off; 4]);
-    }
-
-    #[test]
-    fn working_draws_the_dim_lane_across_the_whole_task() {
-        let mut snap = TaskSnapshot::default();
-        snap.tasks[1].sessions = vec![session(Activity::Working, "7:t2c")];
-        assert_eq!(lane(&ribbon_plans(&snap)[1]), [Ribbon::Working; 4]);
-    }
-
-    #[test]
-    fn waiting_lights_only_the_workspace_holding_it() {
-        let mut snap = TaskSnapshot::default();
-        snap.tasks[1].sessions = vec![
-            session(Activity::Working, "5:t2a"),
-            session(Activity::Waiting, "7:t2c"),
-        ];
-        // The lane says task 2 is live; the hue says press 7:t2c.
-        assert_eq!(
-            lane(&ribbon_plans(&snap)[1]),
-            [
-                Ribbon::Working,
-                Ribbon::Working,
-                Ribbon::Waiting,
-                Ribbon::Working
-            ]
-        );
-    }
-
-    #[test]
-    fn two_waits_in_one_task_light_both_segments() {
-        let mut snap = TaskSnapshot::default();
-        snap.tasks[1].sessions = vec![
-            session(Activity::Waiting, "5:t2a"),
-            session(Activity::Waiting, "8:t2d"),
-        ];
-        assert_eq!(
-            lane(&ribbon_plans(&snap)[1]),
-            [
-                Ribbon::Waiting,
-                Ribbon::Working,
-                Ribbon::Working,
-                Ribbon::Waiting
-            ]
-        );
-    }
-
-    #[test]
-    fn a_wait_parked_outside_its_task_keeps_the_whole_lane_hued() {
-        let mut snap = TaskSnapshot::default();
-        // Session moved to the browser workspace: no segment can point at
-        // it, so the signal degrades to the old group-wide hue.
-        snap.tasks[1].sessions = vec![session(Activity::Waiting, "19:wb")];
-        assert_eq!(lane(&ribbon_plans(&snap)[1]), [Ribbon::Waiting; 4]);
-    }
-
-    #[test]
-    fn tasks_do_not_bleed_into_each_other() {
-        let mut snap = TaskSnapshot::default();
-        snap.tasks[1].sessions = vec![session(Activity::Waiting, "5:t2a")];
-        let plans = ribbon_plans(&snap);
-        assert_eq!(lane(&plans[0]), [Ribbon::Off; 4]);
-        assert_eq!(ribbon_for(&plans[0], "1:t1a"), Ribbon::Off);
     }
 
     #[test]

@@ -119,7 +119,7 @@ spawn pipewire pipewire
 until_ 40 '[ -S "$run/pipewire-0" ]' || exit 1
 spawn wireplumber wireplumber
 
-export POSTURE_DRY_SESSION=1 POSTURE_SCREENS="$screen" POSTURE_MODE="${PSTR_THEME:-dark}"
+export POSTURE_DRY_SESSION=1 POSTURE_MODE="${PSTR_THEME:-dark}"
 export RUST_LOG="${RUST_LOG:-info}"
 if [ -z "${SHARE_NO_PANEL:-}" ]; then
   spawn panel "$bin"

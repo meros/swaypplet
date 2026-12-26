@@ -35,7 +35,6 @@
     "clock_24h": true,
     "clock_date": false,
     "osd_in_bar": false,
-    "board": false,
     "media": true,
     "tray": true,
     "messages": true,
@@ -111,14 +110,6 @@
   },
   "displays": {
     "profiles": []
-  },
-  "extra_screens": {
-    "bar": false,
-    "workspace_names": false,
-    "osd": false,
-    "key_sheet": false,
-    "pins": false,
-    "notifications": false
   },
   "input": {
     "layouts": null,

@@ -208,24 +208,6 @@ pub fn run(component: &str) {
                         capacity: 14,
                         charge: posture_system::power::ChargeState::Discharging,
                     })),
-                    "sessions" => set.set_sessions(&[
-                        posture_system::status::StatusItem {
-                            source: "claude",
-                            id: "1".into(),
-                            severity: posture_system::status::Severity::Attention,
-                            title: "preview".into(),
-                            detail: None,
-                            since: None,
-                        },
-                        posture_system::status::StatusItem {
-                            source: "claude",
-                            id: "2".into(),
-                            severity: posture_system::status::Severity::Active,
-                            title: "preview".into(),
-                            detail: None,
-                            since: None,
-                        },
-                    ]),
                     "info" => set.set_status("Switching\u{2026}", posture_ui::auth_field::Tone::Info),
                     // The case the reserved second line exists for, and the
                     // one a stray `line-height` in the stylesheet breaks.

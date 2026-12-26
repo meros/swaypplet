@@ -530,10 +530,6 @@ pub fn run() {
         // compositor reports and applied in one step (`posture_displays`).
         posture_displays::start(displays_notify(&store_startup));
 
-        // An extra screen for a TV (`posture_cast`); this removes one the
-        // panel before this one left behind.
-        posture_cast::start();
-
         // Keyboard, touchpad and mouse: the saved `input` section on sway,
         // again after a hotplug or a reload (`posture_devices::input`).
         posture_devices::input::follow();
@@ -686,8 +682,7 @@ pub fn run() {
             }
             // Stop-notification policy: the store resolves a
             // notification's claude-pid hint to task + visibility here,
-            // where the sway model lives — same /proc parent-chain hop and
-            // ":tN" parse the task scan uses. Bar disabled → no resolver →
+            // where the sway model lives. Bar disabled → no resolver →
             // hinted notifications follow normal rules.
             {
                 let sway = sway.clone();
@@ -695,32 +690,21 @@ pub fn run() {
                     .borrow_mut()
                     .set_task_resolver(Box::new(move |pid| {
                         let snap = sway.snapshot();
-                        let ws = posture_system::task_state::workspace_of_pid(
+                        let ws = posture_system::pid_workspace::workspace_of_pid(
                             pid,
                             &snap.pid_workspaces,
                         )?;
-                        let task = posture_system::task_state::task_of_name(&ws)?;
+                        let task = posture_system::pid_workspace::task_of_name(&ws)?;
                         let visible = snap.workspaces.iter().any(|w| w.name == ws && w.visible);
                         Some(posture_notifyd::store::TaskRef { task, visible })
                     }));
             }
-            // The extra-screen hazard's click: the Helm on its Displays
-            // page, where the running cast's Stop is.
-            let open_displays: Rc<dyn Fn()> = {
-                let surfaces = Rc::downgrade(&surfaces);
-                Rc::new(move || {
-                    if let Some(surfaces) = surfaces.upgrade() {
-                        surfaces.panel().open_page(":disp");
-                    }
-                })
-            };
             let bar = BarManager::new(
                 app,
                 sway.clone(),
                 audio.clone(),
                 Some(store_activate.clone()),
                 toggle,
-                Some(open_displays),
             );
             // Workspace names: a pill that follows the workspace on each
             // output (crates/label/src/). Needs the sway model, so it lives with
