@@ -278,12 +278,12 @@ mod tests {
 
     #[test]
     fn the_markers_say_what_ran_and_how_it_ended() {
-        let text = "posture-nx: start sync\n\n\u{1b}[1m── build\u{1b}[0m\nnx: building meros-laptop\nposture-nx: exit 1\n";
+        let text = "posture-nx: start sync\n\n\u{1b}[1m── build\u{1b}[0m\nnx: building example-laptop\nposture-nx: exit 1\n";
         let log = parse_log(text);
         assert_eq!(log.action, Some(Action::Update));
         assert_eq!(log.step.as_deref(), Some("build"));
         assert_eq!(log.exit, Some(1));
-        assert_eq!(log.tail, vec!["── build", "nx: building meros-laptop"]);
+        assert_eq!(log.tail, vec!["── build", "nx: building example-laptop"]);
     }
 
     #[test]
