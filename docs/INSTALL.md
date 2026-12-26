@@ -37,7 +37,13 @@ Add Posture to your flake and turn it on:
 ```
 
 Then `sudo nixos-rebuild switch`, log out, and log in to sway again. The bar
-is at the top of the screen.
+is at the bottom of the screen.
+
+With sway's default config, sway's own bar stays at the top. It goes away
+when you have a config of your own without a `bar { }` block.
+
+On plain sway, cards are see-through without blur, because sway has none. They
+are hard to read over a busy wallpaper; a plain one helps.
 
 Do not give Posture your own nixpkgs with `follows` at first: it is built and
 tested with the one in its lock file.
