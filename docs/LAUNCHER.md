@@ -2,7 +2,7 @@
 
 The search at the top of the Helm card. `posture launcher` opens the Helm on
 it. Code: `crates/launcher/src/` finds and runs, and
-`crates/panel/src/search_sheet.rs` draws the results. Settings: the Launcher tab
+`crates/panel/src/search_sheet.rs` and its folder draw the results. Settings: the Launcher tab
 (`launcher` in the settings file, docs/SETTINGS.md). The field is the one
 primary on the card: a row tall, the query at 18/400 (field-large,
 docs/design-system.md §3.4).
