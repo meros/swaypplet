@@ -10,11 +10,7 @@ use std::io::{self, Read, Write};
 use std::os::unix::net::UnixStream;
 use std::path::PathBuf;
 
-use protobuf::Message;
-
-// Generated protobuf types
-include!(concat!(env!("OUT_DIR"), "/proto/mod.rs"));
-use elephant::{ActivateRequest, QueryRequest, QueryResponse};
+use crate::protobuf::{Field, fields, put_number, put_str};
 
 // ── Wire protocol constants ─────────────────────────────────────────────────
 
@@ -45,6 +41,70 @@ pub struct SearchResult {
     pub provider: String,
     pub score: i32,
     pub actions: Vec<String>,
+}
+
+// ── Messages ────────────────────────────────────────────────────────────────
+// Elephant's own schema, internal/comm/pb/pb.proto, as far as it is used here.
+// A field with its default value (empty, 0) is left out, as proto3 has it.
+
+/// `QueryRequest`: providers 1, query 2, maxresults 3.
+fn query_request(text: &str, providers: &[&str], max_results: i32) -> Vec<u8> {
+    let mut out = Vec::new();
+    for provider in providers {
+        put_str(&mut out, 1, provider);
+    }
+    if !text.is_empty() {
+        put_str(&mut out, 2, text);
+    }
+    if max_results != 0 {
+        put_number(&mut out, 3, i64::from(max_results) as u64);
+    }
+    out
+}
+
+/// `ActivateRequest`: provider 1, identifier 2, action 3, query 4.
+fn activate_request(provider: &str, identifier: &str, action: &str, query: &str) -> Vec<u8> {
+    let mut out = Vec::new();
+    for (field, text) in (1..).zip([provider, identifier, action, query]) {
+        if !text.is_empty() {
+            put_str(&mut out, field, text);
+        }
+    }
+    out
+}
+
+/// The `Item` (field 2) of a `QueryResponse`. `None` when there is none, or
+/// the bytes are not one.
+fn response_item(payload: &[u8]) -> Option<SearchResult> {
+    let item = fields(payload)?
+        .into_iter()
+        .rev()
+        .find_map(|(field, value)| match value {
+            Field::Bytes(b) if field == 2 => Some(b),
+            _ => None,
+        })?;
+    let mut result = SearchResult {
+        identifier: String::new(),
+        text: String::new(),
+        subtext: String::new(),
+        icon: String::new(),
+        provider: String::new(),
+        score: 0,
+        actions: Vec::new(),
+    };
+    for (field, value) in fields(item)? {
+        match field {
+            1 => result.identifier = value.text(),
+            2 => result.text = value.text(),
+            3 => result.subtext = value.text(),
+            4 => result.icon = value.text(),
+            5 => result.provider = value.text(),
+            6 => result.score = value.int32(),
+            13 => result.actions.push(value.text()),
+            _ => {}
+        }
+    }
+    Some(result)
 }
 
 // ── Socket path ─────────────────────────────────────────────────────────────
@@ -120,14 +180,7 @@ pub fn query(
 ) -> io::Result<Vec<SearchResult>> {
     let mut stream = connect()?;
 
-    let mut req = QueryRequest::new();
-    req.providers = providers.iter().map(|s| s.to_string()).collect();
-    req.query = search_text.to_string();
-    req.maxresults = max_results;
-
-    let payload = req
-        .write_to_bytes()
-        .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
+    let payload = query_request(search_text, providers, max_results);
     send_message(&mut stream, MSG_TYPE_QUERY, &payload)?;
 
     let mut results = Vec::new();
@@ -163,20 +216,7 @@ pub fn query(
                 let mut payload = vec![0u8; length as usize];
                 stream.read_exact(&mut payload)?;
 
-                if let Ok(resp) = QueryResponse::parse_from_bytes(&payload)
-                    && resp.item.is_some()
-                {
-                    let item = resp.item.unwrap();
-                    results.push(SearchResult {
-                        identifier: item.identifier,
-                        text: item.text,
-                        subtext: item.subtext,
-                        icon: item.icon,
-                        provider: item.provider,
-                        score: item.score,
-                        actions: item.actions,
-                    });
-                }
+                results.extend(response_item(&payload));
             }
             _ => {
                 // Unknown status — skip the payload
@@ -208,15 +248,7 @@ pub fn activate(
 ) -> io::Result<()> {
     let mut stream = connect()?;
 
-    let mut req = ActivateRequest::new();
-    req.provider = provider.to_string();
-    req.identifier = identifier.to_string();
-    req.action = action.to_string();
-    req.query = query_text.to_string();
-
-    let payload = req
-        .write_to_bytes()
-        .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
+    let payload = activate_request(provider, identifier, action, query_text);
     send_message(&mut stream, MSG_TYPE_ACTIVATE, &payload)?;
 
     Ok(())
@@ -282,25 +314,40 @@ mod tests {
         );
     }
 
-    /// A query's payload survives the framing: what is sent reads back.
+    /// The bytes `protoc --encode` makes of the same messages with elephant's
+    /// own schema.
     #[test]
-    fn a_query_round_trips_through_a_frame() {
-        let mut req = QueryRequest::new();
-        req.query = "fire".into();
-        req.maxresults = 5;
-        let payload = req.write_to_bytes().unwrap();
-        let mut wire = Cursor::new(Vec::new());
-        send_message(&mut wire, MSG_TYPE_QUERY, &payload).unwrap();
-        let mut wire = Cursor::new(wire.into_inner());
-        let mut head = [0u8; 2];
-        wire.read_exact(&mut head).unwrap();
-        assert_eq!(head, [MSG_TYPE_QUERY, FORMAT_PROTOBUF]);
-        let mut len = [0u8; 4];
-        wire.read_exact(&mut len).unwrap();
-        let mut body = vec![0u8; u32::from_be_bytes(len) as usize];
-        wire.read_exact(&mut body).unwrap();
-        let back = QueryRequest::parse_from_bytes(&body).unwrap();
-        assert_eq!(back.query, "fire");
-        assert_eq!(back.maxresults, 5);
+    fn requests_are_what_protoc_writes() {
+        assert_eq!(
+            query_request("fire", &["files", "calc"], 5),
+            b"\x0a\x05files\x0a\x04calc\x12\x04fire\x18\x05"
+        );
+        assert_eq!(
+            activate_request("files", "id", "", "q"),
+            b"\x0a\x05files\x12\x02id\x22\x01q"
+        );
+    }
+
+    /// As above: every field of an item set, the ones we do not read among them.
+    #[test]
+    fn a_response_from_protoc_is_read() {
+        let item = b"\x0a\x02id\x12\x04Fire\x1a\x01s\x22\x01i\x2a\x05files\
+            \x30\xfd\xff\xff\xff\xff\xff\xff\xff\xff\x01\x3a\x0c\x08\x01\x12\x04text\
+            \x1a\x02\x00\x01\x40\x01\x4a\x01m\x52\x01p\x5a\x01t\x62\x01x\
+            \x6a\x04open\x6a\x06reveal";
+        let mut payload = b"\x0a\x04fire\x12".to_vec();
+        payload.push(item.len() as u8);
+        payload.extend_from_slice(item);
+        payload.extend_from_slice(b"\x18\x07");
+        let r = response_item(&payload).unwrap();
+        assert_eq!(
+            [&r.identifier, &r.text, &r.subtext, &r.icon, &r.provider],
+            ["id", "Fire", "s", "i", "files"]
+        );
+        assert_eq!(r.score, -3);
+        assert_eq!(r.actions, ["open", "reveal"]);
+        // No item, and bytes that are not a message.
+        assert!(response_item(b"\x0a\x04fire").is_none());
+        assert!(response_item(&payload[..20]).is_none());
     }
 }
