@@ -1,6 +1,7 @@
 //! What the tray holds for each kind of row. Each function fills the empty
 //! tray, writes down what is in it, and shows it.
 
+use std::collections::BTreeMap;
 use std::rc::Rc;
 
 use gtk4::prelude::*;

@@ -10,17 +10,12 @@ use gtk4::prelude::*;
 use posture_launcher::elephant::SearchResult;
 use posture_launcher::sources;
 use posture_settings_kit::search::{self, Choice, ControlKind, ControlTarget, InlineControl};
-use posture_ui::ui::{self, SearchPillTone, Text, Tone};
-
-use crate::grading;
+use posture_ui::ui;
 
 use super::SearchSheetInner;
-use super::controls::{apply_choice_edit, apply_numeric_edit, read_choice_index, read_numeric};
+use super::controls::read_choice_index;
 use super::footer::sync_footer;
-use super::format::{
-    format_open_windows_warning, format_window_chip, inhibitor_label_for, is_compact_segmented,
-    is_destructive_action, parse_color, rgb_to_hsl,
-};
+use super::format::{inhibitor_label_for, is_compact_segmented, is_destructive_action};
 use super::glide::update_scroller_budget;
 
 /// Duration chips shown in the Docked Context Tray for `No Sleep` / `No Lock`.

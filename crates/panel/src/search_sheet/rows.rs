@@ -14,16 +14,10 @@ use posture_jump::jump::feed;
 use posture_launcher::elephant::SearchResult;
 use posture_launcher::{WINDOW_PROVIDER, sources};
 use posture_model::store;
-use posture_settings_kit::search::{self, Choice, ControlKind, ControlTarget, InlineControl};
-use posture_ui::ui::{self, MedallionTone, SearchPillTone, Text, Tone};
+use posture_settings_kit::search::{self, Choice, ControlTarget, InlineControl};
+use posture_ui::ui::{self, MedallionTone, Tone};
 
-use super::controls::{
-    apply_bool_edit, apply_choice_edit, format_inline_control_value, read_bool, read_choice_index,
-};
-use super::format::{
-    format_store_badge, is_compact_segmented, is_destructive_action, parse_color,
-    split_setting_title,
-};
+use super::format::{format_store_badge, is_destructive_action, split_setting_title};
 use super::{SearchSheet, SearchSheetInner};
 
 pub(super) enum RowControl {
