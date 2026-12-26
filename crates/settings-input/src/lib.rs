@@ -870,14 +870,6 @@ impl InputPane {
         &self.root
     }
 
-    /// The layout picker open on `query`, for the render harness.
-    pub fn demo_pick(&self, query: &str) {
-        self.state.picker.set_reveal_child(true);
-        self.state.add.set_label("Done");
-        self.state.search.set_text(query);
-        self.state.fill_hits();
-    }
-
     /// Re-read the settings, and ask sway for the devices: the one IPC
     /// round trip this tab makes, when the panel opens.
     pub fn refresh(&self) {

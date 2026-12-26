@@ -1528,7 +1528,6 @@ dependencies = [
  "posture-greet",
  "posture-idle",
  "posture-lock",
- "posture-model",
  "posture-polkit",
  "posture-screenshot",
  "posture-share",
@@ -1657,7 +1656,6 @@ dependencies = [
  "swayipc",
  "tokio",
  "wayland-client",
- "wayland-protocols",
  "zbus 4.4.0",
 ]
 
@@ -1833,7 +1831,6 @@ dependencies = [
  "posture-jump",
  "posture-model",
  "posture-settings-kit",
- "posture-system",
  "posture-ui",
  "protobuf",
  "protobuf-codegen",
@@ -1912,7 +1909,6 @@ dependencies = [
 name = "posture-osd"
 version = "0.1.0"
 dependencies = [
- "glib",
  "gtk4",
  "gtk4-layer-shell",
  "log",
@@ -2063,7 +2059,6 @@ dependencies = [
 name = "posture-settings-glass"
 version = "0.1.0"
 dependencies = [
- "glib",
  "gtk4",
  "posture-base-core",
  "posture-settings-kit",
@@ -2178,7 +2173,6 @@ dependencies = [
  "posture-base-core",
  "posture-devices",
  "posture-jump",
- "posture-tokens",
  "posture-ui",
  "serde",
  "serde_json",

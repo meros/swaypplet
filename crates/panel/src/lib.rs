@@ -1178,29 +1178,6 @@ impl Panel {
             self.launcher.focus_entry();
 
             // Harness hooks for dev/render.sh visual verification.
-            if let Ok(v) = std::env::var("POSTURE_PANEL_CINEMASCOPE")
-                && !v.is_empty()
-            {
-                let cinemascope = self.cinemascope.clone();
-                let q = std::env::var("POSTURE_PANEL_QUERY").unwrap_or_default();
-                glib::timeout_add_local_once(std::time::Duration::from_millis(350), move || {
-                    cinemascope.open_all(q);
-                });
-            }
-            if let Ok(spec) = std::env::var("POSTURE_PANEL_DOOR")
-                && let Some((door, prefix)) = spec.split_once(':')
-                && let Route::Deck(page) = resolve(prefix)
-            {
-                let door = if door == "pointer" {
-                    Door::Pointer
-                } else {
-                    Door::Outside
-                };
-                let pager = self.pager.clone();
-                glib::timeout_add_local_once(std::time::Duration::from_millis(300), move || {
-                    pager.show(page, door)
-                });
-            }
             if let Ok(query) = std::env::var("POSTURE_PANEL_QUERY")
                 && !query.is_empty()
             {
@@ -1235,28 +1212,6 @@ impl Panel {
                             search_sheet.activate_selected();
                         }
                     });
-                }
-                if let Ok(v) = std::env::var("POSTURE_PANEL_STREAM")
-                    && !v.is_empty()
-                {
-                    let quake = self.quake.clone();
-                    glib::timeout_add_local_once(
-                        std::time::Duration::from_millis(650),
-                        move || {
-                            quake.run_stream();
-                        },
-                    );
-                }
-                if let Ok(v) = std::env::var("POSTURE_PANEL_COMPARE")
-                    && !v.is_empty()
-                {
-                    let grading = self.grading.clone();
-                    glib::timeout_add_local_once(
-                        std::time::Duration::from_millis(850),
-                        move || {
-                            grading.toggle_compare();
-                        },
-                    );
                 }
             }
 
@@ -1712,7 +1667,6 @@ fn shot(
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Door {
     Typed,
-    Pointer,
     Outside,
 }
 
@@ -1812,7 +1766,7 @@ impl Pager {
                 ui::entry::set_ghost(&self.entry, None, FIELD_PLACEHOLDER);
                 self.remark();
             }
-            Door::Pointer | Door::Outside => {
+            Door::Outside => {
                 self.set_text("");
                 let ghost = PAGES
                     .iter()
@@ -2856,13 +2810,13 @@ mod tests {
             escape_step(false, false, Phase::SpatialPage, Outside, false),
             Step::Close
         );
-        // 5. Typed/Pointer SpatialPage or any non-Rest search phase unwinds to Rest.
+        // 5. Typed SpatialPage or any non-Rest search phase unwinds to Rest.
         assert_eq!(
             escape_step(false, false, Phase::SpatialPage, Typed, true),
             Step::BackToRest
         );
         assert_eq!(
-            escape_step(false, false, Phase::SpatialPage, Pointer, false),
+            escape_step(false, false, Phase::SpatialPage, Typed, false),
             Step::BackToRest
         );
         assert_eq!(
