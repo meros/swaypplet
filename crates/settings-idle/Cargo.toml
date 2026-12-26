@@ -6,6 +6,7 @@ license.workspace = true
 
 [dependencies]
 posture-model.workspace = true
+posture-host.workspace = true
 posture-ui.workspace = true
 posture-settings-kit.workspace = true
 gtk4.workspace = true

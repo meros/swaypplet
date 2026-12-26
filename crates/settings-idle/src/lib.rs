@@ -20,6 +20,7 @@ use std::rc::Rc;
 
 use gtk4::prelude::*;
 
+use posture_host::Host;
 use posture_model::{
     store,
     store::{Elevate, Idle},
@@ -171,6 +172,20 @@ fn subtitle_for(label: &str) -> Option<&'static str> {
     })
 }
 
+/// Whether `host` has what the row `label` sets. A row that could do nothing
+/// is not shown; its key stays in the settings file.
+fn on_host(label: &str, host: Host) -> bool {
+    match label {
+        "Lock when I walk away" => host.presence,
+        "Face unlock"
+        | "Face for administrator access"
+        | "Pill under the lens"
+        | "Typing ends the face check" => host.face,
+        "Card for terminal sudo" => host.sudo_card,
+        _ => true,
+    }
+}
+
 struct State {
     /// One per [`TIMERS`] entry, in order, with the rungs its dropdown was
     /// built from.
@@ -296,6 +311,10 @@ pub struct IdlePane {
 
 impl IdlePane {
     pub fn new() -> Self {
+        Self::on(Host::here())
+    }
+
+    fn on(host: Host) -> Self {
         let root = form::pane();
 
         let group = section_box(
@@ -371,7 +390,7 @@ impl IdlePane {
 
         let lock = section_box(
             "Lock",
-            "What locks besides the timer, and what unlocks. Neither switch touches the password or the fingerprint.",
+            "What locks besides the timer, and what unlocks. The password and the fingerprint always work.",
         );
         let (walk_row, walk_away) = switch_row(
             "Lock when I walk away",
@@ -379,13 +398,17 @@ impl IdlePane {
             idle.walk_away_lock,
         );
         form::subtitle(&walk_row, "Uses the presence sensor");
-        lock.append(&walk_row);
+        if on_host("Lock when I walk away", host) {
+            lock.append(&walk_row);
+        }
         let (face_row, face) = switch_row(
             "Face unlock",
             "Try the camera while the lock screen is up. Takes effect from the next lock.",
             idle.face_unlock,
         );
-        lock.append(&face_row);
+        if on_host("Face unlock", host) {
+            lock.append(&face_row);
+        }
 
         // Administrator access. Read by the polkit agent, which draws the
         // card for both `sudo` and `pkexec` and tells pam_race whether the
@@ -401,7 +424,9 @@ impl IdlePane {
             if let Some(line) = subtitle_for(toggle.label) {
                 form::subtitle(&row, line);
             }
-            admin.append(&row);
+            if on_host(toggle.label, host) {
+                admin.append(&row);
+            }
             elevate.push(switch);
         }
 
@@ -541,8 +566,12 @@ impl IdlePane {
 
         root.append(&group);
         root.append(&night_group);
-        root.append(&lock);
-        root.append(&admin);
+        if host.presence || host.face {
+            root.append(&lock);
+        }
+        if host.face || host.sudo_card {
+            root.append(&admin);
+        }
         root.append(&footer);
         state.sync();
 
@@ -588,9 +617,30 @@ pub const SEARCH: &[Entry] = &[
     row("Administrator access", "Typing ends the face check", "A keystroke stops the camera", &["typing", "keyboard", "camera", "password"]).keys(&["elevate.typing_abandons_face"]),
 ];
 
+/// [`SEARCH`] without the rows `host` does not have.
+pub fn search(host: Host) -> &'static [Entry] {
+    posture_settings_kit::search::only(SEARCH, |e| on_host(e.title, host))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_host_without_camera_or_sensor_is_offered_neither() {
+        let titles = |host| -> Vec<&str> { search(host).iter().map(|e| e.title).collect() };
+        assert_eq!(search(Host::FULL).len(), SEARCH.len());
+        let bare = titles(Host::BARE);
+        assert_eq!(bare.len(), SEARCH.len() - 6);
+        for part in ["Lock", "Administrator access"] {
+            assert!(search(Host::BARE).iter().all(|e| e.group != part), "{part}");
+        }
+        let sensor = titles(Host {
+            presence: true,
+            ..Host::BARE
+        });
+        assert!(sensor.contains(&"Lock when I walk away") && !sensor.contains(&"Face unlock"));
+    }
 
     #[test]
     fn every_ladder_starts_at_never_and_climbs() {

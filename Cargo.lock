@@ -1849,6 +1849,7 @@ version = "0.1.0"
 dependencies = [
  "gtk4",
  "log",
+ "posture-host",
  "posture-model",
  "posture-settings-kit",
  "posture-ui",

@@ -138,6 +138,11 @@ programs.posture.settings = {
 
 `posture settings` prints every name with its value.
 
+Settings show only what this computer has. On a laptop with a presence sensor
+there is a switch "Lock when I walk away". It is off until you turn it on.
+A fingerprint reader works on the lock screen when `services.fprintd.enable`
+is on and your finger is enrolled (`fprintd-enroll`).
+
 ## Update
 
 `nix flake update posture`, then rebuild. The running shell stays the old one
@@ -176,9 +181,8 @@ fonts Ubuntu Sans Nerd Font, Ubuntu Sans and JetBrains Mono.
 
 ## Not supported
 
-Face unlock, and locking when you walk away, need a camera service that is
-not published yet. Without it their settings do nothing, and the password
-works as always.
+Face unlock needs a camera service that is not published yet. Settings show it
+only where that service runs.
 
 The login screen (`posture greet`), fingerprints there, and switching users
 exist in the code, but nobody outside the project has read them. The module
