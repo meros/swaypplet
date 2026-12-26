@@ -40,6 +40,16 @@ short `PATH`. Restart the portal after a change
   windows gets their icons.
 - **The screen the chooser is on** is shown as it was just before it opened,
   with its windows live on top. Its own picture would have the chooser in it.
+- **Private windows** stay out. Poise can [keep a window out of screen
+  sharing](https://github.com/meros/poise/blob/main/docs/PRIVATE_WINDOWS.md)
+  (`poise_private`). Such a window is in the list, greyed and marked, and
+  cannot be picked. A picture of a screen has a plain area in its place, as
+  the share will.
+- **The bar stays in a share** while a window is private: Posture tells Poise
+  which of its surfaces never show a picture of a window. Those that may
+  (Super+Tab, pins, the bar's own menus, notifications, the Helm) are left out
+  once Posture has such a picture. To keep notifications out always, set
+  `poise_private_layer posture-notification on` in Poise's config.
 - **Which app asks** is not shown: the portal does not tell a chooser.
 - **A window with a line break in its title** is left out. The portal reads
   one line for an answer, so no chooser can name such a window.

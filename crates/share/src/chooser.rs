@@ -11,7 +11,7 @@
 //! windows are laid over that at their places (`jump::card::desktop`).
 
 use std::cell::{Cell, RefCell};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
@@ -142,7 +142,11 @@ async fn present(chooser: Rc<Chooser>, app: gtk4::Application, shown: Box<dyn Fn
     if chooser.over() {
         return;
     }
-    let Snapshot { mut facts, here } = snapshot;
+    let Snapshot {
+        mut facts,
+        here,
+        private,
+    } = snapshot;
     for f in &mut facts {
         if let Some(key) = &f.key {
             f.title = posture_devices::display_name(Some(key), &f.title);
@@ -175,7 +179,7 @@ async fn present(chooser: Rc<Chooser>, app: gtk4::Application, shown: Box<dyn Fn
         return;
     }
 
-    let card = Card::build(&chooser, facts, here, still, stage, room);
+    let card = Card::build(&chooser, facts, (here, private), still, stage, room);
     let surface = Surface::builder(&app, Namespace::Launcher)
         .fill()
         .keyboard(KeyboardMode::Exclusive)
@@ -245,6 +249,16 @@ fn one_line(s: &str) -> String {
 struct Row {
     root: gtk4::Box,
     title: gtk4::Label,
+    note: gtk4::Label,
+}
+
+impl Row {
+    /// Bring its line and its look up to what is known of it.
+    fn say(&self, f: &Facts) {
+        self.note.set_label(f.note());
+        self.note.set_visible(!f.note().is_empty());
+        self.root.set_sensitive(!f.private);
+    }
 }
 
 struct Card {
@@ -266,6 +280,8 @@ struct Card {
     sources: Vec<Source>,
     facts: RefCell<Vec<Facts>>,
     here: Option<Here>,
+    /// Every private window: a share of a screen covers it.
+    private: RefCell<HashSet<String>>,
     still: Option<gdk::Texture>,
     stage_size: (i32, i32),
     choice: RefCell<Choice>,
@@ -286,7 +302,7 @@ impl Card {
     fn build(
         chooser: &Rc<Chooser>,
         facts: Vec<Facts>,
-        here: Option<Here>,
+        (here, private): (Option<Here>, HashSet<String>),
         still: Option<gdk::Texture>,
         stage_size: (i32, i32),
         room: (i32, i32),
@@ -308,7 +324,7 @@ impl Card {
             ),
         };
 
-        let before = chooser.before.filter(|i| *i < facts.len());
+        let before = (chooser.before).filter(|i| facts.get(*i).is_some_and(|f| !f.private));
         let ask = match before {
             Some(_) => format!("{ask} What you picked last is selected."),
             None => ask.to_string(),
@@ -402,6 +418,7 @@ impl Card {
             .map(|f| Item {
                 words: words_of(f),
                 gone: false,
+                private: f.private,
             })
             .collect();
         let mut choice = Choice::new(items);
@@ -425,6 +442,7 @@ impl Card {
             sources: chooser.sources.clone(),
             facts: RefCell::new(facts),
             here,
+            private: RefCell::new(private),
             still,
             stage_size,
             choice: RefCell::new(choice),
@@ -645,25 +663,23 @@ impl Card {
         let weak = Rc::downgrade(self);
         posture_base_core::spawn::spawn_work(
             || {
-                let tree = posture_base_core::sway::ipc::connect()
-                    .ok()?
-                    .get_tree()
-                    .ok()?;
-                Some(facts::titles(&tree))
+                let (tree, private) = facts::tree()?;
+                Some((facts::titles(&tree), private))
             },
-            move |titles| {
+            move |now| {
                 let Some(card) = weak.upgrade() else { return };
                 card.looking.set(false);
-                if let Some(titles) = titles {
-                    card.follow(&titles);
+                if let Some((titles, private)) = now {
+                    card.follow(&titles, private);
                 }
             },
         );
     }
 
     /// Bring the list up to the windows open now, by identifier.
-    fn follow(self: &Rc<Self>, titles: &HashMap<String, String>) {
+    fn follow(self: &Rc<Self>, titles: &HashMap<String, String>, private: HashSet<String>) {
         let mut closed = false;
+        let mut turned = false;
         let selected = self.choice.borrow().selected();
         for (i, source) in self.sources.iter().enumerate() {
             let Source::Window { id, .. } = source else {
@@ -671,6 +687,8 @@ impl Card {
             };
             let mut facts = self.facts.borrow_mut();
             let mut choice = self.choice.borrow_mut();
+            // Opened before the compositor answered: found now, if it is there.
+            facts[i].found |= titles.contains_key(id);
             if !facts[i].found || !choice.is_open(i) {
                 continue;
             }
@@ -679,6 +697,13 @@ impl Card {
                 closed = true;
                 continue;
             };
+            if facts[i].private != private.contains(id) {
+                facts[i].private = !facts[i].private;
+                self.rows[i].say(&facts[i]);
+                choice.set_private(i, facts[i].private);
+                choice.reword(i, words_of(&facts[i]));
+                turned = true;
+            }
             let title = one_line(title);
             if !title.is_empty() && title != facts[i].title {
                 self.rows[i].title.set_label(&title);
@@ -690,12 +715,25 @@ impl Card {
                 choice.reword(i, words_of(&facts[i]));
             }
         }
-        if closed {
+        let covers = self.private.replace(private.clone()) != private;
+        if closed || turned {
             self.refresh();
-            if selected.is_some() && self.choice.borrow().selected().is_none() {
+        }
+        let now = self.choice.borrow().selected();
+        match selected {
+            Some(was) if now.is_none() => {
                 self.stage_selected(Duration::ZERO);
-                self.title.set_label("That window has closed.");
+                self.title.set_label(if self.choice.borrow().is_open(was) {
+                    "That window is private now."
+                } else {
+                    "That window has closed."
+                });
             }
+            // The picture of a screen has the private windows covered.
+            Some(item) if covers && self.facts.borrow()[item].screen => {
+                self.stage_selected(Duration::ZERO);
+            }
+            _ => {}
         }
     }
 
@@ -720,7 +758,11 @@ impl Card {
         let facts = self.facts.borrow()[item].clone();
         self.title.set_label(&facts.title);
         self.title.set_tooltip_text(Some(&facts.title));
-        self.detail.set_label(&facts.detail);
+        let covers = facts.screen && !self.private.borrow().is_empty();
+        self.detail.set_label(&match covers {
+            true => format!("{} \u{00b7} private windows are covered", facts.detail),
+            false => facts.detail.clone(),
+        });
         self.share.set_label(if facts.screen {
             "Share screen"
         } else {
@@ -806,6 +848,7 @@ impl Card {
                         fit((w, h), self.stage_size),
                         self.scale(),
                         self.still.as_ref(),
+                        &self.private.borrow(),
                         live,
                     );
                 }
@@ -840,14 +883,15 @@ impl Card {
 /// What the filter finds an item by.
 fn words_of(f: &Facts) -> String {
     let kind = if f.screen { "screen" } else { "window" };
-    format!("{} {} {kind}", f.title, f.detail)
+    let private = if f.private { "private" } else { "" };
+    format!("{} {} {kind} {private}", f.title, f.detail)
 }
 
 fn row(f: &Facts) -> Row {
     let r = ui::row(
         if f.screen { ui::icons::DISPLAY } else { "" },
         &f.title,
-        &f.detail,
+        f.note(),
     );
     if !f.screen {
         let image = match gio::Icon::for_string(&f.icon) {
@@ -861,10 +905,13 @@ fn row(f: &Facts) -> Row {
     r.root.set_tooltip_text(Some(&f.title));
     // The selection moves in one frame, as on every keyed card.
     ui::set_instant(&r.root, true);
-    Row {
+    let row = Row {
         root: r.root,
         title: r.title,
-    }
+        note: r.subtitle,
+    };
+    row.say(f);
+    row
 }
 
 /// Whether the theme has this icon; a file is taken at its word.
@@ -921,7 +968,14 @@ mod tests {
             ..Facts::default()
         })
         .to_vec();
-        let card = Card::build(&chooser, facts, None, None, (640, 400), (1440, 900));
+        let card = Card::build(
+            &chooser,
+            facts,
+            Default::default(),
+            None,
+            (640, 400),
+            (1440, 900),
+        );
         chooser.card.replace(Some(card.clone()));
         (chooser, card, answers)
     }
@@ -967,10 +1021,10 @@ mod tests {
             arm(&card);
             card.step(1);
             // p-1 is gone, and p-2 has a new title.
-            card.follow(&HashMap::from([(
-                "p-2".to_string(),
-                "gamma\nray".to_string(),
-            )]));
+            card.follow(
+                &HashMap::from([("p-2".to_string(), "gamma\nray".to_string())]),
+                HashSet::new(),
+            );
             assert!(!card.rows[1].root.is_visible());
             assert_eq!(card.rows[2].title.label(), "gamma ray");
             card.accept(&chooser);
@@ -982,6 +1036,61 @@ mod tests {
     }
 
     #[test]
+    fn a_window_that_becomes_private_is_seen_and_not_shared() {
+        gtk_test::run("share: private window", || {
+            let (chooser, card, answers) = chooser();
+            let titles = HashMap::from([
+                ("p-1".to_string(), "alpha".to_string()),
+                ("p-2".to_string(), "beta".to_string()),
+            ]);
+            arm(&card);
+            card.step(1);
+            card.follow(&titles, HashSet::from(["p-1".to_string()]));
+            let row = &card.rows[1];
+            assert!(row.root.is_visible() && !row.root.is_sensitive());
+            assert!(row.note.label().starts_with("Private"));
+            assert_eq!(card.title.label(), "That window is private now.");
+            card.accept(&chooser);
+            card.select(1);
+            card.accept(&chooser);
+            assert!(answers.borrow().is_empty());
+            // The keys pass it by, and a screen says what its share is without.
+            card.step(1);
+            assert_eq!(card.choice.borrow().selected(), Some(0));
+            assert!(card.detail.label().contains("private windows are covered"));
+            card.step(1);
+            assert_eq!(card.choice.borrow().selected(), Some(2));
+            // Shared again, it can be picked again.
+            card.follow(&titles, HashSet::new());
+            assert!(card.rows[1].root.is_sensitive());
+            card.select(1);
+            card.accept(&chooser);
+            assert_eq!(*answers.borrow(), [Some(1)]);
+        });
+    }
+
+    #[test]
+    fn a_private_window_is_marked_when_the_compositor_answers_late() {
+        gtk_test::run("share: late answer", || {
+            let (chooser, card, answers) = chooser();
+            for f in card.facts.borrow_mut().iter_mut() {
+                f.found = false;
+            }
+            arm(&card);
+            // p-2 is not in the tree yet: not known to have closed.
+            card.follow(
+                &HashMap::from([("p-1".to_string(), "alpha".to_string())]),
+                HashSet::from(["p-1".to_string()]),
+            );
+            assert!(!card.rows[1].root.is_sensitive());
+            assert!(card.rows[2].root.is_visible());
+            card.select(1);
+            card.accept(&chooser);
+            assert!(!answers.borrow().contains(&Some(1)));
+        });
+    }
+
+    #[test]
     fn asked_again_the_last_pick_is_selected_and_not_answered() {
         gtk_test::run("share: again", || {
             let (chooser, card, answers) = chooser_after(Some(2));
@@ -989,7 +1098,10 @@ mod tests {
             assert!(answers.borrow().is_empty());
             // Its window closing leaves nothing selected, as for any other.
             arm(&card);
-            card.follow(&HashMap::from([("p-1".to_string(), "alpha".to_string())]));
+            card.follow(
+                &HashMap::from([("p-1".to_string(), "alpha".to_string())]),
+                HashSet::new(),
+            );
             card.accept(&chooser);
             assert!(answers.borrow().is_empty());
             let (_, card, _) = chooser_after(Some(9));

@@ -12,7 +12,7 @@
 //! slow client degrades the tile and does not blank it.
 //!
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use gtk4::prelude::*;
 use gtk4::{gdk, glib};
@@ -359,12 +359,15 @@ pub fn preview(
 /// Not a capture of the screen: that has the surface in it, which has the
 /// picture in it, and every frame of it would be cause for the next. A
 /// window that reaches past the screen's edge stays in the still.
+///
+/// The windows in `covered` are plain, as a share of the screen has them.
 pub fn desktop(
     scene: Option<&Scene>,
     screen: (i32, i32, i32, i32),
     (w, h): (i32, i32),
     scale: f64,
     still: Option<&gdk::Texture>,
+    covered: &HashSet<String>,
     live: &mut Live,
 ) -> gtk4::Widget {
     let fixed = gtk4::Fixed::new();
@@ -391,16 +394,39 @@ pub fn desktop(
             continue;
         };
         let (x, y) = (scene.x + win.x - sx, scene.y + win.y - sy);
-        if x < 0 || y < 0 || x + win.w > sw || y + win.h > sh {
+        let covered = covered.contains(id);
+        // The still has the private window in it, also one past the edge.
+        let (x, y, ww, wh) = if covered {
+            let (left, top) = (x.clamp(0, sw), y.clamp(0, sh));
+            let (right, bottom) = ((x + win.w).clamp(0, sw), (y + win.h).clamp(0, sh));
+            (left, top, right - left, bottom - top)
+        } else {
+            (x, y, win.w, win.h)
+        };
+        if ww <= 0 || wh <= 0 {
+            continue;
+        }
+        if x < 0 || y < 0 || x + ww > sw || y + wh > sh {
             continue;
         }
         let rect = (
             f64::from(x) * s,
             f64::from(y) * s,
-            f64::from(win.w) * s,
-            f64::from(win.h) * s,
+            f64::from(ww) * s,
+            f64::from(wh) * s,
         );
         let (at, size, (dw, dh)) = on_grid(rect, w, h, scale);
+        if covered {
+            let cover = posture_ui::ui::vbox(0);
+            // Round only where the picture is, or the still shows at a corner.
+            let round = inner_corners(at, size, (w, h), Corners::Tile.px())
+                .map(|r| r >= Corners::Tile.px());
+            posture_ui::ui::corners::adopt(&cover, Corners::Tile, round);
+            posture_ui::ui::placeholder::adopt(&cover);
+            cover.set_size_request(size.0, size.1);
+            fixed.put(&cover, at.0, at.1);
+            continue;
+        }
         let picture = LivePicture::new();
         picture.set_size_request(size.0, size.1);
         picture.set_device_box(dw, dh);

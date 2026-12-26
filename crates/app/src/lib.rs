@@ -663,6 +663,10 @@ pub fn run() {
             };
             let sway = SwayService::start();
             sway_model = Some(sway.clone());
+            // Once: the compositor keeps it over a reload.
+            posture_base_core::sway::ipc::run_commands(
+                posture_ui::shell::Namespace::without_windows_commands(),
+            );
             pins.set_sway(sway.clone());
             popups.set_sway(sway.clone());
             // A `swaymsg reload` puts every layer_effects and the window

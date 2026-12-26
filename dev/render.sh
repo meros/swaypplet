@@ -30,6 +30,7 @@
 #   PSTR_KEYS="'shut down' -k Return" dev/render.sh --mode panel  # typed, as a keyboard would
 #   PSTR_LIVE=1 POSTURE_PANEL_QUERY=:audio dev/render.sh         # with the real sound devices
 #   PSTR_WINDOWS=6 dev/render.sh --mode share --res 1440x900        # the sharing chooser over six windows
+#   PSTR_PRIVATE=google-chrome PSTR_COMPOSITOR=poise ...            # the same with one of them private (Poise only)
 #   PSTR_SCALE=2 dev/render.sh --res 2880x1800 --mode jump          # the laptop's 2x
 #   PSTR_COMPOSITOR=poise ...                                       # under Poise instead of sway
 #   PSTR_GPU=1 ...                                                  # drawn on the GPU, not in software (jump, share: the default)
@@ -449,6 +450,8 @@ case "$MODE" in
       done
     done
     swaymsg "workspace number 1" >/dev/null 2>&1
+    # PSTR_PRIVATE=<app id>: Poise keeps that window out of shares.
+    [ -n "${PSTR_PRIVATE:-}" ] && swaymsg "[app_id=\"$PSTR_PRIVATE\"] poise_private on" >/dev/null 2>&1
     # Not this machine's system bus: its logind says whether the person's own
     # session is locked, and a locked one gets no chooser.
     export DBUS_SYSTEM_BUS_ADDRESS="${PSTR_SYSTEM_BUS:-unix:path=/nonexistent}"

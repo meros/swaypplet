@@ -129,6 +129,46 @@ impl Namespace {
         Namespace::ALL.into_iter().find(|n| n.as_str() == s)
     }
 
+    /// Whether the surface can never show a picture of a window. Its menus
+    /// are not meant: the bar's own have live ones (`posture_bar::peek`).
+    ///
+    /// Posture asks for live pictures of windows, so a compositor that keeps
+    /// private windows out of screen sharing cannot tell which of its
+    /// surfaces has one, and leaves them all out. These it may keep in.
+    pub const fn without_windows(self) -> bool {
+        match self {
+            Namespace::Bar
+            | Namespace::Osd
+            | Namespace::Label
+            | Namespace::Polkit
+            | Namespace::FaceCue
+            | Namespace::Keybinds
+            | Namespace::WallpaperCurtain
+            | Namespace::HelmVeil => true,
+            Namespace::Panel
+            | Namespace::Launcher
+            | Namespace::Notification
+            | Namespace::Pin
+            | Namespace::PinSpot
+            | Namespace::WindowPicker
+            | Namespace::Report
+            | Namespace::Jump
+            | Namespace::Screenshot
+            | Namespace::Greeter
+            | Namespace::LockWarm
+            | Namespace::SessionLock
+            | Namespace::MotionProbe => false,
+        }
+    }
+
+    /// The commands that say so. A compositor without private windows
+    /// refuses them, which changes nothing.
+    pub fn without_windows_commands() -> Vec<String> {
+        let all = Namespace::ALL.into_iter().filter(|n| n.without_windows());
+        all.map(|n| format!("poise_private_layer {n} off"))
+            .collect()
+    }
+
     /// The glass geometry class the session's sway config gives this
     /// namespace (`thin`, `panel`, `lock`), or `None` for one it leaves
     /// without material.
@@ -187,5 +227,14 @@ mod tests {
             assert_eq!(Namespace::parse(n.as_str()), Some(n));
         }
         assert_eq!(Namespace::parse("posture-switcher"), None);
+    }
+
+    #[test]
+    fn only_surfaces_without_pictures_of_windows_stay_in_a_share() {
+        let said = Namespace::without_windows_commands();
+        assert!(said.contains(&"poise_private_layer posture-bar off".to_string()));
+        for shows in [Namespace::Jump, Namespace::Pin, Namespace::Launcher] {
+            assert!(!said.iter().any(|c| c.contains(&format!("{shows} "))));
+        }
     }
 }
