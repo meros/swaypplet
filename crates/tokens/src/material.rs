@@ -137,11 +137,12 @@ pub struct Targets {
 /// Light glass reaches dark text's contrast only by lifting whatever is
 /// behind it, black included, and lifting black far enough for Lc 75 erases
 /// the backdrop. Measured on the shipped light material (2026-10-05, black
-/// landing at OKLab L 0.67): Lc 42.9 fg, 37.1 muted, 28.8 faint, 28.8
+/// landing at OKLab L 0.67): Lc 42.9 fg, 40.6 muted, 36.3 faint, 28.8
 /// accent and 18 categorical over black, 60.6 fg over mid grey, and more
-/// over every lighter backdrop. These targets are that reach with a small
-/// cushion: a trade for a light material that shows the wallpaper, made for
-/// the look and not for the text.
+/// over every lighter backdrop (muted and faint since 2026-12-26, 37.1 and
+/// 28.8 before). These targets are that reach with a small cushion, the one
+/// that lets clarity thin the glass: a trade for a light material that shows
+/// the wallpaper, made for the look and not for the text.
 ///
 /// Dark glass leaves the darks as they are, so faint text over a black
 /// terminal has no lift under it: Lc 44.3 on the untinted neutral and down
@@ -154,8 +155,8 @@ pub fn targets(mode: Mode, contrast: Contrast) -> Targets {
     match (mode, contrast) {
         (Mode::Light, Contrast::Standard) => Targets {
             fg: 40.0,
-            muted: 35.0,
-            faint: 27.0,
+            muted: 38.0,
+            faint: 34.0,
             accent: 27.0,
             categorical: 16.0,
         },
