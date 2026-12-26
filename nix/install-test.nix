@@ -159,6 +159,17 @@ pkgs.testers.runNixOSTest {
         machine.send_chars("correct horse\n")
         wait_for_log("posture-idle", "lock: clean unlock", 2)
 
+    with subtest("a locked screen goes dark, and a key lights it"):
+        powered = alice("SWAYSOCK=$(ls /run/user/1000/sway-ipc.*.sock) swaymsg -r -t get_outputs")
+        machine.succeed(alice("posture settings set idle.blank_after_s 5"))
+        machine.succeed(alice("loginctl lock-session $(loginctl show-user alice -P Display)"))
+        wait_for_log("posture-idle", "session locked", 3)
+        machine.wait_until_succeeds(f"{powered} | grep '\"power\": false'", timeout=60)
+        machine.send_key("shift")
+        machine.wait_until_succeeds(f"{powered} | grep '\"power\": true'", timeout=20)
+        machine.send_chars("correct horse\n")
+        wait_for_log("posture-idle", "lock: clean unlock", 3)
+
     with subtest("a question for an administrator is one password dialog"):
         in_sway("exec systemctl start errand")
         wait_for_log("posture-polkit-agent", "polkit: starting helper")

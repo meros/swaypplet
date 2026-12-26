@@ -2,8 +2,8 @@
 //!
 //! Why this exists
 //! ---------------
-//! `swaymsg output * power on` returns in 782-820 ms on this machine, measured
-//! from `presence.back: fire` to `presence.back: ok`. Every call site used to
+//! `output * power on` returns in 782-820 ms on a ThinkPad X9, measured from
+//! `presence.back: fire` to `presence.back: ok`. Every call site used to
 //! run that synchronously on the idle loop's only thread, so the loop was
 //! blind for most of a second at exactly the moment it most needs to be
 //! responsive: the presence edge that both powers the screen and starts a face
@@ -33,7 +33,9 @@ use std::sync::mpsc::{self, Sender, TryRecvError};
 use std::thread;
 use std::time::Instant;
 
-use crate::run_cmd_timed;
+use posture_base_core::sway::power;
+
+use crate::{run_cmd_timed, timed};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Power {
@@ -140,15 +142,18 @@ fn apply(req: Request) {
         // Together they are what "presence edge to first paint" is made of,
         // and the migration gate in the architecture doc needs them apart:
         // queue wait is this module's fault, command duration is sway's.
-        run_cmd_timed(
+        timed(
             req.scope,
-            "swaymsg",
-            &["output", "*", "power", power.arg()],
+            &format!("outputs {}", power.arg()),
             waited,
+            || power::set_all(power == Power::On),
         );
     }
     if let Some(pct) = req.brightness {
         let value = format!("{pct}%");
-        run_cmd_timed(req.scope, "brightnessctl", &["set", &value, "-n"], waited);
+        // The class: without a backlight it would take the first light it
+        // finds, such as a keyboard's Scroll Lock.
+        let args = ["--class=backlight", "set", &value, "-n"];
+        run_cmd_timed(req.scope, "brightnessctl", &args, waited);
     }
 }
