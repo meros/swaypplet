@@ -5,8 +5,7 @@
 //! The unit is the host's (the system manager), so starting and stopping it
 //! needs the polkit grant in `hosts/nixos/example-laptop/default.nix` (nixos
 //! repo). A host that has no such unit shows nothing: the segment is hidden
-//! while systemd answers `LoadState=not-found`, which is the answer on every
-//! machine that does not run the server.
+//! and asks systemd nothing (`posture_host::Host`).
 //!
 //! State is established, not assumed. A click runs the verb, waits for the
 //! job, then reads the unit back, so a refused stop leaves the glyph as it
@@ -23,97 +22,47 @@ use gtk4::glib;
 use gtk4::prelude::*;
 
 use posture_base_core::spawn::{Timeout, spawn_work};
+use posture_host::{Host, fyr, fyr::State};
 use posture_model::store;
-use posture_system::systemd::{Unit, Verb};
 use posture_ui::ui;
 
-const UNIT: &str = "fyr.service";
 const POLL_SECONDS: u32 = 10;
 
 // Nerd Font: md-server / md-server-off.
 const ICON_UP: &str = "\u{f048b}";
 const ICON_DOWN: &str = "\u{f048f}";
 
-/// What the segment knows about the unit.
-#[derive(Clone, Debug, PartialEq, Eq)]
-enum State {
-    /// The host has no such unit: the segment is hidden.
-    Absent,
-    Up,
-    Down,
-    /// The unit exited with an error; a click starts it again.
-    Failed,
-    /// `systemctl` could not be asked.
-    Unknown,
+fn icon(state: State) -> &'static str {
+    match state {
+        State::Up => ICON_UP,
+        _ => ICON_DOWN,
+    }
 }
 
-impl State {
-    /// From `LoadState` and `ActiveState` as `systemctl show` prints them.
-    /// A unit on its way up or down counts as up: a click then stops it,
-    /// which is what someone watching a start that hangs wants.
-    fn read(load: &str, active: &str) -> State {
-        if load == "not-found" {
-            return State::Absent;
-        }
-        match active {
-            "active" | "activating" | "reloading" => State::Up,
-            "failed" => State::Failed,
-            "inactive" | "deactivating" => State::Down,
-            _ => State::Unknown,
-        }
+/// Running is muted (harmonised with the other resting instruments so
+/// the clock stays the track's anchor; hover brings it up to ink) and
+/// stopped is faint. A failed unit is the one amber state.
+fn tone(state: State) -> ui::Tone {
+    match state {
+        State::Up => ui::Tone::Muted,
+        State::Failed => ui::Tone::Warning,
+        State::Down | State::Absent | State::Unknown => ui::Tone::Faint,
     }
+}
 
-    /// What a click does from this state.
-    fn click(&self) -> Option<Verb> {
-        match self {
-            State::Up => Some(Verb::Stop),
-            State::Down | State::Failed => Some(Verb::Start),
-            State::Absent | State::Unknown => None,
-        }
-    }
-
-    fn icon(&self) -> &'static str {
-        match self {
-            State::Up => ICON_UP,
-            _ => ICON_DOWN,
-        }
-    }
-
-    /// Running is muted (harmonised with the other resting instruments so
-    /// the clock stays the track's anchor; hover brings it up to ink) and
-    /// stopped is faint. A failed unit is the one amber state.
-    fn tone(&self) -> ui::Tone {
-        match self {
-            State::Up => ui::Tone::Muted,
-            State::Failed => ui::Tone::Warning,
-            State::Down | State::Absent | State::Unknown => ui::Tone::Faint,
-        }
-    }
-
-    fn tooltip(&self) -> &'static str {
-        match self {
-            State::Up => "Fyr runs. Click to stop it and every agent turn.",
-            State::Down => "Fyr is stopped. Click to start it.",
-            State::Failed => "Fyr failed. Click to start it again.",
-            State::Unknown => "Fyr: systemctl did not answer.",
-            State::Absent => "",
-        }
+fn tooltip(state: State) -> &'static str {
+    match state {
+        State::Up => "Fyr runs. Click to stop it and every agent turn.",
+        State::Down => "Fyr is stopped. Click to start it.",
+        State::Failed => "Fyr failed. Click to start it again.",
+        State::Unknown => "Fyr: systemctl did not answer.",
+        State::Absent => "",
     }
 }
 
 /// The Bar tab's switch for this segment.
 fn wanted() -> bool {
     store::with(|s| s.bar().fyr)
-}
-
-fn read() -> State {
-    match Unit::system(UNIT).show(&["LoadState", "ActiveState"]) {
-        Ok(p) => State::read(p.get("LoadState"), p.get("ActiveState")),
-        Err(e) => {
-            log::warn!("fyr: {e}");
-            State::Unknown
-        }
-    }
 }
 
 pub fn build() -> gtk4::Button {
@@ -144,11 +93,11 @@ pub fn build() -> gtk4::Button {
                 return;
             };
             btn.set_visible(wanted() && next != State::Absent);
-            glyph.set_label(next.icon());
-            ui::set_tone(&glyph, next.tone());
+            glyph.set_label(icon(next));
+            ui::set_tone(&glyph, tone(next));
             let tip = match error.borrow().as_deref() {
-                Some(e) => format!("{}\n{e}", next.tooltip()),
-                None => next.tooltip().to_string(),
+                Some(e) => format!("{}\n{e}", tooltip(next)),
+                None => tooltip(next).to_string(),
             };
             btn.set_tooltip_text(Some(&tip));
             state.replace(next);
@@ -162,7 +111,7 @@ pub fn build() -> gtk4::Button {
                 return;
             }
             let show = show.clone();
-            spawn_work(read, move |next| show(next));
+            spawn_work(fyr::read, move |next| show(next));
         })
     };
 
@@ -178,8 +127,8 @@ pub fn build() -> gtk4::Button {
             let (busy, error, show) = (busy.clone(), error.clone(), show.clone());
             spawn_work(
                 move || {
-                    let result = Unit::system(UNIT).run(verb);
-                    (result, read())
+                    let result = fyr::run(verb);
+                    (result, fyr::read())
                 },
                 move |(result, next)| {
                     busy.set(false);
@@ -199,16 +148,17 @@ pub fn build() -> gtk4::Button {
         });
     }
 
-    refresh();
-    // The poll runs while someone can see the segment: shown in the Bar tab
-    // and the session unlocked. Each read is a `systemctl` process, so a
+    // The poll runs while someone can see the segment: the host has the unit,
+    // it is shown in the Bar tab and the session is unlocked. A host without
+    // the unit runs no timer and no process; a unit installed later is found
+    // at the next unlock. Each read is a `systemctl` process, so a
     // locked night was thousands of them for nobody. Coming back reads at
     // once, and the slot goes with the button.
     let poll = Rc::new(Timeout::new());
     let follow = {
         let poll = poll.clone();
         move || {
-            let want = wanted() && !posture_base_core::locked::is_locked();
+            let want = wanted() && !posture_base_core::locked::is_locked() && Host::here().fyr;
             if want == poll.is_armed() {
                 return;
             }
@@ -237,33 +187,4 @@ pub fn build() -> gtk4::Button {
     follow();
 
     btn
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_host_without_the_unit_shows_nothing() {
-        assert_eq!(State::read("not-found", "inactive"), State::Absent);
-        assert_eq!(State::Absent.click(), None);
-    }
-
-    #[test]
-    fn a_unit_on_its_way_counts_by_its_direction() {
-        assert_eq!(State::read("loaded", "active"), State::Up);
-        assert_eq!(State::read("loaded", "activating"), State::Up);
-        assert_eq!(State::read("loaded", "deactivating"), State::Down);
-        assert_eq!(State::read("loaded", "inactive"), State::Down);
-        assert_eq!(State::read("loaded", "failed"), State::Failed);
-        assert_eq!(State::read("loaded", ""), State::Unknown);
-    }
-
-    #[test]
-    fn a_click_reverses_the_state_and_a_failed_unit_starts() {
-        assert_eq!(State::Up.click(), Some(Verb::Stop));
-        assert_eq!(State::Down.click(), Some(Verb::Start));
-        assert_eq!(State::Failed.click(), Some(Verb::Start));
-        assert_eq!(State::Unknown.click(), None);
-    }
 }

@@ -69,7 +69,8 @@ pub struct BarManager {
     tray: Rc<posture_system::tray::TrayService>,
     /// One watcher on `/run/nx` per bar process; every output's update
     /// segment reads the same snapshot.
-    prebuilt: Rc<posture_system::nx_prebuilt::PrebuiltService>,
+    /// `None` on a machine without nx, which has no such segment.
+    prebuilt: Option<Rc<posture_host::nx_prebuilt::PrebuiltService>>,
     /// Where the update segment says a refused switch. `None` in the
     /// standalone bar, which has no notification daemon: it only logs.
     notifications: Option<posture_notifyd::store::StoreRef>,
@@ -100,7 +101,9 @@ impl BarManager {
             backup: posture_system::backup::BackupStatusService::start(),
             mpris: posture_system::mpris::MprisService::start(),
             tray,
-            prebuilt: posture_system::nx_prebuilt::PrebuiltService::start(),
+            prebuilt: posture_host::Host::here()
+                .nx
+                .then(posture_host::nx_prebuilt::PrebuiltService::start),
             notifications,
             messages,
             toggle_panel,
@@ -233,7 +236,9 @@ fn build_bar_window(bar: &BarManager, monitor: &gdk::Monitor) -> (Surface, decis
         track.append(&follow_setting(presence, |bar| bar.presence));
     }
     // Follows its switch itself: it also hides while no update is waiting.
-    track.append(&nx_update::build(prebuilt, notifications.clone()));
+    if let Some(prebuilt) = prebuilt {
+        track.append(&nx_update::build(prebuilt, notifications.clone()));
+    }
     // Follows its switch itself: it also hides on a host without the unit.
     track.append(&fyr::build());
     track.append(&follow_setting(backup::build(backup), |bar| bar.backup));

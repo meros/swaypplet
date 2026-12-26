@@ -215,6 +215,18 @@ impl Entry {
     }
 }
 
+/// The entries of `entries` that `keep` passes, for a tab whose rows depend
+/// on the machine. Kept for the life of the process, as the tables are:
+/// call it once per tab.
+pub fn only(entries: &'static [Entry], keep: impl Fn(&Entry) -> bool) -> &'static [Entry] {
+    entries
+        .iter()
+        .copied()
+        .filter(keep)
+        .collect::<Vec<_>>()
+        .leak()
+}
+
 /// One settings tab as the index sees it.
 #[derive(Debug, Clone, Copy)]
 pub struct Tab {

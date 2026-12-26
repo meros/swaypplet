@@ -10,6 +10,7 @@ posture-tokens.workspace = true
 posture-model.workspace = true
 posture-ui.workspace = true
 posture-system.workspace = true
+posture-host.workspace = true
 posture-notifyd.workspace = true
 posture-audio.workspace = true
 posture-devices.workspace = true

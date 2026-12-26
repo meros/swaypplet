@@ -19,7 +19,7 @@
 
 use std::path::PathBuf;
 
-use crate::systemd::{Output, Transient, Unit};
+use posture_system::systemd::{Output, Transient, Unit};
 
 /// The unit every nx run is.
 pub const UNIT: &str = "posture-nx";
@@ -189,18 +189,48 @@ fn with_profile(path: Option<&str>, user: &str, home: &str) -> String {
     dirs.join(":")
 }
 
-/// The unit for `action`, its output into `log`.
-fn unit(action: Action, log: &std::path::Path) -> Transient {
-    let deploy = std::env::var("POSTURE_DEPLOY")
-        .ok()
-        .filter(|c| !c.trim().is_empty());
-    let path = with_profile(
+/// This process's `PATH` with the user's profile in it.
+fn search_path() -> String {
+    with_profile(
         std::env::var("PATH").ok().as_deref(),
         &posture_base_core::user::current().unwrap_or_default(),
         &posture_base_core::paths::home()
             .map(|h| h.display().to_string())
             .unwrap_or_default(),
-    );
+    )
+}
+
+/// The nixos-config clone nx works in (`NX_FLAKE`).
+pub fn flake_dir() -> PathBuf {
+    posture_base_core::paths::home()
+        .unwrap_or_else(|| PathBuf::from("/"))
+        .join("nixos")
+}
+
+/// Whether this machine is deployed with nx: the command is there, and so is
+/// the unit it switches with or the clone it works in. The command alone
+/// says nothing, since the JavaScript build tool Nx has the same name.
+/// Part of [`crate::Host::here`], which asks on NixOS only.
+pub(crate) fn is_set_up() -> bool {
+    has_command(&search_path(), "nx")
+        && (crate::system_unit_exists(crate::nx_prebuilt::APPLY_UNIT)
+            || flake_dir().join("flake.nix").exists())
+}
+
+/// Whether a directory of `path` holds an executable `name`.
+fn has_command(path: &str, name: &str) -> bool {
+    use std::os::unix::fs::PermissionsExt;
+    path.split(':').filter(|d| !d.is_empty()).any(|dir| {
+        std::fs::metadata(std::path::Path::new(dir).join(name))
+            .is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
+    })
+}
+
+/// The unit for `action`, its output into `log`.
+fn unit(action: Action, log: &std::path::Path) -> Transient {
+    let deploy = std::env::var("POSTURE_DEPLOY")
+        .ok()
+        .filter(|c| !c.trim().is_empty());
     Transient::new(
         UNIT,
         [
@@ -213,7 +243,7 @@ fn unit(action: Action, log: &std::path::Path) -> Transient {
     )
     .description(format!("posture: {}", action.command()))
     .output(log, Output::Truncate)
-    .env("PATH", path)
+    .env("PATH", search_path())
     // The rest of what nx needs from the session: the home, the SSH agent
     // for the push, the session for a lock check.
     .env_from_session(&[
@@ -304,6 +334,23 @@ mod tests {
             with_profile(None, "ada", "/home/ada"),
             "/etc/profiles/per-user/ada/bin:/home/ada/.nix-profile/bin:/run/current-system/sw/bin"
         );
+    }
+
+    #[test]
+    fn a_command_is_an_executable_file_on_the_path() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join(format!("posture-host-nx-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = format!("/nonexistent:{}", dir.display());
+        assert!(!has_command(&path, "nx"));
+        let nx = dir.join("nx");
+        std::fs::write(&nx, "").unwrap();
+        std::fs::set_permissions(&nx, std::fs::Permissions::from_mode(0o644)).unwrap();
+        assert!(!has_command(&path, "nx"), "not executable");
+        std::fs::set_permissions(&nx, std::fs::Permissions::from_mode(0o755)).unwrap();
+        assert!(has_command(&path, "nx"));
+        assert!(!has_command("", "nx"));
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     /// Both panes' runs are this one unit, whatever the action.

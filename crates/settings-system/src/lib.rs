@@ -1,8 +1,10 @@
-//! The System tab: which build this host runs against origin/main, what is
-//! new, the two nx actions with their progress, and the machine's facts.
+//! The System tab: the machine's facts, and on a host deployed with nx
+//! which build it runs against origin/main, what is new, and the two nx
+//! actions with their progress. Without nx (`posture_host::Host`) the tab is
+//! the facts alone, and nothing of the rest is read.
 //!
 //! The facts come from `system_info.rs` and the actions from
-//! `posture_system::nx`, both on worker threads. The tab reads only while it is
+//! `posture_host::nx`, both on worker threads. The tab reads only while it is
 //! on screen: once when it is shown, every [`POLL`] after that, and on
 //! Refresh; a running action's log is read every second. Hidden, it holds
 //! no timer and does no work. Neither action ever starts on its own.
@@ -21,11 +23,11 @@ use crate::{
 };
 use posture_base_core::fmt;
 use posture_base_core::spawn::{Timeout, spawn_work};
-use posture_settings_kit::{form, form::section_box};
-use posture_system::{
-    nx as job,
+use posture_host::{
+    Host, nx as job,
     nx::{Action, Job},
 };
+use posture_settings_kit::{form, form::section_box};
 use posture_ui::{
     ui,
     ui::{Kind, Status, Text, Tone},
@@ -42,12 +44,17 @@ struct Facts {
     kernel: gtk4::Label,
     uptime: gtk4::Label,
     root: gtk4::Label,
+    /// Hidden on a machine without /nix.
+    nix_row: gtk4::Box,
     nix: gtk4::Label,
     memory: gtk4::Label,
 }
 
 struct Pane {
     root: gtk4::Box,
+    /// What the machine has. Without nx the build, news and action groups
+    /// are not on the page, and nothing is read for them.
+    host: Host,
     fixture: Option<String>,
     verdict: gtk4::Label,
     verdict_text: gtk4::Label,
@@ -153,6 +160,10 @@ fn verdict_words(v: Verdict) -> (Status, String, &'static str) {
 
 impl SystemPane {
     pub fn new() -> Self {
+        Self::on(Host::here())
+    }
+
+    fn on(host: Host) -> Self {
         let root = form::pane();
 
         // ── This host's build ──
@@ -219,27 +230,38 @@ impl SystemPane {
 
         // ── The machine ──
         let machine = section_box("This machine", "Read from /proc and the filesystems.");
+        let system = if host.nixos { "NixOS" } else { "System" };
+        let name = value_row(&machine, "Host").1;
+        let version = value_row(&machine, system).1;
+        let kernel = value_row(&machine, "Kernel").1;
+        let uptime = value_row(&machine, "Uptime").1;
+        let disk = value_row(&machine, "Disk /").1;
+        let (nix_row, nix) = value_row(&machine, "Disk /nix");
         let facts = Facts {
-            host: value_row(&machine, "Host").1,
-            version: value_row(&machine, "NixOS").1,
-            kernel: value_row(&machine, "Kernel").1,
-            uptime: value_row(&machine, "Uptime").1,
-            root: value_row(&machine, "Disk /").1,
-            nix: value_row(&machine, "Disk /nix").1,
+            host: name,
+            version,
+            kernel,
+            uptime,
+            root: disk,
+            nix_row,
+            nix,
             memory: value_row(&machine, "Memory").1,
         };
 
         let refresh = form::action_button("Refresh", "Read everything again now.");
         let (footer, checked) = form::footer(&[&refresh]);
 
-        root.append(&build);
-        root.append(&new_group);
-        root.append(&actions);
+        if host.nx {
+            root.append(&build);
+            root.append(&new_group);
+            root.append(&actions);
+        }
         root.append(&machine);
         root.append(&footer);
 
         let pane = Rc::new(Pane {
             root,
+            host,
             fixture: info::fixture_name(),
             verdict,
             verdict_text,
@@ -270,14 +292,22 @@ impl SystemPane {
             refresh.connect_clicked(move |_| p.read());
         }
         {
-            let p = pane.clone();
-            apply.connect_clicked(move |_| p.start(Action::Apply));
+            // Weak, both of these: without nx the buttons are in no tree, so
+            // nothing takes their handlers off when settings goes.
+            let p = Rc::downgrade(&pane);
+            apply.connect_clicked(move |_| {
+                if let Some(p) = p.upgrade() {
+                    p.start(Action::Apply);
+                }
+            });
         }
         {
             // `nx` commits and pushes, so it asks twice.
-            let p = pane.clone();
+            let p = Rc::downgrade(&pane);
             ui::arm(&update, "Commit, build, push?", move |_| {
-                p.start(Action::Update)
+                if let Some(p) = p.upgrade() {
+                    p.start(Action::Update);
+                }
             });
         }
         {
@@ -331,18 +361,20 @@ impl Pane {
             return;
         }
         let fixture = self.fixture.is_some();
+        let host = self.host;
         let p = self.clone();
         spawn_work(
             move || {
-                let snapshot = info::read_snapshot();
-                let job = if fixture { None } else { Some(job::read()) };
+                let snapshot = info::read_snapshot(host);
+                let job = (host.nx && !fixture).then(job::read);
                 (snapshot, job)
             },
             move |(snapshot, job)| {
                 p.reading.set(false);
                 p.snapshot.replace(Some(snapshot));
-                let job = job.unwrap_or_else(|| p.fixture_job());
-                p.set_job(job);
+                if p.host.nx {
+                    p.set_job(job.unwrap_or_else(|| p.fixture_job()));
+                }
                 p.show_snapshot();
                 p.checked.set_text(&format!(
                     "Checked at {} · again every {} s while this tab is open",
@@ -538,6 +570,10 @@ impl Pane {
             let Some(s) = snapshot.as_ref() else {
                 return;
             };
+            self.show_facts(s);
+            if !self.host.nx {
+                return;
+            }
             let (status, head, text) = verdict_words(info::verdict(s));
             ui::set_status(&self.verdict, status);
             self.verdict.set_text(&format!("\u{25cf} {head}"));
@@ -580,7 +616,6 @@ impl Pane {
             self.shell.set_text(&shell.join(" · "));
 
             self.show_news(s);
-            self.show_facts(s);
         }
         self.show_actions();
     }
@@ -617,7 +652,9 @@ impl Pane {
         let or_unknown = |v: Option<String>| v.unwrap_or_else(|| "unknown".to_string());
         let f = &self.facts;
         f.host.set_text(&s.host);
-        f.version.set_text(&or_unknown(s.nixos_version.clone()));
+        f.version.set_text(&or_unknown(s.version.clone()));
+        f.nix_row
+            .set_visible(s.disks.iter().any(|d| d.mount == "/nix"));
         f.kernel.set_text(&or_unknown(s.kernel.clone()));
         f.uptime
             .set_text(&or_unknown(s.uptime_s.map(|s| fmt::hm(s, fmt::Hm::Prose))));
@@ -679,9 +716,59 @@ pub const SEARCH: &[posture_settings_kit::search::Entry] = &[
     ),
 ];
 
+/// The groups only a host with nx has.
+const NX_GROUPS: [&str; 3] = ["NixOS build", "What's new", "Update this host"];
+
+/// [`SEARCH`] without the groups `host` does not have.
+pub fn search(host: Host) -> &'static [posture_settings_kit::search::Entry] {
+    posture_settings_kit::search::only(SEARCH, |e| host.nx || !NX_GROUPS.contains(&e.group))
+}
+
+/// The omnibox prefixes that open this tab on a host with nx.
+pub const PREFIXES: &[&str] = &[":nixos", ":nx", ":update", ":host"];
+
+/// The prefixes that open this tab on `host`: without nx there is nothing
+/// to update here.
+pub fn prefixes(host: Host) -> &'static [&'static str] {
+    if host.nx { PREFIXES } else { &[":host"] }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Whether a label under `w` reads `text`.
+    fn says(w: &gtk4::Widget, text: &str) -> bool {
+        if w.downcast_ref::<gtk4::Label>()
+            .is_some_and(|l| l.text().eq_ignore_ascii_case(text))
+        {
+            return true;
+        }
+        std::iter::successors(w.first_child(), |c| c.next_sibling()).any(|c| says(&c, text))
+    }
+
+    #[test]
+    fn only_a_host_with_nx_has_the_build_and_its_actions() {
+        posture_ui::gtk_test::run("system pane by host", || {
+            let on_page = |p: &SystemPane, text: &str| says(p.widget().upcast_ref(), text);
+            let (full, bare) = (SystemPane::on(Host::FULL), SystemPane::on(Host::BARE));
+            for name in NX_GROUPS {
+                assert!(on_page(&full, name), "{name}");
+                assert!(!on_page(&bare, name), "{name}");
+            }
+            assert!(on_page(&full, "This machine") && on_page(&bare, "This machine"));
+            assert!(on_page(&full, "NixOS") && !on_page(&bare, "NixOS"));
+        });
+    }
+
+    #[test]
+    fn search_and_prefixes_follow_the_host() {
+        assert_eq!(search(Host::FULL).len(), SEARCH.len());
+        let bare: Vec<&str> = search(Host::BARE).iter().map(|e| e.group).collect();
+        assert_eq!(bare, ["This machine"]);
+        assert_eq!(prefixes(Host::BARE), [":host"]);
+        assert_eq!(prefixes(Host::FULL)[0], ":nixos");
+    }
 
     /// The commit list is built again on every read: the rows it replaces
     /// go. They carry no handlers today; this keeps it that way.

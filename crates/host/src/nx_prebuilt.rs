@@ -32,8 +32,7 @@ use std::rc::Rc;
 use gio::prelude::*;
 
 use posture_base_core::service::{Changes, Observed};
-
-use crate::systemd::{Unit, Verb};
+use posture_system::systemd::{Unit, Verb};
 
 pub const DIR: &str = "/run/nx";
 pub const FILE: &str = "/run/nx/prebuilt.json";

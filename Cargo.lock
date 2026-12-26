@@ -1630,6 +1630,7 @@ dependencies = [
  "posture-audio",
  "posture-base-core",
  "posture-devices",
+ "posture-host",
  "posture-jump",
  "posture-label",
  "posture-model",
@@ -1753,6 +1754,18 @@ dependencies = [
  "posture-switch-user",
  "posture-ui",
  "tokio",
+]
+
+[[package]]
+name = "posture-host"
+version = "0.1.0"
+dependencies = [
+ "gio",
+ "glib",
+ "log",
+ "posture-base-core",
+ "posture-system",
+ "serde_json",
 ]
 
 [[package]]
@@ -1988,6 +2001,7 @@ dependencies = [
  "gtk4",
  "gtk4-layer-shell",
  "log",
+ "posture-host",
  "posture-model",
  "posture-settings-alerts",
  "posture-settings-bar",
@@ -2020,8 +2034,10 @@ name = "posture-settings-bar"
 version = "0.1.0"
 dependencies = [
  "gtk4",
+ "posture-host",
  "posture-model",
  "posture-settings-kit",
+ "posture-ui",
  "serde_json",
 ]
 
@@ -2086,6 +2102,7 @@ version = "0.1.0"
 dependencies = [
  "gtk4",
  "log",
+ "posture-host",
  "posture-model",
  "posture-ui",
  "serde_json",
@@ -2141,6 +2158,7 @@ dependencies = [
  "libc",
  "log",
  "posture-base-core",
+ "posture-host",
  "posture-settings-kit",
  "posture-system",
  "posture-tokens",
