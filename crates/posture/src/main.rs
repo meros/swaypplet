@@ -63,7 +63,7 @@ fn main() {
         // its pam_exec token-check counterpart in greetd's PAM stack.
         Some("fp-agent") => posture_fp::agent::run_agent(),
         Some("fp-check") => posture_fp::agent::run_check(),
-        // The fingerprint channel of pam_race (nixos repo, pkgs/pam-race):
+        // The fingerprint channel of pam_race, a PAM module of its own:
         // one verification of a named user, started and killed by the PAM
         // module racing it against the camera and the password prompt.
         Some("fp-verify") => posture_fp::verify::run(args),
@@ -87,9 +87,6 @@ fn main() {
         // What systemd's OnFailure= runs when the panel dies: collect, sign,
         // save on this computer (crates/screenshot/src/quality/crash.rs). No GTK.
         Some("crash-report") => posture_screenshot::quality::crash::run(args),
-        // The Cast devices on the network, from avahi (posture_cast). No
-        // GTK.
-        Some("cast") => posture_cast::cli(args),
         // The labels the bar draws for the named workspaces, as JSON. No GTK.
         Some("workspace-labels") => posture_base_core::sway::workspace::labels_cli(args),
         // Dev-only: render one component (or the whole panel) in a plain window

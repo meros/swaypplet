@@ -1,7 +1,7 @@
 //! Backup segment — right instrument track, before the mode glyph.
 //!
 //! Deliberately not a hazard: the hazard lane is zero width when healthy
-//! (docs/BAR_VISION.md, increment 7), and this instrument is wanted while
+//! (docs/BAR.md), and this instrument is wanted while
 //! things are *fine*, as the one glance that says the nightly restic jobs
 //! ran. So it lives with the other instruments, quiet and monochrome at
 //! rest, amber when a run failed or the newest success is two nights old.

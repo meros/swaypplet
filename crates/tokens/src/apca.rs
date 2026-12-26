@@ -85,7 +85,7 @@ mod tests {
 
     /// The search field's placeholder (field-large, 18/400): faint text on
     /// the field's fill (`--fill-1`, the text colour at 6 %), through the
-    /// material, over every backdrop (spec A9, R2-7). Held to the faint
+    /// material, over every backdrop. Held to the faint
     /// target less 1 Lc: the fill takes about 0.4 Lc off it in light mode
     /// over black (26.6 against 27, Gruvbox and Slate), and the owner chose
     /// to keep the spec's faint rather than lift the placeholder or every

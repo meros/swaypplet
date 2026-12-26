@@ -9,8 +9,7 @@
 //!
 //! EXPERIMENT. The shell uses it only for the Helm, and only with
 //! `POSTURE_SCATTER=1` (`shell::Builder::scatter`, `anim::Reveal::scatter`);
-//! `examples/scatter_lab.rs` is where it is tuned. See
-//! `docs/research/scatter-reveal.md`.
+//! `examples/scatter_lab.rs` is where it is tuned.
 //!
 //! How it draws. At rest ([`ScatterBin::set_progress`] at 0) the child is
 //! drawn as usual and this costs nothing. The first frame off rest renders

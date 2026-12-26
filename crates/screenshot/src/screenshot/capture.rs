@@ -4,9 +4,8 @@
 //!
 //! This is the half of a screenshot that `grim` used to be. The protocol is
 //! the staging successor to wlr-screencopy, and the compositor advertises both;
-//! the ext one is chosen because it is also what a live window thumbnail wants
-//! (docs/history/shell-ideas-2026-08.md item 5), so there is one capture path in the process rather
-//! than two.
+//! the ext one is chosen because it is also what a live window thumbnail wants,
+//! so there is one capture path in the process rather than two.
 //!
 //! The flow is fixed: ask an output or a window for a capture source, open a session on it,
 //! wait for the session to say how big a buffer it needs and in what format,

@@ -1,17 +1,15 @@
 //! Host side of fast user switching: the logind/systemd/fprintd calls behind
 //! `posture switch-user`.
 //!
-//! This replaces `switchUserCmd` and `gotoGreeterCmd` in
-//! `modules/nixos/desktop/wayland.nix`, which shelled out to `loginctl`,
-//! `busctl`, `jq` and `systemctl` to do the same things — six independent
-//! answers to "is this user logged in" and four copies of the free-VT scan.
-//! There is one of each here, and `rows.rs` unit-tests them.
+//! There is one answer to "is this user logged in" and one free-VT scan,
+//! and `rows.rs` unit-tests them.
 //!
-//! Privileges are unchanged from the scripts: no SUID, no root. Activating a
+//! Privileges: no SUID, no root. Activating a
 //! session rides `org.freedesktop.login1.chvt` (allowed for active local
 //! sessions), starting a greeter rides the `greetd-switch@tty*.service`
-//! polkit rule in `wayland.nix`, and the cross-user fprintd query rides the
-//! `net.reactivated.fprint.device.setusername` rule in `security/fingerprint.nix`.
+//! polkit rule, and the cross-user fprintd query rides the
+//! `net.reactivated.fprint.device.setusername` rule. The system has to define
+//! both.
 
 use std::collections::HashMap;
 
@@ -38,7 +36,7 @@ fn session_iface() -> zbus::zvariant::Optional<InterfaceName<'static>> {
 }
 
 /// Static host config, written by Nix (`environment.etc`), so adding a user or
-/// a spare VT stays a one-line change in `wayland.nix` and never needs a Rust
+/// a spare VT stays a one-line change in the system config and never needs a Rust
 /// rebuild. Its absence means "this host doesn't do user switching" — which is
 /// exactly the right answer on a dev box, where the UI then hides the affordance.
 #[derive(Debug, Clone, Deserialize)]

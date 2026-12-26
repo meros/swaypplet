@@ -6,7 +6,7 @@
 //! (ISO date instead of time).
 //!
 //! Typographic hierarchy: the time itself is the calm primary anchor
-//! (strong ink, tabular numerals, no redundant clock glyph per BAR_VISION),
+//! (strong ink, tabular numerals, no redundant clock glyph per docs/BAR.md),
 //! while the optional date beside it sits one step quieter at label size
 //! and muted tone. Clicking switches to the ISO date with a faint calendar
 //! glyph so the alt mode is unmistakable at a glance.

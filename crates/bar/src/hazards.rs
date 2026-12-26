@@ -1,5 +1,5 @@
 //! Hazard lane — standing amber conditions, right cluster between the
-//! tray and the instrument track (docs/BAR_VISION.md, increment 7).
+//! tray and the instrument track (docs/BAR.md).
 //!
 //! Zero width when healthy: the lane owns no margins or padding; each
 //! glyph carries its own inside a 200 ms Revealer, so an empty lane
@@ -29,17 +29,6 @@
 //!   which is what the glyph says. Stand-down: the adapter is unplugged or
 //!   the ban lifted in the panel. NM's device signals drive it.
 //!
-//! - **Extra screen**: a virtual output is on and something is sent to it
-//!   (`posture_cast`): a TV cast or a VNC viewer. Your desktop is
-//!   reaching a screen you may not be looking at, so the lane says so,
-//!   and the tooltip says where. `cast::observe` drives it; it stands down
-//!   when the session ends, by Stop or by itself (the TV went away, the
-//!   encoder died), and a restarted panel starts with none. A click opens
-//!   the Helm's Displays page, where Stop is: the one hazard with an
-//!   action, because ending it is the one thing a person does about it.
-//!   The cast lives in the panel process, so the standalone bar never
-//!   shows it.
-//!
 //! Camera and screencast were meant to ship beside the microphone and
 //! cannot yet. Neither has a signal a third party can read: v4l2 has no
 //! in-use broadcast, and `org.freedesktop.portal.Camera` reports only
@@ -58,22 +47,15 @@ use gtk4::prelude::*;
 
 use posture_audio::AudioService;
 use posture_base_core::sway::ipc::SwayService;
-use posture_cast as cast;
-use posture_cast::backend::Target;
 use posture_devices::network;
 use posture_system::{inhibit, inhibit::Inhibitor};
 use posture_ui::ui;
 
 // ── Widget ──────────────────────────────────────────────────────────────
 
-/// The hazard lane for one bar window. `open_displays` is the extra-screen
-/// glyph's click.
-pub fn build(
-    sway: &Rc<SwayService>,
-    audio: &Rc<AudioService>,
-    open_displays: Option<Rc<dyn Fn()>>,
-) -> gtk4::Box {
-    let lane = following(sway, audio, open_displays);
+/// The hazard lane for one bar window.
+pub fn build(sway: &Rc<SwayService>, audio: &Rc<AudioService>) -> gtk4::Box {
+    let lane = following(sway, audio);
     // A bar without a panel beside it never sees a toggle, so ask once.
     inhibit::prime();
     inhibit::watch_external();
@@ -82,16 +64,12 @@ pub fn build(
 }
 
 /// [`build`] without starting the sources it reads.
-fn following(
-    sway: &Rc<SwayService>,
-    audio: &Rc<AudioService>,
-    open_displays: Option<Rc<dyn Fn()>>,
-) -> gtk4::Box {
+fn following(sway: &Rc<SwayService>, audio: &Rc<AudioService>) -> gtk4::Box {
     let mode = {
         let sway = sway.clone();
         move || sway.snapshot().binding_mode
     };
-    let (lane, refresh_mode) = lane(audio, mode, open_displays);
+    let (lane, refresh_mode) = lane(audio, mode);
     sway.changes().watch(&lane, move |_| refresh_mode());
     lane
 }
@@ -101,7 +79,6 @@ fn following(
 fn lane(
     audio: &Rc<AudioService>,
     mode: impl Fn() -> String + 'static,
-    open_displays: Option<Rc<dyn Fn()>>,
 ) -> (gtk4::Box, impl Fn() + 'static) {
     // Every source below outlives a bar unplugged with its output, so each
     // observer is tied to the lane and leaves with it.
@@ -192,31 +169,6 @@ fn lane(
         rec.set_reveal_child(r.with(|v| *v));
     });
 
-    let (extra, extra_glyph) = hazard(ui::icons::TV);
-    lane.append(&extra);
-    let clickable = open_displays.is_some();
-    if let Some(open) = open_displays {
-        let click = gtk4::GestureClick::new();
-        click.connect_released(move |_, _, _, _| open());
-        extra_glyph.add_controller(click);
-        extra_glyph.set_cursor_from_name(Some("pointer"));
-    }
-    let (extra, extra_glyph) = (extra.downgrade(), extra_glyph.downgrade());
-    let apply_extra = move || {
-        let (Some(extra), Some(extra_glyph)) = (extra.upgrade(), extra_glyph.upgrade()) else {
-            return;
-        };
-        match extra_screen_tooltip(&cast::view(), clickable) {
-            Some(text) => {
-                extra_glyph.set_tooltip_text(Some(&text));
-                extra.set_reveal_child(true);
-            }
-            None => extra.set_reveal_child(false),
-        }
-    };
-    apply_extra();
-    cast::watch(&lane, move |_| apply_extra());
-
     let apply_mic = {
         let (mic, glyph, audio) = (mic.downgrade(), mic_glyph.downgrade(), audio.clone());
         move || {
@@ -265,22 +217,6 @@ fn armed_mode(mode: &str) -> Option<&str> {
     (!mode.is_empty() && mode != "default" && !mode.starts_with("posture-")).then_some(mode)
 }
 
-/// What the extra-screen glyph says, or `None` when no extra screen is on
-/// (none, or one still starting).
-fn extra_screen_tooltip(view: &cast::View, clickable: bool) -> Option<String> {
-    let s = view.session.as_ref()?;
-    let what = match &s.target {
-        Target::Device(d) => format!("Extra screen on {}", d.name),
-        Target::Viewer => "Extra screen for a VNC viewer".to_string(),
-    };
-    let how = if clickable {
-        "\nClick to see it in Displays, where Stop is"
-    } else {
-        ""
-    };
-    Some(format!("{what}\n{} · {}{how}", s.output, s.location))
-}
-
 /// What the banned-adapter glyph says, or `None` when nothing is banned.
 fn banned_tooltip(banned: &[String]) -> Option<String> {
     match banned {
@@ -294,7 +230,7 @@ fn banned_tooltip(banned: &[String]) -> Option<String> {
 }
 
 /// One appear-only hazard capsule: a warning-tinted micro-pill (armed, not
-/// act-now: red stays "act now", vision P3) behind a 200 ms structural
+/// act-now: red stays "act now", docs/BAR.md P3) behind a 200 ms structural
 /// Revealer, collapsed to zero width when its condition is clear.
 fn hazard(glyph: &str) -> (gtk4::Revealer, gtk4::Label) {
     let label = gtk4::Label::builder()
@@ -333,7 +269,6 @@ mod tests {
                 (
                     sway.changes().len(),
                     audio.changes().len(),
-                    cast::slot_count(),
                     network::blocked::slot_count(),
                     posture_model::store::slot_count(),
                     recording,
@@ -341,7 +276,7 @@ mod tests {
                 )
             };
             let before = counts();
-            let lane = following(&sway, &audio, None);
+            let lane = following(&sway, &audio);
             assert_ne!(counts(), before, "the lane follows its sources");
             posture_ui::gtk_test::assert_freed("hazard lane", lane);
             assert_eq!(counts(), before, "the lane's subscriptions left with it");
@@ -370,59 +305,6 @@ mod tests {
             banned_tooltip(&["Desk".into(), "Ethernet on USB hub".into()])
                 .is_some_and(|t| t.contains("Desk, Ethernet on USB hub") && t.contains("they are"))
         );
-    }
-
-    fn session(target: Target) -> cast::View {
-        cast::View {
-            session: Some(cast::SessionView {
-                output: "HEADLESS-3".into(),
-                target,
-                backend: "Cast",
-                location: "Vardagsrummet TV, under a second behind".into(),
-            }),
-            ..cast::View::default()
-        }
-    }
-
-    #[test]
-    fn the_extra_screen_glyph_says_what_runs_and_only_while_it_does() {
-        let tv = cast::discovery::Device {
-            id: "daf6".into(),
-            name: "Vardagsrummet TV".into(),
-            model: Some("Chromecast".into()),
-            address: "192.168.1.107".into(),
-            port: 8009,
-            video: true,
-            group: false,
-        };
-        let text = extra_screen_tooltip(&session(Target::Device(tv)), true).unwrap();
-        assert!(
-            text.starts_with("Extra screen on Vardagsrummet TV\n"),
-            "{text}"
-        );
-        assert!(
-            text.contains("HEADLESS-3") && text.contains("Stop"),
-            "{text}"
-        );
-        let vnc = extra_screen_tooltip(&session(Target::Viewer), false).unwrap();
-        assert!(vnc.starts_with("Extra screen for a VNC viewer"), "{vnc}");
-        assert!(
-            !vnc.contains("Click"),
-            "the standalone bar promises no click"
-        );
-        // Nothing on; one starting (busy, no session yet); one that ended,
-        // by Stop or by itself (the view drops its session either way).
-        assert_eq!(extra_screen_tooltip(&cast::View::default(), true), None);
-        let starting = cast::View {
-            busy: true,
-            ..cast::View::default()
-        };
-        assert_eq!(extra_screen_tooltip(&starting, true), None);
-        let ended = cast::View {
-            problem: Some("The TV stopped answering.".into()),
-            ..cast::View::default()
-        };
-        assert_eq!(extra_screen_tooltip(&ended, true), None);
     }
 
     #[test]

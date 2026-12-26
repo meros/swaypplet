@@ -216,9 +216,7 @@ pub fn animations_enabled() -> bool {
 ///
 /// Glass has to be named alongside blur. The two effects share one scene
 /// node, which swayfx keeps live while `blur_enabled ||
-/// liquid_glass_enabled` (`arrange_surface` and
-/// `configure_layer_shell_surface` in the nixos repo's
-/// patches/swayfx-liquid-glass.patch), and the sway config gives every
+/// liquid_glass_enabled`, and the sway config gives every
 /// posture namespace `liquid_glass enable` and no `blur enable` at all.
 /// `blur disable` on its own therefore turns nothing off, the node survives
 /// the unmap, and the black transition frame is back.
@@ -1348,7 +1346,7 @@ impl SlideBin {
 
     /// [`slide_to`](Self::slide_to) on `motion`'s length and `curve`: a
     /// page arriving settles on `enter` with [`decelerate`], one leaving
-    /// on `exit` with [`accelerate`] (docs/helm/spec.md §8). Reduced
+    /// on `exit` with [`accelerate`]. Reduced
     /// motion makes it one frame.
     pub fn slide_to_with(
         &self,
@@ -1567,11 +1565,11 @@ impl Spring {
     }
 }
 
-/// Onset nudge travel/duration (board bays, battery critical).
+/// Onset nudge travel/duration (battery critical).
 const NUDGE_PX: f64 = -3.0;
 const NUDGE_MS: f64 = 100.0;
 
-/// One onset transient, then static rest (vision P2). `slide_to` has no
+/// One onset transient, then static rest (docs/BAR.md P2). `slide_to` has no
 /// completion callback, so the return leg rides a timeout. Reduced motion
 /// skips it entirely — the state classes carry the change.
 pub fn nudge(slide: &SlideBin) {

@@ -5,9 +5,8 @@
 //! `ui::tile_split(icon, title)` is the tile with a detail: the body
 //! toggles, the chevron opens what is behind it, and a status line under
 //! the name says why the tile is in its state ("Until 07:00", "3500 K").
-//! One convention for every tile, from Android's and GNOME's quick
-//! settings (docs/prior-art/mobile/android-quick-settings.md): a click on
-//! the body never navigates, and the chevron never toggles.
+//! One convention for every tile, as in Android's and GNOME's quick
+//! settings: a click on the body never navigates, and the chevron never toggles.
 
 use gtk4::prelude::*;
 
@@ -51,14 +50,14 @@ pub fn tile_toggle(icon: &str, title: &str) -> gtk4::ToggleButton {
 }
 
 /// Waiting on the tool the tile drives: a tone swap on the tile until it
-/// answers, never a fade (spec §8).
+/// answers, never a fade.
 pub fn set_loading(w: &impl IsA<gtk4::Widget>, loading: bool) {
     toggle(w, "loading", loading);
 }
 
 /// The tile can do nothing here (no hardware, not on this screen): quieter,
 /// still focusable so its reason is read, and the reason on its status line
-/// when it has one (spec §9.2). A split tile's whole box goes quiet with its
+/// when it has one. A split tile's whole box goes quiet with its
 /// body. `None` makes it available again; its status is then its owner's.
 pub fn set_unavailable(body: &impl IsA<gtk4::Widget>, reason: Option<&str>) {
     toggle(body, "unavailable", reason.is_some());
@@ -82,7 +81,7 @@ pub fn tile_status_of(body: &impl IsA<gtk4::Widget>) -> Option<gtk4::Label> {
         .filter(|l| l.has_css_class("ui-tile-status"))
 }
 
-/// The tool the tile drives said no (spec §9.2): a danger ring and the
+/// The tool the tile drives said no: a danger ring and the
 /// status in the danger tone, for the moment before the tile reverts. The
 /// chevron still opens.
 pub fn set_failed(body: &impl IsA<gtk4::Widget>, failed: bool) {
@@ -212,8 +211,8 @@ pub fn body_name(title: &str, on: bool, status: &str) -> String {
     }
 }
 
-/// What a split tile's chevron does, which its glyph and name say
-/// (spec §3.4): opens a page of the card (›), folds out a choice under the
+/// What a split tile's chevron does, which its glyph and name say:
+/// opens a page of the card (›), folds out a choice under the
 /// tiles (⌄), or leaves the card for settings (↗).
 #[derive(Clone, Copy, Debug)]
 pub enum Detail<'a> {

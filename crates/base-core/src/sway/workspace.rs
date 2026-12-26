@@ -3,10 +3,9 @@
 //! command every surface switches with. Shared domain data, so it lives with
 //! sway rather than with any one surface that draws it.
 
-// Label tables — mirror users/modules/workspace-config.nix (nixos repo):
-// nums 1–16 are the task grid, rendered "1¹".."4⁴" behind a dot in the
+// Label tables, which mirror the workspace names in the sway config: nums 1–16 are the task grid, rendered "1¹".."4⁴" behind a dot in the
 // task's categorical tone (`ui::set_category`), nums 17–38 the generic
-// keyed workspaces. Keep in lockstep with that file.
+// keyed workspaces.
 //
 // The grid is 4 tasks × 2 screens as of 2026-08-10; the superscript table
 // still runs to four because the `num` spacing (1,2 / 5,6 / 9,10 / 13,14)

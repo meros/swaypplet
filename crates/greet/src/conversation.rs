@@ -438,30 +438,30 @@ mod tests {
 
     #[test]
     fn the_prefilled_user_gets_a_conversation_and_the_reader() {
-        let mut c = greeter("meros");
+        let mut c = greeter("alex");
         let out = c.on(Input::Start);
-        assert!(sent(&out) == [&create("meros")]);
+        assert!(sent(&out) == [&create("alex")]);
         assert!(out.contains(&Effect::Fp(FpCmd::Verify {
-            user: "meros".into()
+            user: "alex".into()
         })));
     }
 
     #[test]
     fn enter_at_the_prompt_answers_it() {
-        let mut c = at_prompt("meros");
+        let mut c = at_prompt("alex");
         assert!(sent(&c.on(Input::Submit("hunter2".into()))) == [&respond("hunter2")]);
     }
 
     #[test]
     fn a_bare_enter_before_any_prompt_does_nothing() {
-        let mut c = greeter("meros");
+        let mut c = greeter("alex");
         c.on(Input::Start);
         assert!(c.on(Input::Submit(String::new())).is_empty());
     }
 
     #[test]
     fn a_password_typed_before_the_prompt_waits_for_it() {
-        let mut c = greeter("meros");
+        let mut c = greeter("alex");
         c.on(Input::Start);
         // Create is still in flight: nothing reaches greetd yet.
         assert!(sent(&c.on(Input::Submit("hunter2".into()))).is_empty());
@@ -470,22 +470,22 @@ mod tests {
 
     #[test]
     fn a_pick_while_greetd_is_busy_restarts_on_its_reply() {
-        let mut c = greeter("meros");
+        let mut c = greeter("alex");
         c.on(Input::Start);
-        // Create for meros is in flight; greetd cannot hear a cancel yet.
+        // Create for alex is in flight; greetd cannot hear a cancel yet.
         let out = c.on(Input::SwitchUser("robin".into()));
         assert!(sent(&out).is_empty());
         assert!(out.contains(&Effect::Username("robin".into())));
-        // meros's prompt arrives: it is not shown, the conversation restarts.
+        // alex's prompt arrives: it is not shown, the conversation restarts.
         assert!(sent(&c.on(secret())) == [&ipc::Req::Cancel]);
         assert!(sent(&c.on(Input::Greetd(ipc::Ev::Canceled))) == [&create("robin")]);
     }
 
     #[test]
     fn the_old_users_success_after_a_pick_never_starts_their_session() {
-        let mut c = at_prompt("meros");
+        let mut c = at_prompt("alex");
         c.on(Input::Submit("hunter2".into()));
-        // Someone else is picked while meros's password is with PAM.
+        // Someone else is picked while alex's password is with PAM.
         c.on(Input::SwitchUser("robin".into()));
         let out = c.on(Input::Greetd(ipc::Ev::SessionReady));
         assert!(sent(&out) == [&ipc::Req::Cancel]);
@@ -494,7 +494,7 @@ mod tests {
 
     #[test]
     fn a_secret_typed_mid_restart_rides_along() {
-        let mut c = at_prompt("meros");
+        let mut c = at_prompt("alex");
         c.on(Input::SwitchUser("robin".into()));
         assert!(sent(&c.on(Input::Submit("robins".into()))).is_empty());
         assert!(sent(&c.on(Input::Greetd(ipc::Ev::Canceled))) == [&create("robin")]);
@@ -503,9 +503,9 @@ mod tests {
 
     #[test]
     fn the_dying_sessions_messages_are_dropped() {
-        let mut c = at_prompt("meros");
+        let mut c = at_prompt("alex");
         c.on(Input::SwitchUser("robin".into()));
-        // Cancel is on the wire; a late prompt or error from meros's session
+        // Cancel is on the wire; a late prompt or error from alex's session
         // must not be answered or shown.
         assert!(c.on(secret()).is_empty());
         let late = Input::Greetd(ipc::Ev::Error {
@@ -517,10 +517,10 @@ mod tests {
 
     #[test]
     fn a_match_for_a_deselected_user_is_dropped() {
-        let mut c = at_prompt("meros");
+        let mut c = at_prompt("alex");
         c.on(Input::SwitchUser("robin".into()));
         let stale = Input::Fp(FpEv::Match {
-            user: "meros".into(),
+            user: "alex".into(),
             token: "t".into(),
         });
         assert!(c.on(stale).is_empty());
@@ -528,9 +528,9 @@ mod tests {
 
     #[test]
     fn a_match_for_the_selected_user_submits_its_token() {
-        let mut c = at_prompt("meros");
+        let mut c = at_prompt("alex");
         let out = c.on(Input::Fp(FpEv::Match {
-            user: "meros".into(),
+            user: "alex".into(),
             token: "tok".into(),
         }));
         assert!(out.contains(&Effect::FpHint("Fingerprint OK".into())));
@@ -539,7 +539,7 @@ mod tests {
 
     #[test]
     fn a_wrong_password_says_so_and_starts_over() {
-        let mut c = at_prompt("meros");
+        let mut c = at_prompt("alex");
         c.on(Input::Submit("nope".into()));
         let out = c.on(Input::Greetd(ipc::Ev::Error {
             auth: true,
@@ -547,11 +547,11 @@ mod tests {
         }));
         assert!(out.contains(&Effect::Status("Wrong password".into(), Tone::Error)));
         assert!(out.contains(&Effect::Shake));
-        assert!(sent(&out) == [&create("meros")]);
+        assert!(sent(&out) == [&create("alex")]);
         // The reader is re-sent its target, so a rejected token cannot leave
         // it parked.
         assert!(out.contains(&Effect::Fp(FpCmd::Verify {
-            user: "meros".into()
+            user: "alex".into()
         })));
     }
 
@@ -567,10 +567,10 @@ mod tests {
 
     #[test]
     fn a_signed_in_user_is_told_their_session_resumes() {
-        let mut c = at_prompt("meros");
+        let mut c = at_prompt("alex");
         c.on(Input::Roster {
             enrolled: HashMap::new(),
-            logged_in: HashMap::from([("meros".into(), true)]),
+            logged_in: HashMap::from([("alex".into(), true)]),
         });
         c.on(Input::Submit("hunter2".into()));
         let out = c.on(Input::Greetd(ipc::Ev::SessionReady));

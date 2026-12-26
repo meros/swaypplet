@@ -219,7 +219,7 @@ fn notification_from(
         _ => None,
     });
 
-    // Claude stop-notification attribution (vision O2): the nixos-side
+    // Claude stop-notification attribution: the user's
     // hook sends `--hint=int:claude-pid:<PID>`; notify-send ints are I32.
     let claude_pid = hints.get("claude-pid").and_then(|v| match v {
         Value::I32(i) => Some(*i),

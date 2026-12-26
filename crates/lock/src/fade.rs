@@ -4,7 +4,7 @@
 //! `lock_fade on` has been armed it is created one code value from
 //! transparent and steps to fully opaque the moment this client's
 //! `wp_alpha_modifier_v1` multiplier reaches 1.0, which is also when the
-//! compositor sends `locked` (patches/swayfx-lock-crossfade.patch). So the
+//! compositor sends `locked`. So the
 //! whole visual transition is one number: the surface multiplier, ramped
 //! here. The composite is `(1-m)·desktop + m·lock`, weights summing to one at
 //! every value of m, which is why the backdrop must not ramp alongside it.

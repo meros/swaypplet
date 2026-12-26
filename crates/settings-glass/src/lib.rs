@@ -8,8 +8,7 @@
 //! rest is one material in both modes: the profile, refraction, dispersion,
 //! the highlight and the bevel. The esoteric numbers (samples, the
 //! highlight's exponent, the reflection blur) stay as shipped and have no
-//! slider: `glass.nix` and tools/glass-bench in the nixos repo are the bench
-//! for those.
+//! slider.
 //!
 //! It edits the compositor live rather than on OK. A material is not a value
 //! you can predict from its numbers, so the pane's job is to put the slider

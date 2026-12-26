@@ -102,8 +102,8 @@ the rule above still holds there.
 
 `posture_ui::gtk_test` (crates/ui/src/gtk_test.rs). The tests build real
 widgets only with a display; with `POSTURE_REQUIRE_DISPLAY=1` a missing
-one is a failure rather than a skip. `checks.tests` runs them in a
-headless sway with it set, and so does `dev/check.sh`.
+one is a failure rather than a skip. `dev/check.sh` runs them in a
+headless sway with it set, here and on GitHub.
 
 - `run(what, || …)`: every widget test runs its body on the one GTK thread.
 - `assert_freed(what, root)`: drops `root` and fails, naming the surviving
@@ -159,10 +159,11 @@ burst (`GtkLabel +6, GtkBox +6`) that never grew again. Such a burst can
 still come from another late fill; the halves rule is what keeps it from
 failing the gate.
 
-It runs in two places: the pre-push hook, against the debug binary the
-tests just built (`--reps 10`, when a crate changed; skipped with
-`PSTR_SKIP_GATE=1`), and `nix flake check` as `checks.soak`, against the package,
-inside the build sandbox on software rendering (nix/headless-session.sh).
+It runs in three places: on GitHub on a pull request that changes a crate,
+against the debug binary (`--reps 10 --split`); on GitHub on `main`, against
+the package in the build sandbox (`nix build .#checks.x86_64-linux.soak`); and
+in `dev/gate.sh` before an install, against the release binary. All on
+software rendering.
 
 ```
 dev/leak-soak.sh --bin target/debug/posture            # all of them, 20 each
@@ -194,11 +195,11 @@ finalized (not a weak reference: GObject notifies those at dispose).
 - Every five minutes the panel logs `rss_mb=… anon_mb=… widgets=… grown
   since start: …` under the `posture::metrics` target
   (`journalctl --user -t posture -g rss_mb`): the slope, without a debugger.
-- The nixos repo's `posture-memcheck` is the last resort: past 1 GB of
-  anonymous memory it runs `posture crash-report --leak MB` first, which
-  saves a report on this computer (or counts it again) with the census, keyed
-  by the type that grew most, so a leak lands in the Quality tab; then it restarts
-  the panel and logs the restart at warning.
+- A timer of your own can be the last resort: past 1 GB of anonymous
+  memory, run `posture crash-report --leak MB` before you restart the
+  panel. It saves a report on this computer (or counts it again) with the
+  census, keyed by the type that grew most, so the leak lands in the Quality
+  tab.
 
 ## Finding one
 

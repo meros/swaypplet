@@ -132,8 +132,8 @@ fn is_wedged_claim(err: &str) -> bool {
 }
 
 /// fprintd's Claim error while the reader's USB endpoint is mid-reset — the
-/// post-resume re-init window (the s0ix path resets the sensor on wake,
-/// see s0ix-suspend.nix). Claims are doomed until it settles, and an Open
+/// post-resume re-init window (the s0ix path resets the sensor on wake).
+/// Claims are doomed until it settles, and an Open
 /// raced against the reset can leave the device wedged open inside libfprint
 /// (observed 2026-07-31 21:28: six stalled Opens on resume, then "already
 /// open" for the rest of the boot).

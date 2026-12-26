@@ -113,7 +113,7 @@ struct DeviceRow {
     primary: gtk4::Button,
     secondary: gtk4::Button,
     /// The row's ⌄: folds out Rename and Forget under the row, so a row
-    /// shows one or two actions instead of four (R1-20).
+    /// shows one or two actions instead of four.
     more: gtk4::Button,
     rename_item: gtk4::Button,
     forget_item: gtk4::Button,
@@ -695,7 +695,7 @@ impl BluetoothSection {
         w.rows.borrow_mut().retain(|mac, _| listed.contains(mac));
     }
 
-    /// Tell `f` the Bluetooth tile's status line (spec §9.1) on every draw:
+    /// Tell `f` the Bluetooth tile's status line on every draw:
     /// the service pushes, so it is always live.
     /// `f` also hears whether the adapter is powered (`None` without one).
     pub fn connect_tile_status(&self, f: impl Fn(&str, Option<bool>) + 'static) {
@@ -708,7 +708,7 @@ impl BluetoothSection {
         self.draw();
     }
 
-    /// The page's default (spec §4.2): the first device row's verb, which
+    /// The page's default: the first device row's verb, which
     /// Enter presses only when it is Connect: Disconnect never acts on Enter.
     pub fn first_device(&self) -> Option<crate::PageDefault> {
         let w = &self.widgets;
@@ -744,7 +744,7 @@ impl BluetoothSection {
     }
 }
 
-/// The Bluetooth tile's status line (spec §9.1): the device connected, how
+/// The Bluetooth tile's status line: the device connected, how
 /// many, "On" with none, "Off"; empty when unavailable (the tile says why).
 pub fn bt_tile_status(available: bool, powered: bool, connected: &[&str]) -> String {
     match (available, powered, connected) {

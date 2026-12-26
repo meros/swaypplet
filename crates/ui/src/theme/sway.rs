@@ -2,9 +2,8 @@
 //!
 //! The borders are the compositor's, so they are sent over IPC rather than
 //! styled: `client.*` commands built from the same scales as the stylesheet,
-//! so they follow the mode, the accent, the neutral and the tint. nixos
-//! `users/modules/sway.nix` sets the dark gruvbox ones in the config, which
-//! is what a session shows before the panel is up.
+//! so they follow the mode, the accent, the neutral and the tint. The
+//! sway config's own show until the panel is up.
 
 use posture_base_core::sway::ipc::OrderedQueue;
 use posture_tokens as tokens;
@@ -69,8 +68,7 @@ mod tests {
                 assert!(hex.len() == 7 && hex.starts_with('#'), "{command}");
             }
         }
-        // Untinted dark gruvbox aqua: focused is gruvbox's aqua, which is
-        // what sway.nix sets by hand.
+        // Untinted dark gruvbox aqua: focused is gruvbox's aqua.
         assert!(commands[0].starts_with("client.focused #689d6a #689d6a"));
     }
 

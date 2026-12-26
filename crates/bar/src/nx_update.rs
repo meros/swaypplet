@@ -9,7 +9,7 @@
 //! the way the hazard lane is empty when healthy.
 //!
 //! One glyph per kind of state, and a tone on top, so the bar survives a
-//! grayscale filter (BAR_VISION P3): the download arrow for a waiting or a
+//! grayscale filter (docs/BAR.md P3): the download arrow for a waiting or a
 //! building update (faint while it builds), an alert for a failed one, and a
 //! progress arrow while the switch runs. Only a ready update takes a click.
 //! The switch is `systemctl start --no-block nx-apply.service`, which the

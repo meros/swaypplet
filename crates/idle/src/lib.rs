@@ -11,9 +11,7 @@
 //! and one set of rules decides what each event means (policy.rs, a reducer
 //! the run loop below feeds and whose effects it carries out).
 //!
-//! Behavior ported 1:1 from the old swayidle config (users/modules/swayidle.nix
-//! in the nixos repo — see its comments for the incident history behind each
-//! rule). The durations are the defaults; the settings pane's Idle & Lock tab
+//! The durations are the defaults; the settings pane's Idle & Lock tab
 //! overrides them (`posture_model::store::Idle`):
 //!
 //!   240 s  dim to 10% brightness, restore on resume
@@ -386,9 +384,8 @@ fn run_cmd(scope: &str, cmd: &str, args: &[&str]) {
 /// before it ran.
 ///
 /// The two numbers are logged separately on purpose. Queue wait is this
-/// process's latency and command duration is the compositor's, and the display
-/// power-on budget in docs/face-unlock-architecture.md §7.4 branches on which
-/// of the two dominates. One combined number cannot answer that.
+/// process's latency and command duration is the compositor's, and
+/// what to do about a slow wake depends on which of the two dominates. One combined number cannot answer that.
 pub(crate) fn run_cmd_timed(scope: &str, cmd: &str, args: &[&str], waited: Duration) {
     log::info!("{scope}: fire — {cmd} {}", args.join(" "));
     let mut command = Command::new(cmd);

@@ -11,8 +11,6 @@ use gtk4::prelude::*;
 use gtk4::{Box, Label};
 
 use posture_base_core::spawn::spawn_work;
-use posture_cast as cast;
-use posture_cast::backend::Target;
 use posture_devices as devices;
 use posture_devices::DeviceKey;
 use posture_displays as displays;
@@ -272,118 +270,6 @@ pub fn save_row(label: &str) -> Box {
     save
 }
 
-// ── Extra screen ──────────────────────────────────────────────────────────────
-
-/// A small button that starts or stops the extra screen; it waits while
-/// one is starting or stopping.
-fn cast_button(label: &str, busy: bool, on_click: impl Fn() + 'static) -> gtk4::Button {
-    let b = ui::button_with(ui::Face::Label(label), ui::Kind::Secondary, ui::Size::Small);
-    b.set_sensitive(!busy);
-    b.connect_clicked(move |_| on_click());
-    b
-}
-
-/// The rows under "Extra screen": the one that is on, with Stop; else the
-/// targets, each with Start where a backend reaches it (`cast::backend`).
-/// A cast takes seconds to start (the first segments, the TV's player), so
-/// a row says it is on its way.
-fn fill_extra_screen(list: &Box, icon: bool) {
-    let glyph = |g: &'static str| if icon { g } else { "" };
-    ui::clear_children(&list);
-    let v = cast::view();
-    if let Some(s) = &v.session {
-        let title = match &s.target {
-            Target::Device(d) => format!("Extra screen on {}", d.name),
-            Target::Viewer => "Extra screen for a VNC viewer".to_string(),
-        };
-        let r = ui::row(
-            glyph(icons::TV),
-            &title,
-            &format!("{} · {} on {}", s.output, s.backend, s.location),
-        );
-        r.end.append(&cast_button("Stop", v.busy, cast::end));
-        list.append(&r.root);
-    } else if v.busy {
-        let r = ui::row(
-            glyph(icons::TV),
-            "Starting the extra screen…",
-            "A TV shows it once the first seconds are encoded",
-        );
-        list.append(&r.root);
-    } else {
-        let r = ui::row(
-            glyph(icons::DISPLAY),
-            "VNC viewer",
-            "A screen beside these, for a VNC viewer",
-        );
-        r.end.append(&cast_button("Start", v.busy, || {
-            cast::begin(Target::Viewer)
-        }));
-        list.append(&r.root);
-        for d in &v.devices {
-            let target = Target::Device(d.clone());
-            let reached = cast::backend::for_target(&target).is_some();
-            let mut subtitle: Vec<&str> = d.model.iter().map(String::as_str).collect();
-            subtitle.push(if reached {
-                &d.address
-            } else {
-                "No address to cast to"
-            });
-            let r = ui::row(glyph(icons::TV), &d.name, &subtitle.join(" · "));
-            if reached {
-                r.end.append(&cast_button("Start", v.busy, move || {
-                    cast::begin(target.clone())
-                }));
-            }
-            list.append(&r.root);
-        }
-        if v.searching {
-            let r = ui::row(
-                glyph(icons::TV),
-                "Looking for TVs…",
-                "Cast devices on this network",
-            );
-            list.append(&r.root);
-        } else if v.devices.is_empty() {
-            let r = ui::row(
-                glyph(icons::TV),
-                "No TV found",
-                "Cast devices with a screen show here",
-            );
-            r.end.append(&cast_button("Search", false, cast::search));
-            list.append(&r.root);
-        }
-    }
-    if let Some(problem) = &v.problem {
-        let l = ui::text(problem, ui::Text::Caption, ui::Tone::Danger);
-        l.set_halign(gtk4::Align::Start);
-        l.set_wrap(true);
-        list.append(&l);
-    }
-}
-
-/// The rows of "Extra screen", for the Helm and for the Displays pane. The
-/// network is searched when the rows come on screen, not when the panel opens.
-pub fn extra_screen_list(icon: bool) -> Box {
-    let list = ui::vbox(1);
-    fill_extra_screen(&list, icon);
-    list.connect_map(|_| cast::search_if_stale());
-    // One per Displays pane opened: the slot leaves with the list.
-    cast::watch(&list, move |rows| fill_extra_screen(rows, icon));
-    list
-}
-
-/// "Extra screen": a virtual output sent to a TV or a viewer.
-fn extra_screen_group() -> Box {
-    let group = ui::group(1);
-    let head = ui::heading("Extra screen");
-    head.set_halign(gtk4::Align::Start);
-    head.add_css_class("display-group-head");
-    group.append(&head);
-    group.append(&extra_screen_list(true));
-    group
-}
-
 // ── DisplaySection ────────────────────────────────────────────────────────────
 
 /// What "Arrange displays…" runs, once the Helm has said.
@@ -395,33 +281,9 @@ pub struct DisplaySection {
     /// What "Arrange displays…" opens: the Displays settings pane, set by
     /// the Helm (`set_on_arrange`).
     on_arrange: OnArrange,
-    /// "Extra screen", whose first row is the page's default.
-    extra: Box,
 }
 
 impl DisplaySection {
-    /// The page's default (spec §4.2): the extra screen's first control,
-    /// Stop when one is on, else the first target's Start. Never acts on
-    /// Enter.
-    pub fn extra_screen_first(&self) -> Option<gtk4::Widget> {
-        fn first(w: &gtk4::Widget) -> Option<gtk4::Widget> {
-            let mut c = w.first_child();
-            while let Some(child) = c {
-                if child.is_visible() && child.is_sensitive() {
-                    if child.is_focusable() && child.can_focus() {
-                        return Some(child);
-                    }
-                    if let Some(found) = first(&child) {
-                        return Some(found);
-                    }
-                }
-                c = child.next_sibling();
-            }
-            None
-        }
-        first(self.extra.upcast_ref())
-    }
-
     pub fn new() -> Self {
         let section = ui::section(icons::DISPLAY, "Displays", "");
         ui::glyph::adopt(&section.icon, ui::Text::Title, ui::Tone::Fg);
@@ -492,8 +354,6 @@ impl DisplaySection {
         detail_box.append(&on_row.root);
         detail_box.append(&profiles);
         detail_box.append(&outputs);
-        let extra = extra_screen_group();
-        detail_box.append(&extra);
         detail_box.append(&arrange.root);
         section.body.append(&detail_box);
 
@@ -501,7 +361,6 @@ impl DisplaySection {
             section,
             output_list,
             on_arrange,
-            extra,
         };
 
         // Every observer below holds widgets inside the section, never its
@@ -514,20 +373,6 @@ impl DisplaySection {
             displays::watch(&display.section.root, move |_| {
                 populate_picks(&profiles, &profile_list);
                 refresh_outputs(&output_list, &summary);
-            });
-        }
-        {
-            // The profiles do not see an extra screen come and go
-            // (`displays::matcher::split`); the list of outputs does.
-            let output_list = display.output_list.clone();
-            let summary = display.section.summary.clone();
-            let last = RefCell::new(cast::view().session.map(|s| s.output));
-            cast::watch(&display.section.root, move |_| {
-                let now = cast::view().session.map(|s| s.output);
-                if *last.borrow() != now {
-                    *last.borrow_mut() = now;
-                    refresh_outputs(&output_list, &summary);
-                }
             });
         }
         {
@@ -625,19 +470,6 @@ mod tests {
     fn the_save_row_is_freed() {
         posture_ui::gtk_test::run("save row freed", || {
             posture_ui::gtk_test::assert_freed("save row", save_row("Save"));
-        });
-    }
-
-    /// The extra screen's rows follow the cast view: the observer must not
-    /// keep a list whose pane is gone.
-    #[test]
-    fn the_extra_screen_list_is_freed() {
-        posture_ui::gtk_test::run("extra screen list freed", || {
-            let baseline = cast::slot_count();
-            let list = extra_screen_list(true);
-            assert_eq!(cast::slot_count(), baseline + 1);
-            posture_ui::gtk_test::assert_freed("extra screen list", list);
-            assert_eq!(cast::slot_count(), baseline, "the cast view's slot");
         });
     }
 

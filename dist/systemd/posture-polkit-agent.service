@@ -1,0 +1,17 @@
+[Unit]
+Description=Posture password dialog (polkit agent)
+PartOf=graphical-session.target
+After=graphical-session.target
+ConditionEnvironment=SWAYSOCK
+ConditionUser=!@system
+StartLimitIntervalSec=60
+StartLimitBurst=10
+
+[Service]
+ExecStart=/usr/bin/posture polkit-agent
+SyslogIdentifier=posture-polkit-agent
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=graphical-session.target

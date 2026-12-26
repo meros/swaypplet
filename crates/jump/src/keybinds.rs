@@ -3,8 +3,8 @@
 //! The old overlay was a `foot` terminal running `cat` on a text file, shown
 //! and hidden through sway window rules and two transient systemd units. It
 //! looked like a terminal because it was one, and its contents were curated by
-//! hand, which opened `keybinds-help.nix` with the instruction to "update the
-//! matching line here in the same commit". That instruction is the bug: by
+//! hand, with the instruction to "update the matching line here in the same
+//! commit". That instruction is the bug: by
 //! 2026-08 the sheet still advertised four screens per task (`1234 / qwer /
 //! asdf / zxcv`) against a grid that had been two screens since the screens c
 //! and d were retired.
@@ -582,8 +582,7 @@ impl Keybinds {
         // others.
         let app = app.clone();
         let weak = Rc::downgrade(&this);
-        // Not on an extra screen unless switched on (`shell::extra`).
-        posture_ui::shell::extra::follow(&this.cards, posture_ui::shell::extra::Kind::KeySheet);
+        this.cards.once_named();
         this.cards.watch(move |monitor| {
             let card = build_card(&app, monitor);
             if let Some(this) = weak.upgrade() {

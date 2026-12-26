@@ -47,8 +47,8 @@ pub struct Backdrop {
 /// darkest neutral. Mode independent, like the wallpaper.
 pub const INK_DARK: Rgb = Rgb::hex(0x1d2021);
 
-/// The compositor's glass mask threshold (`maskThreshold` in the nixos
-/// repo's `theme/glass.nix`, checked by its cross-repo guard): a pixel of a
+/// The compositor's glass mask threshold (the session's glass
+/// config has to use the same number): a pixel of a
 /// glass surface whose alpha reaches it is drawn as glass. The halo is part
 /// of the lock's surface, so a halo that reached it became a band of glass
 /// around every glyph, and light glass is milky: white ink on a white smear.

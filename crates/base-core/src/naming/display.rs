@@ -15,40 +15,13 @@ pub fn is_builtin(connector: &str) -> bool {
         .any(|p| connector.starts_with(p))
 }
 
-/// An output sway made with `create_output`: no screen of its own, only
-/// pixels for a capture to send somewhere (`posture_cast`). sway names
-/// every one of them HEADLESS-N, counting up, and does not reuse a number
-/// within a session.
-pub fn is_virtual(connector: &str) -> bool {
-    connector.starts_with("HEADLESS-") && !harness_screen(connector)
-}
-
-/// Harness hook: `POSTURE_SCREENS=HEADLESS-1,HEADLESS-2` makes those
-/// headless outputs count as screens. A nested session's outputs are all
-/// headless, so without it nothing there is an extra screen, and what an
-/// extra screen gets (`shell::extra`) cannot be seen.
-fn harness_screen(connector: &str) -> bool {
-    static SCREENS: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
-    SCREENS
-        .get_or_init(|| {
-            std::env::var("POSTURE_SCREENS")
-                .map(|v| v.split(',').map(|s| s.trim().to_string()).collect())
-                .unwrap_or_default()
-        })
-        .iter()
-        .any(|s| s == connector)
-}
-
-/// "Built-in display" for a laptop panel, "Extra screen" for a virtual
-/// output; otherwise the make, without its legal form, and the model
+/// "Built-in display" for a laptop panel; otherwise the make, without its
+/// legal form, and the model
 /// ("Samsung Display ATNA40HQ02-0", "NON 28H2U"). The connector when the
 /// screen says nothing.
 pub fn auto_name(connector: &str, make: &str, model: &str) -> String {
     if is_builtin(connector) {
         return "Built-in display".into();
-    }
-    if is_virtual(connector) {
-        return "Extra screen".into();
     }
     let make = known(make).map(short_vendor);
     let model = known(model).map(str::to_string);
@@ -63,14 +36,10 @@ pub fn auto_name(connector: &str, make: &str, model: &str) -> String {
 /// What a stored name follows: make, model and serial, so a monitor keeps
 /// its name on any port. Monitors without a serial (sway's "Unknown", or a
 /// run of zeros) share it by make and model; a built-in panel is the one on
-/// its connector; the extra screen is one, whatever HEADLESS-N sway gives
-/// it this time.
+/// its connector.
 pub fn key(connector: &str, make: &str, model: &str, serial: &str) -> String {
     if is_builtin(connector) {
         return format!("builtin|{connector}");
-    }
-    if is_virtual(connector) {
-        return "extra-screen".into();
     }
     let field = |s: &str| known(s).unwrap_or_default().to_string();
     match known(serial).filter(|s| !s.chars().all(|c| c == '0')) {
@@ -79,10 +48,11 @@ pub fn key(connector: &str, make: &str, model: &str, serial: &str) -> String {
     }
 }
 
-/// A field with its padding off, absent when it says nothing.
+/// A field with its padding off, absent when it says nothing: "Unknown", or
+/// the "headless" of an output with no screen (a nested session's).
 fn known(s: &str) -> Option<&str> {
     let s = s.trim();
-    (!s.is_empty() && s != "Unknown").then_some(s)
+    (!s.is_empty() && s != "Unknown" && s != "headless").then_some(s)
 }
 
 #[cfg(test)]
@@ -103,27 +73,6 @@ mod tests {
     }
 
     #[test]
-    fn only_a_headless_output_is_virtual() {
-        assert!(is_virtual("HEADLESS-1"));
-        assert!(is_virtual("HEADLESS-12"));
-        assert!(!is_virtual("eDP-1"));
-        assert!(!is_virtual("HDMI-A-1"));
-        assert!(!is_virtual("headless"));
-    }
-
-    #[test]
-    fn the_extra_screen_has_one_name_whatever_sway_calls_it() {
-        assert_eq!(
-            auto_name("HEADLESS-3", "headless", "headless"),
-            "Extra screen"
-        );
-        assert_eq!(
-            key("HEADLESS-3", "headless", "headless", ""),
-            key("HEADLESS-7", "headless", "headless", "")
-        );
-    }
-
-    #[test]
     fn an_external_screen_is_its_make_and_model() {
         assert_eq!(auto_name("DP-3", "NON", "28H2U"), "NON 28H2U");
         assert_eq!(
@@ -132,6 +81,10 @@ mod tests {
         );
         assert_eq!(auto_name("HDMI-A-1", "Unknown", "Unknown"), "HDMI-A-1");
         assert_eq!(auto_name("DP-2", "  ", "LG HDR 4K "), "LG HDR 4K");
+        assert_eq!(
+            auto_name("HEADLESS-1", "headless", "headless"),
+            "HEADLESS-1"
+        );
     }
 
     #[test]

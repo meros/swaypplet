@@ -667,7 +667,7 @@ impl PolkitDialog {
     pub fn set_password_prompt(&self, prompt: &str) {
         // PAM gives prompts like "Password: " — strip trailing colon/space
         // for the placeholder. pam_race's own prompt names the user and the
-        // other methods ("Password, finger or face for meros"); the caption
+        // other methods ("Password, finger or face for alex"); the caption
         // already says all of that, so the placeholder keeps the one word.
         let cleaned = prompt.trim_end_matches([' ', ':']);
         let placeholder = match cleaned.split_once(" for ") {

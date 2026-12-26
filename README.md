@@ -37,11 +37,11 @@ Posture is one Rust and GTK 4 program that replaces all six. Every surface reads
 
 ## Posture and Poise
 
-Posture and **[Poise](https://github.com/meros/poise)** are built as a pair: Poise places the windows and draws the glass, and Posture is everything you touch around them. Poise is a sway-compatible Wayland tiling compositor in Rust that reads a sway config and speaks sway's IPC. It is early: it has run on one laptop with Intel graphics and NixOS, and no support is promised. Posture talks to the compositor over sway's IPC and standard Wayland protocols, so it also runs on any other sway-compatible window manager.
+Posture and **[Poise](https://github.com/meros/poise)** are built as a pair: Poise places the windows and draws the glass, and Posture is everything you touch around them. Poise is a sway-compatible Wayland tiling compositor in Rust that reads a sway config and speaks sway's IPC. It is early. It is tested with Intel graphics on NixOS, and no support is promised. Posture talks to the compositor over sway's IPC and standard Wayland protocols, so it also runs on any other sway-compatible window manager.
 
 | Compositor | What you get |
 |---|---|
-| [Poise](https://github.com/meros/poise) (recommended) | Full shell with compositor-drawn liquid glass and transitions. Early, tested on one laptop. |
+| [Poise](https://github.com/meros/poise) (recommended) | Full shell with compositor-drawn liquid glass and transitions. Early; tested with Intel graphics on NixOS. |
 | SwayFX with patches | Full shell with liquid glass and transitions, via SwayFX and scenefx patches that are not published yet. |
 | Plain sway or another sway-compatible WM | The shell runs. Cards are drawn without the glass, and the workspace transitions and the lock's cross-fade are left out. |
 
@@ -88,8 +88,6 @@ Super+Tab (`posture jump`) lays out every workspace as a live picture and grows 
 
 Hold Super to pull up a sheet of every active key binding. It is generated from the sway config that is loaded right now, so it never drifts out of date.
 
-<p align="center"><img src="docs/screenshots/keybinds.webp" alt="The key binding sheet" width="100%"></p>
-
 ### Notifications that know when to wait
 
 <table>
@@ -130,11 +128,11 @@ Settings opens in place of the control panel, over whatever you are doing. Its t
 - **Displays** arranges your screens on live pictures of them, and names them by what they are.
 - **Quality** lists your problem reports and crashes. Super+Alt+Print saves a report with a screenshot and the recent log, and a crash saves one by itself. They stay on your computer and nothing is sent; copy a report's path to have an agent on your machine look at it.
 
-### Displays and extra screens
+### Displays
 
 <p align="center"><img src="docs/screenshots/displays.webp" alt="The Displays settings tab, with a live picture of the screen" width="100%"></p>
 
-In Settings, Displays saves your output layouts as profiles and applies the matching one by itself when its screens connect. You can also add an extra screen that is not a monitor. It can be a virtual output shown on a VNC viewer such as a tablet, or a screen cast to a TV or Nest Hub on the network. Because others may see it, nothing of the shell appears there unless you switch it on.
+In Settings, Displays saves your output layouts as profiles and applies the matching one by itself when its screens connect.
 
 <sub>Every picture here is made by `dev/readme-shots.sh`, which runs Posture under an offscreen Poise at scale 2 over a generated gradient (the Super+Tab one under SwayFX). Devices, networks and notifications are invented test data.</sub>
 
@@ -155,9 +153,9 @@ The rules behind this are in [docs/design-system.md](docs/design-system.md).
 
 ### Requirements
 
-- **Compositor**: [Poise](https://github.com/meros/poise) (early, tested on one laptop) or SwayFX with patches (to SwayFX and scenefx, not published yet) for liquid glass, the fill key, workspace transitions and the lock screen's cross-fade. Plain sway or another sway-compatible window manager runs the shell without those effects.
+- **Compositor**: [Poise](https://github.com/meros/poise) (early, tested with Intel graphics on NixOS) or SwayFX with patches (to SwayFX and scenefx, not published yet) for liquid glass, the fill key, workspace transitions and the lock screen's cross-fade. Plain sway or another sway-compatible window manager runs the shell without those effects.
 - **Libraries**: GTK 4.14 or newer, gtk4-layer-shell, gtk4-session-lock, PAM, PipeWire with its PulseAudio server, NetworkManager, BlueZ, UPower and logind.
-- **Optional**: [elephant](https://github.com/abenz1267/elephant) for more launcher results (commands, clipboard, files, unit conversion), fprintd for fingerprint unlock, an IR camera with a `howdy-verify <user>` helper for face unlock, and `gh`, `jq` and the [Claude Code](https://claude.com/claude-code) CLI for issue reports and auto-fix.
+- **Optional**: [elephant](https://github.com/abenz1267/elephant) for more launcher results (commands, clipboard, files, unit conversion), and fprintd for fingerprint unlock. Face unlock needs a camera daemon, `faced`, that is not published, so it is not available yet.
 
 ### The lock screen's password
 
@@ -198,7 +196,7 @@ bindsym Print exec posture screenshot region
 
 | Command | What it does |
 |---|---|
-| `posture launcher` | open the launcher |
+| `posture launcher` | open the panel on its search |
 | `posture jump` | the Super+Tab switcher |
 | `posture share` | the chooser for screen sharing, run by xdg-desktop-portal-wlr ([docs/SHARING.md](docs/SHARING.md)) |
 | `posture screenshot [region\|window\|screen\|pick\|record]` | take a screenshot or a recording |
@@ -209,7 +207,6 @@ bindsym Print exec posture screenshot region
 | `posture polkit-agent` | the polkit authentication agent |
 | `posture settings get\|set …` | read and change settings from a script or a key binding |
 | `posture report [region\|window\|screen]` | a screenshot and a description, saved on this computer ([docs/QUALITY.md](docs/QUALITY.md)) |
-| `posture cast list` | the Cast devices on the network (TVs, Nest Hubs, speakers), from avahi |
 | `posture crash-report` | what systemd runs when the service fails: a crash report, saved on this computer |
 
 ## Documentation
@@ -220,7 +217,6 @@ bindsym Print exec posture screenshot region
 | [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | The render harness, the checks and the crate layout |
 | [docs/QUALITY.md](docs/QUALITY.md) | Problem reports and crash reports |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | What is in progress, what is next, and what was rejected and why |
-| [docs/prior-art](docs/prior-art/README.md) | A databank of 332 entries on what desktop shells got right and wrong |
 
 [docs/README.md](docs/README.md) indexes the rest.
 

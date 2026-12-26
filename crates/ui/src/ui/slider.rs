@@ -125,7 +125,7 @@ impl SliderRow {
 }
 
 /// A level: one value on one line inside a card's band (the Helm's volume
-/// and brightness, spec §3.5). `lead` sits first (a mute button, an inert
+/// and brightness). `lead` sits first (a mute button, an inert
 /// glyph), then the slider, the value in tabular figures, and the chevron
 /// that opens where the value is set in full.
 pub struct Level {

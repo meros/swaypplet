@@ -367,12 +367,12 @@ mod tests {
     #[test]
     fn a_begin_frame_carries_the_caller() {
         let e = parse(
-            br#"{"event":"begin","user":"meros","pid":4242,"exe":"/nix/store/x-sudo/bin/sudo","cmdline":"sudo systemctl restart foo","fp":true}"#,
+            br#"{"event":"begin","user":"alex","pid":4242,"exe":"/nix/store/x-sudo/bin/sudo","cmdline":"sudo systemctl restart foo","fp":true}"#,
         );
         let Some(Event::Begin(b)) = e else {
             panic!("not a begin: {e:?}");
         };
-        assert_eq!(b.user, "meros");
+        assert_eq!(b.user, "alex");
         assert_eq!(b.pid, 4242);
         assert!(b.fp);
         assert_eq!(b.cmdline, "sudo systemctl restart foo");

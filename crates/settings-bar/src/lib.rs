@@ -42,7 +42,7 @@ struct Segment {
     set: fn(&mut Bar, bool),
 }
 
-static SEGMENTS: [Segment; 10] = [
+static SEGMENTS: [Segment; 9] = [
     Segment {
         label: "Media mark",
         hint: "What is playing, at the left of the right cluster.",
@@ -96,12 +96,6 @@ static SEGMENTS: [Segment; 10] = [
         hint: "The mode's glyph beside the clock. A click moves Auto to Dark to Light.",
         get: |b| b.look_mode,
         set: |b, v| b.look_mode = v,
-    },
-    Segment {
-        label: "Task board",
-        hint: "Four small bays at the right, one for each of tasks 1 to 4.",
-        get: |b| b.board,
-        set: |b, v| b.board = v,
     },
 ];
 
@@ -160,7 +154,6 @@ fn subtitle_for(label: &str) -> Option<&'static str> {
         "Fyr" => "Start or stop the agent daemon",
         "System update" => "Switch to a pre-built update",
         "Light or dark" => "Switch the mode from the bar",
-        "Task board" => "Tasks 1 to 4",
         _ => return None,
     })
 }
@@ -410,7 +403,6 @@ pub const SEARCH: &[Entry] = &[
     row("Segments", "Fyr", "Start or stop the Fyr agent daemon from the bar", &["fyrd", "agents", "server", "service", "t3"]).keys(&["bar.fyr"]).toggle("bar.fyr"),
     row("Segments", "System update", "A waiting NixOS update on the bar; a click switches to it", &["nixos", "nx", "upgrade", "update", "rebuild", "switch", "download"]).keys(&["bar.nx_update"]).toggle("bar.nx_update"),
     row("Segments", "Light or dark", "Switch the mode from the bar", &["dark mode", "light mode", "theme", "mode toggle", "night mode", "auto"]).keys(&["bar.look_mode"]).toggle("bar.look_mode"),
-    row("Segments", "Task board", "Tasks 1–4 on the bar", &["tasks", "todo", "board"]).keys(&["bar.board"]).toggle("bar.board"),
     row("Volume & brightness", "Shown as", "Where a volume or brightness key shows", &["osd", "on screen display", "popup", "volume popup", "overlay"]).keys(&["bar.osd_in_bar"]).toggle("bar.osd_in_bar"),
     row("Pins & previews", "Size", "How big pins and the peek are", &["pin size", "pinned workspace", "preview size", "peek", "thumbnail", "picture in picture", "pip"]).keys(&["pins.size"]),
     row("Pins & previews", "Corner", "Where pins stand on screen", &["pin position", "pin corner", "pinned workspace", "placement", "picture in picture", "pip"]).keys(&["pins.corner"]),
@@ -487,7 +479,6 @@ mod tests {
             [
                 "backup",
                 "battery",
-                "board",
                 "fyr",
                 "look_mode",
                 "media",

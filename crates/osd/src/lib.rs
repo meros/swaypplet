@@ -399,8 +399,7 @@ impl Osd {
         // gets what the others show.
         let app = app.clone();
         let current = osd.current.clone();
-        // Not on an extra screen unless switched on (`shell::extra`).
-        posture_ui::shell::extra::follow(&osd.cards, posture_ui::shell::extra::Kind::Osd);
+        osd.cards.once_named();
         osd.cards.watch(move |monitor| {
             let card = Card::new(&app, monitor);
             if let Some(display) = &*current.borrow() {
@@ -412,7 +411,7 @@ impl Osd {
         osd
     }
 
-    /// Install the bar route (docs/BAR_VISION.md, increment 5): while the
+    /// Install the bar route (docs/BAR.md): while the
     /// focused window is not fullscreen, volume/brightness displays render
     /// as the decision-slot interjection instead of the center card. Lock
     /// indicators (caps/num/scroll) always keep the card.

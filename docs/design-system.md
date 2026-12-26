@@ -9,9 +9,8 @@ file is the source of truth: the generator (`crates/tokens/src/`), the runtime t
 resolves its inputs and loads the stylesheet (`crates/ui/src/theme/`), the components
 (`crates/ui/src/ui/`) and the lint tests implement it, and a change to any of them starts here.
 
-The research behind it (Material 3, Apple HIG and Liquid Glass, Fluent 2,
-libadwaita, Radix, Carbon, Primer, Linear) and the audit of the stylesheet
-before it are summarised in the zoo, `docs/design-system-zoo.html`.
+It draws on Material 3, Apple's HIG and Liquid Glass, Fluent 2, libadwaita,
+Radix, Carbon, Primer and Linear.
 
 ## 1. Principles
 
@@ -584,14 +583,13 @@ users keep the halo.
 
 The lock and the greeter follow the mode: the plate's and the card's glass
 follow it like every other namespace. The greeter reads the system's Look
-from `/etc/posture/settings.json`, which the machine's owner sets in the
-nixos flake, owns the theme on its compositor as the panel does in a
+from `/etc/posture/settings.json`, which the system
+configuration writes, owns the theme on its compositor as the panel does in a
 session, and sends that compositor the matching material (`settings::glass::apply_greeter`).
 
 ## 4. Glass and the modes
 
-The compositor draws the glass (`liquid_glass_*`, nixos
-`patches/scenefx-liquid-glass.patch`). Per pixel it refracts and frosts the
+The compositor draws the glass (`liquid_glass_*`). Per pixel it refracts and frosts the
 backdrop, absorbs along the path through the slab, applies the photochromic
 term, mixes in the body fill, then draws the client's content and the rim.
 
@@ -655,8 +653,7 @@ Light glass at standard contrast is held to less: `--fg` 60, `--fg-muted`
 reaches Lc 75 only where the glass brightens whatever is behind it, black
 included, and brightening a dark backdrop that far erases it: at the full
 targets light glass could show under half the backdrop dark glass shows.
-The light material was chosen for the backdrop instead (2026-10-02, the
-nixos glass-bench zoo), and these are what it reaches. High contrast keeps
+The light material was chosen for the backdrop instead (2026-10-02), and these are what it reaches. High contrast keeps
 the full targets in both modes. `tokens::material::targets` holds the
 table.
 
@@ -701,7 +698,7 @@ The API has three shapes (the module docs of `crates/ui/src/ui/mod.rs`):
 | Menu (`menu`) | `ui::menu()`, `ui::menu_item(label, accel, danger)` | | | `.ui-menu`, `.ui-menu-item(.danger)`, `.ui-menu-accel` |
 | Popover (`popover`) | `ui::popover(&child, position)` (its child is a `Card::Solid`) | | | `.ui-popover` |
 | Progress (`progress`) | `ui::progress(fraction)` | `ui::progress::adopt(&p)` | `set_progress_status(Option<Status>)` | `.ui-progress` (`.success`, `.warning`, `.danger`) |
-| Bar (`bar`) | `ui::segmented()`, `ui::bar_divider()`, `ui::dot(slot)`, `ui::ribbon()`, `ui::mark(&child, quiet)`, `ui::bay(&child, task)`, `ui::bay_chip()`, `ui::rail(slot)` | `ui::segment::adopt(&w, quiet)`, `ui::segment::adopt_elevated(&w)`, `ui::hazard::adopt(&w, danger)`, `ui::mark::adopt(&b, quiet)`, `ui::meter::adopt(&area)` | `set_category`, `set_dot_category`, `set_receded`, `set_selection(Selection)`, `set_danger`, `set_quiet`, `set_ribbon(Ribbon)`, `set_bay_state(BayState, local)` | `.ui-cat-1…6`, `.ui-dot`, `.ui-bar-divider`, `.ui-ribbon`, `.ui-hazard`, `.ui-receded`, `.ui-meter`, `.ui-segmented`, `.ui-segment`, `.ui-mark`, `.ui-bay`, `.ui-bay-chip`, `.ui-rail` |
+| Bar (`bar`) | `ui::segmented()`, `ui::bar_divider()`, `ui::dot(slot)`, `ui::mark(&child, quiet)`, `ui::rail(slot)` | `ui::segment::adopt(&w, quiet)`, `ui::segment::adopt_elevated(&w)`, `ui::hazard::adopt(&w, danger)`, `ui::mark::adopt(&b, quiet)`, `ui::meter::adopt(&area)` | `set_category`, `set_receded`, `set_selection(Selection)`, `set_danger`, `set_quiet` | `.ui-cat-1…6`, `.ui-dot`, `.ui-bar-divider`, `.ui-hazard`, `.ui-receded`, `.ui-meter`, `.ui-segmented`, `.ui-segment`, `.ui-mark`, `.ui-rail` |
 | Media (`media`) | `ui::thumb()`, `ui::thumb_nested()`, `ui::icon_well(&child)`, `ui::pick_thumb(&child)`, `ui::thumb_mark(glyph, label)`, `ui::swatch(&child)` | `ui::thumb::adopt(&w)`, `ui::choice_grid::adopt(&g)`, `ui::placeholder::adopt(&w)`, `ui::lifted::adopt(&w)` | | `.ui-thumb(.nested)`, `.ui-icon-well`, `.ui-pick-thumb`, `.ui-thumb-mark`, `.ui-choice-grid`, `.ui-swatch`, `.ui-placeholder`, `.ui-lifted` |
 | Face indicator (`face`) | `ui::face_ring(size)`, `ui::face_pill(size)` → `FacePill` | | `set_face_state(Option<FaceState>)`, `set_face_enter` | `.ui-face-ring`, `.ui-face-pill`, `.ui-face-eye`, `.ui-face-mouth`, `.ui-face-enter`; states `.looking`, `.dark`, `.found`, `.ok`, `.fail` |
 | Avatar (`avatar`) | `ui::avatar(name, icon, size, logged_in)` | | | `.ui-avatar` (`.cat-n`, `.active`), `.ui-avatar-presence` |
@@ -737,8 +734,7 @@ surface.show();
   stage that draws its own ground (the Super+Tab row, the region selector)
   or a surface with no card to fade (the face cue): `.no_card()`, which
   maps and unmaps outright and has no Reveal. Anything placed around the
-  card goes on `surface.root()`: a spacer (`shell::fit` sizes the launcher's
-  and the panel's), an alignment.
+  card goes on `surface.root()`: a spacer, an alignment.
 - **Dropping it is its teardown.** The last handle releases the Reveal (the
   compositor alpha handle, which must go before its `wl_surface` or the
   process dies of a protocol error, and the namespace's glass count), then
@@ -758,16 +754,15 @@ surface.show();
 The namespace is `shell::Namespace`, never a string (`layer-namespace`,
 §7): it is also the key the compositor's glass and the settings pane
 address the surface by. `Namespace::glass()` is the geometry class the
-session's sway config gives it, which must agree with the nixos repo's
-`sessionSurfaces` table (`users/modules/theme/glass-config.nix`, delivered as
-`/etc/posture/glass.json`); `settings::glass::System::drift` compares
+session's sway config gives it, which must agree with
+the `surfaces` table in `/etc/posture/glass.json`; `settings::glass::System::drift` compares
 the two on load.
 
 | Namespace | String | Glass | Surface |
 |---|---|---|---|
 | `Panel` | `posture` | panel | the control centre (`app::panel_surface`) |
 | `Bar` | `posture-bar` | thin | the bar, one per output |
-| `Launcher` | `posture-launcher` | panel | the launcher, the dmenu picker and the sharing chooser |
+| `Launcher` | `posture-launcher` | panel | the dmenu picker and the sharing chooser |
 | `Osd` | `posture-osd` | thin | the OSD, one per output |
 | `Notification` | `posture-notification` | panel | one per popup card |
 | `Pin` | `posture-pin` | panel | a pinned workspace or region |
@@ -848,8 +843,7 @@ shrink (empty today). Contrast (§5) is checked by the tests in
 `posture --preview components.<page>` (controls, inputs, lists, tiles;
 `crates/app/src/preview/components.rs`) draws every component in every variant and
 state on one card, the pointer and keyboard states forced through GTK's
-state flags, so a change to a component is judged against its siblings;
-`docs/component-zoo.html` holds the decisions made on it.
+state flags, so a change to a component is judged against its siblings.
 `dev/render-all.sh capture DIR` renders every surface in both modes over
 black and over a wallpaper; `dev/render-all.sh compare BEFORE AFTER` diffs
 two such runs and writes a sheet for every shot that changed. It is the

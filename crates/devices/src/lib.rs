@@ -30,7 +30,7 @@ pub enum DeviceKey {
 }
 
 impl DeviceKey {
-    /// The key in the settings file: `net:f4:a8:0d:5b:70:33`.
+    /// The key in the settings file: `net:02:00:00:00:00:0a`.
     pub fn key(&self) -> String {
         match self {
             DeviceKey::Net(mac) => format!("net:{}", mac.to_ascii_lowercase()),
@@ -86,8 +86,8 @@ mod tests {
     #[test]
     fn keys_carry_their_kind() {
         assert_eq!(
-            DeviceKey::Net("F4:A8:0D:5B:70:33".into()).key(),
-            "net:f4:a8:0d:5b:70:33"
+            DeviceKey::Net("02:00:00:00:00:0A".into()).key(),
+            "net:02:00:00:00:00:0a"
         );
         assert_eq!(
             DeviceKey::Audio("alsa_output.usb-Creative".into()).key(),

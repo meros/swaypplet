@@ -38,7 +38,6 @@ posture-audio = { path = "crates/audio" }
 posture-devices = { path = "crates/devices" }
 posture-notifyd = { path = "crates/notifyd" }
 posture-displays = { path = "crates/displays" }
-posture-cast = { path = "crates/cast" }
 posture-ambient = { path = "crates/ambient" }
 posture-jump = { path = "crates/jump" }
 posture-screenshot = { path = "crates/screenshot" }
@@ -105,12 +104,7 @@ wayland-protocols-wlr = { version = "0.3", features = ["client"] }
 gbm = { version = "0.18", default-features = false }
 khronos-egl = { version = "6", features = ["static", "1_5"] }
 glow = "0.18"
-# The Cast channel to a TV (services::cast::channel). ring, not the default
-# aws-lc-rs, which needs cmake and nasm to build.
-rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }
 protobuf-codegen = "3.7"
-# A certificate for the fake Cast receiver the channel is tested against.
-rcgen = { version = "0.14", default-features = false, features = ["ring", "pem"] }
 
 # Symbols stay in a release build (the default strip removes debug info
 # only), so a crash's frames have function names (crates/screenshot/src/quality/crash.rs).
@@ -149,8 +143,6 @@ opt-level = 1
 [profile.release.package.posture-notifyd]
 opt-level = 1
 [profile.release.package.posture-displays]
-opt-level = 1
-[profile.release.package.posture-cast]
 opt-level = 1
 [profile.release.package.posture-ambient]
 opt-level = 1

@@ -49,7 +49,6 @@ im() {
 # name|mode|resolution|extra environment (space-separated K=V)
 SURFACES='
 panel|panel|1200x1600|
-launcher|launcher|1280x800|
 keybinds|keybinds|1600x1000|
 jump|jump|1280x800|
 osd|osd|1280x800|

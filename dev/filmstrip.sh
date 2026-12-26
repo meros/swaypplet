@@ -14,7 +14,7 @@
 # checked.
 #
 # Usage:
-#   dev/filmstrip.sh [--bin PATH] [--sway PATH] [--scale N] [--surface notification|panel|launcher|osd|dmenu]
+#   dev/filmstrip.sh [--bin PATH] [--sway PATH] [--scale N] [--surface notification|panel|osd|dmenu]
 #                    [--out DIR] [--res WxH]
 #   PSTR_GLASS=real dev/filmstrip.sh --sway PATH ...   # the live session's liquid glass
 #
@@ -78,7 +78,7 @@ ffmpeg -loglevel error -y -f lavfi \
   printf 'output HEADLESS-1 resolution %sx%s position 0 0 scale 1\n' "$W" "$H"
   printf 'output HEADLESS-1 bg %s fill\n' "$BG"
   printf 'default_border none\nxwayland disable\n'
-  # Mirror the live session's frost (users/modules/sway.nix in the nixos repo).
+  # Mirror the live session's frost.
   printf 'blur enable\nblur_passes 1\nblur_radius 5\n'
   # sway's parser wants the block across lines: a one-liner is read as an
   # unmatched '}' and the whole rule is dropped, which renders every surface
@@ -194,7 +194,7 @@ case "$SURFACE" in
     done
     sleep $(awk "BEGIN{print (300*$SCALE + 1200*$SCALE/20)/1000}")
     ;;
-  panel|launcher)
+  panel)
     # The pid file appears a beat after the bus name does.
     p=""
     for _ in $(seq 1 60); do
@@ -215,8 +215,8 @@ case "$SURFACE" in
     sleep $(awk "BEGIN{print 4 + 400*$SCALE/1000}")
     ;;
   dmenu)
-    # The picker builds a fresh layer surface per request, unlike the panel
-    # and the launcher, so its enter is the one worth watching frame by
+    # The picker builds a fresh layer surface per request, unlike the
+    # panel, so its enter is the one worth watching frame by
     # frame. The client blocks until something is picked; the seat has no
     # keyboard under WLR_LIBINPUT_NO_DEVICES, so it gets killed once the
     # enter has played out.

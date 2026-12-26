@@ -60,7 +60,7 @@ pub struct SwayState {
     /// pid → workspace name for every view in the tree (task-pill lookup).
     pub pid_workspaces: HashMap<i32, String>,
     /// The focused view is fullscreen — OSD interjections route to the
-    /// center card instead of the bar (docs/BAR_VISION.md, increment 5).
+    /// center card instead of the bar (docs/BAR.md).
     pub focused_fullscreen: bool,
     /// A window is fullscreen on the output holding the focused workspace,
     /// whether or not it has focus (quiet by context).
@@ -69,7 +69,7 @@ pub struct SwayState {
     /// (quiet by context).
     pub mirrored: bool,
     /// Current binding mode ("default" at rest; "" only before the first
-    /// snapshot). The hazard lane shows non-default modes (increment 7).
+    /// snapshot). The hazard lane shows non-default modes (docs/BAR.md).
     pub binding_mode: String,
     /// How many times sway reloaded its config on this connection. A reload
     /// puts every layer_effects back to the config's, dropping what this
@@ -221,7 +221,8 @@ impl SwayService {
 
     /// Fires on every change [`Self::changes`] reports, and also when only
     /// the windows changed: one opened, closed or moved, resized, or mapped
-    /// again under a new identifier. A title change is not one.
+    /// again under a new identifier. A title change is not one. A new
+    /// connection to the compositor is.
     pub fn window_changes(&self) -> &Changes {
         &self.on_windows
     }
@@ -598,19 +599,33 @@ pub fn config_text() -> Result<String, String> {
 type Snapshot = (SwayState, u64, Vec<ClientWindow>);
 
 fn run(tx: async_channel::Sender<Snapshot>) {
-    reconnect("sway ipc", || session(&tx), |_| true);
+    let mut connections = 0;
+    reconnect(
+        "sway ipc",
+        || {
+            connections += 1;
+            session(&tx, connections)
+        },
+        |_| true,
+    );
 }
 
 /// One connection lifetime. `Ok(())` means the GTK side hung up; `Err`
-/// means the socket dropped and the caller should reconnect.
-fn session(tx: &async_channel::Sender<Snapshot>) -> Result<(), swayipc::Error> {
+/// means the socket dropped and the caller should reconnect. `connection`
+/// counts them: a new one counts as a change to the windows, since another
+/// build of the compositor may be at the other end (Poise's live switch).
+fn session(tx: &async_channel::Sender<Snapshot>, connection: u64) -> Result<(), swayipc::Error> {
     let mut query = connect()?;
-    if tx.send_blocking(snapshot(&mut query)?).is_err() {
+    let mut snapshot = || {
+        snapshot(&mut query)
+            .map(|(state, windows, clients)| (state, windows.wrapping_add(connection), clients))
+    };
+    if tx.send_blocking(snapshot()?).is_err() {
         return Ok(());
     }
 
     // Mode rides the existing subscription — a few events per day, no
-    // poll (vision cadence budget).
+    // poll (docs/BAR.md, cadence).
     let events = connect()?.subscribe([
         EventType::Workspace,
         EventType::Window,
@@ -625,7 +640,7 @@ fn session(tx: &async_channel::Sender<Snapshot>) -> Result<(), swayipc::Error> {
         {
             reloads += 1;
         }
-        let (mut state, windows, clients) = snapshot(&mut query)?;
+        let (mut state, windows, clients) = snapshot()?;
         state.reloads = reloads;
         if tx.send_blocking((state, windows, clients)).is_err() {
             return Ok(());

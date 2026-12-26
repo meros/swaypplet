@@ -258,13 +258,13 @@ fn controls(root: &gtk4::Box) {
         c
     };
     let rich_chips = [
-        specimen(&rich("meros", false), "rich"),
+        specimen(&rich("alex", false), "rich"),
         {
             let c = rich("robin", false);
             State::Hover.apply(&c);
             specimen(&c, "rich · hover")
         },
-        specimen(&rich("meros", true), "rich · picked"),
+        specimen(&rich("alex", true), "rich · picked"),
     ];
     let small_pills = [
         specimen(&ui::badge("3", ui::BadgeTone::Alert), "badge · alert"),
@@ -485,7 +485,7 @@ fn inputs(root: &gtk4::Box) {
     ];
     let labelled = {
         let e = gtk4::Entry::new();
-        e.set_text("meros");
+        e.set_text("alex");
         e.set_size_request(200, -1);
         let f = ui::field("Username", &e);
         specimen(&f.root, "labelled field")
@@ -545,7 +545,7 @@ fn inputs(root: &gtk4::Box) {
 fn lists(root: &gtk4::Box) {
     // Rows.
     let row_button = |st: State, selected: bool, busy: bool| {
-        let (b, r) = ui::row_button(ui::icons::HEADPHONES, "WH-1000XM5", "Connected · 72 %");
+        let (b, r) = ui::row_button(ui::icons::HEADPHONES, "Headphones", "Connected · 72 %");
         r.end.append(&ui::text("A2DP", Text::Label, Tone::Faint));
         b.set_size_request(210, -1);
         ui::set_selected(&b, selected);
@@ -567,7 +567,7 @@ fn lists(root: &gtk4::Box) {
         l.set_selection_mode(gtk4::SelectionMode::Single);
         for (i, (icon, title, sub)) in [
             (ui::icons::BLUETOOTH, "Bluetooth", "On · 2 connected"),
-            (ui::icons::DISPLAY, "Displays", "Laptop + LG 28H2U"),
+            (ui::icons::DISPLAY, "Displays", "Laptop + HDMI display"),
             (ui::icons::KEYBOARD, "Input", "Swedish · Caps as Escape"),
         ]
         .into_iter()
@@ -697,7 +697,7 @@ fn lists(root: &gtk4::Box) {
     let avatars = {
         let b = ui::hbox(4);
         b.set_valign(Align::Center);
-        b.append(&ui::avatar("meros", None, 40, true));
+        b.append(&ui::avatar("alex", None, 40, true));
         let current = ui::avatar("robin", None, 40, false);
         current.add_css_class("active");
         b.append(&current);

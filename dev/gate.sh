@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
-# What only a computer with a GPU can say, and only while it is calm:
+# Is this fit to install? Mostly what only a computer with a GPU can say, and
+# only while it is calm:
 #
 #   dev/gate.sh     build the release binary, then
+#                   leak soak        no widget type grows with use, as on
+#                                    GitHub, here on the binary that is
+#                                    installed (dev/leak-soak.sh)
 #                   hidden buffers   no surface keeps a screen of GPU memory
 #                                    once it is hidden (dev/hidden-buffers.sh)
 #                   live pictures    every picture of a video is shown, and
@@ -15,7 +19,7 @@
 # the frame times, also the one that is installed. The frame times are here
 # because a stutter once reached the session with every test green.
 #
-# Everything runs in nested headless sways, never in the session. About three
+# Everything runs in nested headless sways, never in the session. About five
 # minutes. Exit 1 when a measurement failed. One that cannot be taken here
 # (no GPU) is named, and is not a pass: exit 2.
 set -uo pipefail
@@ -66,6 +70,12 @@ calm() {
     sleep 5
   done
 }
+# nix develop for notify-send; the session's sway stays on PATH.
+if timeout 600 nix develop -c dev/leak-soak.sh --bin "$bin" --reps 10 --split 2>&1 | tail -n 30; then
+  echo "gate: leak soak: good"
+else
+  echo "gate: leak soak: FAILED"; failed=1
+fi
 measure "hidden buffers" 1 dev/hidden-buffers.sh --bin "$bin" --sway "$sway"
 measure "live pictures" 2 dev/live-bench.sh --bin "$bin" --gate
 measure "frame times" 2 dev/frame-bench.sh --bin "$bin" --sway "$sway" --gate

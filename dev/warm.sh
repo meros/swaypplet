@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# A new worktree starts from the last pushed one's compiled output instead of
+# A new worktree starts from the output of one that passed its checks, not from
 # an empty target/: cargo then builds only the crates whose files differ.
 #
-#   dev/warm.sh save    keep this worktree's target/debug (the pre-push hook,
-#                       after its checks passed)
-#   dev/warm.sh load    fill an empty target/debug from it (the dev shell, so
+#   dev/warm.sh save       keep this worktree's target/debug
+#   dev/warm.sh refresh    the same, when this branch starts from a newer main
+#                          than what is kept (dev/check.sh, when it passed)
+#   dev/warm.sh load       fill an empty target/debug from it (the dev shell, so
 #                       before the first cargo command in a new worktree)
 #
 # Cargo decides by time: a crate is built when a source file is newer than its
@@ -45,6 +46,17 @@ copy() {
   rsync -a --ignore-existing --exclude=/incremental --exclude=/examples "$from/" "$to/"
 }
 
+# The commit on main that this branch starts from.
+base="$(git merge-base origin/main HEAD 2>/dev/null || true)"
+if [ "${1:-}" = refresh ]; then
+  kept="$(cat "$store/current/base" 2>/dev/null || true)"
+  # Kept from this commit already, or from a newer one.
+  if [ -n "$kept" ] && git merge-base --is-ancestor "$base" "$kept" 2>/dev/null; then
+    exit 0
+  fi
+  set -- save
+fi
+
 case "${1:-}" in
   save)
     [ -d target/debug/deps ] || { echo "warm: nothing built here" >&2; exit 1; }
@@ -56,6 +68,7 @@ case "${1:-}" in
     mkdir -p "$new"
     sources "$new/.s" >"$new/sources"
     copy "$PWD/target/debug" "$new/debug"
+    echo "$base" >"$new/base"
     rm -rf "$store/old"
     [ ! -d "$store/current" ] || mv "$store/current" "$store/old"
     mv "$new" "$store/current"
@@ -82,7 +95,7 @@ case "${1:-}" in
     done <"$part.plan"
     # Last, so an interrupted load leaves no target/debug that looks whole.
     mv "$part" target/debug
-    echo "warm: target/ starts from the last push; $(grep -c '^new' "$part.plan" || true) files differ" >&2
+    echo "warm: target/ starts from saved output; $(grep -c '^new' "$part.plan" || true) files differ" >&2
     ;;
-  *) echo "usage: dev/warm.sh save|load" >&2; exit 2 ;;
+  *) echo "usage: dev/warm.sh save|refresh|load" >&2; exit 2 ;;
 esac

@@ -13,7 +13,7 @@ use posture_osd::OsdCommand;
 pub enum PanelCommand {
     /// No word: activate, which shows or hides the panel.
     Activate,
-    /// `toggle`: Super+Space (the nixos repo's sway.nix, as `nop posture
+    /// `toggle`: Super+Space (in the sway config, as `nop posture
     /// toggle`, which reaches the panel as a sway binding event with no
     /// process started). The same as [`PanelCommand::Activate`], named.
     Toggle,

@@ -6,9 +6,9 @@
 //! `notifications`) depend on these; nothing here depends on a surface.
 //!
 //! The larger services have crates of their own (`posture_audio`,
-//! `posture_devices`, `posture_displays`, `posture_notifyd`,
-//! `posture_cast`), and sway's IPC, workspace naming and tree searches
-//! live in `posture_base_core::sway`, because the services read it too.
+//! `posture_devices`, `posture_displays`, `posture_notifyd`), and sway's
+//! IPC, workspace naming and tree searches live in
+//! `posture_base_core::sway`, because the services read it too.
 
 pub mod backup;
 pub mod battery;
@@ -18,12 +18,11 @@ pub mod clipboard;
 pub mod inhibit;
 pub mod lid;
 pub mod mpris;
+pub mod pid_workspace;
 pub mod power;
 pub mod presence;
 pub mod session;
-pub mod status;
 pub mod systemd;
-pub mod task_state;
 pub mod tray;
 pub mod uevent;
 pub mod wallpaper;

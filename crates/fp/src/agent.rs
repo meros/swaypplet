@@ -425,7 +425,7 @@ mod tests {
 
     fn stored() -> StoredToken {
         StoredToken {
-            user: "meros".into(),
+            user: "alex".into(),
             token: "aa".repeat(32),
             expires: 1_000,
         }
@@ -433,15 +433,10 @@ mod tests {
 
     #[test]
     fn valid_token_passes() {
+        assert!(validate(&stored(), "alex", "aa".repeat(32).as_bytes(), 999));
         assert!(validate(
             &stored(),
-            "meros",
-            "aa".repeat(32).as_bytes(),
-            999
-        ));
-        assert!(validate(
-            &stored(),
-            "meros",
+            "alex",
             "aa".repeat(32).as_bytes(),
             1_000
         ));
@@ -451,7 +446,7 @@ mod tests {
     fn expired_token_fails() {
         assert!(!validate(
             &stored(),
-            "meros",
+            "alex",
             "aa".repeat(32).as_bytes(),
             1_001
         ));
@@ -471,12 +466,12 @@ mod tests {
     fn wrong_or_truncated_token_fails() {
         assert!(!validate(
             &stored(),
-            "meros",
+            "alex",
             "ab".repeat(32).as_bytes(),
             999
         ));
-        assert!(!validate(&stored(), "meros", b"aa", 999));
-        assert!(!validate(&stored(), "meros", b"", 999));
+        assert!(!validate(&stored(), "alex", b"aa", 999));
+        assert!(!validate(&stored(), "alex", b"", 999));
     }
 
     #[test]

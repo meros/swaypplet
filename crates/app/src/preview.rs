@@ -114,7 +114,7 @@ pub fn run(component: &str) {
                     .upcast(),
             };
             let set = posture_auth_card::SurfaceSet::new();
-            // Greeter-mode preview: POSTURE_GREET_USERS=meros,robin adds
+            // Greeter-mode preview: POSTURE_GREET_USERS=alex,robin adds
             // the user row under the lock card.
             let users: Vec<String> = std::env::var("POSTURE_GREET_USERS")
                 .unwrap_or_default()
@@ -208,24 +208,6 @@ pub fn run(component: &str) {
                         capacity: 14,
                         charge: posture_system::power::ChargeState::Discharging,
                     })),
-                    "sessions" => set.set_sessions(&[
-                        posture_system::status::StatusItem {
-                            source: "claude",
-                            id: "1".into(),
-                            severity: posture_system::status::Severity::Attention,
-                            title: "preview".into(),
-                            detail: None,
-                            since: None,
-                        },
-                        posture_system::status::StatusItem {
-                            source: "claude",
-                            id: "2".into(),
-                            severity: posture_system::status::Severity::Active,
-                            title: "preview".into(),
-                            detail: None,
-                            since: None,
-                        },
-                    ]),
                     "info" => set.set_status("Switching\u{2026}", posture_ui::auth_field::Tone::Info),
                     // The case the reserved second line exists for, and the
                     // one a stray `line-height` in the stylesheet breaks.
@@ -271,7 +253,7 @@ pub fn run(component: &str) {
                 command: std::env::var("POSTURE_PREVIEW_POLKIT_STATE")
                     .unwrap_or_default()
                     .contains("command")
-                    .then_some("sudo nixos-rebuild switch --flake .#laptop"),
+                    .then_some("systemctl restart example"),
                 identities: &request.identities,
                 details: posture_polkit::dialog::format_details(&request),
                 password: true,
@@ -441,7 +423,7 @@ pub fn run(component: &str) {
                 place(dnd.root.upcast_ref());
                 host.append(&grid);
                 // `POSTURE_PREVIEW_TILES=states`: the five states of a tile
-                // side by side (spec §9.2): off, on, working, failed,
+                // side by side: off, on, working, failed,
                 // unavailable.
                 if std::env::var("POSTURE_PREVIEW_TILES").as_deref() == Ok("states") {
                     let states = gtk4::Grid::builder()
@@ -813,9 +795,9 @@ mod fixtures {
 
     pub fn audio() -> AudioState {
         let sinks = vec![
-            device(1, "WH-1000XM5", DeviceKind::Headphones, "Bluetooth", true),
+            device(1, "Headphones", DeviceKind::Headphones, "Bluetooth", true),
             device(2, "Speakers", DeviceKind::Speakers, "Built-in", false),
-            device(3, "LG 28H2U", DeviceKind::Hdmi, "HDMI", false),
+            device(3, "HDMI display", DeviceKind::Hdmi, "HDMI", false),
             device(4, "USB DAC", DeviceKind::Usb, "USB", false),
         ];
         let sources = vec![
@@ -870,13 +852,13 @@ mod fixtures {
     }
 
     pub fn bluetooth() -> BtState {
-        let mut buds = bt(1, "WH-1000XM5", "audio-headphones", true, true);
+        let mut buds = bt(1, "Headphones", "audio-headphones", true, true);
         buds.battery = Some(72);
-        let keyboard = bt(2, "MX Keys", "input-keyboard", true, true);
+        let keyboard = bt(2, "Keyboard", "input-keyboard", true, true);
         let speaker = bt(3, "Kitchen speaker", "audio-card", false, true);
-        let mouse = bt(4, "MX Master 3S", "input-mouse", false, true);
-        let phone = bt(5, "Pixel 9", "phone", false, false);
-        let watch = bt(6, "Garmin Venu", "watch", false, false);
+        let mouse = bt(4, "Mouse", "input-mouse", false, true);
+        let phone = bt(5, "Phone", "phone", false, false);
+        let watch = bt(6, "Watch", "watch", false, false);
         let ops = [
             (speaker.mac.clone(), Op::Connecting),
             (

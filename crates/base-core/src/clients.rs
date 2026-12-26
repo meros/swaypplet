@@ -82,7 +82,7 @@ pub const CLIENTS: &[Client] = &[
         name: "Messenger",
         // A Chrome app window on messenger.com. Chrome names its `app_id`
         // after the address, `chrome-www.messenger.com__-Profile_1`; the
-        // desktop file is in the nixos repo (chrome-profiles.nix).
+        // desktop file is the user's own.
         window_ids: &["chrome-www.messenger.com__-"],
         sni_prefixes: &[],
         notify_names: &["messenger"],

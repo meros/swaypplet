@@ -4,7 +4,7 @@ A review written after the December 2026 leak (docs/LEAKS.md), which ran
 the panel up by 1–2 GB a day for weeks while an hourly restart hid it. The
 leak was a symptom. This page names the structures that made it easy, the
 target that makes it hard, and the order to get there. Evidence is cited as
-of commit 9eea8d8 (122k lines, 307 files, 41 crates).
+of 10 December 2026 (122k lines, 307 files, 41 crates).
 
 ## The diagnosis in one paragraph
 
@@ -55,7 +55,7 @@ weakly.
 ### Structure
 
 7. **One process holds the long-lived and the transient.** The panel
-   process hosts the bars, the Helm, the launcher, settings, the OSD, the
+   process hosts the bars, the Helm, settings, the OSD, the
    popups, the tray host and the `org.freedesktop.Notifications` server.
    Its restart blinks the bar, loses notification history (memory only) and
    drops the bus name for about two seconds. Lock, greet, idle, polkit and
@@ -75,10 +75,11 @@ weakly.
 
 ### Quality and observability
 
-11. **Nothing runs the tests automatically.** No CI; merged PRs carry no
-    checks; the deploy build runs no tests; `nx-check` does not build; the
+11. **Nothing ran the tests automatically.** No CI; merged PRs carry no
+    checks; the deploy build runs no tests; the
     pre-push hook is the only gate and it is skippable; squash merges are
-    never tested as merged.
+    never tested as merged. *Fixed:* GitHub checks every pull request as it
+    would merge, and `main` again (docs/DEVELOPMENT.md "Checks").
 12. **Widget tests passed without running.** `gtk_test::run` skipped its
     body without a display, so in `nix flake check` every widget test was
     green, a failing one (`anim::a_slid_child_is_picked_where_it_is_drawn`)
@@ -132,7 +133,7 @@ order (alpha handle first) keeps holding.
 
 - **Layers, enforced.** L0 pure core (model, schema, naming, fmt, time, sway
   and lock protocol types; no gtk4/glib/gio), L1 adapters (system, audio,
-  devices, displays, notifyd, cast, fp, switch-user; glib for channels, no
+  devices, displays, notifyd, fp, switch-user; glib for channels, no
   gtk4), L2 view kit (`ui` split into theme, shell and components), L3
   features and panes, L4 surfaces and processes. A test reads
   `cargo metadata` against a layer table and fails on an upward edge;
@@ -142,31 +143,31 @@ order (alpha handle first) keeps holding.
   (`Type=dbus`, `BusName=org.freedesktop.Notifications`) that keeps history
   in `$XDG_STATE_HOME`; the popups and the Helm list become its clients.
   Settings runs on demand and exits on close, which bounds any leak in its
-  many short-lived trees to one visit. The bar, Helm, launcher and OSD stay
+  many short-lived trees to one visit. The bar, Helm and OSD stay
   together: they share the resolved theme and the handoff that measures the
   bar to place the Helm. The hourly memcheck becomes `MemoryHigh`,
   `MemoryMax` and `Restart=always` in the unit.
-- **One contract with the nixos repo.** Rust types with
+- **One contract with the system configuration.** Rust types with
   `deny_unknown_fields` and a `version`, a JSON Schema generated from them
-  into the repo, the nixos side validating its `toJSON` against it at
-  evaluation, so failures stay at `nx-check` time. The nine hand-held
+  into the repo, so that a Nix configuration can check its settings when it
+  is evaluated. The nine hand-held
   tables move into those files one by one (workspace labels first), and
-  each `cross-repo-guard` assertion is deleted as its table moves.
+  each check a configuration keeps by hand goes as its table moves.
 
 ### Quality
 
 | When | What |
 |---|---|
 | Per commit | fmt and clippy on the touched crates, next to the Cargo.nix hook |
-| Per push and PR (CI on a self-hosted runner, on the PR head and the merge ref) | `cargo test` inside a headless sway with `POSTURE_REQUIRE_DISPLAY=1`, so widget tests fail rather than skip; clippy `-D warnings` with `unsafe_op_in_unsafe_fn` and `undocumented_unsafe_blocks`; cargo-deny; the leak soak; frame-bench `--gate`; the hidden-panel wakeup budget |
-| Nightly (a timer on the laptop, results through the existing issue path) | cargo-fuzz on markup, bodies and IPC parsers; miri on the pure-Rust `unsafe`, ASan plus the soak for the FFI; a two-hour soak whose widget census and RSS slope must stay flat |
+| Per PR and on main (GitHub's own runners; never a self-hosted one, since the repository is public and a stranger's pull request would run on it) | `cargo test` inside a headless sway with `POSTURE_REQUIRE_DISPLAY=1`, so widget tests fail rather than skip; clippy `-D warnings` with `unsafe_op_in_unsafe_fn` and `undocumented_unsafe_blocks`; cargo-deny; the leak soak; frame-bench `--gate`; the hidden-panel wakeup budget |
+| Nightly | cargo-fuzz on markup, bodies and IPC parsers; miri on the pure-Rust `unsafe`, ASan plus the soak for the FFI; a two-hour soak whose widget census and RSS slope must stay flat |
 | In production | one structured journal line a minute (RSS, anonymous memory, census top deltas, wakeups, late frames, idle CPU) as journald fields, so `journalctl -o json` is the time series; the census check at error level; a memcheck restart filed as a crash-class event with the census attached, so a leak lands in the Quality tab instead of blinking the bar; full-size cores; 30 days of journal |
 
-The headless check exists (`checks.tests`, nix/headless-session.sh): a
+The headless check exists (`dev/check.sh`, nix/headless-session.sh): a
 committed sway config (nix/headless-sway.conf), wlroots' headless backend
 on `WLR_RENDERER=pixman`, GTK on `GSK_RENDERER=cairo`, a private session
-bus, `XDG_RUNTIME_DIR` and `HOME` in `$TMPDIR`, one pinned font. It runs in
-the ordinary Nix build sandbox: no GPU, no seat, no network, no VM. Cairo
+bus, `XDG_RUNTIME_DIR` and `HOME` in `$TMPDIR`, one pinned font. It needs
+no GPU, no seat, no network and no VM. Cairo
 is fine for tests, which assert on widgets and geometry; the frame gate
 still wants a GPU-like renderer (`gles2` on llvmpipe with
 `WLR_RENDERER_ALLOW_SOFTWARE=1`, GTK on ngl), and frame timings are then
@@ -186,13 +187,11 @@ Each step is shippable alone and makes the next cheaper.
 2. **Make leaks loud** (S): the memcheck restart files a crash-class issue
    with the census; the per-minute metric line; full cores; longer journal.
 3. **Make tests real** (S–M). *Done:* the anim test (a real bug, finding
-   12); `checks.tests` runs `cargo test` in a headless sway inside the
-   sandbox with `POSTURE_REQUIRE_DISPLAY=1`; `checks.soak` runs
-   `dev/leak-soak.sh --reps 10` against the package; `checks.clippy`
-   (`-D warnings`, with `[workspace.lints]`) and `checks.fmt`; the pre-push
-   hook requires the display when there is one and runs the soak before
-   the frame gate. *Left:* cargo-deny; CI on PRs and merge refs (the
-   checks are what it would run: `nix flake check`); the lints that do not
+   12); `dev/check.sh` runs `cargo test` in a headless sway
+   with `POSTURE_REQUIRE_DISPLAY=1`; `checks.soak` runs
+   `dev/leak-soak.sh --reps 10` against the package; clippy
+   (`-D warnings`, with `[workspace.lints]`) and format, on GitHub for
+   every pull request. *Left:* cargo-deny; the lints that do not
    pass yet (Cargo.toml lists them with counts, `undocumented_unsafe_blocks`
    first).
 4. **Subscription guards and handler helpers** (M, mechanical): the 56

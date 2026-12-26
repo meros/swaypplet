@@ -75,8 +75,8 @@ pub struct Notification {
     pub progress: Option<u32>,
     /// replaces_id from the Notify call.
     pub replaces_id: u32,
-    /// Claude session pid from the nixos hook's `claude-pid` hint
-    /// (stop-notification policy, vision O2). Absent → normal rules.
+    /// Claude session pid from a Claude Code hook's `claude-pid` hint
+    /// (stop-notification policy). Absent → normal rules.
     pub claude_pid: Option<i32>,
     /// Task 1–4 the session belongs to, resolved once at add time; the
     /// popup renders it as a hue-carrying "T<N>" attribution.
