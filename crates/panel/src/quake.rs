@@ -22,7 +22,7 @@ use posture_launcher::{
 };
 use posture_ui::ui::{self, QuakeCurtainCard, QuakeShard, QuakeStatus, SpatialStage, Viewfinder};
 
-use crate::phase::StageGeometry;
+use crate::geometry::StageGeometry;
 
 /// Maximum interactive history/runner shards (`Alt+1..5`).
 const MAX_SHARDS: usize = 5;
