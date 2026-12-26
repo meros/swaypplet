@@ -36,6 +36,12 @@ pkgs.testers.runNixOSTest {
       };
     };
 
+    # Something only an administrator may start.
+    systemd.services.errand = {
+      serviceConfig.Type = "oneshot";
+      script = "touch /run/errand-done";
+    };
+
     # A VM without 3D.
     virtualisation = {
       memorySize = 3072;
@@ -115,12 +121,12 @@ pkgs.testers.runNixOSTest {
         wait_for_log("posture-idle", "lock: clean unlock")
 
     with subtest("a question for an administrator is one password dialog"):
-        in_sway("exec 'systemctl restart systemd-timesyncd && touch /tmp/allowed'")
+        in_sway("exec systemctl start errand")
         wait_for_log("posture-polkit-agent", "polkit: starting helper")
         machine.sleep(3)
         machine.screenshot("dialog")
         machine.send_chars("correct horse\n")
-        machine.wait_for_file("/tmp/allowed", timeout=60)
+        machine.wait_for_file("/run/errand-done", timeout=60)
         machine.succeed(
             "test $(journalctl -b --no-pager -t posture-polkit-agent | grep -c 'polkit: starting helper') = 1"
         )

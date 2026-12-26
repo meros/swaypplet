@@ -150,6 +150,10 @@ fonts Ubuntu Sans Nerd Font, Ubuntu Sans and JetBrains Mono.
 
 ## Not supported
 
+Face unlock, and locking when you walk away, need a camera service that is
+not published yet. Without it their settings do nothing, and the password
+works as always.
+
 The login screen (`posture greet`), fingerprints there, and switching users
 exist in the code, but nobody outside the project has read them. The module
 does not turn them on.
