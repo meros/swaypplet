@@ -2,8 +2,7 @@
 //!
 //! UPower owns the lid — `LidIsPresent` and `LidIsClosed` on
 //! `org.freedesktop.UPower`, both with the usual `PropertiesChanged` behind
-//! them — and it is already running on this host for battery history and the
-//! critical-charge action (modules/nixos/hardware/thinkpad-x9/hibernate.nix).
+//! them — and it already runs for the battery's history.
 //! So this costs a subscription and no timer.
 //!
 //! The alternative was `/proc/acpi/button/lid/LID/state`, which has no

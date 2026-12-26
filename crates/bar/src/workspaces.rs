@@ -27,10 +27,10 @@
 //!
 //! Everything here is achromatic. Hue belongs to task identity — the dot
 //! and the ribbon — and a cursor that also carried hue would put two
-//! meanings on one channel (vision: position and numeral first, hue as
+//! meanings on one channel (docs/BAR.md P3: position and numeral first, hue as
 //! reinforcement only).
 //!
-//! Task ribbons (docs/BAR_VISION.md, increment 10) live in the bottom
+//! Task ribbons (docs/BAR.md) live in the bottom
 //! 2 px lane, so selection (a fill step) and task state never collide. The
 //! buttons are fused segments, so per-button borders read as one ribbon
 //! across a task's four workspaces: off = no session, dim solid = the

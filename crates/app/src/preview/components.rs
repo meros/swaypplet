@@ -258,13 +258,13 @@ fn controls(root: &gtk4::Box) {
         c
     };
     let rich_chips = [
-        specimen(&rich("meros", false), "rich"),
+        specimen(&rich("alex", false), "rich"),
         {
             let c = rich("robin", false);
             State::Hover.apply(&c);
             specimen(&c, "rich · hover")
         },
-        specimen(&rich("meros", true), "rich · picked"),
+        specimen(&rich("alex", true), "rich · picked"),
     ];
     let small_pills = [
         specimen(&ui::badge("3", ui::BadgeTone::Alert), "badge · alert"),
@@ -485,7 +485,7 @@ fn inputs(root: &gtk4::Box) {
     ];
     let labelled = {
         let e = gtk4::Entry::new();
-        e.set_text("meros");
+        e.set_text("alex");
         e.set_size_request(200, -1);
         let f = ui::field("Username", &e);
         specimen(&f.root, "labelled field")
@@ -697,7 +697,7 @@ fn lists(root: &gtk4::Box) {
     let avatars = {
         let b = ui::hbox(4);
         b.set_valign(Align::Center);
-        b.append(&ui::avatar("meros", None, 40, true));
+        b.append(&ui::avatar("alex", None, 40, true));
         let current = ui::avatar("robin", None, 40, false);
         current.add_css_class("active");
         b.append(&current);

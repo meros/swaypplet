@@ -9,9 +9,8 @@ file is the source of truth: the generator (`crates/tokens/src/`), the runtime t
 resolves its inputs and loads the stylesheet (`crates/ui/src/theme/`), the components
 (`crates/ui/src/ui/`) and the lint tests implement it, and a change to any of them starts here.
 
-The research behind it (Material 3, Apple HIG and Liquid Glass, Fluent 2,
-libadwaita, Radix, Carbon, Primer, Linear) and the audit of the stylesheet
-before it are summarised in the zoo, `docs/design-system-zoo.html`.
+It draws on Material 3, Apple's HIG and Liquid Glass, Fluent 2, libadwaita,
+Radix, Carbon, Primer and Linear.
 
 ## 1. Principles
 
@@ -584,14 +583,13 @@ users keep the halo.
 
 The lock and the greeter follow the mode: the plate's and the card's glass
 follow it like every other namespace. The greeter reads the system's Look
-from `/etc/posture/settings.json`, which the machine's owner sets in the
-nixos flake, owns the theme on its compositor as the panel does in a
+from `/etc/posture/settings.json`, which the system
+configuration writes, owns the theme on its compositor as the panel does in a
 session, and sends that compositor the matching material (`settings::glass::apply_greeter`).
 
 ## 4. Glass and the modes
 
-The compositor draws the glass (`liquid_glass_*`, nixos
-`patches/scenefx-liquid-glass.patch`). Per pixel it refracts and frosts the
+The compositor draws the glass (`liquid_glass_*`). Per pixel it refracts and frosts the
 backdrop, absorbs along the path through the slab, applies the photochromic
 term, mixes in the body fill, then draws the client's content and the rim.
 
@@ -655,8 +653,7 @@ Light glass at standard contrast is held to less: `--fg` 60, `--fg-muted`
 reaches Lc 75 only where the glass brightens whatever is behind it, black
 included, and brightening a dark backdrop that far erases it: at the full
 targets light glass could show under half the backdrop dark glass shows.
-The light material was chosen for the backdrop instead (2026-10-02, the
-nixos glass-bench zoo), and these are what it reaches. High contrast keeps
+The light material was chosen for the backdrop instead (2026-10-02), and these are what it reaches. High contrast keeps
 the full targets in both modes. `tokens::material::targets` holds the
 table.
 
@@ -758,9 +755,8 @@ surface.show();
 The namespace is `shell::Namespace`, never a string (`layer-namespace`,
 §7): it is also the key the compositor's glass and the settings pane
 address the surface by. `Namespace::glass()` is the geometry class the
-session's sway config gives it, which must agree with the nixos repo's
-`sessionSurfaces` table (`users/modules/theme/glass-config.nix`, delivered as
-`/etc/posture/glass.json`); `settings::glass::System::drift` compares
+session's sway config gives it, which must agree with
+the `surfaces` table in `/etc/posture/glass.json`; `settings::glass::System::drift` compares
 the two on load.
 
 | Namespace | String | Glass | Surface |
@@ -848,8 +844,7 @@ shrink (empty today). Contrast (§5) is checked by the tests in
 `posture --preview components.<page>` (controls, inputs, lists, tiles;
 `crates/app/src/preview/components.rs`) draws every component in every variant and
 state on one card, the pointer and keyboard states forced through GTK's
-state flags, so a change to a component is judged against its siblings;
-`docs/component-zoo.html` holds the decisions made on it.
+state flags, so a change to a component is judged against its siblings.
 `dev/render-all.sh capture DIR` renders every surface in both modes over
 black and over a wallpaper; `dev/render-all.sh compare BEFORE AFTER` diffs
 two such runs and writes a sheet for every shot that changed. It is the

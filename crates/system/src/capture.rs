@@ -3,8 +3,7 @@
 //!
 //! # Why the graph, and why `pw-dump`
 //!
-//! Neither condition has a signal of its own (history/shell-ideas-2026-08.md,
-//! item 4): v4l2 has no in-use broadcast, and the ScreenCast portal can start
+//! Neither condition has a signal of its own: v4l2 has no in-use broadcast, and the ScreenCast portal can start
 //! a cast but not list the live ones. Both are plain in PipeWire's graph. A
 //! screen cast is a `Video/Source` node that is no device: the wlr portal
 //! makes one per session (`xdpw-stream`) and removes it when the session

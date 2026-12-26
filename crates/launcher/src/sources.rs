@@ -435,7 +435,7 @@ fn settings_in(
     )
 }
 
-/// What to try when nothing on the computer matched `text` (R1-18): the
+/// What to try when nothing on the computer matched `text`: the
 /// web, the shell, settings (only in a host that opens them) and files
 /// (only with elephant, which has the index).
 pub fn ways_forward(text: &str, settings: bool, files: bool) -> Vec<SearchResult> {
@@ -487,7 +487,7 @@ pub fn web_search_url(text: &str) -> String {
     url
 }
 
-/// `r` with a subtitle that is words (R1-21). Elephant puts an app's `Exec`
+/// `r` with a subtitle that is words. Elephant puts an app's `Exec`
 /// line, its keyword list or a file's location there when the app has no
 /// comment; none of those says anything a person reads, so it goes: a path
 /// (it starts with `/`, or names the nix store), a command line (it passes

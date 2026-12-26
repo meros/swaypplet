@@ -1,5 +1,5 @@
 //! Media mark — single dim achromatic ♪ in the right cluster
-//! (docs/BAR_VISION.md, increments 4 and 8).
+//! (docs/BAR.md).
 //!
 //! Hidden while no player exists; a stopped or paused player recedes
 //! (`ui::set_receded`). No title text and no ambient progress — the mark is

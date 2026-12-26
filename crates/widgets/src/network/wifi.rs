@@ -57,7 +57,7 @@ impl WifiRow {
 
     /// Whether this row's verb is Join: a network not in use that joins at
     /// once (saved, or open). A secured stranger's verb opens a field, and
-    /// the network in use has nothing to do (spec §4.2: only Join acts on
+    /// the network in use has nothing to do (only Join acts on
     /// Enter).
     pub fn joins(&self) -> bool {
         let n = self.net.borrow();

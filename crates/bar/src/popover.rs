@@ -1,5 +1,5 @@
 //! The read layer — one popover chassis for every bar mark
-//! (docs/BAR_VISION.md, increment 8).
+//! (docs/BAR.md).
 //!
 //! Ambient marks stay glyph-quiet (P5); prose lives here, opened by click
 //! and only by click — nothing on the bar is hover-gated (P8). Board bays
@@ -10,7 +10,7 @@
 //! as the keybindings. The task-find/task-rename actions the bay click
 //! used to fire directly live on as footer buttons; their sway
 //! keybindings are independent and unaffected. A last-message row appears
-//! per session once the nixos-side Stop hook writes last-<pid>; without
+//! per session once a Claude Code Stop hook writes last-<pid>; without
 //! the hook the row is simply absent. Battery and media marks reuse the
 //! chassis with their own sections (`battery.rs`, `media.rs`).
 //!
@@ -162,7 +162,7 @@ fn session_row(s: &SessionState, now: SystemTime, skew: Option<SystemTime>) -> g
         ui::Text::Caption,
         ui::Tone::Muted,
     ));
-    // The last assistant message: present once the nixos-side Stop hook
+    // The last assistant message: present once the Stop hook
     // writes last-<pid>, absent (and unmissed) until then.
     if let Some(msg) = last_message(s.pid) {
         let last = ui::text(&msg, ui::Text::Caption, ui::Tone::Faint);
@@ -173,8 +173,8 @@ fn session_row(s: &SessionState, now: SystemTime, skew: Option<SystemTime>) -> g
     ui::list_row(&col)
 }
 
-/// First line of the last assistant message, written by the nixos-side
-/// Stop hook (vision increment 9, other repo). Absent file = absent row.
+/// First line of the last assistant message, written by a Claude Code
+/// Stop hook. Absent file = absent row.
 ///
 /// Nothing sweeps `last-<PID>`, so the directory holds one per session the
 /// machine has ever run, and PIDs come back around. A file written before

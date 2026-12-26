@@ -468,8 +468,8 @@ fn leading_picture(
     }
 }
 
-/// The header row, and the age label in it. Task attribution (vision O2 —
-/// "T<N>" says whose background session this is) ahead of the app name, with
+/// The header row, and the age label in it. Task attribution
+/// ("T<N>" says whose background session this is) ahead of the app name, with
 /// the card's age closing it out on the right. One label carries both
 /// channels: the number is the shape, its accent the hue (P3), so a separate
 /// dot would only repeat it. `None` when the card has nothing to put in a

@@ -2,8 +2,8 @@
 //!
 //! Two files, three optional sections each, and the same shape as glass:
 //!
-//! - `/etc/posture/settings.json` is the *system default*, written by Nix
-//!   (`users/modules/theme/settings.nix` in the nixos repo). Optional; a
+//! - `/etc/posture/settings.json` is the *system default*, written by Nix.
+//!   Optional; a
 //!   host without one gets the constants this binary ships, which are the
 //!   same numbers.
 //! - `~/.config/posture/settings.json` is the user's override. A section
@@ -54,7 +54,7 @@ const SYSTEM_CONFIG: &str = "/etc/posture/settings.json";
 /// Which file is being read, which decides how loud an unknown key is.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Layer {
-    /// Nix wrote it, from a table `cross-repo-guard.nix` checks against
+    /// Nix wrote it, from a table that should agree with
     /// `crates/model/data/settings-defaults.json`; a key that still gets here is a bug,
     /// and it is logged as one.
     System,

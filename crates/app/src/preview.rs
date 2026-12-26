@@ -114,7 +114,7 @@ pub fn run(component: &str) {
                     .upcast(),
             };
             let set = posture_auth_card::SurfaceSet::new();
-            // Greeter-mode preview: POSTURE_GREET_USERS=meros,robin adds
+            // Greeter-mode preview: POSTURE_GREET_USERS=alex,robin adds
             // the user row under the lock card.
             let users: Vec<String> = std::env::var("POSTURE_GREET_USERS")
                 .unwrap_or_default()
@@ -271,7 +271,7 @@ pub fn run(component: &str) {
                 command: std::env::var("POSTURE_PREVIEW_POLKIT_STATE")
                     .unwrap_or_default()
                     .contains("command")
-                    .then_some("sudo nixos-rebuild switch --flake .#laptop"),
+                    .then_some("systemctl restart example"),
                 identities: &request.identities,
                 details: posture_polkit::dialog::format_details(&request),
                 password: true,
@@ -441,7 +441,7 @@ pub fn run(component: &str) {
                 place(dnd.root.upcast_ref());
                 host.append(&grid);
                 // `POSTURE_PREVIEW_TILES=states`: the five states of a tile
-                // side by side (spec §9.2): off, on, working, failed,
+                // side by side: off, on, working, failed,
                 // unavailable.
                 if std::env::var("POSTURE_PREVIEW_TILES").as_deref() == Ok("states") {
                     let states = gtk4::Grid::builder()

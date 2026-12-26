@@ -5,7 +5,7 @@
 //!
 //! Chat clients hide to the tray when their window closes. This cluster
 //! draws them instead of the tray, which leaves them out while the cluster
-//! is on (docs/BAR_VISION.md, "Messages"): it lists only the clients in
+//! is on (docs/BAR.md, "Messages"): it lists only the clients in
 //! `posture_base_core::clients::CLIENTS`, only while one runs or has something
 //! waiting, and it draws no red, which stays "act now".
 //!

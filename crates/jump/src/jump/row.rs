@@ -4,7 +4,7 @@
 //! output, all at [`SCALE`]: the selected one in the middle and opaque, its
 //! neighbours peeking in at the edges at [`ALPHA`], the rest further along
 //! the strip past the edges. sway draws them (the `workspace_transform`
-//! command, nixos patches/swayfx-ws-transform.patch) and animates every
+//! command) and animates every
 //! change, so a step is one command per workspace and the movement is the
 //! compositor's.
 //!
@@ -13,8 +13,7 @@
 //! comes into view from exactly where it was waiting. That needs the ones
 //! past the edge to be drawn there, and they would be drawn on the output
 //! next to this one: scene positions are global. sway draws a transformed
-//! workspace on its own output only, cut at its edge
-//! (patches/scenefx-only-output.patch).
+//! workspace on its own output only, cut at its edge.
 //!
 //! No GTK here: this is arithmetic on two rectangles.
 

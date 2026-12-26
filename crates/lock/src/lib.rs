@@ -26,8 +26,8 @@
 //! What this process draws is a transparent surface: the clock's plate and
 //! the card, both glass. The wallpaper under it and the glass behind the card
 //! are the compositor's, drawn into the lock's own scene tree from the
-//! `layer_effects "session-lock"` block (sway.nix, patches/swayfx-liquid-
-//! glass.patch). The locker used to carry both — a wallpaper decode and a GL
+//! `layer_effects "session-lock"` block
+//! in the sway config. The locker used to carry both — a wallpaper decode and a GL
 //! refraction pass per output — and the frame where its GL context was not up
 //! yet was visible as a card without glass. A client cannot fix that: its
 //! first frame has to be presented before its context exists. Do not bring

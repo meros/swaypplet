@@ -16,10 +16,12 @@ December 2026, and commits and issues from before then use that name.
 | [MOTION.md](MOTION.md) | Motion tokens and what each duration means |
 | [SETTINGS.md](SETTINGS.md) | The settings store, its layers and the panes |
 | [LAUNCHER.md](LAUNCHER.md) | The launcher: sources, ranking, prefixes and keys |
-| [BAR_VISION.md](BAR_VISION.md) | The bar's principles (P1–P10) and its layout; the code cites it throughout |
+| [BAR.md](BAR.md) | The bar's rules (P1 to P10), its layout and what clears each signal |
 | [AUTH_CARD.md](AUTH_CARD.md) | The password, fingerprint and face card shared by the lock screen and polkit |
-| [LOCK_TRANSITION.md](LOCK_TRANSITION.md) | The cross-fade between desktop and lock screen: built, with what is still unverified |
+| [LOCK_TRANSITION.md](LOCK_TRANSITION.md) | The cross-fade between desktop and lock screen |
 | [QUALITY.md](QUALITY.md) | Problem reports and crash reports, kept on this computer, and the Quality tab |
+| [SHARING.md](SHARING.md) | The chooser for screen sharing |
+| [LIVE_PICTURES.md](LIVE_PICTURES.md) | Live pictures of windows and workspaces: how they are made and what they cost |
 | [LEAKS.md](LEAKS.md) | Widget and GPU memory leaks: the rule, the tests and the gauges |
 
 ## Plans
@@ -27,43 +29,7 @@ December 2026, and commits and issues from before then use that name.
 | Document | Covers |
 |---|---|
 | [ARCHITECTURE.md](ARCHITECTURE.md) | A review of the code's structure, the target and the order to get there |
-| [ROADMAP.md](ROADMAP.md) | What is in progress, what is next (ranked), and what was rejected and why |
-
-## Research
-
-| Document | Covers |
-|---|---|
-| [research/liquid-glass.md](research/liquid-glass.md) | The liquid-glass optics the compositor's shader follows |
-| [research/adaptive-glass.md](research/adaptive-glass.md) | Glass that responds to its backdrop, beyond the photochromic term |
-| [research/display-profiles.md](research/display-profiles.md) | Display profiles in the process, replacing kanshi |
-| [research/scatter-reveal.md](research/scatter-reveal.md) | The gather and disperse reveal, an experiment |
-| [research/reactive-state-store.md](research/reactive-state-store.md) | Why there is no state daemon, and what to publish instead |
-| [research/passkey-cable.md](research/passkey-cable.md) | Why phone-as-passkey unlock (caBLE) is not built: the investigation |
-
-## Prior art
-
-| Document | Covers |
-|---|---|
-| [prior-art/README.md](prior-art/README.md) | 332 entries on shells, mobile UI, launchers, Wayland, theming, notifications and motion: what worked, what failed, and what posture takes from it. [INDEX.md](prior-art/INDEX.md) lists every entry |
-
-## History
-
-| Document | Covers |
-|---|---|
-| [helm/README.md](helm/README.md) | The November 2026 redesign of the control panel (the Helm), from census to spec |
-| [history/shell-ideas-2026-08.md](history/shell-ideas-2026-08.md) | The August 2026 shell pass: what shipped and why (clipboard, screenshots, zbus and PipeWire, keybinds) |
-
-## Zoos
-
-Static pages that show components and options side by side. Open them in a
-browser.
-
-| Page | Shows |
-|---|---|
-| [design-system-zoo.html](design-system-zoo.html) | The design system's tokens and components, dark and light |
-| [component-zoo.html](component-zoo.html) | Component decisions with every option rendered |
-| [alternatives-zoo.html](alternatives-zoo.html) | Layout decisions with both options rendered |
-| [liquid-glass-zoo.html](liquid-glass-zoo.html) | Liquid-glass physics and material variants |
+| [ROADMAP.md](ROADMAP.md) | What is next (ranked), and what was rejected and why |
 
 ## Tools
 
@@ -86,6 +52,6 @@ or count GPU buffers do so by themselves.
 
 - One list of future work: [ROADMAP.md](ROADMAP.md). A new idea goes there
   with a size and a reason, not into a new `*_IDEAS.md`.
-- A document whose plan has shipped either becomes reference (it describes
-  what the code does) or moves to `history/`.
+- A page describes what the code does now. When a plan has shipped, delete it
+  or turn it into such a page; git keeps the rest.
 - A rejected idea moves to the roadmap's Rejected list with the reason.

@@ -321,7 +321,7 @@ pub struct Panel {
 /// How far a page's content settles from on sub-sheet switches.
 const PAGE_SETTLE: f64 = 8.0;
 
-/// Rest viewfinder placeholder (spec §3.2).
+/// Rest viewfinder placeholder.
 const FIELD_PLACEHOLDER: &str = "Search apps, windows, settings, =calc, >run, :page";
 
 impl Panel {

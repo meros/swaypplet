@@ -1,6 +1,6 @@
 //! Battery module — left segment of the bar's right instrument track.
 //!
-//! Instrument quieting (docs/BAR_VISION.md, increment 6): a dim gray
+//! Instrument quieting (docs/BAR.md): a dim gray
 //! glyph at rest — no %, no hue — and the charging bolt stays gray too.
 //! At ≤30 % the segment turns amber and the % text Reveals in; at ≤15 %
 //! it turns static red with one onset nudge (P2: onset-only, nothing
@@ -123,7 +123,7 @@ pub fn build(on_state: impl Fn(&BatteryState) + 'static) -> Option<gtk4::Button>
         .build();
     ui::segment::adopt(&root, false);
 
-    // Read layer (vision increment 8): click opens the battery's detail.
+    // Read layer: click opens the battery's detail.
     // The battery is the observed reading; the profile is read on open.
     {
         let (pop, body) = popover::chassis(&root);

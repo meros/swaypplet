@@ -9,7 +9,7 @@ use posture_ui::ui::icons;
 
 // ── Now-playing line ──────────────────────────────────────────────────────────
 
-/// The Helm's Now-playing line (spec §3.3, R3-10): one row over the tiles,
+/// The Helm's Now-playing line: one row over the tiles,
 /// a body that opens Now playing and one Play/Pause. Latched per open: it
 /// shows if and only if a player is playing as the Helm opens, and stays
 /// for the whole open, even after its own Pause (then it shows Play). Only
@@ -22,7 +22,7 @@ pub struct NowPlayingLine {
     play: gtk4::Button,
     mpris: Rc<MprisService>,
     latched: std::cell::Cell<bool>,
-    /// False on a compact card, which has no room for it (spec §2.4).
+    /// False on a compact card, which has no room for it.
     allowed: std::cell::Cell<bool>,
 }
 
@@ -296,7 +296,7 @@ impl MediaSection {
 
         // The progress tick lives only while the section is on screen: it
         // starts when the page maps and stops when it unmaps (the page
-        // left, or the Helm closed), so nothing ticks at rest (R3-10).
+        // left, or the Helm closed), so nothing ticks at rest.
         {
             let w = widgets.clone();
             let pt = progress_timer.clone();

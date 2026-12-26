@@ -166,7 +166,7 @@ mod tests {
     /// a serial console, a normal VT, and an ssh pty.
     fn contract() -> Vec<Session> {
         vec![
-            sess("c1", "meros", "ttyS0", "user"),
+            sess("c1", "alex", "ttyS0", "user"),
             sess("c2", "robin", "tty8", "user"),
             sess("c3", "alice", "pts/2", "user"),
         ]
@@ -176,7 +176,7 @@ mod tests {
 
     #[test]
     fn serial_console_has_no_vt_but_is_logged_in() {
-        let r = row(&contract(), "meros", "meros", None, None);
+        let r = row(&contract(), "alex", "alex", None, None);
         assert!(r.logged_in);
         assert_eq!(r.vt, None);
         assert!(r.current);
@@ -184,7 +184,7 @@ mod tests {
 
     #[test]
     fn normal_vt_is_parsed_out() {
-        let r = row(&contract(), "robin", "meros", None, None);
+        let r = row(&contract(), "robin", "alex", None, None);
         assert!(r.logged_in);
         assert_eq!(r.vt, Some(8));
         assert!(!r.current);
@@ -192,14 +192,14 @@ mod tests {
 
     #[test]
     fn ssh_pty_has_no_vt_but_is_logged_in() {
-        let r = row(&contract(), "alice", "meros", None, None);
+        let r = row(&contract(), "alice", "alex", None, None);
         assert!(r.logged_in);
         assert_eq!(r.vt, None);
     }
 
     #[test]
     fn logged_out_user_has_no_session() {
-        let r = row(&contract(), "ghost", "meros", None, None);
+        let r = row(&contract(), "ghost", "alex", None, None);
         assert!(!r.logged_in);
         assert_eq!(r.vt, None);
         assert_eq!(r.session, None);
@@ -208,7 +208,7 @@ mod tests {
     #[test]
     fn fingerprint_tri_state_passes_through() {
         for fp in [Some(true), Some(false), None] {
-            assert_eq!(row(&contract(), "meros", "meros", fp, None).fingerprint, fp);
+            assert_eq!(row(&contract(), "alex", "alex", fp, None).fingerprint, fp);
         }
     }
 
@@ -216,8 +216,8 @@ mod tests {
 
     #[test]
     fn sessions_without_a_tty_dont_count_as_logged_in() {
-        let s = vec![sess("5", "meros", "", "user")];
-        assert!(!row(&s, "meros", "meros", None, None).logged_in);
+        let s = vec![sess("5", "alex", "", "user")];
+        assert!(!row(&s, "alex", "alex", None, None).logged_in);
     }
 
     #[test]
@@ -238,7 +238,7 @@ mod tests {
 
     #[test]
     fn free_vt_skips_occupied_and_respects_configured_order() {
-        let s = vec![sess("2", "meros", "tty8", "user")];
+        let s = vec![sess("2", "alex", "tty8", "user")];
         assert_eq!(free_vt(&s, &[8, 9, 10]), Some(9));
         assert_eq!(free_vt(&s, &[8]), None);
     }
@@ -246,7 +246,7 @@ mod tests {
     #[test]
     fn a_serial_session_never_occupies_a_spare_vt() {
         // "ttyS0" must not be read as VT 0 or, worse, match "tty8" loosely.
-        let s = vec![sess("c1", "meros", "ttyS0", "user")];
+        let s = vec![sess("c1", "alex", "ttyS0", "user")];
         assert_eq!(free_vt(&s, &[8, 9]), Some(8));
     }
 
@@ -254,7 +254,7 @@ mod tests {
     fn cycle_goes_up_then_wraps_to_the_lowest_other_vt() {
         let s = vec![
             sess("3", "robin", "tty9", "user"),
-            sess("1", "meros", "tty2", "user"),
+            sess("1", "alex", "tty2", "user"),
             sess("5", "greeter", "tty10", "greeter"),
         ];
         assert_eq!(next_above(&s, 2).unwrap().session, "3");
@@ -266,7 +266,7 @@ mod tests {
     #[test]
     fn cycle_ignores_sessions_that_arent_on_a_vt() {
         let s = vec![
-            sess("c1", "meros", "ttyS0", "user"),
+            sess("c1", "alex", "ttyS0", "user"),
             sess("c3", "alice", "pts/2", "user"),
         ];
         assert!(next_above(&s, 0).is_none());
@@ -281,7 +281,7 @@ mod tests {
             console,
             sess("7", "robin", "tty8", "user"),
             sess("9", "robin", "tty9", "user"),
-            sess("3", "meros", "tty1", "user"),
+            sess("3", "alex", "tty1", "user"),
         ];
         // "9" is the dispatcher's own session; "4" is a text login.
         assert_eq!(resume_target(&s, "robin", "9").unwrap().session, "7");
@@ -299,18 +299,18 @@ mod tests {
 
     #[test]
     fn a_closing_session_is_never_resumed() {
-        let mut ended = sess("6", "meros", "tty1", "user");
+        let mut ended = sess("6", "alex", "tty1", "user");
         ended.state = "closing".into();
-        let s = vec![ended, sess("8", "meros", "tty8", "user")];
-        assert_eq!(resume_target(&s, "meros", "9").unwrap().session, "8");
-        assert!(resume_target(&s[..1], "meros", "9").is_none());
+        let s = vec![ended, sess("8", "alex", "tty8", "user")];
+        assert_eq!(resume_target(&s, "alex", "9").unwrap().session, "8");
+        assert!(resume_target(&s[..1], "alex", "9").is_none());
     }
 
     #[test]
     fn logged_out_detection_drives_the_greeter_slot() {
-        let users = vec!["meros".to_string(), "robin".to_string()];
+        let users = vec!["alex".to_string(), "robin".to_string()];
         let both = vec![
-            sess("1", "meros", "tty2", "user"),
+            sess("1", "alex", "tty2", "user"),
             sess("3", "robin", "tty9", "user"),
         ];
         assert!(!anyone_logged_out(&both, &users));

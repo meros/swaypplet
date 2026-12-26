@@ -1,8 +1,7 @@
 //! Native status bar — waybar replacement.
 //!
-//! One layer surface per output, bottom-anchored frosted card matching the
-//! waybar geometry it replaces (height 38, margins 0 4 4 4, radius half its height —
-//! see users/modules/waybar.nix in the nixos repo). `Layer::Top` with an
+//! One layer surface per output, bottom-anchored frosted card (height 38,
+//! margins 0 4 4 4, radius half its height). `Layer::Top` with an
 //! auto exclusive zone so tiled windows sit above the bar + margins, while
 //! the Overlay panel/OSD/launcher surfaces still stack over it.
 //!
@@ -51,7 +50,7 @@ const APP_ID: &str = "dev.posture.bar";
 struct BarWindow {
     #[allow(dead_code)] // held for its Drop: the surface lives as long as this
     surface: Surface,
-    /// OSD interjections route here (BAR_VISION increment 5).
+    /// OSD interjections route here (docs/BAR.md).
     decision: decision::DecisionSlot,
 }
 
@@ -221,7 +220,7 @@ fn build_bar_window(bar: &BarManager, monitor: &gdk::Monitor) -> (Surface, decis
     let right = gtk4::Box::builder()
         .orientation(gtk4::Orientation::Horizontal)
         .build();
-    // Right cluster order per the vision: media mark, pins, messages, tray,
+    // Right cluster order: media mark, pins, messages, tray,
     // hazard lane, then the instrument track. Media, messages and tray follow
     // the Bar tab's switches themselves because they also hide while empty.
     right.append(&media::build(mpris, audio));

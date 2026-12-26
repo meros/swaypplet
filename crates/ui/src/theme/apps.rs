@@ -1,5 +1,4 @@
-//! The shell's appearance, published to apps
-//! (docs/prior-art/theming/xdg-portal-appearance.md).
+//! The shell's appearance, published to apps.
 //!
 //! The panel writes the inputs on screen to the GNOME settings that
 //! xdg-desktop-portal-gtk and -gnome serve as `org.freedesktop.appearance`:

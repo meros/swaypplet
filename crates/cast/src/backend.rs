@@ -27,7 +27,7 @@
 //! navigates the receiver itself to the page. With `force: false` DashCast
 //! (an https page) loads ours (plain http) in an iframe, which the browser
 //! blocks as mixed content: the TV sat on "loading http..." and never asked
-//! for the page (2026-10-23, Vardagsrummet TV). The prototype that worked
+//! for the page (2026-10-23). The prototype that worked
 //! was cast by `catt`, so it had used `force: true` all along.
 //! [`LivePage::force`] is the switch.
 //!
@@ -618,7 +618,7 @@ mod tests {
     fn device(address: &str, port: u16, video: bool) -> Device {
         Device {
             id: "daf6".into(),
-            name: "Vardagsrummet TV".into(),
+            name: "Living room TV".into(),
             model: Some("Chromecast".into()),
             address: address.into(),
             port,
@@ -629,10 +629,10 @@ mod tests {
 
     #[test]
     fn a_tv_gets_cast_a_viewer_gets_vnc_and_a_speaker_gets_nothing() {
-        let tv = Target::Device(device("192.168.1.107", 8009, true));
+        let tv = Target::Device(device("192.0.2.7", 8009, true));
         assert_eq!(for_target(&tv).map(|b| b.name()), Some("Cast"));
         assert_eq!(for_target(&Target::Viewer).map(|b| b.name()), Some("VNC"));
-        let speaker = Target::Device(device("192.168.1.28", 8009, false));
+        let speaker = Target::Device(device("192.0.2.8", 8009, false));
         assert!(for_target(&speaker).is_none());
         let unresolved = Target::Device(device("tv.local", 8009, true));
         assert!(for_target(&unresolved).is_none());
@@ -652,10 +652,10 @@ mod tests {
     #[test]
     fn a_session_record_round_trips() {
         assert_eq!(
-            parse_record("192.168.1.107:8009\nsession-7\n"),
-            Some(("192.168.1.107:8009".parse().unwrap(), "session-7".into()))
+            parse_record("192.0.2.7:8009\nsession-7\n"),
+            Some(("192.0.2.7:8009".parse().unwrap(), "session-7".into()))
         );
-        assert_eq!(parse_record("192.168.1.107:8009\n"), None);
+        assert_eq!(parse_record("192.0.2.7:8009\n"), None);
         assert_eq!(parse_record("nonsense\nx\n"), None);
     }
 

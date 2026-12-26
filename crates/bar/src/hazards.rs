@@ -1,5 +1,5 @@
 //! Hazard lane — standing amber conditions, right cluster between the
-//! tray and the instrument track (docs/BAR_VISION.md, increment 7).
+//! tray and the instrument track (docs/BAR.md).
 //!
 //! Zero width when healthy: the lane owns no margins or padding; each
 //! glyph carries its own inside a 200 ms Revealer, so an empty lane
@@ -294,7 +294,7 @@ fn banned_tooltip(banned: &[String]) -> Option<String> {
 }
 
 /// One appear-only hazard capsule: a warning-tinted micro-pill (armed, not
-/// act-now: red stays "act now", vision P3) behind a 200 ms structural
+/// act-now: red stays "act now", docs/BAR.md P3) behind a 200 ms structural
 /// Revealer, collapsed to zero width when its condition is clear.
 fn hazard(glyph: &str) -> (gtk4::Revealer, gtk4::Label) {
     let label = gtk4::Label::builder()
@@ -378,7 +378,7 @@ mod tests {
                 output: "HEADLESS-3".into(),
                 target,
                 backend: "Cast",
-                location: "Vardagsrummet TV, under a second behind".into(),
+                location: "Living room TV, under a second behind".into(),
             }),
             ..cast::View::default()
         }
@@ -388,16 +388,16 @@ mod tests {
     fn the_extra_screen_glyph_says_what_runs_and_only_while_it_does() {
         let tv = cast::discovery::Device {
             id: "daf6".into(),
-            name: "Vardagsrummet TV".into(),
+            name: "Living room TV".into(),
             model: Some("Chromecast".into()),
-            address: "192.168.1.107".into(),
+            address: "192.0.2.7".into(),
             port: 8009,
             video: true,
             group: false,
         };
         let text = extra_screen_tooltip(&session(Target::Device(tv)), true).unwrap();
         assert!(
-            text.starts_with("Extra screen on Vardagsrummet TV\n"),
+            text.starts_with("Extra screen on Living room TV\n"),
             "{text}"
         );
         assert!(

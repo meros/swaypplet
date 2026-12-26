@@ -412,7 +412,7 @@ impl Osd {
         osd
     }
 
-    /// Install the bar route (docs/BAR_VISION.md, increment 5): while the
+    /// Install the bar route (docs/BAR.md): while the
     /// focused window is not fullscreen, volume/brightness displays render
     /// as the decision-slot interjection instead of the center card. Lock
     /// indicators (caps/num/scroll) always keep the card.

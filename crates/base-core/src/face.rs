@@ -221,7 +221,7 @@ pub fn start(tx: Sender<Request>) {
 mod tests {
     use super::*;
 
-    const SAMPLE: &str = r#"{"parameters":{"id":"q7","stage":"confirm","purpose":"elevate","target_user":"meros","peer":{"uid":0,"pid":31844,"exe":"/run/wrappers/bin/sudo","cmdline":"sudo systemctl restart foo"},"expires_ms":6000},"continues":true}"#;
+    const SAMPLE: &str = r#"{"parameters":{"id":"q7","stage":"confirm","purpose":"elevate","target_user":"alex","peer":{"uid":0,"pid":31844,"exe":"/run/wrappers/bin/sudo","cmdline":"sudo systemctl restart foo"},"expires_ms":6000},"continues":true}"#;
 
     #[test]
     fn a_registration_is_alive_until_faced_closes_it_even_behind_its_reply() {
@@ -251,7 +251,7 @@ mod tests {
     fn a_confirm_request_is_read_off_the_stream() {
         assert_eq!(field(SAMPLE, "id"), Some("q7"));
         assert_eq!(field(SAMPLE, "stage"), Some("confirm"));
-        assert_eq!(field(SAMPLE, "target_user"), Some("meros"));
+        assert_eq!(field(SAMPLE, "target_user"), Some("alex"));
         assert_eq!(field(SAMPLE, "exe"), Some("/run/wrappers/bin/sudo"));
         assert_eq!(number(SAMPLE, "pid"), Some(31844));
         assert_eq!(number(SAMPLE, "expires_ms"), Some(6000));

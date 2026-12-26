@@ -372,7 +372,7 @@ fn parse_line(line: &str) -> Option<HelperEvent> {
 /// Heuristic: does this PAM info line refer to the fingerprint reader?
 ///
 /// Info lines only. It used to be applied to prompts as well, and pam_race's
-/// own prompt ("Password, finger or face for meros: ") matched it, so the one
+/// own prompt ("Password, finger or face for alex: ") matched it, so the one
 /// line that asks for the password was being read as a reader hint. A prompt
 /// is a prompt; only pam_fprintd's `PAM_TEXT_INFO` chatter needs classifying.
 pub fn is_fingerprint_hint(text: &str) -> bool {

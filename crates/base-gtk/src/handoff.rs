@@ -1,6 +1,5 @@
 //! Tell sway where a picture of what is about to appear is on screen, so
-//! the window grows out of it (the swayfx `handoff` command,
-//! nixos patches/swayfx-handoff.patch).
+//! the window grows out of it (the compositor's `handoff` command).
 //!
 //! The command takes layout coordinates, and a widget only knows where it
 //! is inside its surface. Layer shell does not tell a client where the

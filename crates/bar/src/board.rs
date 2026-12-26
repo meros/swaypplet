@@ -1,10 +1,10 @@
 //! The board — four-bay cross-task instrument, middle segment of the
-//! bar's right track (docs/BAR_VISION.md, increment 3).
+//! bar's right track (docs/BAR.md).
 //!
 //! Replaces the per-output task pill: one fixed bay per task 1-4,
 //! identical on every output, so the whole cross-task picture is one
 //! glance. Position encodes task, each bay draws its numeral, hue only
-//! reinforces (vision P3) — every state stays distinct under grayscale:
+//! reinforces (docs/BAR.md P3) — every state stays distinct under grayscale:
 //! socket = the lowest fill, working = mid fill, waiting = bright hue fill,
 //! stopped = near-off dot, stale = amber hollow OFF-flag. Motion is
 //! onset-only (P2): one SlideBin nudge when a bay turns unacked-waiting,
@@ -16,8 +16,7 @@
 //! `lib.rs`) shows it. The accent ripple it
 //! used to stamp is gone with the bar's task hue.
 //!
-//! Bay click opens the read-layer task popover (`popover.rs`, vision
-//! increment 8); the old direct task-find/task-rename click bindings live
+//! Bay click opens the read-layer task popover (`popover.rs`); the old direct task-find/task-rename click bindings live
 //! there as footer actions.
 
 use std::cell::RefCell;

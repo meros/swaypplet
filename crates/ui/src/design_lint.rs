@@ -176,7 +176,7 @@ impl Rule {
                 "build the surface with `shell::Surface::builder(app, Namespace::…)`; it owns the window's creation and its teardown order (docs/design-system.md §6.1)"
             }
             LayerNamespace => {
-                "name the namespace with `shell::Namespace`; a new surface adds a variant there, and a glass row in the nixos repo's `sessionSurfaces`"
+                "name the namespace with `shell::Namespace`; a new surface adds a variant there, and a glass row in the session's sway config"
             }
             RustUiClass => {
                 "a component's classes are its own: call the component (`ui::set_weight`, `ui::set_busy`, `ui::entry::adopt` …), or give it the setter it lacks in crates/ui/src/ui/"

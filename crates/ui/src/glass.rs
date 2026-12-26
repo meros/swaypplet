@@ -1,7 +1,7 @@
 //! The liquid-glass material, as something that can be read, edited and
 //! pushed at a running compositor.
 //!
-//! Nix owns the shipped material (nixos `users/modules/theme/glass.nix`) and
+//! Nix owns the shipped material (`glass.nix`) and
 //! writes it, the four geometries and the namespace table to
 //! `/etc/posture/glass.json`. That file is the *system default*: the state a
 //! Reset returns to, and the baseline an override is an override of. Its
@@ -454,8 +454,8 @@ impl System {
     /// one line each; empty when they agree.
     ///
     /// Both are hand-kept copies of one fact, which surfaces get which glass,
-    /// held on two sides of a repository boundary (the nixos repo's
-    /// `sessionSurfaces`, and the code that names the surfaces). A namespace
+    /// held on two sides of a repository boundary (the system
+    /// config, and the code that names the surfaces). A namespace
     /// in the file that no surface asks for is a row the pane pushes edits
     /// at for nothing (a renamed or deleted surface); a glass namespace the
     /// file lacks is a surface the compositor leaves bare and the pane never

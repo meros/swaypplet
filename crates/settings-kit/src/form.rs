@@ -187,9 +187,7 @@ pub fn row() -> gtk4::Box {
 /// but never narrower than `.settings-control`, so a column of dropdowns
 /// lines up on both edges: the row reads label, then value, as a sentence
 /// does (macOS System Settings, GNOME 47, iOS). A text field fills the
-/// row instead. Filling every row from a fixed gutter was the other answer
-/// the 2026-09 alternatives zoo rendered (docs/alternatives-zoo.html); the
-/// owner chose this one.
+/// row instead.
 pub fn kind_row(label: &str, control: &impl IsA<gtk4::Widget>) -> gtk4::Box {
     let row = row();
     let control = control.as_ref();

@@ -1949,7 +1949,7 @@ mod tests {
     #[test]
     fn device_names_are_trimmed_and_empty_or_unkeyed_ones_dropped() {
         let raw = serde_json::json!({"devices": {"names": {
-            "net:f4:a8:0d:5b:70:33": "  Desk dock ",
+            "net:02:00:00:00:00:0a": "  Desk dock ",
             "audio:alsa_output.x": "",
             "no-kind": "Lost",
             "input:": "Lost too",
@@ -1957,7 +1957,7 @@ mod tests {
         let s = serde_json::from_value::<Settings>(raw).unwrap().sanitized();
         let names = s.devices.unwrap().names;
         assert_eq!(names.len(), 1);
-        assert_eq!(names["net:f4:a8:0d:5b:70:33"], "Desk dock");
+        assert_eq!(names["net:02:00:00:00:00:0a"], "Desk dock");
     }
 
     #[test]
@@ -2433,8 +2433,8 @@ mod tests {
         assert_eq!(WallpaperMode::parse("cover"), None);
     }
 
-    /// `crates/model/data/settings-defaults.json` is what `cross-repo-guard.nix` checks
-    /// `theme/settings.nix` against, so it has to be exactly the shape and
+    /// `crates/model/data/settings-defaults.json` is what a Nix config checks
+    /// its settings against, so it has to be exactly the shape and
     /// the defaults this build carries. Regenerate it with
     /// `cargo test -- --ignored write_settings_defaults` when a field is
     /// added.

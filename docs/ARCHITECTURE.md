@@ -4,7 +4,7 @@ A review written after the December 2026 leak (docs/LEAKS.md), which ran
 the panel up by 1–2 GB a day for weeks while an hourly restart hid it. The
 leak was a symptom. This page names the structures that made it easy, the
 target that makes it hard, and the order to get there. Evidence is cited as
-of commit 9eea8d8 (122k lines, 307 files, 41 crates).
+of 10 December 2026 (122k lines, 307 files, 41 crates).
 
 ## The diagnosis in one paragraph
 
@@ -76,7 +76,7 @@ weakly.
 ### Quality and observability
 
 11. **Nothing runs the tests automatically.** No CI; merged PRs carry no
-    checks; the deploy build runs no tests; `nx-check` does not build; the
+    checks; the deploy build runs no tests; the
     pre-push hook is the only gate and it is skippable; squash merges are
     never tested as merged.
 12. **Widget tests passed without running.** `gtk_test::run` skipped its
@@ -146,20 +146,20 @@ order (alpha handle first) keeps holding.
   together: they share the resolved theme and the handoff that measures the
   bar to place the Helm. The hourly memcheck becomes `MemoryHigh`,
   `MemoryMax` and `Restart=always` in the unit.
-- **One contract with the nixos repo.** Rust types with
+- **One contract with the system configuration.** Rust types with
   `deny_unknown_fields` and a `version`, a JSON Schema generated from them
-  into the repo, the nixos side validating its `toJSON` against it at
-  evaluation, so failures stay at `nx-check` time. The nine hand-held
+  into the repo, so that a Nix configuration can check its settings when it
+  is evaluated. The nine hand-held
   tables move into those files one by one (workspace labels first), and
-  each `cross-repo-guard` assertion is deleted as its table moves.
+  each check a configuration keeps by hand goes as its table moves.
 
 ### Quality
 
 | When | What |
 |---|---|
 | Per commit | fmt and clippy on the touched crates, next to the Cargo.nix hook |
-| Per push and PR (CI on a self-hosted runner, on the PR head and the merge ref) | `cargo test` inside a headless sway with `POSTURE_REQUIRE_DISPLAY=1`, so widget tests fail rather than skip; clippy `-D warnings` with `unsafe_op_in_unsafe_fn` and `undocumented_unsafe_blocks`; cargo-deny; the leak soak; frame-bench `--gate`; the hidden-panel wakeup budget |
-| Nightly (a timer on the laptop, results through the existing issue path) | cargo-fuzz on markup, bodies and IPC parsers; miri on the pure-Rust `unsafe`, ASan plus the soak for the FFI; a two-hour soak whose widget census and RSS slope must stay flat |
+| Per push and PR (CI, on the PR head and the merge ref) | `cargo test` inside a headless sway with `POSTURE_REQUIRE_DISPLAY=1`, so widget tests fail rather than skip; clippy `-D warnings` with `unsafe_op_in_unsafe_fn` and `undocumented_unsafe_blocks`; cargo-deny; the leak soak; frame-bench `--gate`; the hidden-panel wakeup budget |
+| Nightly | cargo-fuzz on markup, bodies and IPC parsers; miri on the pure-Rust `unsafe`, ASan plus the soak for the FFI; a two-hour soak whose widget census and RSS slope must stay flat |
 | In production | one structured journal line a minute (RSS, anonymous memory, census top deltas, wakeups, late frames, idle CPU) as journald fields, so `journalctl -o json` is the time series; the census check at error level; a memcheck restart filed as a crash-class event with the census attached, so a leak lands in the Quality tab instead of blinking the bar; full-size cores; 30 days of journal |
 
 The headless check exists (`checks.tests`, nix/headless-session.sh): a

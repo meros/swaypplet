@@ -39,7 +39,7 @@ use crate::grading::{self, PreviewGuard};
 use crate::phase::StageGeometry;
 
 /// Minimum pointer travel (px) after a list rebuild before hover may steal
-/// keyboard selection (R1-15).
+/// keyboard selection.
 pub const POINTER_SLOP: f64 = 2.0;
 
 /// Live thumbnail dimensions for `WINDOW_PROVIDER` rows (`100×56`, exact 16:9).

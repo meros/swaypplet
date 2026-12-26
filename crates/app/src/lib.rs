@@ -434,7 +434,7 @@ fn dispatch(
             trigger_osd(&state.borrow(), cmd);
         }
         PanelCommand::BadOsd(words) => log::warn!("Unknown OSD command: {words:?}"),
-        // Super+Space (the nixos repo's sway.nix): sway's binding event
+        // Super+Space: sway's binding event
         // for `nop posture toggle`, or a `posture toggle` client over
         // D-Bus. Never a signal to a pid file's pid: a second activation
         // shows or hides the panel.
@@ -585,8 +585,8 @@ pub fn run() {
         // ── Main panel window ────────────────────────────────────────────────
 
         // One connection to the sound server for the whole process: the
-        // panel section reads it, and (BAR_VISION increment 7) the hazard
-        // lane's microphone glyph reads the same snapshot.
+        // panel section reads it, and the hazard lane's
+        // microphone glyph reads the same snapshot.
         let audio = posture_audio::AudioService::start();
 
         // The Helm is built just after startup and kept; settings is built
@@ -684,7 +684,7 @@ pub fn run() {
                     }
                 });
             }
-            // Stop-notification policy (vision O2): the store resolves a
+            // Stop-notification policy: the store resolves a
             // notification's claude-pid hint to task + visibility here,
             // where the sway model lives — same /proc parent-chain hop and
             // ":tN" parse the task scan uses. Bar disabled → no resolver →
@@ -726,7 +726,7 @@ pub fn run() {
             // output (crates/label/src/). Needs the sway model, so it lives with
             // the bar.
             st.labels = Some(posture_label::Labels::new(app, sway.clone()));
-            // OSD interjection (BAR_VISION increment 5): volume and brightness
+            // OSD interjection (docs/BAR.md): volume and brightness
             // render in the bar's decision slot rather than as the
             // center-screen card.
             //
@@ -842,7 +842,7 @@ pub fn run() {
     });
 
     // ── Keys from sway with no process in between ───────────────────────────
-    // `bindsym … nop posture <words>` (sway.nix): sway tells this process
+    // `bindsym … nop posture <words>`: sway tells this process
     // the binding it ran, over its IPC socket, and the words are dispatched
     // here exactly as `posture <words>` would be over D-Bus, minus the
     // 40-150 ms that starting that client costs (`watch_panel_bindings`).

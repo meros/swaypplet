@@ -62,8 +62,8 @@ impl Preset {
     }
 }
 
-/// The shipped material, field for field: `theme/glass.nix`'s `material` in
-/// the nixos repo, which the compositor is running right now.
+/// The shipped material, field for field: what `/etc/posture/glass.json`
+/// holds where the system config has not changed it.
 ///
 /// Kept in the binary as well as in Nix on purpose. `System` reads the file
 /// and is therefore whatever the last rebuild put there and nothing at all on
@@ -220,7 +220,7 @@ mod tests {
         // surfaces.
         //
         // `Bubble` is the exception because the shipped material is
-        // (theme/glass.nix in the nixos repo says why). `frost` is not in
+        // mirror-smooth with a soft reflection. `frost` is not in
         // this rule: the mode owns it, and a preset moves it with
         // `frost_scale`.
         for p in &ALL {
@@ -350,8 +350,7 @@ mod tests {
         }
     }
 
-    /// `Bubble` as JSON, which `cross-repo-guard.nix` in the nixos repo
-    /// checks `theme/glass.nix`'s `material` against.
+    /// `Bubble` as JSON, for a system config to check its material against.
     fn shipped_json() -> String {
         let mut json = serde_json::to_string_pretty(&ALL[0].material()).unwrap();
         json.push('\n');

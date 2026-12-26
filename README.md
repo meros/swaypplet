@@ -220,7 +220,6 @@ bindsym Print exec posture screenshot region
 | [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | The render harness, the checks and the crate layout |
 | [docs/QUALITY.md](docs/QUALITY.md) | Problem reports and crash reports |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | What is in progress, what is next, and what was rejected and why |
-| [docs/prior-art](docs/prior-art/README.md) | A databank of 332 entries on what desktop shells got right and wrong |
 
 [docs/README.md](docs/README.md) indexes the rest.
 
