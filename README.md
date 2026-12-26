@@ -44,8 +44,9 @@ is not supported yet.
 ### Session and tools
 
 - **Lock screen.** Password and fingerprint unlock work side by side, and the password dialog
-  (polkit agent) uses the same card. Posture refuses to lock when no password could unlock the
-  screen, and says why.
+  (polkit agent) uses the same card. Before locking, Posture checks that the
+  `posture-lock` PAM service exists. If missing, Posture does not lock and says why in a
+  notification. It does not test your password or PAM setup.
 - **Screenshots and recording.** You can capture a region, a window, a screen or a colour, and you
   can mark up or pixelate an image before you share it. A chooser with live pictures lets you pick
   what to share in a call.
@@ -109,8 +110,8 @@ out and log in again.
 
 The module starts the shell, the idle manager and the password dialog, and sets up the lock
 screen's password, sound, battery, fonts and screen sharing. It does not turn on NetworkManager
-(network page) or BlueZ (Bluetooth page). `posture lock --check` says whether a password can open
-the lock.
+(network page) or BlueZ (Bluetooth page). `posture lock --check` checks if the
+`posture-lock` PAM service exists without locking. It does not test your password or PAM setup.
 
 [docs/INSTALL.md](docs/INSTALL.md) has the full steps, what to turn off in a sway config of your
 own, and the way back.

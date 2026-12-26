@@ -96,7 +96,7 @@ GNOME login on the same computer stays as it is.
 ## Check the lock before you need it
 
 ```sh
-posture lock --check      # says whether a password can open the lock here
+posture lock --check      # checks if posture-lock PAM service exists
 loginctl lock-session     # locks
 ```
 
