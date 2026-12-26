@@ -684,7 +684,7 @@ pub fn run() {
             app,
             sway.clone(),
             audio.clone(),
-            Some(store_activate.clone()),
+            store_activate.clone(),
             toggle,
         );
         // Workspace names: a pill that follows the workspace on each

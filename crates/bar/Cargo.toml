@@ -23,7 +23,6 @@ gtk4-layer-shell.workspace = true
 glib.workspace = true
 gio.workspace = true
 log.workspace = true
-libc.workspace = true
 system-tray.workspace = true
 
 [lints]

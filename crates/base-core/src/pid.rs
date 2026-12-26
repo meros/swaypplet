@@ -1,5 +1,5 @@
-//! The panel's pid file. The panel writes it (`app`); the standalone bar's
-//! start button (`bar::start`) signals the pid in it.
+//! The panel's pid file. The panel writes it (`app`), and the `posture-toggle`
+//! wrapper (crates/posture/scripts) signals the pid in it.
 
 /// Pid file lives in the per-user runtime dir (mode 0700), so no other user
 /// can forge or clobber it. The /tmp fallback matches the wrapper scripts'

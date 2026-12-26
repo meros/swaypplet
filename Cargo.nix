@@ -4523,10 +4523,6 @@ rec {
             packageId = "posture-app";
           }
           {
-            name = "posture-bar";
-            packageId = "posture-bar";
-          }
-          {
             name = "posture-base-core";
             packageId = "posture-base-core";
           }
@@ -4874,10 +4870,6 @@ rec {
           {
             name = "gtk4-layer-shell";
             packageId = "gtk4-layer-shell";
-          }
-          {
-            name = "libc";
-            packageId = "libc";
           }
           {
             name = "log";

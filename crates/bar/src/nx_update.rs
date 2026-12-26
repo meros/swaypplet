@@ -73,11 +73,8 @@ fn view(snapshot: &Option<Prebuilt>) -> Option<(&Prebuilt, Shown)> {
     Some((p, p.shown()?))
 }
 
-fn report_failure(store: Option<&StoreRef>, error: &str) {
+fn report_failure(store: &StoreRef, error: &str) {
     log::warn!("nx update: {error}");
-    let Some(store) = store else {
-        return;
-    };
     store_add(
         store,
         Notification {
@@ -93,7 +90,7 @@ fn report_failure(store: Option<&StoreRef>, error: &str) {
     );
 }
 
-pub fn build(service: &Rc<PrebuiltService>, notifications: Option<StoreRef>) -> gtk4::Button {
+pub fn build(service: &Rc<PrebuiltService>, notifications: StoreRef) -> gtk4::Button {
     let glyph = gtk4::Label::new(Some(ICON_DOWNLOAD));
     let btn = gtk4::Button::builder()
         .child(&glyph)
@@ -146,7 +143,7 @@ pub fn build(service: &Rc<PrebuiltService>, notifications: Option<StoreRef>) -> 
             spawn_work(nx_prebuilt::start_apply, move |result| {
                 in_flight.set(false);
                 if let Err(e) = result {
-                    report_failure(notifications.as_ref(), &e);
+                    report_failure(&notifications, &e);
                 }
             });
         });
