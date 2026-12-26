@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # Sourced, not run: a headless sway and a session bus for the rest of this
-# shell, so `cargo test` after it builds real widgets (flake.nix
-# `checks.tests`). POSTURE_REQUIRE_DISPLAY makes a widget test that cannot
+# shell, so `cargo test` after it builds real widgets
+# (dev/check.sh). POSTURE_REQUIRE_DISPLAY makes a widget test that cannot
 # reach the compositor fail instead of skipping (crates/ui/src/gtk_test.rs).
 # `headless_session_stop` ends both.
 #
