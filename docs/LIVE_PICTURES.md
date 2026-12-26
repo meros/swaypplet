@@ -28,6 +28,27 @@ A limit also slowed the windows themselves. A window out of sight is told to
 draw its next picture only when a copy of it is made, so a pin at 30 a second
 held a 60 a second video back to about 35.
 
+## Under Poise: no pictures at all
+
+A compositor with `poise_window_view_v1` draws the windows itself, in the
+panel, where the panel says (`posture_ui::window_view`). Then there is no
+capture, no average and no repaint: a pin that stands still sends nothing
+while its video plays. Pins, the bar's peek, the pins popover and the share
+menu use it for windows. `Live::draw_by_compositor` is the one switch.
+`POSTURE_LIVE=capture` turns it off, to compare.
+
+A Poise without the protocol gets the capture, as sway does. Poise can also
+be replaced while Posture runs (`poise-host ctl switch` and `ctl back`). A
+pin on screen then asks again as soon as Posture is connected to the new
+one, and gets what that one can do.
+
+These still capture, also under Poise:
+
+- **Pictures of whole screens** (the Displays page, another screen in the
+  share menu): the protocol shows windows.
+- **Rows of a list that scrolls** (the launcher, the Helm's results): Poise
+  draws above all that we paint, and the list would not clip it.
+
 ## What it costs
 
 `dev/live-bench.sh`, sway, 1920x1080 videos on a workspace out of sight,
@@ -60,25 +81,29 @@ offscreen at 60 Hz with this Posture:
 
 Poise copies the tiled ten at their own full 1920x1080, ten times the pixels
 of sway's: 27 % of the GPU in Poise and 52 % in Posture with the fix, against
-18 % and 6 % on sway. The ideas below would save most there.
+18 % and 6 % on sway.
+
+Now Poise draws the windows itself. The same Poise, offscreen at 60 Hz, with
+`POSTURE_LIVE=capture` and without, one run each:
+
+| Scene | Captured: drawn / sent | GPU | Drawn by Poise: drawn / sent | GPU |
+|---|---|---|---|---|
+| one at 30 | 72 / 72 | 6.0 + 1.8 % | 93 / 0 | 8.2 + 0 % |
+| one at 60 | 68 / 68 | 5.9 + 1.8 % | 182 / 0 | 16.3 + 0 % |
+| ten at 30 | 628 / 623 | 23.8 + 54.3 % | 920 / 0 | 20.8 + 0 % |
+| ten at 60 | 797 / 793 | 24.1 + 47.6 % | 1107 / 0 | 24.8 + 0 % |
+
+One video uses more of the GPU than before, because now every picture of it
+is shown; for each picture it uses less.
 
 `dev/gate.sh` runs `dev/live-bench.sh --gate`. It fails when a video's
 pictures are lost, or when a window at rest or a hidden pin causes copies or
-repaints.
+repaints. Under a Poise that draws the windows (`--compositor poise`) any copy
+or picture sent for a pin fails too.
 
-## Cheaper under Poise: two ideas
+## Not built: a copy at the size shown
 
-Neither is built or measured. Both need a change in Poise, and Posture would
-keep the capture above for every other compositor.
-
-1. **Copy at the size shown.** A capture source for a window with a crop and
-   a size. Poise draws the window straight into Posture's small buffer. That
-   removes the full-size copy and the average in Posture, and it fits the
-   capture protocol as it is: the session's buffer size is the small one.
-   The pin still repaints for each picture.
-2. **No copy.** Posture places a subsurface and names a window, a crop, a
-   size and corner radii; Poise draws the window itself there, as it does
-   for Super+Tab. That removes the copy, the average and the pin's repaint,
-   and leaves one more textured rectangle in the frame Poise draws anyway.
-   Open questions: how it is averaged down to a small size without shimmer,
-   and what a screenshot or a share of the pin contains.
+For the pictures that are still captured under Poise, a capture source with
+a crop and a size would remove the full-size copy and the average in
+Posture: Poise would draw the window straight into the small buffer. It fits
+the capture protocol as it is. The picture would still repaint each time.

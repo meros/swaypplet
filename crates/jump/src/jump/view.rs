@@ -12,7 +12,8 @@
 //!
 //! Frames come through `feed.rs`, so a pin and a peek of the same workspace
 //! share one capture. [`View::stop`] lets go of it; a hidden view costs
-//! nothing.
+//! nothing. Under Poise there is no capture: the compositor draws the windows
+//! in the card itself (`posture_ui::window_view`).
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -153,7 +154,7 @@ impl View {
     /// workspace changed shape or the view was stopped.
     pub fn show_scene(&mut self, scene: Option<Scene>) {
         let wanted = Shown::Workspace(scene);
-        if self.shown == wanted && self.feed.is_some() {
+        if self.shown == wanted && self.feed.as_ref().is_some_and(Feed::is_alive) {
             return;
         }
         let Shown::Workspace(scene) = &wanted else {
@@ -177,15 +178,14 @@ impl View {
             &mut self.live.borrow_mut(),
         );
         self.holder.append(&picture);
-        let wants = self.live.borrow().wants(None, self.scale);
-        self.feed = feed::subscribe(wants, &self.live);
+        self.feed = feed::show(&self.live, None, self.scale);
         self.shown = wanted;
     }
 
     /// Show `crop` of the window `id`, which is `size` in sway's pixels.
     pub fn show_region(&mut self, id: &str, crop: Crop, size: (i32, i32)) {
         let wanted = Shown::Region(id.to_string(), size);
-        if self.shown == wanted && self.feed.is_some() {
+        if self.shown == wanted && self.feed.as_ref().is_some_and(Feed::is_alive) {
             return;
         }
         self.clear();
@@ -204,15 +204,16 @@ impl View {
         picture.set_corners([posture_tokens::radius("tile") as f32; 4]);
         self.holder.append(&picture);
         self.live.borrow_mut().add(id.to_string(), picture);
-        let wants = self.live.borrow().wants(Some(crop), self.scale);
-        self.feed = feed::subscribe(wants, &self.live);
+        self.feed = feed::show(&self.live, Some((crop, size)), self.scale);
         self.shown = wanted;
     }
 
-    /// Stop the frames. The picture stays as it was, and the next show
-    /// starts them again.
+    /// Stop the frames of a card that is about to hide. The picture stays
+    /// as it was, and the next show starts them again. Windows the
+    /// compositor draws stay in the card while it slides out: they cost
+    /// nothing once it is gone.
     pub fn stop(&mut self) {
-        self.feed = None;
+        self.feed.take_if(|feed| !feed.is_drawn_by_compositor());
     }
 
     fn clear(&mut self) {

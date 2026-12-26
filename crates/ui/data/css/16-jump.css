@@ -23,6 +23,12 @@
     background-color: transparent;
 }
 
+/* The compositor draws the window over it, see-through where the window is:
+   the app's icon would show through a terminal. */
+.jump-window.drawn .jump-window-panel {
+    opacity: 0;
+}
+
 /* The workspace view (crates/jump/src/jump/view.rs), the card content a pin and the
    bar's peek share: the picture over a footer. The footer says what it is
    and what it does: the mark and the label always, the hint and the
