@@ -85,7 +85,8 @@ pub(crate) type Sheet = Vec<(Section, Vec<Row>)>;
 /// One printed line: the keys on the left, what they do on the right.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Row {
-    pub keys: String,
+    /// One cap for each modifier set that does it: `⌘ q` and `⌘⇧ q`.
+    pub keys: Vec<String>,
     pub label: String,
 }
 
@@ -384,15 +385,17 @@ fn describe(command: &str) -> (Section, String, Option<&'static str>) {
         ),
 
         // ── Windows ──
-        ["focus", dir] if is_direction(dir) => (Section::Windows, "Focus".into(), Some("focus")),
+        ["focus", dir] if is_direction(dir) => {
+            (Section::Windows, "Go to window".into(), Some("focus"))
+        }
         ["move", dir] if is_direction(dir) => {
             (Section::Windows, "Move window".into(), Some("move"))
         }
         ["resize", ..] => (Section::Windows, "Resize".into(), Some("resize")),
-        ["focus", "parent"] => (Section::Windows, "Focus the group around it".into(), None),
+        ["focus", "parent"] => (Section::Windows, "Select the group around it".into(), None),
         ["focus", "mode_toggle"] => (
             Section::Windows,
-            "Focus floating or tiled windows".into(),
+            "Go to floating or tiled windows".into(),
             None,
         ),
         ["mode", "resize" | "\"resize\""] => {
@@ -404,13 +407,15 @@ fn describe(command: &str) -> (Section, String, Option<&'static str>) {
         ["splitv"] | ["split", "v" | "vertical"] => {
             (Section::Windows, "Next window below".into(), None)
         }
-        ["layout", "toggle", "split"] => (Section::Windows, "Toggle split".into(), None),
+        ["layout", "toggle", "split"] => (Section::Windows, "Beside or below".into(), None),
+        ["layout", "stacking"] => (Section::Windows, "Windows in a stack".into(), None),
+        ["layout", "tabbed"] => (Section::Windows, "Windows in tabs".into(), None),
         ["layout", mode] => (Section::Windows, capitalize(mode), None),
         ["fullscreen", ..] => (Section::Windows, "Fullscreen".into(), None),
-        ["floating", "toggle"] => (Section::Windows, "Float toggle".into(), None),
-        ["sticky", "toggle"] => (Section::Windows, "Sticky toggle".into(), None),
-        ["kill"] => (Section::Windows, "Kill window".into(), None),
-        ["scratchpad", "show"] => (Section::Windows, "Scratchpad show".into(), None),
+        ["floating", "toggle"] => (Section::Windows, "Float or tile the window".into(), None),
+        ["sticky", "toggle"] => (Section::Windows, "Keep on every workspace".into(), None),
+        ["kill"] => (Section::Windows, "Close the window".into(), None),
+        ["scratchpad", "show"] => (Section::Windows, "Show the scratchpad".into(), None),
         ["move", "scratchpad"] => (Section::Windows, "Move to scratchpad".into(), None),
 
         // ── Apps ──
@@ -432,7 +437,9 @@ fn describe(command: &str) -> (Section, String, Option<&'static str>) {
         ["posture-osd", "--output-volume", _] => {
             (Section::Media, "Volume".into(), Some("osd-output-volume"))
         }
-        ["posture-osd", "--input-volume", _] => (Section::Media, "Mic mute".into(), None),
+        ["posture-osd", "--input-volume", _] => {
+            (Section::Media, "Microphone on or off".into(), None)
+        }
         ["posture-osd", "--brightness", _] => {
             (Section::Media, "Brightness".into(), Some("osd-brightness"))
         }
@@ -448,12 +455,12 @@ fn describe(command: &str) -> (Section, String, Option<&'static str>) {
         ["playerctl", "play-pause"] => (Section::Media, "Play / pause".into(), Some("play-pause")),
         ["playerctl", action] => (Section::Media, capitalize(action), None),
         ["grim", ..] if cmd.contains("wl-copy") => {
-            (Section::Media, "Screenshot region → clipboard".into(), None)
+            (Section::Media, "Copy a region of the screen".into(), None)
         }
-        ["grim", ..] => (Section::Media, "Screenshot region → file".into(), None),
+        ["grim", ..] => (Section::Media, "Save a region of the screen".into(), None),
 
         // ── System ──
-        ["loginctl", "lock-session"] => (Section::System, "Lock screen".into(), Some("lock")),
+        ["loginctl", "lock-session"] => (Section::System, "Lock the screen".into(), Some("lock")),
         ["posture-page", "logout"] => (Section::System, "Log out".into(), None),
         ["posture-keybinds", ..] => (Section::System, "This sheet".into(), None),
         ["reload"] => (Section::System, "Reload the config".into(), None),
@@ -560,21 +567,38 @@ pub(crate) fn sheet(bindings: &[Binding]) -> Sheet {
                     keys.join(" ")
                 };
                 Row {
-                    keys: if p.mods.is_empty() {
+                    keys: vec![if p.mods.is_empty() {
                         keys
                     } else {
                         format!("{} {}", p.mods, keys)
-                    },
+                    }],
                     label: p.label.clone(),
                 }
             })
             .collect();
+        join_same(&mut rows);
         sort_rows(section, &mut rows);
         if !rows.is_empty() {
             by_section.push((section, rows));
         }
     }
     by_section
+}
+
+/// Two ways to do one thing are one row with two caps, the one with fewer
+/// modifiers first, and not the same words twice.
+fn join_same(rows: &mut Vec<Row>) {
+    let mut joined: Vec<Row> = Vec::with_capacity(rows.len());
+    for row in rows.drain(..) {
+        match joined.iter_mut().find(|r| r.label == row.label) {
+            Some(same) => {
+                same.keys.extend(row.keys);
+                same.keys.sort_by_key(|k| mod_rank(k));
+            }
+            None => joined.push(row),
+        }
+    }
+    *rows = joined;
 }
 
 /// Put a section's rows in the order they will be read in.
@@ -590,14 +614,14 @@ pub(crate) fn sheet(bindings: &[Binding]) -> Sheet {
 fn sort_rows(section: Section, rows: &mut [Row]) {
     if section == Section::Workspaces {
         rows.sort_by(|a, b| {
-            mod_rank(&a.keys)
-                .cmp(&mod_rank(&b.keys))
+            mod_rank(&a.keys[0])
+                .cmp(&mod_rank(&b.keys[0]))
                 .then_with(|| a.keys.cmp(&b.keys))
         });
     } else {
         rows.sort_by(|a, b| {
-            mod_rank(&a.keys)
-                .cmp(&mod_rank(&b.keys))
+            mod_rank(&a.keys[0])
+                .cmp(&mod_rank(&b.keys[0]))
                 .then_with(|| a.label.cmp(&b.label))
         });
     }
@@ -867,8 +891,11 @@ fn section_widget(section: Section, rows: &[Row]) -> gtk4::Box {
     for (i, row) in rows.iter().enumerate() {
         // The key is the one monospace thing on the sheet: the keys are a
         // table and must align, the descriptions are prose and should not.
-        let keys = posture_ui::ui::key(&row.keys);
+        let keys = posture_ui::ui::hbox(1);
         keys.set_halign(gtk4::Align::Start);
+        for cap in &row.keys {
+            keys.append(&posture_ui::ui::key(cap));
+        }
 
         let label = posture_ui::ui::text(
             &row.label,
@@ -998,8 +1025,8 @@ bindsym Mod4+Down focus down
         let (section, rows) = &sheet[0];
         assert_eq!(*section, Section::Windows);
         assert_eq!(rows.len(), 1);
-        assert_eq!(rows[0].keys, "⌘ ← ↑ ↓ →");
-        assert_eq!(rows[0].label, "Focus");
+        assert_eq!(rows[0].keys, ["⌘ ← ↑ ↓ →"]);
+        assert_eq!(rows[0].label, "Go to window");
     }
 
     #[test]
@@ -1011,8 +1038,25 @@ bindsym Mod4+Shift+Left move left
         let sheet = sheet(&parse(config));
         let rows = &sheet[0].1;
         assert_eq!(rows.len(), 2);
-        assert_eq!(rows[0].keys, "⌘ ←");
-        assert_eq!(rows[1].keys, "⌘⇧ ←");
+        assert_eq!(rows[0].keys, ["⌘ ←"]);
+        assert_eq!(rows[1].keys, ["⌘⇧ ←"]);
+    }
+
+    #[test]
+    fn two_ways_to_one_thing_are_one_row() {
+        let config = "\
+bindsym Mod4+Shift+q kill
+bindsym Mod4+q kill
+bindsym Mod4+Ctrl+l exec loginctl lock-session
+bindsym XF86ScreenSaver exec loginctl lock-session
+";
+        let sheet = sheet(&parse(config));
+        let rows: Vec<&Row> = sheet.iter().flat_map(|(_, rows)| rows).collect();
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[0].label, "Close the window");
+        assert_eq!(rows[0].keys, ["⌘ q", "⌘⇧ q"]);
+        assert_eq!(rows[1].label, "Lock the screen");
+        assert_eq!(rows[1].keys, ["ScreenSaver", "⌘⌃ l"]);
     }
 
     #[test]
@@ -1023,7 +1067,7 @@ bindsym Mod4+Shift+Left move left
         let sheet = sheet(&parse(config));
         let (section, rows) = &sheet[0];
         assert_eq!(*section, Section::Other);
-        assert_eq!(rows[0].keys, "⌘ j");
+        assert_eq!(rows[0].keys, ["⌘ j"]);
         assert_eq!(rows[0].label, "something-odd --flag");
     }
 
@@ -1042,7 +1086,7 @@ bindsym Mod4+Shift+Left move left
         let rows = &sheet(&parse(&config))[0].1;
         let said: Vec<(&str, &str)> = rows
             .iter()
-            .map(|r| (r.keys.as_str(), r.label.as_str()))
+            .map(|r| (r.keys[0].as_str(), r.label.as_str()))
             .collect();
         assert_eq!(
             said,

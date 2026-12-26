@@ -5496,6 +5496,10 @@ rec {
             name = "serde_json";
             packageId = "serde_json";
           }
+          {
+            name = "swayipc";
+            packageId = "swayipc";
+          }
         ];
 
       };
@@ -6185,6 +6189,10 @@ rec {
           {
             name = "posture-jump";
             packageId = "posture-jump";
+          }
+          {
+            name = "posture-screenshot";
+            packageId = "posture-screenshot";
           }
           {
             name = "posture-ui";

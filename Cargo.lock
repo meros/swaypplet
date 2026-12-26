@@ -1609,6 +1609,7 @@ dependencies = [
  "posture-ui",
  "serde",
  "serde_json",
+ "swayipc",
 ]
 
 [[package]]
@@ -1814,6 +1815,7 @@ dependencies = [
  "posture-base-core",
  "posture-devices",
  "posture-jump",
+ "posture-screenshot",
  "posture-ui",
  "serde",
  "serde_json",

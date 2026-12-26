@@ -905,9 +905,9 @@ fn draw_switch(
     // The keys, once, under the switch.
     let hint = match mode {
         Mode::Record => {
-            "Drag to record a region  ·  Enter: whole screen  ·  Tab: screenshot  ·  Esc"
+            "Drag to record a part  ·  Enter: whole screen  ·  Tab: screenshot  ·  Esc: cancel"
         }
-        _ => "Drag or Enter  ·  Tab: record video  ·  Esc",
+        _ => "Drag to take a part  ·  Enter: whole screen  ·  Tab: record video  ·  Esc: cancel",
     };
     let layout = readout(context, hint, false);
     let (tw, _) = layout.pixel_size();
