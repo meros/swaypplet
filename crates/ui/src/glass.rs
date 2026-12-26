@@ -273,7 +273,7 @@ impl Tuning {
 /// Typed numeric field on [`Tuning`] exposed for inline live grading
 /// (`settings-kit::search::InlineControl`, Helm DaVinci Grading Rail).
 ///
-/// Mirrors the numeric knobs in `settings-glass` so `glass.json` controls
+/// Mirrors the numeric knobs in settings' Glass pane so `glass.json` controls
 /// participate cleanly alongside dotted `model::store` keys without copying
 /// glass into `settings.json`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -316,7 +316,7 @@ impl TuningField {
         }
     }
 
-    /// `(min, max, step)` matching `settings-glass`.
+    /// `(min, max, step)` matching settings' Glass pane.
     pub const fn range(self) -> (f64, f64, f64) {
         match self {
             Self::Clarity => (-1.0, 1.0, 0.05),

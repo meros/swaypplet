@@ -38,8 +38,8 @@ use posture_jump::jump::{feed, live};
 use posture_ui::anim;
 use posture_ui::ui::screen_tile;
 
-use crate::arrange::{self, Draft, Fit, Rect};
-use crate::{Pane, SNAP};
+use crate::panes::displays::arrange::{self, Draft, Fit, Rect};
+use crate::panes::displays::{Pane, SNAP};
 
 /// How long the canvas is on screen before its pictures are captured: a
 /// tab passed on the way to another starts and stops no capture.
@@ -307,9 +307,9 @@ impl Pane {
                     _ => return glib::Propagation::Proceed,
                 };
                 let step = if mods.contains(gtk4::gdk::ModifierType::SHIFT_MASK) {
-                    crate::STEP * 10
+                    crate::panes::displays::STEP * 10
                 } else {
-                    crate::STEP
+                    crate::panes::displays::STEP
                 };
                 q.nudge(i, dir, step);
                 glib::Propagation::Stop

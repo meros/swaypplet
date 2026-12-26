@@ -98,7 +98,7 @@ pkgs.testers.runNixOSTest {
 
 
     def layers():
-        _, reply = machine.execute(in_session("poisectl -r poise_inspect_layers"))
+        _, reply = machine.execute(in_session("poisectl -r debug layers"))
         try:
             return json.loads(reply)
         except ValueError:
@@ -309,7 +309,7 @@ pkgs.testers.runNixOSTest {
             return machine.succeed(alice("systemctl --user show posture -P MainPID")).strip()
 
         def glass():
-            reply = machine.succeed(in_session("poisectl -r poise_inspect_glass"))
+            reply = machine.succeed(in_session("poisectl -r debug glass"))
             return json.loads(reply)["layer_effects"].get("posture-bar", {}).get("liquid_glass")
 
         before = main_pid()

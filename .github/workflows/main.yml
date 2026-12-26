@@ -32,20 +32,27 @@ jobs:
         run: nix build --print-build-logs .#posture
       - name: Leak soak
         run: nix build --print-build-logs .#checks.x86_64-linux.soak
+      # Both trials run their machine outside of Nix, to keep the pictures of
+      # a run that failed.
       - name: Install test
         if: ${{ !cancelled() }}
-        run: nix build --print-build-logs .#install-test
-      # With the newest Poise. It runs its machine outside of Nix, to keep the
-      # pictures of a run that failed.
+        timeout-minutes: 60
+        run: |
+          mkdir -p "$RUNNER_TEMP/trials/install"
+          TMPDIR="$(mktemp -d)"
+          export TMPDIR
+          driver="$(nix build --no-link --print-out-paths --print-build-logs .#install-test.driver)"
+          "$driver/bin/nixos-test-driver" --output_directory "$RUNNER_TEMP/trials/install"
+      # With the newest Poise.
       - name: Poise and Posture together
         if: ${{ !cancelled() }}
         timeout-minutes: 60
-        run: dev/pair-test.sh "$RUNNER_TEMP/pair"
+        run: dev/pair-test.sh "$RUNNER_TEMP/trials/pair"
       - name: Pictures of each step
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: pair-test
-          path: ${{ runner.temp }}/pair
+          name: trials
+          path: ${{ runner.temp }}/trials
           if-no-files-found: ignore
           retention-days: 7

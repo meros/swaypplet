@@ -1,7 +1,7 @@
 //! The Day and night group's map: the land as dots, the place the sun is
 //! computed for as a ring, and a click to pick another.
 //!
-//! The land is `crates/settings-look/data/land-mask.txt`, Natural Earth's 110 m land (public
+//! The land is `crates/settings/data/land-mask.txt`, Natural Earth's 110 m land (public
 //! domain) in 2° cells, made by `dev/land-mask.py`: no image, no network.
 //! A place is only as precise as a click, which is plenty: a degree of
 //! longitude moves a sunrise by four minutes.
@@ -13,7 +13,7 @@ use std::sync::OnceLock;
 use gtk4::prelude::*;
 
 /// The mask's rows, north to south, `#` for land.
-const MASK: &str = include_str!("../data/land-mask.txt");
+const MASK: &str = include_str!("../../../data/land-mask.txt");
 
 /// The latitudes the mask spans, and its cell: the inhabited band, so the
 /// width is spent on land people live on rather than on the poles.

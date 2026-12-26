@@ -1768,103 +1768,26 @@ dependencies = [
 name = "posture-settings"
 version = "0.1.0"
 dependencies = [
+ "gio",
  "glib",
  "gtk4",
  "gtk4-layer-shell",
- "log",
- "posture-host",
- "posture-model",
- "posture-settings-alerts",
- "posture-settings-bar",
- "posture-settings-displays",
- "posture-settings-glass",
- "posture-settings-idle",
- "posture-settings-input",
- "posture-settings-kit",
- "posture-settings-launcher",
- "posture-settings-look",
- "posture-settings-quality",
- "posture-settings-system",
- "posture-tokens",
- "posture-ui",
- "serde_json",
-]
-
-[[package]]
-name = "posture-settings-alerts"
-version = "0.1.0"
-dependencies = [
- "gtk4",
- "posture-model",
- "posture-settings-kit",
- "posture-ui",
-]
-
-[[package]]
-name = "posture-settings-bar"
-version = "0.1.0"
-dependencies = [
- "gtk4",
- "posture-host",
- "posture-model",
- "posture-settings-kit",
- "posture-ui",
- "serde_json",
-]
-
-[[package]]
-name = "posture-settings-displays"
-version = "0.1.0"
-dependencies = [
- "glib",
- "gtk4",
+ "libc",
  "log",
  "posture-base-core",
  "posture-devices",
  "posture-displays",
- "posture-jump",
- "posture-model",
- "posture-settings-kit",
- "posture-tokens",
- "posture-ui",
- "posture-widgets",
-]
-
-[[package]]
-name = "posture-settings-glass"
-version = "0.1.0"
-dependencies = [
- "gtk4",
- "posture-base-core",
- "posture-settings-kit",
- "posture-tokens",
- "posture-ui",
-]
-
-[[package]]
-name = "posture-settings-idle"
-version = "0.1.0"
-dependencies = [
- "gtk4",
- "log",
  "posture-host",
+ "posture-jump",
+ "posture-launcher",
  "posture-model",
+ "posture-screenshot",
  "posture-settings-kit",
- "posture-ui",
-]
-
-[[package]]
-name = "posture-settings-input"
-version = "0.1.0"
-dependencies = [
- "glib",
- "gtk4",
- "posture-devices",
- "posture-model",
- "posture-settings-kit",
+ "posture-system",
  "posture-tokens",
  "posture-ui",
  "posture-widgets",
+ "serde_json",
 ]
 
 [[package]]
@@ -1875,64 +1798,6 @@ dependencies = [
  "log",
  "posture-host",
  "posture-model",
- "posture-ui",
- "serde_json",
-]
-
-[[package]]
-name = "posture-settings-launcher"
-version = "0.1.0"
-dependencies = [
- "gtk4",
- "posture-launcher",
- "posture-model",
- "posture-settings-kit",
- "posture-ui",
-]
-
-[[package]]
-name = "posture-settings-look"
-version = "0.1.0"
-dependencies = [
- "gio",
- "glib",
- "gtk4",
- "log",
- "posture-base-core",
- "posture-model",
- "posture-settings-kit",
- "posture-system",
- "posture-tokens",
- "posture-ui",
-]
-
-[[package]]
-name = "posture-settings-quality"
-version = "0.1.0"
-dependencies = [
- "glib",
- "gtk4",
- "libc",
- "log",
- "posture-base-core",
- "posture-screenshot",
- "posture-settings-kit",
- "posture-ui",
-]
-
-[[package]]
-name = "posture-settings-system"
-version = "0.1.0"
-dependencies = [
- "glib",
- "gtk4",
- "libc",
- "log",
- "posture-base-core",
- "posture-host",
- "posture-settings-kit",
- "posture-system",
- "posture-tokens",
  "posture-ui",
  "serde_json",
 ]

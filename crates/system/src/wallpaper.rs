@@ -1,5 +1,5 @@
 //! The wallpaper as something the panel can set and put back. The tab that
-//! shows it is `settings-look`; this is what the tab, `posture settings`
+//! shows it is settings' Look pane; this is what the tab, `posture settings`
 //! and the panel's startup share. The parsing and the environment file's
 //! text are pure, in `posture_model::wallpaper`.
 //!

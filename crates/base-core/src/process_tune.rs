@@ -57,7 +57,7 @@ pub fn init() {
 }
 
 /// Hand the allocator's free pages back to the kernel a few seconds after
-/// a surface unmaps (crates/ui/src/anim.rs, `Reveal::hidden`): by then the
+/// a surface unmaps (crates/ui/src/anim/reveal.rs, `Reveal::hidden`): by then the
 /// hook that drops its widgets has run, and a quick reopen has not been
 /// trimmed under. Several hides inside the delay make one trim. glibc's
 /// malloc_trim releases free pages inside the heap as well as at its top,
