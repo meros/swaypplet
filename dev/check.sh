@@ -4,7 +4,7 @@
 # errors. Run it after an edit instead of picking crates by hand.
 #
 #   dev/check.sh            all three
-#   dev/check.sh --tests    the tests alone (the pre-push hook)
+#   dev/check.sh --tests    the tests alone
 #
 # Always the whole workspace: cargo compiles only the crates an edit reaches,
 # and running all the tests takes about half a minute. `cargo test -p one-crate` is
@@ -12,7 +12,10 @@
 # and compiles about sixty crates again.
 #
 # The widget tests get a headless sway of their own (nix/headless-session.sh),
-# never the session's. PSTR_JOBS sets how many crates compile at once: two.
+# never the session's. A full run that passes leaves the tree it checked in
+# target/passed-tests, and the push hook does not check the same files again.
+#
+# PSTR_JOBS sets how many crates compile at once: two.
 # After an edit in `ui` eight took 5.4 GB and two 1.3 GB, and a third job
 # added memory and no speed (2026-12-25, a busy laptop).
 set -uo pipefail
@@ -33,6 +36,9 @@ target="${CARGO_TARGET_DIR:-target}"
 mkdir -p "$target"
 log="$target/check-tests.log" lint="$target/check-clippy.log"
 status=0
+# Before anything runs: an edit made meanwhile is not in it. A checkout older
+# than dev/changed.sh has none.
+tree="$(dev/changed.sh --tree 2>/dev/null || true)"
 
 if [ -z "$tests_only" ] && ! cargo fmt --all --check >/dev/null 2>&1; then
   echo "check: not formatted (cargo fmt --all)"; status=1
@@ -72,6 +78,9 @@ if [ -z "$tests_only" ]; then
   else
     grep -E '^(error|warning)|^ *-->' "$lint" | head -n 60
     echo "check: clippy failed (whole log: $lint)"; status=1
+  fi
+  if [ "$status" = 0 ] && [ -n "$tree" ] && [ "$tree" = "$(dev/changed.sh --tree)" ]; then
+    echo "$tree" >"$target/passed-tests"
   fi
 fi
 exit "$status"

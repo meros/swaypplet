@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The release binary for the frame gate, built in one tree all worktrees
+# The release binary dev/gate.sh measures, built in one tree all worktrees
 # share instead of in each worktree's own target/.
 #
 #   dev/gate-build.sh OUT     build the checkout it is run in, copy the binary to OUT
@@ -8,7 +8,7 @@
 # our own crates: it never caches an incremental build, and its key holds
 # the working directory, so a crate built in one worktree misses in the next
 # (as does every dependency above serde, whose key holds its OUT_DIR). At
-# one fixed path, cargo's own incremental build does the work: a push
+# one fixed path, cargo's own incremental build does the work: a run
 # compiles the crates that differ from the last one.
 #
 # The sources are compared by content, and a file that differs is written
