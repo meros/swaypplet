@@ -10,11 +10,11 @@
 
 use gtk4::prelude::*;
 
-use super::card::{self, Card};
-use super::class::{swap, toggle};
-use super::text::{Tone, overline};
 use super::viewfinder::alt_keycap;
-use super::{hbox, separator, vbox};
+use crate::ui::card::{self, Card};
+use crate::ui::class::{swap, toggle};
+use crate::ui::text::{Tone, overline};
+use crate::ui::{hbox, separator, vbox};
 
 /// Live execution state shown in the QuakeCurtain stream header badge.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

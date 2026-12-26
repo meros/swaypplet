@@ -31,32 +31,27 @@ mod bar;
 pub mod button;
 pub mod card;
 mod chip;
-mod cinemascope;
 mod class;
 mod expander;
 mod face;
 mod field;
-mod grading;
+mod helm;
 pub mod icons;
 mod layout;
 #[cfg(test)]
 mod leak_tests;
 mod media;
 mod menu;
-mod monolith;
 mod motion;
 mod popover;
 pub mod progress;
-mod quake;
 mod row;
 mod scroll_fade;
-mod search_sheet;
 pub mod slider;
 pub mod spatial;
 pub mod surface;
 mod text;
 mod tile;
-mod viewfinder;
 
 pub use avatar::{avatar, set_avatar_active};
 pub use bar::{
@@ -72,49 +67,28 @@ pub use chip::{
     BadgeTone, Handoff, Status, badge, chip, key, key_quiet, set_handoff, set_status, status, tag,
     toggle_chip,
 };
-pub use cinemascope::{
-    CinemaCard, WorkspaceRail, cinema_card, set_cinema_active, workspace_rail, ws_pill,
-};
 pub use expander::{Disclosure, Section, disclosure, section};
 pub use face::{FacePill, FaceState, face_pill, set_face_enter, set_face_state};
 pub use field::{
     AuthInput, FieldSize, FieldState, auth_input, dropdown, entry, field, set_field_state,
     text_area,
 };
-pub use grading::{
-    GradingPod, GradingRailCard, grading_pod, grading_rail, grading_segmented,
-    grading_toggle_state, set_grading_comparing, set_grading_pod_active,
-    set_grading_segment_active, set_grading_toggle_state,
-};
+pub use helm::*;
 pub use layout::{clear_children, hbox, pad, pill_group, separator, toolbar, vbox};
 pub use media::{
     choice_grid, corners, icon_well, lifted, pick_thumb, placeholder, screen_tile, swatch, thumb,
     thumb_mark, thumb_nested,
 };
 pub use menu::{menu, menu_item};
-pub use monolith::{
-    MonolithCard, MonolithTapeChip, monolith_card, monolith_tape_chip, set_monolith_chip_active,
-    set_monolith_compact, set_monolith_copied, set_monolith_muted,
-};
 pub use motion::{clear_shake, highlight, page_stack, revealer, set_breathing, shake};
 pub use popover::popover;
 pub use progress::{progress, set_progress_status};
-pub use quake::{
-    QuakeCurtainCard, QuakeShard, QuakeStatus, quake_curtain, quake_shard,
-    refresh_quake_tag_colors, set_quake_prompt, set_quake_shard_active, set_quake_status,
-};
 pub use row::{
     Row, list, list_row, row, row_button, set_busy, set_form_rows, set_instant, set_pick,
     set_selected,
 };
 #[allow(unused_imports)]
 pub use scroll_fade::{FADE as SCROLL_FADE, ScrollFade, scroll_fade};
-pub use search_sheet::{
-    FOOTER_HINT_SLOTS, MedallionTone, SearchFooterHint, SearchPillTone, SearchSheetCard,
-    search_chip, search_code, search_medallion, search_pill, search_row_adopt, search_sheet,
-    search_swatch, set_search_chip_state, set_search_footer_hints, set_search_medallion_tone,
-    set_search_pill, set_search_row_armed, set_search_tray_focused, set_search_tray_warn,
-};
 pub use slider::{
     Arrows, Density, Level, level, set_muted, set_over_range, slider_row, switch, switch_row,
 };
@@ -127,10 +101,6 @@ pub use text::{
 pub use tile::{
     SplitTile, body_name, in_unavailable_tile, name_detail, set_failed, set_loading,
     set_tile_status, set_unavailable, tile_split, tile_status_of, tile_toggle,
-};
-pub use viewfinder::{
-    Viewfinder, alt_keycap, set_alt_hints, set_viewfinder_chip, set_viewfinder_docked,
-    set_viewfinder_ghost, set_viewfinder_glyph, set_viewfinder_rest, viewfinder,
 };
 
 // ── Cairo ───────────────────────────────────────────────────────────────
