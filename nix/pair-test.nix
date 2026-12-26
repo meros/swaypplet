@@ -211,6 +211,8 @@ pkgs.testers.runNixOSTest {
         machine.sleep(3)
         shot("launcher")
         machine.send_chars("foot")
+        # Return means what is on the screen: a slow machine first has to draw it.
+        machine.wait_for_text("[Ff]oot", timeout=120)
         machine.sleep(3)
         shot("launcher-search")
         machine.send_key("ret")
@@ -224,7 +226,8 @@ pkgs.testers.runNixOSTest {
         until("the keys", shows("posture-keybinds"))
         machine.sleep(3)
         shot("keys")
-        machine.send_key("esc")
+        # The sheet never takes the keyboard: its own key puts it away.
+        machine.send_key("meta_l-f1")
         until("closed", hides("posture-keybinds"))
 
     with step("Super+Tab goes back to the workspace before"):
