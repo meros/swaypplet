@@ -734,8 +734,7 @@ surface.show();
   stage that draws its own ground (the Super+Tab row, the region selector)
   or a surface with no card to fade (the face cue): `.no_card()`, which
   maps and unmaps outright and has no Reveal. Anything placed around the
-  card goes on `surface.root()`: a spacer (`shell::fit` sizes the launcher's
-  and the panel's), an alignment.
+  card goes on `surface.root()`: a spacer, an alignment.
 - **Dropping it is its teardown.** The last handle releases the Reveal (the
   compositor alpha handle, which must go before its `wl_surface` or the
   process dies of a protocol error, and the namespace's glass count), then
@@ -763,7 +762,7 @@ the two on load.
 |---|---|---|---|
 | `Panel` | `posture` | panel | the control centre (`app::panel_surface`) |
 | `Bar` | `posture-bar` | thin | the bar, one per output |
-| `Launcher` | `posture-launcher` | panel | the launcher, the dmenu picker and the sharing chooser |
+| `Launcher` | `posture-launcher` | panel | the dmenu picker and the sharing chooser |
 | `Osd` | `posture-osd` | thin | the OSD, one per output |
 | `Notification` | `posture-notification` | panel | one per popup card |
 | `Pin` | `posture-pin` | panel | a pinned workspace or region |

@@ -1,7 +1,8 @@
 # Launcher
 
-The search at the top of the Helm card (and the standalone launcher, the
-same `LauncherView`). Code: `crates/launcher/src/`. Settings: the Launcher tab
+The search at the top of the Helm card. `posture launcher` opens the Helm on
+it. Code: `crates/launcher/src/` finds and runs, and
+`crates/panel/src/search_sheet.rs` draws the results. Settings: the Launcher tab
 (`launcher` in the settings file, docs/SETTINGS.md). The field is the one
 primary on the card: a row tall, the query at 18/400 (field-large,
 docs/design-system.md §3.4).
@@ -18,8 +19,8 @@ docs/design-system.md §3.4).
 | `>cmd` | a "Run cmd" row, then commands on `PATH` from elephant's `runner` | runs `$SHELL -c cmd` through sway's `exec`, so it outlives the panel |
 | `:prefix` | the Helm card's pages (unchanged; a bare `:` lists them) | |
 
-Tab on an app row lists every open window of that app; Tab again goes back
-to the results. On a row with no windows, the row shakes.
+Tab on an app row shows every open window of that app as live cards
+(`crates/panel/src/cinemascope.rs`).
 
 ## Where results come from
 

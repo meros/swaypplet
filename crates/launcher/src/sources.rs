@@ -179,7 +179,7 @@ const MAX_PAGE_ROWS: usize = 2;
 /// tile; "lock" and Enter locks.
 #[derive(Debug, Clone)]
 pub struct Action {
-    /// What the host runs (`Launcher::set_actions`).
+    /// What the host runs (`LauncherView::set_actions`).
     pub id: String,
     pub title: String,
     /// Its state now, or what it does.

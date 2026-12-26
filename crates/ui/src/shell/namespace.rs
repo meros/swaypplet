@@ -15,8 +15,8 @@ pub enum Namespace {
     Panel,
     /// One per output, `bar/`.
     Bar,
-    /// The launcher, and the dmenu picker that borrows its chassis and its
-    /// material.
+    /// The dmenu picker and the sharing chooser. Named after the launcher
+    /// window they shared it with, which the Helm's search replaced.
     Launcher,
     /// The volume/brightness/lock-key card, one per output.
     Osd,

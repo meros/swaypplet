@@ -179,6 +179,12 @@ impl Surfaces {
         }
     }
 
+    /// The launcher's key: it shows or hides the Helm, which opens on its
+    /// search. Open settings are put away by the Helm as it maps.
+    pub(crate) fn toggle_search(&self) {
+        self.panel().toggle();
+    }
+
     /// Settings on `open`, the Helm put away first.
     pub(crate) fn open_settings(&self, open: Open) {
         if let Some(panel) = self.panel_if_built() {
