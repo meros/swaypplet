@@ -94,10 +94,15 @@ pub struct SwayState {
 /// `sway-ipc.*.sock` actually lying in `$XDG_RUNTIME_DIR`, newest first. A
 /// live socket accepts and a stale one refuses, which is the whole test.
 pub fn connect() -> Result<Connection, swayipc::Error> {
+    connect_stream().map(Connection::from)
+}
+
+/// [`connect`], the bare socket: for a caller that sets a time limit on it.
+pub(super) fn connect_stream() -> Result<UnixStream, swayipc::Error> {
     let mut failure = None;
     for path in socket_candidates() {
         match UnixStream::connect(&path) {
-            Ok(stream) => return Ok(Connection::from(stream)),
+            Ok(stream) => return Ok(stream),
             Err(e) => failure = Some(e),
         }
     }
