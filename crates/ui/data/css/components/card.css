@@ -24,10 +24,10 @@
 .ui-card {
     background-color: var(--surface-key);
     border-radius: var(--radius-card);
-    /* Transparent, not absent: the card keeps the 1px it has always had
+    /* Transparent on glass, not absent: the card keeps the 1px it has always had
        between its edge and its content, so nothing inside moves, and the
        key still fills to the edge under it (background-clip: border-box). */
-    border: 1px solid transparent;
+    border: 1px solid var(--card-edge);
 }
 
 .ui-card.thin {

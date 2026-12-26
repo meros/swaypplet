@@ -39,7 +39,15 @@ pub fn css(inputs: Inputs) -> String {
     }
 
     // Surfaces.
-    put("surface-key", mixed(SURFACE_KEY.0, SURFACE_KEY.1));
+    // A glass card paints the key and has no edge of its own; a card with
+    // nothing behind it is the raised surface with a hairline.
+    if inputs.solid {
+        put("surface-key", s.neutral[3].css());
+        put("card-edge", mixed(fg, lv.border_strong));
+    } else {
+        put("surface-key", mixed(SURFACE_KEY.0, SURFACE_KEY.1));
+        put("card-edge", "transparent".into());
+    }
     put("surface-raised", s.neutral[3].css());
     // The scrim under a modal: black 0.20 in dark mode, none in light.
     let (scrim, scrim_alpha) = scrim_for(inputs.mode);
@@ -201,6 +209,7 @@ mod tests {
         let css = css(Inputs::default());
         for name in [
             "surface-key",
+            "card-edge",
             "surface-raised",
             "scrim",
             "fg",
@@ -240,6 +249,28 @@ mod tests {
             "motion-travel",
         ] {
             assert!(css.contains(&format!("  --{name}: ")), "missing --{name}");
+        }
+    }
+
+    #[test]
+    fn a_card_without_glass_is_opaque_and_has_an_edge() {
+        let line = |inputs, name: &str| {
+            let css = css(inputs);
+            let line = css.lines().find(|l| l.contains(&format!("--{name}:")));
+            line.unwrap().to_string()
+        };
+        for mode in [Mode::Dark, Mode::Light] {
+            let glass = Inputs {
+                mode,
+                ..Inputs::default()
+            };
+            let solid = Inputs {
+                solid: true,
+                ..glass
+            };
+            assert!(line(glass, "surface-key").contains("transparent"));
+            assert!(!line(solid, "surface-key").contains("transparent"));
+            assert_ne!(line(glass, "card-edge"), line(solid, "card-edge"));
         }
     }
 }
