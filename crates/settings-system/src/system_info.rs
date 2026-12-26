@@ -25,6 +25,8 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
+use posture_host::Host;
+
 /// How many commits "what's new" lists per repository.
 const NEW_COMMITS: usize = 6;
 
@@ -69,7 +71,8 @@ pub struct Shells {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Snapshot {
     pub host: String,
-    pub nixos_version: Option<String>,
+    /// The NixOS version, or the distribution's name elsewhere.
+    pub version: Option<String>,
     pub kernel: Option<String>,
     pub uptime_s: Option<u64>,
     pub disks: Vec<Disk>,
@@ -230,6 +233,17 @@ pub fn commits(out: &str) -> Vec<Commit> {
         .collect()
 }
 
+/// The distribution's name from `/etc/os-release`: `PRETTY_NAME`, or `NAME`.
+pub fn os_name(text: &str) -> Option<String> {
+    let field = |key: &str| {
+        text.lines()
+            .find_map(|l| l.trim().strip_prefix(key)?.strip_prefix('='))
+            .map(|v| v.trim_matches(['"', '\'']).to_string())
+            .filter(|v| !v.is_empty())
+    };
+    field("PRETTY_NAME").or_else(|| field("NAME"))
+}
+
 /// `MemAvailable` and `MemTotal` from `/proc/meminfo`, in bytes.
 pub fn meminfo(text: &str) -> Option<(u64, u64)> {
     let field = |name: &str| {
@@ -257,11 +271,6 @@ pub fn short(rev: &str) -> &str {
 
 fn home() -> PathBuf {
     posture_base_core::paths::home().unwrap_or_else(|| PathBuf::from("/"))
-}
-
-/// The nixos-config clone nx works in (`NX_FLAKE`).
-pub fn flake_dir() -> PathBuf {
-    home().join("nixos")
 }
 
 /// The posture clone, under `NX_PERSONAL`.
@@ -399,13 +408,40 @@ fn locked() -> bool {
         .is_ok_and(|o| String::from_utf8_lossy(&o.stdout).trim() == "yes")
 }
 
-/// Everything the tab shows. Blocks for up to [`REMOTE_TIMEOUT`] and more;
-/// call it off the main thread.
-pub fn read_snapshot() -> Snapshot {
+/// Everything the tab shows on `host`: the machine's facts, and with nx the
+/// builds. With nx it blocks for up to [`REMOTE_TIMEOUT`] and more; call it
+/// off the main thread.
+pub fn read_snapshot(host: Host) -> Snapshot {
     if let Some(name) = fixture_name() {
         return fixture(&name);
     }
-    let flake = flake_dir();
+    let facts = read_facts(host);
+    if host.nx { read_builds(facts) } else { facts }
+}
+
+/// The machine's facts: files under `/proc` and `/etc`, and the filesystems.
+fn read_facts(host: Host) -> Snapshot {
+    Snapshot {
+        host: read("/proc/sys/kernel/hostname")
+            .map(|h| h.trim().to_string())
+            .unwrap_or_default(),
+        version: if host.nixos {
+            version_script(CURRENT).as_deref().and_then(nixos_version)
+        } else {
+            read("/etc/os-release").as_deref().and_then(os_name)
+        },
+        kernel: read("/proc/sys/kernel/osrelease").map(|k| k.trim().to_string()),
+        uptime_s: read("/proc/uptime").as_deref().and_then(uptime),
+        disks: ["/", "/nix"].into_iter().filter_map(disk).collect(),
+        memory: read("/proc/meminfo").as_deref().and_then(meminfo),
+        ..Default::default()
+    }
+}
+
+/// `facts` with the builds nx knows: git, one network round trip and
+/// `systemctl`.
+fn read_builds(facts: Snapshot) -> Snapshot {
+    let flake = posture_host::nx::flake_dir();
     let running_script = version_script(CURRENT);
     let running = running_script.as_deref().and_then(configuration_revision);
     let staged = {
@@ -443,14 +479,6 @@ pub fn read_snapshot() -> Snapshot {
     };
 
     Snapshot {
-        host: read("/proc/sys/kernel/hostname")
-            .map(|h| h.trim().to_string())
-            .unwrap_or_default(),
-        nixos_version: running_script.as_deref().and_then(nixos_version),
-        kernel: read("/proc/sys/kernel/osrelease").map(|k| k.trim().to_string()),
-        uptime_s: read("/proc/uptime").as_deref().and_then(uptime),
-        disks: ["/", "/nix"].into_iter().filter_map(disk).collect(),
-        memory: read("/proc/meminfo").as_deref().and_then(meminfo),
         running,
         staged,
         origin,
@@ -461,6 +489,7 @@ pub fn read_snapshot() -> Snapshot {
         shell_commits,
         switching: switching(),
         locked: locked(),
+        ..facts
     }
 }
 
@@ -486,7 +515,7 @@ pub fn fixture(name: &str) -> Snapshot {
     };
     let mut s = Snapshot {
         host: "meros-laptop".to_string(),
-        nixos_version: Some("26.11.20260925.e94cb15".to_string()),
+        version: Some("26.11.20260925.e94cb15".to_string()),
         kernel: Some("7.2.7".to_string()),
         uptime_s: Some(3 * 86_400 + 4 * 3600 + 1200),
         disks: vec![
@@ -557,6 +586,22 @@ pub fn fixture(name: &str) -> Snapshot {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_distribution_is_its_pretty_name() {
+        let arch = "NAME=\"Arch Linux\"\nPRETTY_NAME=\"Arch Linux\"\nID=arch\n";
+        assert_eq!(os_name(arch).as_deref(), Some("Arch Linux"));
+        assert_eq!(os_name("NAME=Void\n").as_deref(), Some("Void"));
+        assert_eq!(os_name("ID=x\nPRETTY_NAME=\"\"\n"), None);
+    }
+
+    /// Without nx nothing about a build is read.
+    #[test]
+    fn a_host_without_nx_reads_only_its_facts() {
+        let s = read_facts(Host::BARE);
+        assert!(!s.host.is_empty() && s.kernel.is_some() && s.memory.is_some());
+        assert_eq!((s.running, s.origin, s.staged), (None, None, None));
+    }
 
     const SCRIPT: &str = r#"#! /nix/store/x-bash/bin/bash
 case "$1" in
