@@ -208,7 +208,7 @@ pub fn refresh_status(label: &gtk4::Label, spec: &TileSpec) {
     }
 }
 
-/// The fold's question for a timed switch (spec §3.8).
+/// The fold's question for a timed switch.
 fn fold_question(which: Inhibitor) -> &'static str {
     match which.label() {
         "No Sleep" => "Keep the laptop awake for",
@@ -241,7 +241,7 @@ type OnPick = Rc<dyn Fn(Option<u32>)>;
 /// changes it, a pick arms the switch and folds it away, and it folds away
 /// whenever the panel closes.
 pub struct DurationFold {
-    /// The band and the fold, one two-page stack (spec §3.8): the fold
+    /// The band and the fold, one two-page stack: the fold
     /// slides over the band on open and back under on close, at `expand`;
     /// nothing above it moves, and the card keeps its height.
     pub root: gtk4::Stack,
@@ -399,12 +399,12 @@ fn wire(btn: &gtk4::ToggleButton, spec: &TileSpec) {
     let btn_h = btn.clone();
     btn.connect_clicked(move |_| {
         // Unavailable: focusable, so its reason is read, but the body does
-        // nothing (spec §9.2).
+        // nothing.
         if btn_h.has_css_class("unavailable") {
             btn_h.set_active(false);
             return;
         }
-        // Working: a second press is ignored (spec §9.2).
+        // Working: a second press is ignored.
         if btn_h.has_css_class("loading") {
             btn_h.set_active(!btn_h.is_active());
             return;
@@ -455,7 +455,7 @@ fn wire(btn: &gtk4::ToggleButton, spec: &TileSpec) {
                 } else {
                     log::warn!("tile[{label}]: toggle failed — reverting in 2s");
                     // Failed: the ring and the words, for 2 s, then the
-                    // tile goes back to what it was (spec §9.1, §9.2).
+                    // tile goes back to what it was.
                     posture_ui::ui::set_failed(&btn_done, true);
                     if let Some(l) = &status {
                         l.set_label(if target {
@@ -599,7 +599,7 @@ fn set_tooltip(btn: &gtk4::ToggleButton, active: bool, on: &str, off: &str) {
     btn.set_tooltip_text(Some(if active { on } else { off }));
 }
 
-/// Why a tile can do nothing here, in words (spec §9.2).
+/// Why a tile can do nothing here, in words.
 pub fn unavailable_reason(label: &str) -> &'static str {
     match label {
         "Wi-Fi" => "No Wi-Fi hardware",
@@ -675,7 +675,7 @@ fn night_status() -> String {
     use posture_model::{store, store::NightSchedule};
     let n = store::current().night_light();
     // The tile means enabled: off, nothing happens at sunset, so it never
-    // reads a schedule while off (R3-9).
+    // reads a schedule while off.
     if !n.enabled {
         return "Off".to_string();
     }

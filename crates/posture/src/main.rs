@@ -63,7 +63,7 @@ fn main() {
         // its pam_exec token-check counterpart in greetd's PAM stack.
         Some("fp-agent") => posture_fp::agent::run_agent(),
         Some("fp-check") => posture_fp::agent::run_check(),
-        // The fingerprint channel of pam_race (nixos repo, pkgs/pam-race):
+        // The fingerprint channel of pam_race, a PAM module of its own:
         // one verification of a named user, started and killed by the PAM
         // module racing it against the camera and the password prompt.
         Some("fp-verify") => posture_fp::verify::run(args),

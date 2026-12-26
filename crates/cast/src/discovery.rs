@@ -40,7 +40,7 @@ const CAP_MULTIZONE_GROUP: u32 = 1 << 5;
 pub struct Device {
     /// The device's own id (`id`), stable across addresses and renames.
     pub id: String,
-    /// The name its owner gave it (`fn`): "Vardagsrummet TV".
+    /// The name its owner gave it (`fn`): "Living room TV".
     pub name: String,
     /// What it is (`md`): "Chromecast", "Google Nest Hub".
     pub model: Option<String>,
@@ -235,20 +235,19 @@ mod tests {
         entries.iter().map(|e| e.as_bytes().to_vec()).collect()
     }
 
-    /// The records a Chromecast and a speaker on this network sent
-    /// (avahi-browse, 2026-10-23), as bytes.
+    /// Records as a Chromecast and a speaker send them, as bytes.
     fn chromecast() -> Vec<Vec<u8>> {
         txt(&[
-            "id=daf6af366ecf480ec83565f986bd6b76",
-            "cd=6DC708454BE6263DB310CCF150404FA4",
-            "rm=2B8C5F2B74D126F6",
+            "id=0123456789abcdef0123456789abcdef",
+            "cd=00112233445566778899AABBCCDDEEFF",
+            "rm=0011223344556677",
             "ve=05",
             "md=Chromecast",
             "ic=/setup/icon.png",
-            "fn=Vardagsrummet TV",
+            "fn=Living room TV",
             "ca=465413",
             "st=0",
-            "bs=FA8FCA57E41E",
+            "bs=020000000001",
             "nf=1",
             "rs=",
         ])
@@ -256,12 +255,11 @@ mod tests {
 
     #[test]
     fn a_chromecast_is_a_screen_with_its_owners_name() {
-        let d =
-            Device::from_record("Chromecast-daf6", "192.168.1.107", 8009, &chromecast()).unwrap();
-        assert_eq!(d.name, "Vardagsrummet TV");
+        let d = Device::from_record("Chromecast-0123", "192.0.2.7", 8009, &chromecast()).unwrap();
+        assert_eq!(d.name, "Living room TV");
         assert_eq!(d.model.as_deref(), Some("Chromecast"));
-        assert_eq!(d.id, "daf6af366ecf480ec83565f986bd6b76");
-        assert_eq!((d.address.as_str(), d.port), ("192.168.1.107", 8009));
+        assert_eq!(d.id, "0123456789abcdef0123456789abcdef");
+        assert_eq!((d.address.as_str(), d.port), ("192.0.2.7", 8009));
         assert!(d.video && !d.group);
     }
 
@@ -269,21 +267,21 @@ mod tests {
     fn speakers_and_groups_have_no_screen() {
         // "Köket" as the device sends it: UTF-8, not avahi-browse's \195\182.
         let speaker = Device::from_record(
-            "HK-Citation-300",
-            "192.168.1.28",
+            "Speaker-300",
+            "192.0.2.8",
             8009,
-            &txt(&["id=af14", "fn=Köket", "md=HK Citation 300", "ca=199172"]),
+            &txt(&["id=af14", "fn=Köket", "md=Speaker 300", "ca=199172"]),
         )
         .unwrap();
         assert_eq!(speaker.name, "Köket");
         assert!(!speaker.video && !speaker.group);
         let group = Device::from_record(
             "Google-Cast-Group",
-            "192.168.1.28",
+            "192.0.2.8",
             32042,
             &txt(&[
                 "id=7260",
-                "fn=Hela huset",
+                "fn=Whole home",
                 "md=Google Cast Group",
                 "ca=199204",
             ]),
@@ -327,15 +325,15 @@ mod tests {
         };
         let list = tidy(vec![
             dev("s", "Soundbar", false),
-            dev("b", "Sovrummet Hub", true),
-            dev("a", "Vardagsrummet TV", true),
-            dev("b", "Sovrummet Hub", true),
-            dev("c", "Ateljé", false),
+            dev("b", "Bedroom Hub", true),
+            dev("a", "Living room TV", true),
+            dev("b", "Bedroom Hub", true),
+            dev("c", "Attic", false),
         ]);
         let names: Vec<&str> = list.iter().map(|d| d.name.as_str()).collect();
         assert_eq!(
             names,
-            ["Sovrummet Hub", "Vardagsrummet TV", "Ateljé", "Soundbar"]
+            ["Bedroom Hub", "Living room TV", "Attic", "Soundbar"]
         );
     }
 }

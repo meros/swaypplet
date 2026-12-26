@@ -78,7 +78,7 @@ ffmpeg -loglevel error -y -f lavfi \
   printf 'output HEADLESS-1 resolution %sx%s position 0 0 scale 1\n' "$W" "$H"
   printf 'output HEADLESS-1 bg %s fill\n' "$BG"
   printf 'default_border none\nxwayland disable\n'
-  # Mirror the live session's frost (users/modules/sway.nix in the nixos repo).
+  # Mirror the live session's frost.
   printf 'blur enable\nblur_passes 1\nblur_radius 5\n'
   # sway's parser wants the block across lines: a one-liner is read as an
   # unmatched '}' and the whole rule is dropped, which renders every surface

@@ -88,9 +88,8 @@ locked or a switch runs.
 `crates/model/data/settings-defaults.json` is every section at the binary's defaults,
 generated from the structs by a test (`cargo test -- --ignored
 write_settings_defaults`); `the_shipped_defaults_file_matches_the_structs`
-fails when it is stale. The nixos repo's `cross-repo-guard.nix` checks
-`theme/settings.nix` against it at eval, so a misspelled key there fails
-`nx-check` rather than being dropped at runtime. A key that still reaches
+fails when it is stale. A configuration that writes
+`/etc/posture/settings.json` can check its keys against this file. A key that still reaches
 the system layer is logged as an error and ignored; one in the user file is
 a warning.
 
@@ -224,7 +223,7 @@ and Bar tabs is `nix <section>` into the clipboard.
   change. A worker thread reads each key and writes only what differs,
   through GSettings, or `dconf write` when the schemas are missing. Off, the
   keys stay as they were. Home-manager's `dconf.settings` writes the same
-  keys on every activation, so the nixos side must not set them.
+  keys on every activation, so do not set them there.
 - **Tint** (`look.tint`, off | accents | full) is a token input
   (docs/design-system.md §2.2). The one part of it that is not a setting,
   the wallpaper's hue, is sampled by the panel alone
@@ -379,15 +378,13 @@ and Bar tabs is `nix <section>` into the clipboard.
    than ugly.
 2. `cargo test -- --ignored write_settings_defaults` to regenerate
    `crates/model/data/settings-defaults.json`.
-3. Add the same field, with the same default, to
-   `users/modules/theme/settings.nix` in the nixos repo.
-4. Add a row to the pane (`*_pane.rs`), using the helpers in `ui.rs` so it
+3. Add a row to the pane (`*_pane.rs`), using the helpers in `ui.rs` so it
    lines up with the rest.
-5. Read it where it matters: through `store::current()` plus
+4. Read it where it matters: through `store::current()` plus
    `store::observe` in the panel process, or through `cfg` in the idle
    loop.
 
-6. Add the row to the pane's `SEARCH` table (see below), with the keys
+5. Add the row to the pane's `SEARCH` table (see below), with the keys
    it edits (`.keys(&[…])`). `cargo test` fails until you do.
 
 A setting earns a row when it is a matter of taste that a rebuild is too

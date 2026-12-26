@@ -1,13 +1,13 @@
 //! BackupStatusService — what the nightly restic jobs left behind.
 //!
-//! The units write one JSON file per job into `/var/lib/backup-status`
-//! (nixos `modules/nixos/services/backup.nix`): the state, the result, when
+//! The units write one JSON file per job into `/var/lib/backup-status`:
+//! the state, the result, when
 //! the run started and ended, the snapshot's short id and size, and the two
 //! numbers that need the server — how big the repository is and what is free
 //! beside it. Reading those files rather than asking systemd and restic
 //! ourselves means this process needs no repository password, no network and
 //! no journal parsing, and it keeps saying something true while
-//! meros-server is unreachable.
+//! the backup server is unreachable.
 //!
 //! A GFileMonitor on the directory covers every transition a run makes: the
 //! `running` record at ExecStartPre, the result at ExecStopPost. Staleness is
@@ -157,7 +157,7 @@ impl Snapshot {
             .filter(|j| j.repo_bytes > 0)
         {
             lines.push(format!(
-                "meros-server  {} used, {} free",
+                "backup server  {} used, {} free",
                 bytes(target.repo_bytes),
                 bytes(target.target_avail_bytes)
             ));
@@ -219,8 +219,8 @@ const UNITS: [&str; 2] = [
 
 /// Start both jobs now, in one call; systemd queues the second behind the
 /// first through the ordering the units already declare. It needs no
-/// authentication prompt because the nixos side grants this user `start` on
-/// exactly those two units (`modules/nixos/services/backup.nix`). Queued
+/// authentication prompt because a polkit rule grants this user `start` on
+/// exactly those two units. Queued
 /// (`--no-block`), because a start of a `Type=oneshot` unit waits for it to
 /// finish and a backup is minutes long. Blocking all the same (the polkit
 /// round trip): call it on a worker.
@@ -333,8 +333,7 @@ mod tests {
         assert_eq!(snap.tier(), Tier::Ok);
     }
 
-    /// The contract with `modules/nixos/services/backup.nix`, verbatim from
-    /// a real run. A field renamed on either side breaks here rather than in
+    /// The contract with the backup units, as a real run writes it. A field renamed on either side breaks here rather than in
     /// a bar that silently reads Unknown forever.
     #[test]
     fn the_units_own_output_parses() {
@@ -356,6 +355,6 @@ mod tests {
         assert_eq!(job.snapshot, "796a8304");
         assert_eq!(bytes(job.snapshot_bytes), "63.2 GiB");
         let snap = Snapshot { jobs: vec![job] };
-        assert!(snap.tooltip().contains("meros-server"));
+        assert!(snap.tooltip().contains("backup server"));
     }
 }

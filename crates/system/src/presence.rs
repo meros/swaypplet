@@ -74,14 +74,14 @@
 //! rejects a `near_level` of 0 as "unset", so the smallest threshold it will
 //! accept is effectively 1.1 — and this sensor reads 0 or 1. It is built for
 //! analog proximity sensors reading in the hundreds; a binary presence bit
-//! can never cross its threshold. The `PROXIMITY_NEAR_LEVEL=5` udev rule on
-//! the nixos side is inert for the same reason.
+//! can never cross its threshold. A `PROXIMITY_NEAR_LEVEL` udev rule is
+//! inert for the same reason.
 //!
 //! # A sensor that comes late, or goes away
 //!
 //! The sensor hub can fail to start at boot (2026-12-19: no IIO device for
-//! four days, and nobody noticed). The nixos side then rebinds its driver,
-//! which can bring the device up a minute into the session, so the owner
+//! four days, and nobody noticed). A system service can then rebind its
+//! driver, which can bring the device up a minute into the session, so the owner
 //! waits for it on the kernel's uevents rather than giving up at start. A
 //! device can also go away; the owner says so with [`Event::Gone`], because
 //! a last reading of "present" would hold off the idle lock for the rest of

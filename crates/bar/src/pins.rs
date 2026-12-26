@@ -4,7 +4,7 @@
 //! count beside it from two up; zero width when nothing is. Filled while the
 //! pins float on screen, hollow while they are tucked into the bar. It
 //! reveals at the structural 200 ms when the first pin lands and leaves the
-//! same way with the last (BAR_VISION P2: motion at onset only; P10: the
+//! same way with the last (docs/BAR.md P2: motion at onset only; P10: the
 //! last unpin is its stand-down).
 //!
 //! A click opens the read-layer popover (`popover.rs`): every pin, live,

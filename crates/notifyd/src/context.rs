@@ -1,7 +1,6 @@
 //! Quiet by context: popups held while a screen is shared, an output is
 //! mirrored, a window is fullscreen on the focused output, or (opt-in) a
-//! call is running. ROADMAP "Focus and quiet modes that know the context";
-//! prior art in docs/prior-art/notifications-wm/presentation-mode-dnd.md.
+//! call is running.
 //!
 //! Four signals, OR-ed, each behind its own switch in the Alerts tab and
 //! all of them behind one master switch. The rules while quiet follow the

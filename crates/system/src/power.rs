@@ -264,7 +264,7 @@ impl Profile {
                 ..
             } => {
                 // Who owns it first: that is why there is no switch here.
-                // No tool names (spec §9.3): the system holds it.
+                // No tool names: the system holds it.
                 if owner.is_some() {
                     return "Set by the system's power manager".to_string();
                 }

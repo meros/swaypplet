@@ -38,7 +38,7 @@
 //! and the one signal that should unlock it never fires. The lid edge is the
 //! arrival neither the sensor nor logind reports.
 //!
-//! Verification asks faced (nixos repo, pkgs/faced) over its session socket,
+//! Verification asks faced, a separate daemon, over its session socket,
 //! the one face-verification implementation on the system, so "is this the
 //! user" is decided in exactly one place. Not a PAM module, for the same
 //! reason fingerprint uses fprintd's bus API: the locker's PAM stack stays
@@ -419,8 +419,7 @@ fn attempt(tx: &async_channel::Sender<EngineEvent>, transient: &mut u32) -> Atte
     map_exit(verdict.exit, verdict.saw_face, &verdict.outcome, transient)
 }
 
-/// The exit-code contract, as documented in docs/face-unlock-architecture.md
-/// §4.2 in the nixos repo. faced is the authority; this is the reader.
+/// The exit-code contract. faced is the authority; this is the reader.
 ///
 /// The default arm is `Retryable`, deliberately. It used to be `Fatal`, which
 /// meant any code this match did not know about ended the worker thread and

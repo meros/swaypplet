@@ -511,20 +511,20 @@ pub fn looks_calc_like(text: &str) -> bool {
 pub const SEARCH_MAX_H: f64 = 480.0;
 
 /// Flanking scale factor for CinemaScope side cards (`1.0×` center, `0.88×`
-/// flanking — spec §3.4 #2).
+/// flanking).
 pub const CINEMA_FLANK_SCALE: f64 = 0.88;
 
-/// Bottom margin for the DaVinci Grading Rail in logical pixels (spec §3.4 #3).
+/// Bottom margin for the DaVinci Grading Rail in logical pixels.
 pub const GRADING_BOTTOM_MARGIN: f64 = 16.0;
 
-/// Height of the DaVinci Grading Rail glass slab in logical pixels (spec §3.4 #3).
+/// Height of the DaVinci Grading Rail glass slab in logical pixels.
 pub const GRADING_RAIL_H: f64 = 96.0;
 
-/// Target width & height of the centered Braun Calculator Monolith (spec §3.4 #4).
+/// Target width & height of the centered Braun Calculator Monolith.
 pub const MONOLITH_W: f64 = 460.0;
 pub const MONOLITH_H: f64 = 260.0;
 
-/// Maximum viewport height ratio for the flush-top QuakeCurtain (spec §3.4 #5).
+/// Maximum viewport height ratio for the flush-top QuakeCurtain.
 pub const QUAKE_MAX_VH: f64 = 0.40;
 
 /// All slab target poses for a given `(stage_w, stage_h)`.

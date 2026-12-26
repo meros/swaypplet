@@ -1,5 +1,4 @@
-//! Decision slot — the bar's center occupant (docs/BAR_VISION.md,
-//! increment 4).
+//! Decision slot — the bar's center occupant (docs/BAR.md).
 //!
 //! Empty at nominal, and empty means "nobody needs you". One occupant at
 //! a time behind a GtkRevealer, priority-muxed: battery critical (red,
@@ -16,7 +15,7 @@
 //! `set_battery` — no poll of its own. Charger connect therefore clears
 //! within one battery poll; sysfs has no edge to subscribe to here.
 //!
-//! The one transient tenant (increment 5): volume/brightness OSD
+//! The one transient tenant (docs/BAR.md): volume/brightness OSD
 //! interjections. `interject` overlays the standing occupant on a
 //! crossfaded Stack page — never destroying it — with icon + eased
 //! hairline + value, the hairline filling left-to-right off a full-width
@@ -39,7 +38,7 @@ use posture_ui::anim;
 use posture_ui::ui;
 
 /// settask caps descriptions at 40 chars; the slot shows all of them
-/// (vision P5's one sanctioned exception) but never more.
+/// (docs/BAR.md P5's one sanctioned exception) but never more.
 const DESC_MAX_CHARS: i32 = 40;
 
 /// OSD interjection: decay after the last keypress (matches the center
@@ -54,7 +53,7 @@ const HAIRLINE_WIDTH: i32 = 64;
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct BatteryView {
     critical: bool,
-    /// "13% · 1h 5m" — % + time-to-empty per the vision's occupant 1.
+    /// "13% · 1h 5m" — % + time-to-empty as the slot shows it.
     text: String,
 }
 

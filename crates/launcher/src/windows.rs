@@ -131,8 +131,8 @@ fn same_app(name: &str, app_id: &str) -> bool {
     id == name || tail(&id) == tail(name)
 }
 
-/// The app ids of every window open now, read once per open on a worker
-/// (spec §11): what the foot's Tab hint is decided from, without a count.
+/// The app ids of every window open now, read once per open on a worker:
+/// what the foot's Tab hint is decided from, without a count.
 pub(super) fn open_app_ids() -> Vec<String> {
     let Some(tree) = posture_base_core::sway::ipc::connect()
         .ok()

@@ -97,13 +97,13 @@ button.ui-tile-toggle.on:disabled {
 }
 
 /* Waiting on the tool the tile drives: a ring in the accent, swapped in
-   and out in one frame. Never a fade: nothing fades a fill (spec §8). */
+   and out in one frame. Never a fade: nothing fades a fill. */
 .ui-tile-toggle.loading {
     box-shadow: inset 0 0 0 2px var(--accent);
 }
 
 /* The tool said no: a danger ring, and the status in the danger tone,
-   for the two seconds before the tile reverts (spec §9.2). One frame in,
+   for the two seconds before the tile reverts. One frame in,
    one frame out. */
 .ui-tile-toggle.failed {
     box-shadow: inset 0 0 0 1.5px var(--danger);
@@ -115,7 +115,7 @@ button.ui-tile-toggle.on:disabled {
 
 /* Unavailable here (no hardware, not on this screen): recedes quietly on
    the glass so inactive hardware does not compete with live controls.
-   Still focusable, so the reason is read; a press does nothing (spec §9.2). */
+   Still focusable, so the reason is read; a press does nothing. */
 .ui-tile.unavailable {
     background-color: transparent;
     box-shadow: inset 0 0 0 1px var(--border-subtle);
@@ -164,7 +164,7 @@ button.ui-tile-toggle.on:disabled {
 
 /* The chevron whose detail is folded out: it takes the next fill, swapped
    in one frame. It does not turn (its glyph already says ⌄) and draws no
-   outline (spec §3.4, R2-6). */
+   outline. */
 .ui-tile-split > .ui-tile-detail.open {
     background-color: var(--fill-3);
     color: var(--fg);

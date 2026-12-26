@@ -146,7 +146,7 @@ mod tests {
 set $mod Mod4
 
 output \"*\" {
-  bg /home/meros/Pictures/wallpapers/alcohol-ink-4k.jpg fill
+  bg /home/alex/Pictures/wallpapers/alcohol-ink-4k.jpg fill
 }
 
 seat \"*\" {
@@ -156,7 +156,7 @@ seat \"*\" {
         let w = parse_bg(config).unwrap();
         assert_eq!(
             w.path,
-            PathBuf::from("/home/meros/Pictures/wallpapers/alcohol-ink-4k.jpg")
+            PathBuf::from("/home/alex/Pictures/wallpapers/alcohol-ink-4k.jpg")
         );
         assert_eq!(w.mode, WallpaperMode::Fill);
     }

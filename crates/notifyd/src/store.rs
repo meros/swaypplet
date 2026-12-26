@@ -15,7 +15,7 @@ type ReplyCb = dyn Fn(u32, &str);
 /// An xdg-activation token for the sender of an invoked action.
 type TokenCb = dyn Fn(u32, &str);
 
-/// A Claude session located for stop-notification policy (vision O2):
+/// A Claude session located for stop-notification policy:
 /// which task owns it, and whether its workspace is showing on any output.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TaskRef {
@@ -139,7 +139,7 @@ impl NotificationStore {
         }
     }
 
-    /// Inject the pid → session resolver (vision O2). Runs inside `add`
+    /// Inject the pid → session resolver. Runs inside `add`
     /// while the store's `RefCell` borrow is held, so it must not call
     /// back into the store.
     pub fn set_task_resolver(&mut self, resolver: TaskResolver) {
@@ -237,7 +237,7 @@ impl NotificationStore {
     /// Add or replace a notification. Returns `(assigned_id, pending_callbacks)`.
     /// Caller **must** call `pending.fire()` after releasing the borrow.
     pub fn add(&mut self, mut notif: Notification) -> (u32, PendingCallbacks) {
-        // Stop-notification policy (vision O2): resolve the claude-pid
+        // Stop-notification policy: resolve the claude-pid
         // hint ONCE, now — attribution and suppression must reflect where
         // the session was when the notification arrived, not when it
         // renders. An unresolvable pid stays unattributed (normal rules).
@@ -416,7 +416,7 @@ impl NotificationStore {
             return false;
         }
         // A Claude session on a visible workspace already shows its state
-        // on screen — the stop toast is noise there (vision O2). The
+        // on screen — the stop toast is noise there. The
         // notification still enters history; Critical always pops.
         if notif.suppressed && notif.urgency != Urgency::Critical {
             return false;

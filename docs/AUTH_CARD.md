@@ -307,8 +307,9 @@ material through the reserved `session-lock` namespace, so the card decodes no
 wallpaper and runs no shader of its own — it is a translucent fill, and that
 fill's alpha is what shapes the material. That is the one constraint the CSS
 here must respect: `.lock-scrim` at 0.25 under `.lock-card` at 0.49 composites
-to 0.6175, which sits clear of both lines the mask threshold draws. See
-`users/modules/theme/glass.nix` in the nixos repo before changing either.
+to 0.6175, which sits clear of the compositor's mask threshold
+(`GLASS_MASK_THRESHOLD`, `crates/tokens/src/backdrop.rs`). Check that before
+changing either.
 
 `auth-shake` animates margins, which is a layout pass per frame, and a
 reviewer argued for replacing it with a paint-only reject. Deferred

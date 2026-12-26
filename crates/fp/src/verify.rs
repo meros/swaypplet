@@ -3,8 +3,8 @@
 //! The `sudo` and `polkit-1` PAM stacks no longer contain pam_fprintd. It
 //! blocks: while it waits on the reader the stack has not reached the password
 //! prompt, so on a laptop with a finger on the sensor and a password already
-//! half-typed exactly one of the two can be making progress. pam_race
-//! (nixos repo, pkgs/pam-race) runs face, finger and password as three racing
+//! half-typed exactly one of the two can be making progress. pam_race,
+//! a PAM module of its own, runs face, finger and password as three racing
 //! channels instead, and this is the finger one — a child process it starts
 //! and kills, rather than a module that owns the stack while it waits.
 //!

@@ -240,7 +240,7 @@ impl PowerSection {
         self.section.show_as_page();
     }
 
-    /// The page's default (spec §4.2): the power-mode choice, if the
+    /// The page's default: the power-mode choice, if the
     /// daemon lets it be set; else nothing, and focus stays in the field.
     /// A mode never changes on Enter.
     pub fn mode_choice(&self) -> Option<gtk4::Widget> {
@@ -378,7 +378,7 @@ pub(crate) fn hide_panel_for_widget(widget: &gtk4::Widget) {
 // Session rail — icon-only Lock / Suspend / Logout / Reboot / Shutdown
 // ---------------------------------------------------------------------------
 
-/// The Power page's session row (spec §4.2): Suspend, Log out, Restart,
+/// The Power page's session row: Suspend, Log out, Restart,
 /// Shut down, neutral at rest. Suspend acts at once and hides the Helm in
 /// one frame (§7.4); the other three ask first (`ui::arm`, 3 s), and while
 /// one asks, the line under them names the apps with windows open, the

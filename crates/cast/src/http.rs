@@ -60,7 +60,7 @@ pub enum Site {
     Live(Arc<Hub>),
 }
 
-/// The port the stream is served on. The firewall opens it (the nixos repo).
+/// The port the stream is served on. The firewall has to open it.
 pub const PORT: u16 = 8891;
 
 /// A server that runs until [`Server::stop`] or drop.

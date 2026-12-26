@@ -26,8 +26,8 @@
 #
 # --steps picks what it measures, in order (default: all of them):
 #   open    open and close the Helm ROUNDS times
-#   pages   the Helm open, a page switch typed: :wifi, Esc, :audio, Esc
-#           (the Helm spec's B0, docs/helm/spec.md §11), ROUNDS times
+#   pages   the Helm open, a page switch typed: :wifi, Esc, :audio, Esc,
+#           ROUNDS times
 #   theme   the Helm open on every page built, the mode flipped and back
 #           (the 500 ms theme fade restyles every widget), twice
 #   notify  pop a notification ROUNDS times
@@ -101,7 +101,7 @@ SOCK="$RUNTIME/sway-bench-$$.sock"
   printf 'default_border none\nxwayland disable\n'
   printf 'blur enable\nblur_passes 1\nblur_radius 5\n'
   # The `keys` step's two ways from a key to the panel: a client process
-  # (what sway.nix bound until 2026-12), and sway's binding event.
+  # (what a config bound until 2026-12), and sway's binding event.
   printf 'bindsym Mod4+F11 exec %s toggle\n' "$(realpath "$BIN")"
   printf 'bindsym Mod4+F12 nop posture toggle\n'
 } > "$CFG"
@@ -335,7 +335,7 @@ opens | awk '{ v[++n] = $1 }
 # The gate reads every step, the theme fade among them: it restyles once
 # and cross-fades a picture (crates/ui/src/theme/crossfade.rs), where it
 # used to restyle every widget on every frame (12-26 ms p95 with the Helm
-# open, the Helm spec's §14 risk, measured in B0).
+# open).
 printf '%s' "$SEGMENTS" | while read -r name a b; do
   [ -n "$name" ] && sed -n "${a},${b}p" "$STATS"
 done | summary "$GATE" "" || exit 1

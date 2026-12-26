@@ -11,7 +11,7 @@
 //! Releasing Super grows the middle one to full size and switches to it;
 //! with the one you started on in the middle, or on Escape, that one grows
 //! back and nothing switches. sway draws and animates all of it
-//! (`workspace_transform`, nixos patches/swayfx-ws-transform.patch), so the
+//! (the compositor's `workspace_transform` command), so the
 //! windows are the real ones, not captured frames, and this process sends
 //! one short command per workspace per step.
 //!
@@ -65,8 +65,8 @@ const WATCHDOG_MS: u64 = 6_000;
 /// The sway binding mode that is active while the switcher is up. The keys
 /// you press here are pressed with Super still held, and sway runs its own
 /// bindings before any client sees a key: `Super+Escape` closed the focused
-/// window and `Super+p` went to workspace p. The mode (users/modules/sway.nix
-/// in the nixos repo) binds both to `posture-jump cancel` and
+/// window and `Super+p` went to workspace p. The mode, in the sway config,
+/// binds both to `posture-jump cancel` and
 /// `posture-jump pin`, and `Escape` in it always goes back to the default
 /// mode, so a panel that dies with the switcher up cannot strand the
 /// keyboard. On a sway config without the mode, sway rejects the command and

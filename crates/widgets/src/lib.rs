@@ -12,7 +12,7 @@ pub mod rename;
 pub mod tiles;
 pub mod users;
 
-/// A page's default (Helm spec §4.2): the widget that takes focus, and what
+/// A page's default: the widget that takes focus, and what
 /// Enter does there when the page was typed, if anything.
 pub type PageDefault = (gtk4::Widget, Option<std::rc::Rc<dyn Fn()>>);
 

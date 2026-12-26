@@ -60,7 +60,7 @@ pub struct SwayState {
     /// pid → workspace name for every view in the tree (task-pill lookup).
     pub pid_workspaces: HashMap<i32, String>,
     /// The focused view is fullscreen — OSD interjections route to the
-    /// center card instead of the bar (docs/BAR_VISION.md, increment 5).
+    /// center card instead of the bar (docs/BAR.md).
     pub focused_fullscreen: bool,
     /// A window is fullscreen on the output holding the focused workspace,
     /// whether or not it has focus (quiet by context).
@@ -69,7 +69,7 @@ pub struct SwayState {
     /// (quiet by context).
     pub mirrored: bool,
     /// Current binding mode ("default" at rest; "" only before the first
-    /// snapshot). The hazard lane shows non-default modes (increment 7).
+    /// snapshot). The hazard lane shows non-default modes (docs/BAR.md).
     pub binding_mode: String,
     /// How many times sway reloaded its config on this connection. A reload
     /// puts every layer_effects back to the config's, dropping what this
@@ -610,7 +610,7 @@ fn session(tx: &async_channel::Sender<Snapshot>) -> Result<(), swayipc::Error> {
     }
 
     // Mode rides the existing subscription — a few events per day, no
-    // poll (vision cadence budget).
+    // poll (docs/BAR.md, cadence).
     let events = connect()?.subscribe([
         EventType::Workspace,
         EventType::Window,
