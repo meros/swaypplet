@@ -10,6 +10,8 @@ own variables, `POSTURE_` the program's.
 |---|---|---|
 | After an edit | `dev/check.sh` | format, clippy and every test |
 | Before a pull request | `git push` | what the change can break, and nothing for a document (`.githooks/pre-push`, on with `git config core.hooksPath .githooks`): `dev/check.sh`, unless these files passed it already, then the leak soak when a crate changed |
+| On a pull request | GitHub (`.github/workflows/checks.yml`) | format, shell scripts, clippy and every test, on a clean computer. You do not need to run them again |
+| On `main` | GitHub (`.github/workflows/main.yml`) | the Nix package, and the leak soak against it |
 | Before an install or a release, and after a change to how something is drawn | `dev/gate.sh` | hidden buffers, live pictures and frame times. Needs a GPU and a calm computer, about three minutes |
 
 `dev/changed.sh` decides what a change can break. A file it does not know counts as code. A push that can change a picture ends with a line that names `dev/gate.sh`; say in the pull request whether you ran it.
@@ -22,7 +24,7 @@ own variables, `POSTURE_` the program's.
 - `dev/readme-shots.sh` makes every picture in the README, from invented data.
 - `dev/frame-bench.sh` measures frame timing. `--gate` fails over the limits, and `dev/gate.sh` runs it.
 - `dev/live-bench.sh` plays videos behind a pin and counts what the live pictures show and cost: pictures drawn, copied by the compositor, sent and painted, GPU and CPU time, at rest, at 30 and 60 a second, hidden, and with `--full` ten at once. `--compositor poise` runs it under Poise. `--gate`, which `dev/gate.sh` runs, fails when a picture is lost or work is done for nothing. The design is in [LIVE_PICTURES.md](LIVE_PICTURES.md).
-- `nix flake check` runs the gates: `tests` (every test, the widget tests in a headless sway inside the sandbox), `clippy` (`-D warnings`), `fmt`, `soak` (the leak soak against the package) and `build`. `nix build .#checks.x86_64-linux.<name>` runs one.
+- `nix flake check` builds the package and runs the leak soak against it in the build sandbox. `nix build .#checks.x86_64-linux.soak` runs that one.
 - The harness never touches the running session: it starts its own compositor, its own cache and its own D-Bus session.
 
 ## Code layout
