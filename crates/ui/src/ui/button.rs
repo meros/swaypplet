@@ -263,7 +263,10 @@ mod names {
     /// tooltip is empty would give a screen reader nothing (H-K5).
     #[test]
     fn every_wordless_face_is_named() {
-        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let root = std::path::PathBuf::from(
+            std::env::var_os("CARGO_MANIFEST_DIR").expect("run through cargo"),
+        )
+        .join("..");
         let mut bad = Vec::new();
         let mut stack = vec![root];
         while let Some(dir) = stack.pop() {

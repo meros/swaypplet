@@ -128,6 +128,15 @@
                 unset __EGL_VENDOR_LIBRARY_FILENAMES
               fi
               export SCCACHE_DIR="''${XDG_CACHE_HOME:-$HOME/.cache}/sccache-posture"
+              # Two crates at a time (dev/check.sh has the numbers): several
+              # agents build here at once, and memory is what they run out of.
+              export CARGO_BUILD_JOBS="''${CARGO_BUILD_JOBS:-2}"
+              # A new worktree's empty target/ starts from the last push's.
+              posture_root="$(git rev-parse --show-toplevel 2>/dev/null || true)"
+              if [ -z "''${CARGO_TARGET_DIR:-}" ] && [ -x "$posture_root/dev/warm.sh" ]; then
+                "$posture_root/dev/warm.sh" load || true
+              fi
+              unset posture_root
             '';
           };
         }

@@ -371,7 +371,8 @@ mod tests {
     #[test]
     #[ignore]
     fn write_shipped_material() {
-        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/data/shipped-material.json");
+        let dir = std::env::var("CARGO_MANIFEST_DIR").expect("run through cargo");
+        let path = format!("{dir}/data/shipped-material.json");
         std::fs::write(path, shipped_json()).unwrap();
     }
 
