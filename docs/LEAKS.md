@@ -159,11 +159,11 @@ burst (`GtkLabel +6, GtkBox +6`) that never grew again. Such a burst can
 still come from another late fill; the halves rule is what keeps it from
 failing the gate.
 
-It runs in two places: the pre-push hook, against the debug binary the
-tests just built (`--reps 10`, when a crate changed; skipped with
-`PSTR_SKIP_GATE=1`), and GitHub on every commit on `main`
-(`nix build .#checks.x86_64-linux.soak`), against the package,
-inside the build sandbox on software rendering (nix/headless-session.sh).
+It runs in three places: on GitHub on a pull request that changes a crate,
+against the debug binary (`--reps 10 --split`); on GitHub on `main`, against
+the package in the build sandbox (`nix build .#checks.x86_64-linux.soak`); and
+in `dev/gate.sh` before an install, against the release binary. All on
+software rendering.
 
 ```
 dev/leak-soak.sh --bin target/debug/posture            # all of them, 20 each
