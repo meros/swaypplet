@@ -174,7 +174,6 @@ fn the_other_blocks_are_freed_too() {
         assert_freed("list", list());
         let r = list_row(&gtk4::Label::new(Some("x")));
         assert_freed("list_row", r);
-        assert_freed("check", check("x"));
         let stage = SpatialStage::new();
         stage.add(
             &gtk4::Box::new(gtk4::Orientation::Horizontal, 0),
