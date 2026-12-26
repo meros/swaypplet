@@ -63,7 +63,7 @@ use veil::StageVeil;
 pub use pages::settings_route;
 
 use actions::quick_host;
-use keys::install_keys;
+use keys::Keys;
 use pages::{Deck, Door, PAGES, Pager, ROUTED, build_deck, open_setting, resolve, settings_open};
 use sections::Sections;
 
@@ -251,25 +251,15 @@ impl Panel {
             let dismiss = dismiss.clone();
             launcher.set_on_activate(move || dismiss());
         }
-        {
-            let dismiss = dismiss.clone();
-            cards.surface.connect_backdrop_click(move || dismiss());
+        cards.surface.connect_backdrop_click(move || dismiss());
+        Keys {
+            cards: cards.clone(),
+            launcher: Rc::downgrade(&launcher),
+            pager: Rc::downgrade(&pager),
+            sections: Rc::downgrade(&sections),
+            on_settings: on_settings.clone(),
         }
-        // Keys: capture on the field, bubble on the window.
-        install_keys(
-            cards.surface.window(),
-            &launcher,
-            &pager,
-            &cards.phase_ctrl,
-            &cards.search_sheet,
-            &cards.cinemascope,
-            &cards.grading,
-            &cards.monolith,
-            &cards.quake,
-            &sections,
-            &on_settings,
-            dismiss,
-        );
+        .install(&launcher);
         actions::offer(&launcher, &sections, cards.surface.window(), &store);
 
         Self {
