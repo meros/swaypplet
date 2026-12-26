@@ -20,7 +20,7 @@ Settings → Quality: open, copy the path, delete
 | Crash signature, `crash-report` | `crates/screenshot/src/quality/crash.rs` |
 | The panic hook | `crates/base-core/src/panics.rs` |
 | The log tail a report attaches | `crates/base-core/src/logring.rs` |
-| The tab | `crates/settings-quality/src/lib.rs` |
+| The tab | `crates/settings/src/panes/quality.rs` |
 
 ## Why nothing is sent
 

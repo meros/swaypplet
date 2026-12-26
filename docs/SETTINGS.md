@@ -64,7 +64,7 @@ first (`ui::arm`). A control that the Helm gets for the Displays page goes in
 this pane too. Displays' Reset puts the system's profiles back; it asks
 first, since saved profiles go.
 
-The System pane (`crates/settings-system`) has no settings. It shows the
+The System pane (`crates/settings/src/panes/system.rs`) has no settings. It shows the
 host, system, kernel, uptime, disks and memory. A machine deployed with nx
 (`posture_host::Host`: NixOS, the `nx` command, and `nx-apply.service` or a
 clone in `~/nixos`) also gets the build, what is new and the two actions;

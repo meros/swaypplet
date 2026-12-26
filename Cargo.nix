@@ -313,110 +313,10 @@ rec {
       # File a bug if you depend on any for non-debug work!
       debug = internal.debugCrate { inherit packageId; };
     };
-    "posture-settings-alerts" = rec {
-      packageId = "posture-settings-alerts";
-      build = internal.buildRustCrateWithFeatures {
-        packageId = "posture-settings-alerts";
-      };
-
-      # Debug support which might change between releases.
-      # File a bug if you depend on any for non-debug work!
-      debug = internal.debugCrate { inherit packageId; };
-    };
-    "posture-settings-bar" = rec {
-      packageId = "posture-settings-bar";
-      build = internal.buildRustCrateWithFeatures {
-        packageId = "posture-settings-bar";
-      };
-
-      # Debug support which might change between releases.
-      # File a bug if you depend on any for non-debug work!
-      debug = internal.debugCrate { inherit packageId; };
-    };
-    "posture-settings-displays" = rec {
-      packageId = "posture-settings-displays";
-      build = internal.buildRustCrateWithFeatures {
-        packageId = "posture-settings-displays";
-      };
-
-      # Debug support which might change between releases.
-      # File a bug if you depend on any for non-debug work!
-      debug = internal.debugCrate { inherit packageId; };
-    };
-    "posture-settings-glass" = rec {
-      packageId = "posture-settings-glass";
-      build = internal.buildRustCrateWithFeatures {
-        packageId = "posture-settings-glass";
-      };
-
-      # Debug support which might change between releases.
-      # File a bug if you depend on any for non-debug work!
-      debug = internal.debugCrate { inherit packageId; };
-    };
-    "posture-settings-idle" = rec {
-      packageId = "posture-settings-idle";
-      build = internal.buildRustCrateWithFeatures {
-        packageId = "posture-settings-idle";
-      };
-
-      # Debug support which might change between releases.
-      # File a bug if you depend on any for non-debug work!
-      debug = internal.debugCrate { inherit packageId; };
-    };
-    "posture-settings-input" = rec {
-      packageId = "posture-settings-input";
-      build = internal.buildRustCrateWithFeatures {
-        packageId = "posture-settings-input";
-      };
-
-      # Debug support which might change between releases.
-      # File a bug if you depend on any for non-debug work!
-      debug = internal.debugCrate { inherit packageId; };
-    };
     "posture-settings-kit" = rec {
       packageId = "posture-settings-kit";
       build = internal.buildRustCrateWithFeatures {
         packageId = "posture-settings-kit";
-      };
-
-      # Debug support which might change between releases.
-      # File a bug if you depend on any for non-debug work!
-      debug = internal.debugCrate { inherit packageId; };
-    };
-    "posture-settings-launcher" = rec {
-      packageId = "posture-settings-launcher";
-      build = internal.buildRustCrateWithFeatures {
-        packageId = "posture-settings-launcher";
-      };
-
-      # Debug support which might change between releases.
-      # File a bug if you depend on any for non-debug work!
-      debug = internal.debugCrate { inherit packageId; };
-    };
-    "posture-settings-look" = rec {
-      packageId = "posture-settings-look";
-      build = internal.buildRustCrateWithFeatures {
-        packageId = "posture-settings-look";
-      };
-
-      # Debug support which might change between releases.
-      # File a bug if you depend on any for non-debug work!
-      debug = internal.debugCrate { inherit packageId; };
-    };
-    "posture-settings-quality" = rec {
-      packageId = "posture-settings-quality";
-      build = internal.buildRustCrateWithFeatures {
-        packageId = "posture-settings-quality";
-      };
-
-      # Debug support which might change between releases.
-      # File a bug if you depend on any for non-debug work!
-      debug = internal.debugCrate { inherit packageId; };
-    };
-    "posture-settings-system" = rec {
-      packageId = "posture-settings-system";
-      build = internal.buildRustCrateWithFeatures {
-        packageId = "posture-settings-system";
       };
 
       # Debug support which might change between releases.
@@ -6128,6 +6028,10 @@ rec {
         libName = "posture_settings";
         dependencies = [
           {
+            name = "gio";
+            packageId = "gio";
+          }
+          {
             name = "glib";
             packageId = "glib";
           }
@@ -6141,155 +6045,8 @@ rec {
             packageId = "gtk4-layer-shell";
           }
           {
-            name = "log";
-            packageId = "log";
-          }
-          {
-            name = "posture-host";
-            packageId = "posture-host";
-          }
-          {
-            name = "posture-model";
-            packageId = "posture-model";
-          }
-          {
-            name = "posture-settings-alerts";
-            packageId = "posture-settings-alerts";
-          }
-          {
-            name = "posture-settings-bar";
-            packageId = "posture-settings-bar";
-          }
-          {
-            name = "posture-settings-displays";
-            packageId = "posture-settings-displays";
-          }
-          {
-            name = "posture-settings-glass";
-            packageId = "posture-settings-glass";
-          }
-          {
-            name = "posture-settings-idle";
-            packageId = "posture-settings-idle";
-          }
-          {
-            name = "posture-settings-input";
-            packageId = "posture-settings-input";
-          }
-          {
-            name = "posture-settings-kit";
-            packageId = "posture-settings-kit";
-          }
-          {
-            name = "posture-settings-launcher";
-            packageId = "posture-settings-launcher";
-          }
-          {
-            name = "posture-settings-look";
-            packageId = "posture-settings-look";
-          }
-          {
-            name = "posture-settings-quality";
-            packageId = "posture-settings-quality";
-          }
-          {
-            name = "posture-settings-system";
-            packageId = "posture-settings-system";
-          }
-          {
-            name = "posture-tokens";
-            packageId = "posture-tokens";
-          }
-          {
-            name = "posture-ui";
-            packageId = "posture-ui";
-          }
-          {
-            name = "serde_json";
-            packageId = "serde_json";
-          }
-        ];
-
-      };
-      "posture-settings-alerts" = rec {
-        crateName = "posture-settings-alerts";
-        version = "0.1.0";
-        edition = "2024";
-        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/settings-alerts; };
-        libName = "posture_settings_alerts";
-        dependencies = [
-          {
-            name = "gtk4";
-            packageId = "gtk4";
-            features = [ "v4_14" ];
-          }
-          {
-            name = "posture-model";
-            packageId = "posture-model";
-          }
-          {
-            name = "posture-settings-kit";
-            packageId = "posture-settings-kit";
-          }
-          {
-            name = "posture-ui";
-            packageId = "posture-ui";
-          }
-        ];
-
-      };
-      "posture-settings-bar" = rec {
-        crateName = "posture-settings-bar";
-        version = "0.1.0";
-        edition = "2024";
-        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/settings-bar; };
-        libName = "posture_settings_bar";
-        dependencies = [
-          {
-            name = "gtk4";
-            packageId = "gtk4";
-            features = [ "v4_14" ];
-          }
-          {
-            name = "posture-host";
-            packageId = "posture-host";
-          }
-          {
-            name = "posture-model";
-            packageId = "posture-model";
-          }
-          {
-            name = "posture-settings-kit";
-            packageId = "posture-settings-kit";
-          }
-          {
-            name = "serde_json";
-            packageId = "serde_json";
-          }
-        ];
-        devDependencies = [
-          {
-            name = "posture-ui";
-            packageId = "posture-ui";
-          }
-        ];
-
-      };
-      "posture-settings-displays" = rec {
-        crateName = "posture-settings-displays";
-        version = "0.1.0";
-        edition = "2024";
-        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/settings-displays; };
-        libName = "posture_settings_displays";
-        dependencies = [
-          {
-            name = "glib";
-            packageId = "glib";
-          }
-          {
-            name = "gtk4";
-            packageId = "gtk4";
-            features = [ "v4_14" ];
+            name = "libc";
+            packageId = "libc";
           }
           {
             name = "log";
@@ -6308,125 +6065,32 @@ rec {
             packageId = "posture-displays";
           }
           {
-            name = "posture-jump";
-            packageId = "posture-jump";
-          }
-          {
-            name = "posture-model";
-            packageId = "posture-model";
-          }
-          {
-            name = "posture-settings-kit";
-            packageId = "posture-settings-kit";
-          }
-          {
-            name = "posture-tokens";
-            packageId = "posture-tokens";
-          }
-          {
-            name = "posture-ui";
-            packageId = "posture-ui";
-          }
-          {
-            name = "posture-widgets";
-            packageId = "posture-widgets";
-          }
-        ];
-
-      };
-      "posture-settings-glass" = rec {
-        crateName = "posture-settings-glass";
-        version = "0.1.0";
-        edition = "2024";
-        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/settings-glass; };
-        libName = "posture_settings_glass";
-        dependencies = [
-          {
-            name = "gtk4";
-            packageId = "gtk4";
-            features = [ "v4_14" ];
-          }
-          {
-            name = "posture-base-core";
-            packageId = "posture-base-core";
-          }
-          {
-            name = "posture-settings-kit";
-            packageId = "posture-settings-kit";
-          }
-          {
-            name = "posture-tokens";
-            packageId = "posture-tokens";
-          }
-          {
-            name = "posture-ui";
-            packageId = "posture-ui";
-          }
-        ];
-
-      };
-      "posture-settings-idle" = rec {
-        crateName = "posture-settings-idle";
-        version = "0.1.0";
-        edition = "2024";
-        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/settings-idle; };
-        libName = "posture_settings_idle";
-        dependencies = [
-          {
-            name = "gtk4";
-            packageId = "gtk4";
-            features = [ "v4_14" ];
-          }
-          {
-            name = "log";
-            packageId = "log";
-          }
-          {
             name = "posture-host";
             packageId = "posture-host";
           }
           {
-            name = "posture-model";
-            packageId = "posture-model";
+            name = "posture-jump";
+            packageId = "posture-jump";
           }
           {
-            name = "posture-settings-kit";
-            packageId = "posture-settings-kit";
-          }
-          {
-            name = "posture-ui";
-            packageId = "posture-ui";
-          }
-        ];
-
-      };
-      "posture-settings-input" = rec {
-        crateName = "posture-settings-input";
-        version = "0.1.0";
-        edition = "2024";
-        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/settings-input; };
-        libName = "posture_settings_input";
-        dependencies = [
-          {
-            name = "glib";
-            packageId = "glib";
-          }
-          {
-            name = "gtk4";
-            packageId = "gtk4";
-            features = [ "v4_14" ];
-          }
-          {
-            name = "posture-devices";
-            packageId = "posture-devices";
+            name = "posture-launcher";
+            packageId = "posture-launcher";
           }
           {
             name = "posture-model";
             packageId = "posture-model";
           }
           {
+            name = "posture-screenshot";
+            packageId = "posture-screenshot";
+          }
+          {
             name = "posture-settings-kit";
             packageId = "posture-settings-kit";
+          }
+          {
+            name = "posture-system";
+            packageId = "posture-system";
           }
           {
             name = "posture-tokens";
@@ -6439,6 +6103,10 @@ rec {
           {
             name = "posture-widgets";
             packageId = "posture-widgets";
+          }
+          {
+            name = "serde_json";
+            packageId = "serde_json";
           }
         ];
 
@@ -6466,186 +6134,6 @@ rec {
           {
             name = "posture-model";
             packageId = "posture-model";
-          }
-          {
-            name = "posture-ui";
-            packageId = "posture-ui";
-          }
-          {
-            name = "serde_json";
-            packageId = "serde_json";
-          }
-        ];
-
-      };
-      "posture-settings-launcher" = rec {
-        crateName = "posture-settings-launcher";
-        version = "0.1.0";
-        edition = "2024";
-        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/settings-launcher; };
-        libName = "posture_settings_launcher";
-        dependencies = [
-          {
-            name = "gtk4";
-            packageId = "gtk4";
-            features = [ "v4_14" ];
-          }
-          {
-            name = "posture-launcher";
-            packageId = "posture-launcher";
-          }
-          {
-            name = "posture-model";
-            packageId = "posture-model";
-          }
-          {
-            name = "posture-settings-kit";
-            packageId = "posture-settings-kit";
-          }
-          {
-            name = "posture-ui";
-            packageId = "posture-ui";
-          }
-        ];
-
-      };
-      "posture-settings-look" = rec {
-        crateName = "posture-settings-look";
-        version = "0.1.0";
-        edition = "2024";
-        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/settings-look; };
-        libName = "posture_settings_look";
-        dependencies = [
-          {
-            name = "gio";
-            packageId = "gio";
-          }
-          {
-            name = "glib";
-            packageId = "glib";
-          }
-          {
-            name = "gtk4";
-            packageId = "gtk4";
-            features = [ "v4_14" ];
-          }
-          {
-            name = "log";
-            packageId = "log";
-          }
-          {
-            name = "posture-base-core";
-            packageId = "posture-base-core";
-          }
-          {
-            name = "posture-model";
-            packageId = "posture-model";
-          }
-          {
-            name = "posture-settings-kit";
-            packageId = "posture-settings-kit";
-          }
-          {
-            name = "posture-system";
-            packageId = "posture-system";
-          }
-          {
-            name = "posture-tokens";
-            packageId = "posture-tokens";
-          }
-          {
-            name = "posture-ui";
-            packageId = "posture-ui";
-          }
-        ];
-
-      };
-      "posture-settings-quality" = rec {
-        crateName = "posture-settings-quality";
-        version = "0.1.0";
-        edition = "2024";
-        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/settings-quality; };
-        libName = "posture_settings_quality";
-        dependencies = [
-          {
-            name = "glib";
-            packageId = "glib";
-          }
-          {
-            name = "gtk4";
-            packageId = "gtk4";
-            features = [ "v4_14" ];
-          }
-          {
-            name = "libc";
-            packageId = "libc";
-          }
-          {
-            name = "log";
-            packageId = "log";
-          }
-          {
-            name = "posture-base-core";
-            packageId = "posture-base-core";
-          }
-          {
-            name = "posture-screenshot";
-            packageId = "posture-screenshot";
-          }
-          {
-            name = "posture-settings-kit";
-            packageId = "posture-settings-kit";
-          }
-          {
-            name = "posture-ui";
-            packageId = "posture-ui";
-          }
-        ];
-
-      };
-      "posture-settings-system" = rec {
-        crateName = "posture-settings-system";
-        version = "0.1.0";
-        edition = "2024";
-        src = lib.cleanSourceWith { filter = sourceFilter;  src = ./crates/settings-system; };
-        libName = "posture_settings_system";
-        dependencies = [
-          {
-            name = "glib";
-            packageId = "glib";
-          }
-          {
-            name = "gtk4";
-            packageId = "gtk4";
-            features = [ "v4_14" ];
-          }
-          {
-            name = "libc";
-            packageId = "libc";
-          }
-          {
-            name = "log";
-            packageId = "log";
-          }
-          {
-            name = "posture-base-core";
-            packageId = "posture-base-core";
-          }
-          {
-            name = "posture-host";
-            packageId = "posture-host";
-          }
-          {
-            name = "posture-settings-kit";
-            packageId = "posture-settings-kit";
-          }
-          {
-            name = "posture-system";
-            packageId = "posture-system";
-          }
-          {
-            name = "posture-tokens";
-            packageId = "posture-tokens";
           }
           {
             name = "posture-ui";

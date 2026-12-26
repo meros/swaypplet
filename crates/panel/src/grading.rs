@@ -33,7 +33,7 @@ use crate::OnSettings;
 use crate::geometry::StageGeometry;
 
 /// Coalesce glass IPC pushes during rapid slider scrubbing (matching
-/// `settings-glass`).
+/// settings' Glass pane).
 const GLASS_APPLY_DEBOUNCE_MS: u64 = 40;
 
 /// Press duration threshold separating a quick click (toggle Compare Before)

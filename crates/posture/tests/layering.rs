@@ -1,20 +1,19 @@
 //! The layering docs/DEVELOPMENT.md writes down, checked against every crate's
 //! Cargo.toml (docs/ARCHITECTURE.md finding 8, "The order" step 7).
 //!
-//! Three rules:
+//! Four rules:
 //!
 //! 1. A crate depends only on crates in earlier rows of its code
 //!    layout table, or earlier in its own row. The table is read from
 //!    that document, so moving a crate is one edit to the document the
-//!    rule lives in. `settings-<pane>` stands for every `settings-*` crate
-//!    not named elsewhere; the panes share one place, so one pane using
-//!    another is an upward edge too.
+//!    rule lives in.
 //! 2. No GTK below the view layer, which starts at `base-gtk`: the crates
 //!    before it in the Foundation row and the whole Services row take no
 //!    gtk4, gdk4 or layer shell; the crates before it take no glib or gio
 //!    either (the pure core, docs/ARCHITECTURE.md "Structure").
 //! 3. The crates in `GTK_FREE` do not reach GTK through our own crates
 //!    either: the processes they run as draw nothing.
+//! 4. No settings pane (a module in `crates/settings/src/panes/`) uses another.
 //!
 //! The manifests are parsed directly instead of through `cargo metadata`,
 //! which would want the registry inside the Nix build sandbox.
@@ -72,13 +71,13 @@ fn root() -> PathBuf {
 }
 
 /// One place per crate, from docs/DEVELOPMENT.md's code layout table: (row, rank).
-/// The rank orders every crate in reading order; the panes share one.
+/// The rank orders every crate in reading order.
 struct Layers {
     place: BTreeMap<String, (String, usize)>,
 }
 
 impl Layers {
-    fn from_doc(doc: &str, crates: &BTreeSet<String>) -> Self {
+    fn from_doc(doc: &str) -> Self {
         let mut lines = doc
             .lines()
             .skip_while(|l| !l.starts_with("| Layer | Crates |"));
@@ -89,7 +88,6 @@ impl Layers {
         let mut place = BTreeMap::new();
         let mut row = String::new();
         let mut rank = 0;
-        let mut panes = false;
         for line in lines.take_while(|l| l.starts_with('|')) {
             let cells: Vec<&str> = line.split('|').map(str::trim).collect();
             // ["", layer, crates, what, ""]
@@ -104,15 +102,7 @@ impl Layers {
             }
             for name in names.split('`').skip(1).step_by(2) {
                 rank += 1;
-                panes |= name == "settings-<pane>";
                 place.insert(name.to_string(), (row.clone(), rank));
-            }
-        }
-        if let Some(pane_place) = panes.then(|| place.remove("settings-<pane>")).flatten() {
-            for c in crates {
-                if c.starts_with("settings-") && !place.contains_key(c) {
-                    place.insert(c.clone(), pane_place.clone());
-                }
             }
         }
         Self { place }
@@ -216,7 +206,7 @@ fn crates_depend_only_on_earlier_layers_and_gtk_stays_above_the_core() {
     let crates: BTreeSet<String> = manifests.keys().cloned().collect();
     let doc =
         std::fs::read_to_string(root().join("docs/DEVELOPMENT.md")).expect("docs/DEVELOPMENT.md");
-    let layers = Layers::from_doc(&doc, &crates);
+    let layers = Layers::from_doc(&doc);
     let mut errors = Vec::new();
 
     for c in &crates {
@@ -297,6 +287,55 @@ fn crates_depend_only_on_earlier_layers_and_gtk_stays_above_the_core() {
         errors.is_empty(),
         "layering (docs/DEVELOPMENT.md \"Code layout\", docs/ARCHITECTURE.md \"Structure\"):\n  {}",
         errors.join("\n  ")
+    );
+}
+
+/// A pane is on its own: what two of them need is in `settings-kit`. They were
+/// ten crates once, and the table above held them apart.
+#[test]
+fn no_settings_pane_uses_another() {
+    let panes = root().join("crates/settings/src/panes");
+    let mut files = Vec::new();
+    let mut dirs = vec![panes.clone()];
+    while let Some(dir) = dirs.pop() {
+        for entry in std::fs::read_dir(&dir).expect("the panes' directory") {
+            let path = entry.expect("a directory entry").path();
+            if path.is_dir() {
+                dirs.push(path);
+            } else {
+                files.push(path);
+            }
+        }
+    }
+    let pane_of = |path: &std::path::Path| {
+        let first = path.strip_prefix(&panes).unwrap().components().next();
+        let name = first.unwrap().as_os_str().to_string_lossy();
+        name.trim_end_matches(".rs").to_string()
+    };
+    let names: BTreeSet<String> = files.iter().map(|f| pane_of(f)).collect();
+    assert!(names.len() >= 10, "the panes moved: {names:?}");
+    let mut bad = Vec::new();
+    for file in &files {
+        let own = pane_of(file);
+        let text = std::fs::read_to_string(file).expect("a source file");
+        for (i, line) in text.lines().enumerate() {
+            let code = line.split("//").next().unwrap_or_default();
+            // Another pane is reached by its path, or by a list of panes.
+            let other = names.iter().any(|n| {
+                *n != own
+                    && ["panes::", "super::"]
+                        .iter()
+                        .any(|p| code.contains(&format!("{p}{n}::")))
+            });
+            if other || code.contains("panes::{") {
+                bad.push(format!("{}:{}: {}", file.display(), i + 1, line.trim()));
+            }
+        }
+    }
+    assert!(
+        bad.is_empty(),
+        "a settings pane uses another; share it through settings-kit:\n  {}",
+        bad.join("\n  ")
     );
 }
 

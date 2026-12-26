@@ -17,7 +17,7 @@ use std::time::Duration;
 
 use gtk4::prelude::*;
 
-use crate::{
+use crate::panes::system::{
     system_info as info,
     system_info::{OriginSource, Snapshot, Verdict},
 };
@@ -392,11 +392,11 @@ impl Pane {
     /// half way.
     fn fixture_job(&self) -> Job {
         if let Some((action, ticks)) = self.fake.get() {
-            let log = job::parse_log(&crate::fixture::fixture_log(action, ticks));
+            let log = job::parse_log(&crate::panes::system::fixture::fixture_log(action, ticks));
             return job::job(Some(log), true);
         }
         if self.fixture.as_deref() == Some("applying") {
-            return Job::Running(job::parse_log(&crate::fixture::fixture_log(
+            return Job::Running(job::parse_log(&crate::panes::system::fixture::fixture_log(
                 Action::Apply,
                 6,
             )));
@@ -801,7 +801,7 @@ mod search_anchors {
         posture_settings_kit::search::anchors::check(
             "system",
             super::SEARCH,
-            &[include_str!("lib.rs")],
+            &[include_str!("system.rs")],
             &[],
         );
     }

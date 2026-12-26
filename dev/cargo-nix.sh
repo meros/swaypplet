@@ -11,7 +11,7 @@ cd "$(git rev-parse --show-toplevel)"
 # manifest, the lock, then each crate's manifest by directory name.
 stamp() {
   local LC_ALL=C crates=(crates/*)
-  # Not crates/*/Cargo.toml, where `settings/` sorts after `settings-bar/`.
+  # Not crates/*/Cargo.toml, where `settings/` sorts after `settings-kit/`.
   cat Cargo.toml Cargo.lock "${crates[@]/%//Cargo.toml}" | sha256sum | cut -d' ' -f1
 }
 if [ "${1:-}" = --check ]; then

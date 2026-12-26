@@ -52,16 +52,6 @@ posture-notifications = { path = "crates/notifications" }
 posture-widgets = { path = "crates/widgets" }
 posture-settings-kit = { path = "crates/settings-kit" }
 posture-launcher = { path = "crates/launcher" }
-posture-settings-alerts = { path = "crates/settings-alerts" }
-posture-settings-bar = { path = "crates/settings-bar" }
-posture-settings-displays = { path = "crates/settings-displays" }
-posture-settings-glass = { path = "crates/settings-glass" }
-posture-settings-idle = { path = "crates/settings-idle" }
-posture-settings-input = { path = "crates/settings-input" }
-posture-settings-launcher = { path = "crates/settings-launcher" }
-posture-settings-look = { path = "crates/settings-look" }
-posture-settings-quality = { path = "crates/settings-quality" }
-posture-settings-system = { path = "crates/settings-system" }
 posture-settings = { path = "crates/settings" }
 posture-bar = { path = "crates/bar" }
 posture-panel = { path = "crates/panel" }

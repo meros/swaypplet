@@ -1232,7 +1232,7 @@ impl LookPane {
         root.append(&night_box);
         root.append(&theme);
         root.append(&look);
-        root.append(&crate::daylight_group::build());
+        root.append(&crate::panes::look::daylight_group::build());
         root.append(&footer);
 
         // Ask the compositor what the config shipped, then build the grid
@@ -1349,7 +1349,10 @@ mod search_anchors {
         posture_settings_kit::search::anchors::check(
             "look",
             super::SEARCH,
-            &[include_str!("lib.rs"), include_str!("daylight_group.rs")],
+            &[
+                include_str!("look.rs"),
+                include_str!("look/daylight_group.rs"),
+            ],
             &[],
         );
     }
