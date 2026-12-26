@@ -74,8 +74,10 @@
         let
           pkgs = pkgsFor system;
           runtimeDeps = runtimeDepsFor pkgs;
-          # What compiling, linting and testing need.
-          tools = with pkgs; [
+          # The compiler and what build scripts look at. Nothing else belongs
+          # here: a package in this list can move PKG_CONFIG_PATH, and then
+          # cargo compiles GTK's bindings and all above them again.
+          compile = with pkgs; [
             cargo
             rustc
             clippy
@@ -85,6 +87,21 @@
             mold
             # pam-sys generates its libpam bindings at build time
             rustPlatform.bindgenHook
+          ];
+          # Programs to run, on PATH and nowhere else.
+          programs =
+            list:
+            pkgs.buildEnv {
+              name = "posture-programs";
+              paths = list;
+              pathsToLink = [
+                "/bin"
+                "/share/dbus-1"
+                "/share/fonts"
+              ];
+            };
+          # What the checks run.
+          tools = with pkgs; [
             shellcheck
             libnotify
             dbus
@@ -102,7 +119,7 @@
           ci = pkgs.mkShell (
             build
             // {
-              nativeBuildInputs = tools ++ [ pkgs.sway ];
+              nativeBuildInputs = compile ++ [ (programs (tools ++ [ pkgs.sway ])) ];
               FONTCONFIG_FILE = pkgs.makeFontsConf { fontDirectories = [ pkgs.dejavu_fonts ]; };
             }
           );
@@ -110,32 +127,35 @@
           default = pkgs.mkShell (
             build
             // {
-              nativeBuildInputs =
-                tools
-                ++ (with pkgs; [
-                  rust-analyzer
-                  sccache
-                  # dev/gate-build.sh
-                  rsync
-                  util-linux
-                  # Cargo.nix, the per-crate Nix build (dev/cargo-nix.sh)
-                  crate2nix
+              nativeBuildInputs = compile ++ [
+                (programs (
+                  tools
+                  ++ (with pkgs; [
+                    rust-analyzer
+                    sccache
+                    # dev/gate-build.sh
+                    rsync
+                    util-linux
+                    # Cargo.nix, the per-crate Nix build (dev/cargo-nix.sh)
+                    crate2nix
 
-                  # Visual harnesses (dev/render.sh, dev/filmstrip.sh): something
-                  # to grab frames with, and something to turn them into a contact
-                  # sheet. The compositor is deliberately NOT here: these harnesses
-                  # need the session's swayfx for the frost, and a plain sway on
-                  # PATH would shadow it and quietly render everything unblurred.
-                  grim
-                  # dev/render.sh's PSTR_KEYS: keys typed into the nested
-                  # compositor through its virtual keyboard.
-                  wtype
-                  imagemagick
-                  # montage labels the frames, and ImageMagick has no font to do
-                  # it with unless one is on the path.
-                  dejavu_fonts
-                  ffmpeg
-                ]);
+                    # Visual harnesses (dev/render.sh, dev/filmstrip.sh): something
+                    # to grab frames with, and something to turn them into a contact
+                    # sheet. The compositor is deliberately NOT here: these harnesses
+                    # need the session's swayfx for the frost, and a plain sway on
+                    # PATH would shadow it and quietly render everything unblurred.
+                    grim
+                    # dev/render.sh's PSTR_KEYS: keys typed into the nested
+                    # compositor through its virtual keyboard.
+                    wtype
+                    imagemagick
+                    # montage labels the frames, and ImageMagick has no font to do
+                    # it with unless one is on the path.
+                    dejavu_fonts
+                    ffmpeg
+                  ])
+                ))
+              ];
 
               RUSTC_WRAPPER = "sccache";
               # A cache and server of our own. The default ones are shared

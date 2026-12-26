@@ -73,11 +73,6 @@ pub fn watch<O: glib::prelude::IsA<glib::Object>>(owner: &O, cb: impl Fn(&O) + '
     VIEW.with(|v| v.watch(owner, cb));
 }
 
-/// Run `cb` after every change, for the rest of the process.
-pub fn observe_forever(cb: impl Fn() + 'static) {
-    VIEW.with(|v| v.connect_change_forever(cb));
-}
-
 /// Observers registered now.
 pub fn slot_count() -> usize {
     VIEW.with(|v| v.slot_count())

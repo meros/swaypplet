@@ -386,16 +386,6 @@ impl AudioService {
         self.state.changes()
     }
 
-    /// Mute or unmute the default output (the Helm's speaker glyph).
-    pub fn toggle_mute(&self) {
-        self.send(Command::ToggleSinkMute);
-    }
-
-    /// Whether the default output is muted; `None` with none.
-    pub fn output_muted(&self) -> Option<bool> {
-        self.state.with(|s| s.sink.as_ref().map(|v| v.muted))
-    }
-
     pub fn snapshot(&self) -> AudioState {
         self.state.with(Clone::clone)
     }

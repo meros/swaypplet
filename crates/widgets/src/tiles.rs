@@ -12,7 +12,7 @@
 //! from [`posture_system::inhibit`], which owns their wording, their actions and their
 //! state; Wi-Fi and Bluetooth delegate the same way to their own modules.
 
-use std::cell::{Cell, RefCell};
+use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -208,15 +208,6 @@ pub fn refresh_status(label: &gtk4::Label, spec: &TileSpec) {
     }
 }
 
-/// The fold's question for a timed switch.
-fn fold_question(which: Inhibitor) -> &'static str {
-    match which.label() {
-        "No Sleep" => "Keep the laptop awake for",
-        "No Lock" => "Keep the screen unlocked for",
-        _ => "For",
-    }
-}
-
 /// The durations a timed switch offers, in minutes; `None` is until the
 /// switch is turned off.
 pub const DURATIONS: [(&str, Option<u32>); 5] = [
@@ -226,170 +217,6 @@ pub const DURATIONS: [(&str, Option<u32>); 5] = [
     ("4 hours", Some(240)),
     ("Until turned off", None),
 ];
-
-/// What picking a duration does for the switch the fold is open for.
-type OnPick = Rc<dyn Fn(Option<u32>)>;
-
-/// The durations for the timed switches (No Sleep, No Lock), folded out
-/// inline under the switch strip.
-///
-/// It used to be a `GtkPopover` on the chevron. On a layer-shell panel that
-/// is a separate popup surface, outside the glass config and placed by the
-/// compositor, and it came out broken. Inline it is part of the panel: one
-/// strip, shared by both switches, on the panel's own glass. The chevron
-/// opens it for its switch, a second press or the other switch's chevron
-/// changes it, a pick arms the switch and folds it away, and it folds away
-/// whenever the panel closes.
-pub struct DurationFold {
-    /// The band and the fold, one two-page stack: the fold
-    /// slides over the band on open and back under on close, at `expand`;
-    /// nothing above it moves, and the card keeps its height.
-    pub root: gtk4::Stack,
-    title: gtk4::Label,
-    /// Which switch it is open for.
-    open: Cell<Option<Inhibitor>>,
-    /// The chevron that opened it, marked while it is open.
-    anchor: RefCell<Option<gtk4::Button>>,
-    /// What a pick does for the switch it is open for.
-    on_pick: RefCell<Option<OnPick>>,
-    /// Set while a pick is arming, so a second click does not arm twice.
-    busy: Cell<bool>,
-}
-
-impl DurationFold {
-    pub fn new() -> Rc<DurationFold> {
-        let root = posture_ui::ui::page_stack(
-            gtk4::StackTransitionType::OverDown,
-            posture_tokens::motion::EXPAND,
-        );
-        root.set_vhomogeneous(true);
-        let body = posture_ui::ui::vbox(2);
-        body.add_css_class("deck-fold");
-        body.set_valign(gtk4::Align::Center);
-        let title = posture_ui::ui::heading("");
-        title.set_halign(gtk4::Align::Start);
-        let row = posture_ui::ui::hbox(2);
-        body.append(&title);
-        body.append(&row);
-        root.add_named(&body, Some("fold"));
-        let fold = Rc::new(DurationFold {
-            root,
-            title,
-            open: Cell::new(None),
-            anchor: RefCell::new(None),
-            on_pick: RefCell::new(None),
-            busy: Cell::new(false),
-        });
-        for (label, minutes) in DURATIONS {
-            let b = posture_ui::ui::button_with(
-                posture_ui::ui::Face::Label(label),
-                posture_ui::ui::Kind::Secondary,
-                posture_ui::ui::Size::Small,
-            );
-            let weak = Rc::downgrade(&fold);
-            b.connect_clicked(move |_| {
-                let Some(fold) = weak.upgrade() else { return };
-                if fold.busy.get() {
-                    return;
-                }
-                let pick = fold.on_pick.borrow().clone();
-                if let Some(pick) = pick {
-                    pick(minutes);
-                }
-            });
-            row.append(&b);
-        }
-        fold
-    }
-
-    /// Open for `which` from `anchor`, or close when it is already open for
-    /// it. `done` runs after a pick with whether the switch took.
-    pub fn toggle(
-        self: &Rc<Self>,
-        anchor: &gtk4::Button,
-        which: Inhibitor,
-        done: impl Fn(bool) + 'static,
-    ) {
-        if self.open.get() == Some(which) && self.is_open() {
-            self.close();
-            return;
-        }
-        self.mark(None);
-        self.title
-            .set_label(&format!("{} · {}", which.label(), fold_question(which)));
-        let done: Rc<dyn Fn(bool)> = Rc::new(done);
-        let weak = Rc::downgrade(self);
-        *self.on_pick.borrow_mut() = Some(Rc::new(move |minutes| {
-            let Some(fold) = weak.upgrade() else { return };
-            fold.busy.set(true);
-            let done = done.clone();
-            let weak = Rc::downgrade(&fold);
-            spawn::spawn_work(
-                move || which.arm_for(true, minutes),
-                move |ok| {
-                    if ok {
-                        inhibit::publish(which, true);
-                    }
-                    if let Some(fold) = weak.upgrade() {
-                        fold.busy.set(false);
-                        fold.close();
-                    }
-                    done(ok);
-                },
-            );
-        }));
-        self.open.set(Some(which));
-        self.mark(Some(anchor));
-        self.root
-            .set_transition_type(gtk4::StackTransitionType::OverDown);
-        self.root.set_visible_child_name("fold");
-    }
-
-    /// Fold away and forget the switch it was open for.
-    pub fn close(&self) {
-        self.root
-            .set_transition_type(gtk4::StackTransitionType::UnderUp);
-        self.root.set_visible_child_name("band");
-        self.open.set(None);
-        self.on_pick.borrow_mut().take();
-        self.mark(None);
-    }
-
-    /// What the fold covers when it is out: the band (the levels and the
-    /// actions). The band is the stack's first page.
-    pub fn set_band(&self, band: &impl IsA<gtk4::Widget>) {
-        self.root.add_named(band, Some("band"));
-        // The band shows at rest, without a slide.
-        self.root
-            .set_transition_type(gtk4::StackTransitionType::None);
-        self.root.set_visible_child_name("band");
-    }
-
-    /// Whether it is out (for Esc, which folds it before anything else).
-    pub fn is_open(&self) -> bool {
-        self.root.visible_child_name().as_deref() == Some("fold")
-    }
-
-    /// Fold away and give focus back to the chevron that opened it.
-    pub fn close_to_anchor(&self) {
-        let anchor = self.anchor.borrow().clone();
-        self.close();
-        if let Some(a) = anchor {
-            a.grab_focus();
-        }
-    }
-
-    /// Mark the chevron that owns the open fold, and unmark the last one.
-    fn mark(&self, anchor: Option<&gtk4::Button>) {
-        if let Some(old) = self.anchor.borrow_mut().take() {
-            old.remove_css_class("open");
-        }
-        if let Some(a) = anchor {
-            a.add_css_class("open");
-            *self.anchor.borrow_mut() = Some(a.clone());
-        }
-    }
-}
 
 /// The optimistic toggle, its revert on failure, and the `loading` state,
 /// on any toggle button.

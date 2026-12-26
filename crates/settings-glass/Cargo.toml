@@ -10,7 +10,6 @@ posture-tokens.workspace = true
 posture-ui.workspace = true
 posture-settings-kit.workspace = true
 gtk4.workspace = true
-glib.workspace = true
 
 [lints]
 workspace = true

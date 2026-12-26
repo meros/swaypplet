@@ -40,9 +40,7 @@ use super::veil::Veil;
 
 /// A chosen rectangle, in the buffer pixels of the output it was drawn on.
 pub struct Selection {
-    /// Which output it came from. Unused by the current callers and kept
-    /// because a multi-output shot has to be able to say where it was taken.
-    #[allow(dead_code)]
+    /// Which output it came from.
     pub output: String,
     pub image: Image,
     /// The dragged rectangle in the output's logical coordinates (x, y,
@@ -295,7 +293,7 @@ fn present(
 
     let session = Rc::new(Session {
         sheets,
-        mode: Rc::new(std::cell::Cell::new(seed_mode(mode, switchable))),
+        mode: Rc::new(std::cell::Cell::new(mode)),
         switchable,
         done: RefCell::new(Some(done)),
     });
@@ -348,15 +346,6 @@ fn seed_rect(sheet: &Sheet) {
     if let [x, y, w, h] = parts[..] {
         *sheet.rect.borrow_mut() = Some((x, y, x + w, y + h));
         sheet.area.queue_draw();
-    }
-}
-
-/// Dev hook: `PSTR_SELECT_MODE=record` opens a switchable selector on the
-/// Record side, for the headless harness, which has no Tab key to press.
-fn seed_mode(mode: Mode, switchable: bool) -> Mode {
-    match std::env::var("PSTR_SELECT_MODE").as_deref() {
-        Ok("record") if switchable => Mode::Record,
-        _ => mode,
     }
 }
 
