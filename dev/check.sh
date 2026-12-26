@@ -12,8 +12,7 @@
 # and compiles about sixty crates again.
 #
 # The widget tests get a headless sway of their own (nix/headless-session.sh),
-# never the session's. A full run that passes leaves the tree it checked in
-# target/passed-tests, and the push hook does not check the same files again.
+# never the session's.
 #
 # PSTR_JOBS sets how many crates compile at once: two.
 # After an edit in `ui` eight took 5.4 GB and two 1.3 GB, and a third job
@@ -36,18 +35,18 @@ target="${CARGO_TARGET_DIR:-target}"
 mkdir -p "$target"
 log="$target/check-tests.log" lint="$target/check-clippy.log"
 status=0
-# Before anything runs: an edit made meanwhile is not in it. A checkout older
-# than dev/changed.sh has none.
-tree="$(dev/changed.sh --tree 2>/dev/null || true)"
 
 if [ -z "$tests_only" ] && ! cargo fmt --all --check >/dev/null 2>&1; then
   echo "check: not formatted (cargo fmt --all)"; status=1
 fi
 
+SECONDS=0
 if ! cargo test --workspace --no-run --quiet >"$log" 2>&1; then
   grep -E '^(error|warning)|^ *-->' "$log" | head -n 60 | grep . || tail -n 20 "$log"
   echo "check: does not compile (whole log: $log)"; exit 1
 fi
+
+compiled=$SECONDS
 
 # Clippy needs the build directory, which the tests, once compiled, do not.
 if [ -z "$tests_only" ]; then
@@ -66,6 +65,7 @@ if (
   cargo test --workspace --quiet --no-fail-fast
 ) >"$log" 2>&1; then
   awk '/^test result: ok/ { n += $4 } END { print "check: " n " tests passed" }' "$log"
+  echo "check: compiled in $compiled s, tests ran in $((SECONDS - compiled)) s"
 else
   grep -vE '^(running [0-9]+ tests?|test result: ok\..*|[.iF]+( [0-9]+/[0-9]+)?|)$' "$log" | tail -n 300
   sed -nE 's/^---- (.*) stdout ----$/  failed: \1/p' "$log"
@@ -79,8 +79,8 @@ if [ -z "$tests_only" ]; then
     grep -E '^(error|warning)|^ *-->' "$lint" | head -n 60
     echo "check: clippy failed (whole log: $lint)"; status=1
   fi
-  if [ "$status" = 0 ] && [ -n "$tree" ] && [ "$tree" = "$(dev/changed.sh --tree)" ]; then
-    echo "$tree" >"$target/passed-tests"
-  fi
+  # What that compiled, for the next new worktree to start from. Not having it
+  # costs time only.
+  [ "$status" != 0 ] || [ -n "${CARGO_TARGET_DIR:-}" ] || dev/warm.sh refresh || true
 fi
 exit "$status"
