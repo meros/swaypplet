@@ -291,19 +291,21 @@ const PROBE_NAMESPACE: &str = crate::shell::Namespace::MotionProbe.as_str();
 /// went down. The patched sway rejects a bad option with an error and keeps
 /// what it had. So the question is an invalid motion on a namespace nobody
 /// uses: an error means this sway parses motion, success means it does not
-/// even check, and either way nothing real is touched.
+/// even check, and either way nothing real is touched. Only sway is asked:
+/// another compositor may refuse the command for reasons of its own, and
+/// there, as when nothing answers, the client moves its panels itself.
 fn motion_support() -> Motion {
     if let Some(known) = MOTION.with(Cell::get) {
         return known;
     }
     MOTION.with(|m| m.set(Some(Motion::Asked)));
-    posture_base_core::sway::ipc::run_command_result(
+    posture_base_core::sway::ipc::sway_refuses(
         &format!("layer_effects \"{PROBE_NAMESPACE}\" \"motion probe\""),
-        |accepted| {
-            let motion = if accepted {
-                Motion::Client
-            } else {
+        |refused| {
+            let motion = if refused {
                 Motion::Compositor
+            } else {
+                Motion::Client
             };
             MOTION.with(|m| m.set(Some(motion)));
             let pending = ZERO_PENDING.with(|z| std::mem::take(&mut *z.borrow_mut()));

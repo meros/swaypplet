@@ -34,22 +34,6 @@ pub fn picture_box() -> (i32, i32) {
     posture_model::store::with(|s| s.pins().size.picture())
 }
 
-/// Frames a second per window, for a pin and a peek alike: the setting's,
-/// 30 unless it was changed (`settings::schema::Pins`).
-///
-/// Every frame costs a GPU copy in sway and a 0.6 ms average on the GPU
-/// here at 2x (`gpu.rs`); neither reads the window back to the CPU any
-/// more. Pins once took every frame (no cap), then 20, which read as
-/// sub-par next to the real thing. At 30 a frame lands on every second
-/// refresh of a 60 Hz screen, and the worker's one-grid batching still
-/// repaints the picture once per step. One number for both, so a pin and a
-/// peek of the same workspace share a stream without one of them
-/// restarting it faster. 60 follows a video frame for frame; 15 is for a
-/// pin that only needs to show that something moves.
-pub fn fps() -> u32 {
-    posture_model::store::with(|s| s.pins().fps)
-}
-
 /// The pin mark, filled and struck through.
 pub const PIN_GLYPH: &str = "\u{f0403}";
 pub const UNPIN_GLYPH: &str = "\u{f0404}";
@@ -165,10 +149,9 @@ impl View {
         button
     }
 
-    /// Show `scene` live at up to `fps` frames a second per window (0: every
-    /// frame). Rebuilds only when the workspace changed shape or the view
-    /// was stopped.
-    pub fn show_scene(&mut self, scene: Option<Scene>, fps: u32) {
+    /// Show `scene` live, every picture its windows draw. Rebuilds only when the
+    /// workspace changed shape or the view was stopped.
+    pub fn show_scene(&mut self, scene: Option<Scene>) {
         let wanted = Shown::Workspace(scene);
         if self.shown == wanted && self.feed.is_some() {
             return;
@@ -195,12 +178,12 @@ impl View {
         );
         self.holder.append(&picture);
         let wants = self.live.borrow().wants(None, self.scale);
-        self.feed = feed::subscribe(wants, fps, &self.live);
+        self.feed = feed::subscribe(wants, &self.live);
         self.shown = wanted;
     }
 
     /// Show `crop` of the window `id`, which is `size` in sway's pixels.
-    pub fn show_region(&mut self, id: &str, crop: Crop, size: (i32, i32), fps: u32) {
+    pub fn show_region(&mut self, id: &str, crop: Crop, size: (i32, i32)) {
         let wanted = Shown::Region(id.to_string(), size);
         if self.shown == wanted && self.feed.is_some() {
             return;
@@ -222,7 +205,7 @@ impl View {
         self.holder.append(&picture);
         self.live.borrow_mut().add(id.to_string(), picture);
         let wants = self.live.borrow().wants(Some(crop), self.scale);
-        self.feed = feed::subscribe(wants, fps, &self.live);
+        self.feed = feed::subscribe(wants, &self.live);
         self.shown = wanted;
     }
 
@@ -252,7 +235,7 @@ mod tests {
             let root = {
                 let mut view = View::new("3", "click to go");
                 let _ = view.action(PIN_GLYPH, "Pin");
-                view.show_scene(None, 0);
+                view.show_scene(None);
                 view.widget().clone()
             };
             posture_ui::gtk_test::assert_freed("workspace view", root);

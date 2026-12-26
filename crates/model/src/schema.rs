@@ -786,17 +786,12 @@ impl PinSize {
 /// Pins and previews: the floating pins (`jump/pin.rs`) and the bar's peek
 /// (`bar/peek.rs`), which are one view (`jump/view.rs`).
 ///
-/// One frame rate for both, not one each: a pin and a peek of the same
-/// workspace share one capture stream (`jump/feed.rs`), and two rates would
-/// have the faster one restart it for the other.
+/// No frame rate: what is on screen plays at full speed. A file from before
+/// 2026-12-26 may still hold `fps`, which [`migrate`] drops.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Pins {
     #[serde(default)]
     pub size: PinSize,
-    /// Frames a second per captured window, one of [`Pins::FRAME_RATES`].
-    /// `jump/view.rs` has why 30 is the default.
-    #[serde(default = "Pins::default_fps")]
-    pub fps: u32,
     /// Where the pins stand. The bottom corners keep clear of the bar, which
     /// is at the bottom edge.
     #[serde(default = "Pins::default_corner")]
@@ -804,26 +799,8 @@ pub struct Pins {
 }
 
 impl Pins {
-    /// What the pane offers. A capture is a readback in the compositor per
-    /// frame, so the choice is a short list rather than a rail.
-    pub const FRAME_RATES: [u32; 3] = [15, 30, 60];
-
-    fn default_fps() -> u32 {
-        30
-    }
     fn default_corner() -> Corner {
         Corner::BottomRight
-    }
-
-    /// A hand-edited rate lands on the nearest one offered: 0 would be
-    /// every frame, which is the uncapped readback the cap exists to stop,
-    /// and 1000 is the same thing spelled differently.
-    fn sanitized(self) -> Pins {
-        let fps = Self::FRAME_RATES
-            .into_iter()
-            .min_by_key(|r| r.abs_diff(self.fps))
-            .unwrap_or_else(Self::default_fps);
-        Pins { fps, ..self }
     }
 }
 
@@ -831,7 +808,6 @@ impl Default for Pins {
     fn default() -> Self {
         Pins {
             size: PinSize::default(),
-            fps: Self::default_fps(),
             corner: Self::default_corner(),
         }
     }
@@ -1535,6 +1511,10 @@ pub struct ExtraScreens {
 /// removed, or it would hold every alert setting at its default over the
 /// system's.
 pub fn migrate(value: &mut Value) {
+    // The pins' frame rate, which is gone (2026-12-26).
+    if let Some(pins) = value.get_mut("pins").and_then(Value::as_object_mut) {
+        pins.remove("fps");
+    }
     let Some(old) = value
         .get_mut("alerts")
         .and_then(Value::as_object_mut)
@@ -1765,7 +1745,6 @@ impl Settings {
         Settings {
             idle: self.idle.map(Idle::sanitized),
             look: self.look.map(Look::sanitized),
-            pins: self.pins.map(Pins::sanitized),
             keys: self.keys.map(Keys::sanitized),
             alerts: self.alerts.map(Alerts::sanitized),
             night_light: self.night_light.map(NightLight::sanitized),
@@ -2121,22 +2100,21 @@ mod tests {
     }
 
     #[test]
-    fn the_pins_section_sets_by_key_and_lands_on_an_offered_rate() {
+    fn the_pins_section_sets_by_key() {
         let mut s = Settings::default();
         s.set("pins.size", serde_json::json!("large")).unwrap();
         s.set("pins.corner", serde_json::json!("top_left")).unwrap();
         let p = s.pins();
         assert_eq!(p.size.picture(), (520, 325));
         assert_eq!(p.corner, Corner::TopLeft);
-        // The field nobody named is still the default.
-        assert_eq!(p.fps, 30);
-        // A rate the pane does not offer lands on the nearest it does.
-        s.set("pins.fps", serde_json::json!(0)).unwrap();
-        assert_eq!(s.pins().fps, 15);
-        s.set("pins.fps", serde_json::json!(1000)).unwrap();
-        assert_eq!(s.pins().fps, 60);
-        s.set("pins.fps", serde_json::json!(40)).unwrap();
-        assert_eq!(s.pins().fps, 30);
+        // The frame rate is gone: a file that still has one loads, with the
+        // rest of its section and no word about it, and it cannot be set.
+        let mut old = serde_json::json!({"pins": {"size": "small", "fps": 15}});
+        migrate(&mut old);
+        assert!(unknown_keys(&old).is_empty());
+        let old: Settings = serde_json::from_value(old).unwrap();
+        assert_eq!(old.pins().size, PinSize::Small);
+        assert!(s.set("pins.fps", serde_json::json!(60)).is_err());
         assert!(s.set("pins.size", serde_json::json!("huge")).is_err());
         // The default corner is the pins' own, not the notifications'.
         assert_eq!(Pins::default().corner, Corner::BottomRight);

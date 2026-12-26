@@ -443,19 +443,36 @@ fn focused_workspace_with_reconnect(conn: &mut Option<Connection>) -> Option<Str
     None
 }
 
-/// [`run_command_then`], telling `then` whether sway accepted the command:
-/// for a caller that falls back to something else when it did not.
-pub fn run_command_result(cmd: &str, then: impl FnOnce(bool) + 'static) {
+/// Ask whether the compositor is a sway that refuses `cmd`, for a question
+/// put as a command whose refusal is the answer. Only sway is asked: what a
+/// refusal means is its own, and another compositor may refuse a command it
+/// does not know at all. `false` for any other, and when nothing answers.
+pub fn sway_refuses(cmd: &str, then: impl FnOnce(bool) + 'static) {
     let cmd = cmd.to_string();
     crate::spawn::spawn_work(
-        move || run_command_blocking(&cmd),
-        |result| {
-            if let Err(msg) = &result {
-                log::info!("{msg}");
-            }
-            then(result.is_ok());
+        move || {
+            let ask = || {
+                let mut c = connect()?;
+                let version = c.get_version()?.human_readable;
+                if !names_sway(&version) {
+                    log::info!("sway ipc: not asked `{cmd}`: this is {version}");
+                    return Ok(false);
+                }
+                Ok(c.run_command(&cmd)?.iter().any(Result::is_err))
+            };
+            ask().unwrap_or_else(|e: swayipc::Error| {
+                log::info!("sway ipc: no answer to `{cmd}`: {e}");
+                false
+            })
         },
+        then,
     );
+}
+
+/// Whether a `get_version` text is sway's or swayfx's: a bare version, or one
+/// that says so. Another compositor puts its own name there ("poise 0.9.0").
+fn names_sway(version: &str) -> bool {
+    version.starts_with(|c: char| c.is_ascii_digit()) || version.contains("sway")
 }
 
 /// One command on a fresh connection, from a worker thread: sway's refusal
@@ -969,6 +986,15 @@ pub fn watch_panel_bindings() -> async_channel::Receiver<Vec<String>> {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn only_sway_is_taken_for_sway() {
+        assert!(names_sway("1.12.0"));
+        assert!(names_sway("0.6.2 (based on sway 1.12.0)"));
+        assert!(names_sway("swayfx version 0.6.2"));
+        assert!(!names_sway("poise 0.9.0"));
+        assert!(!names_sway(""));
+    }
 
     #[test]
     fn panel_words_reads_only_our_nop() {

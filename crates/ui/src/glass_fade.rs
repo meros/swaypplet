@@ -24,9 +24,11 @@ use std::time::{Duration, Instant};
 use super::glass::{System, Tuning};
 use posture_tokens::{Rgb, tint};
 
-/// Between pushes: 20 a second. Each push re-arranges every glass
-/// namespace's layer surfaces in sway, and the material moves slowly.
-const STEP: Duration = Duration::from_millis(50);
+/// Between pushes: one for every refresh of a 120 Hz screen, so the glass
+/// fades as evenly as the stylesheet beside it. Each push waits for sway's
+/// answer, so a slow one makes the walk coarser and never longer. It lasts
+/// one `page`, on a theme switch only.
+const STEP: Duration = Duration::from_millis(8);
 
 /// A fade, as the thread plays it and the main thread remembers it.
 #[derive(Clone)]
@@ -107,7 +109,7 @@ fn serve(rx: &Receiver<Msg>) {
                 if walk.progress(now) >= 1.0 {
                     break;
                 }
-                match rx.recv_timeout(STEP) {
+                match rx.recv_timeout(STEP.saturating_sub(now.elapsed())) {
                     Ok(newer) => {
                         next = Some(newer);
                         break;

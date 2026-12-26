@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Before a push: format, tests and clippy (dev/check.sh), the leak soak
-# (dev/leak-soak.sh), then the hidden-buffer gate (dev/hidden-buffers.sh) and
-# the frame-time gate (dev/frame-bench.sh).
+# (dev/leak-soak.sh), then the hidden-buffer gate (dev/hidden-buffers.sh), the
+# live-picture gate (dev/live-bench.sh) and the frame-time gate
+# (dev/frame-bench.sh).
 #
 # The soak boots its own nested headless sway and dbus, runs the debug
 # binary the tests just built, and fails when a widget type grows with the
@@ -93,6 +94,23 @@ calm() {
     sleep 5
   done
 }
+# Live pictures: every picture of a video shown, and nothing copied or
+# repainted for a window at rest or a pin nobody sees. A busy machine cannot
+# draw the videos at their pace, so this waits for a calm one too. A branch
+# from before it has no such script.
+live() {
+  timeout 200 dev/live-bench.sh --bin "$gate_bin" --gate 2>/dev/null | tail -20
+  case "${PIPESTATUS[0]}" in
+    0) ;;
+    2) echo "pre-push: live pictures not measured (no GPU here)" ;;
+    *) return 1 ;;
+  esac
+}
+if [ -x dev/live-bench.sh ]; then
+  nix develop -c cargo build --quiet -p posture-jump --example video || exit 1
+  calm
+  live || { calm; live; } || { echo "pre-push: live pictures failed (dev/live-bench.sh --gate)"; exit 1; }
+fi
 for try in 1 2; do
   calm
   if timeout 300 dev/frame-bench.sh --bin "$gate_bin" --sway "$sway_bin" --gate 2>/dev/null | tail -4; then
