@@ -698,7 +698,7 @@ The API has three shapes (the module docs of `crates/ui/src/ui/mod.rs`):
 | Menu (`menu`) | `ui::menu()`, `ui::menu_item(label, accel, danger)` | | | `.ui-menu`, `.ui-menu-item(.danger)`, `.ui-menu-accel` |
 | Popover (`popover`) | `ui::popover(&child, position)` (its child is a `Card::Solid`) | | | `.ui-popover` |
 | Progress (`progress`) | `ui::progress(fraction)` | `ui::progress::adopt(&p)` | `set_progress_status(Option<Status>)` | `.ui-progress` (`.success`, `.warning`, `.danger`) |
-| Bar (`bar`) | `ui::segmented()`, `ui::bar_divider()`, `ui::dot(slot)`, `ui::ribbon()`, `ui::mark(&child, quiet)`, `ui::bay(&child, task)`, `ui::bay_chip()`, `ui::rail(slot)` | `ui::segment::adopt(&w, quiet)`, `ui::segment::adopt_elevated(&w)`, `ui::hazard::adopt(&w, danger)`, `ui::mark::adopt(&b, quiet)`, `ui::meter::adopt(&area)` | `set_category`, `set_dot_category`, `set_receded`, `set_selection(Selection)`, `set_danger`, `set_quiet`, `set_ribbon(Ribbon)`, `set_bay_state(BayState, local)` | `.ui-cat-1…6`, `.ui-dot`, `.ui-bar-divider`, `.ui-ribbon`, `.ui-hazard`, `.ui-receded`, `.ui-meter`, `.ui-segmented`, `.ui-segment`, `.ui-mark`, `.ui-bay`, `.ui-bay-chip`, `.ui-rail` |
+| Bar (`bar`) | `ui::segmented()`, `ui::bar_divider()`, `ui::dot(slot)`, `ui::mark(&child, quiet)`, `ui::rail(slot)` | `ui::segment::adopt(&w, quiet)`, `ui::segment::adopt_elevated(&w)`, `ui::hazard::adopt(&w, danger)`, `ui::mark::adopt(&b, quiet)`, `ui::meter::adopt(&area)` | `set_category`, `set_receded`, `set_selection(Selection)`, `set_danger`, `set_quiet` | `.ui-cat-1…6`, `.ui-dot`, `.ui-bar-divider`, `.ui-hazard`, `.ui-receded`, `.ui-meter`, `.ui-segmented`, `.ui-segment`, `.ui-mark`, `.ui-rail` |
 | Media (`media`) | `ui::thumb()`, `ui::thumb_nested()`, `ui::icon_well(&child)`, `ui::pick_thumb(&child)`, `ui::thumb_mark(glyph, label)`, `ui::swatch(&child)` | `ui::thumb::adopt(&w)`, `ui::choice_grid::adopt(&g)`, `ui::placeholder::adopt(&w)`, `ui::lifted::adopt(&w)` | | `.ui-thumb(.nested)`, `.ui-icon-well`, `.ui-pick-thumb`, `.ui-thumb-mark`, `.ui-choice-grid`, `.ui-swatch`, `.ui-placeholder`, `.ui-lifted` |
 | Face indicator (`face`) | `ui::face_ring(size)`, `ui::face_pill(size)` → `FacePill` | | `set_face_state(Option<FaceState>)`, `set_face_enter` | `.ui-face-ring`, `.ui-face-pill`, `.ui-face-eye`, `.ui-face-mouth`, `.ui-face-enter`; states `.looking`, `.dark`, `.found`, `.ok`, `.fail` |
 | Avatar (`avatar`) | `ui::avatar(name, icon, size, logged_in)` | | | `.ui-avatar` (`.cat-n`, `.active`), `.ui-avatar-presence` |
@@ -734,8 +734,7 @@ surface.show();
   stage that draws its own ground (the Super+Tab row, the region selector)
   or a surface with no card to fade (the face cue): `.no_card()`, which
   maps and unmaps outright and has no Reveal. Anything placed around the
-  card goes on `surface.root()`: a spacer (`shell::fit` sizes the launcher's
-  and the panel's), an alignment.
+  card goes on `surface.root()`: a spacer, an alignment.
 - **Dropping it is its teardown.** The last handle releases the Reveal (the
   compositor alpha handle, which must go before its `wl_surface` or the
   process dies of a protocol error, and the namespace's glass count), then
@@ -763,7 +762,7 @@ the two on load.
 |---|---|---|---|
 | `Panel` | `posture` | panel | the control centre (`app::panel_surface`) |
 | `Bar` | `posture-bar` | thin | the bar, one per output |
-| `Launcher` | `posture-launcher` | panel | the launcher, the dmenu picker and the sharing chooser |
+| `Launcher` | `posture-launcher` | panel | the dmenu picker and the sharing chooser |
 | `Osd` | `posture-osd` | thin | the OSD, one per output |
 | `Notification` | `posture-notification` | panel | one per popup card |
 | `Pin` | `posture-pin` | panel | a pinned workspace or region |

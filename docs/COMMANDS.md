@@ -7,14 +7,14 @@ binding or a script:
 
 | Command | What it does |
 |---|---|
-| `posture launcher` | open the launcher |
+| `posture launcher` | open the panel on its search |
 | `posture jump` | the Super+Tab switcher |
 | `posture share` | the chooser for screen sharing, run by xdg-desktop-portal-wlr ([SHARING.md](SHARING.md)) |
 | `posture screenshot [region\|window\|screen\|pick\|record]` | take a screenshot or a recording |
 | `posture pin` | pin the current workspace as a live picture |
 | `posture osd …` | volume and brightness keys, with the on-screen display |
 | `posture lock` / `idle` / `greet` | the lock screen, the idle manager, the greeter |
-| `posture lock --check` | whether a password could unlock the screen here: exit code 0, or 3 and the reason. It locks nothing and needs no display |
+| `posture lock --check` | checks if the `posture-lock` PAM service exists without locking: exit code 0, or 3 and the reason. It does not test your password or PAM setup, and needs no display |
 | `posture polkit-agent` | the polkit authentication agent |
 | `posture settings get\|set …` | read and change settings from a script or a key binding |
 | `posture report [region\|window\|screen]` | a screenshot and a description, saved on this computer ([QUALITY.md](QUALITY.md)) |

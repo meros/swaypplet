@@ -113,7 +113,7 @@ done
 export WAYLAND_DISPLAY="$WD"
 
 # Never the real thing (see dev/render.sh), and the one output is a screen.
-export POSTURE_DRY_SESSION=1 POSTURE_SCREENS=HEADLESS-1
+export POSTURE_DRY_SESSION=1
 export POSTURE_FAKE_BLUETOOTH=1
 # Settings of its own: the user's would decide what the pages show, and the
 # pages can write them.

@@ -20,12 +20,22 @@ use gtk4::{gdk, glib};
 use super::live::{Crop, Frame, Want};
 use super::pace::Due;
 use super::scene::{self, Scene};
+use posture_ui::window_view::{Shape, View};
+
+/// Where a picture that is gone shows its window.
+const NOTHING: Shape = Shape {
+    w: 0.0,
+    h: 0.0,
+    radii: [0.0; 4],
+};
 
 /// Every picture a window's frames land on, by window identifier. Each
 /// workspace view keeps one, fed through `feed.rs`.
 #[derive(Default)]
 pub struct Live {
     pictures: HashMap<String, Vec<LivePicture>>,
+    /// The windows in the order their pictures were added, bottom first.
+    order: Vec<String>,
     /// Neither reads nor feeds [`LAST`] ([`Live::private`]).
     private: bool,
 }
@@ -112,7 +122,42 @@ impl Live {
                 }
             });
         }
+        if !self.pictures.contains_key(&id) {
+            self.order.push(id.clone());
+        }
         self.pictures.entry(id).or_default().push(picture);
+    }
+
+    /// Let the compositor draw every window where its pictures are, a piece
+    /// of it when `piece` says so: the piece, and the window's size. `None`
+    /// when it cannot, or there is nothing to draw.
+    pub fn draw_by_compositor(&self, piece: Option<(Crop, (i32, i32))>) -> Option<Vec<View>> {
+        let source = piece.map(|((x, y, w, h), (ww, wh))| {
+            let (ww, wh) = (f64::from(ww), f64::from(wh));
+            [x * ww, y * wh, w * ww, h * wh]
+        });
+        // A screen is no window: it is captured, and all with it.
+        if self
+            .order
+            .iter()
+            .any(|id| id.starts_with(super::live::OUTPUT))
+        {
+            return None;
+        }
+        let mut views = Vec::new();
+        for id in &self.order {
+            for picture in &self.pictures[id] {
+                let weak = picture.downgrade();
+                let shape = move || weak.upgrade().map_or(NOTHING, |p| p.shape());
+                views.push(View::new(picture, id, source, shape)?);
+                // A window can be see-through: nothing may lie under it.
+                picture.clear_texture();
+                if let Some(slot) = picture.parent() {
+                    slot.add_css_class("drawn");
+                }
+            }
+        }
+        (!views.is_empty()).then_some(views)
     }
 
     /// Put a frame on every picture of its window, and hand back the
@@ -916,6 +961,29 @@ impl LivePicture {
     pub fn device_box(&self) -> Option<(u32, u32)> {
         use gtk4::subclass::prelude::ObjectSubclassIsExt;
         self.imp().device_box.get()
+    }
+
+    /// The box a frame is drawn in, in the widget's own pixels, and its
+    /// corners.
+    fn shape(&self) -> Shape {
+        use gtk4::subclass::prelude::ObjectSubclassIsExt;
+        let scale = device_scale(self).max(1.0);
+        let (w, h) = match self.device_box() {
+            Some((w, h)) => (f64::from(w) / scale, f64::from(h) / scale),
+            None => (f64::from(self.width()), f64::from(self.height())),
+        };
+        Shape {
+            w,
+            h,
+            radii: self.imp().corners.get().map(f64::from),
+        }
+    }
+
+    fn clear_texture(&self) {
+        use gtk4::subclass::prelude::ObjectSubclassIsExt;
+        if self.imp().texture.take().is_some() {
+            self.queue_draw();
+        }
     }
 
     /// Round the frame's corners, top left first and clockwise.

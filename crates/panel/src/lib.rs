@@ -393,7 +393,6 @@ impl Panel {
 
         // ── LauncherView (headless search engine + SearchEntry) ──────────────
         let launcher = Rc::new(LauncherView::new());
-        launcher.set_headless_list(true);
         launcher.set_pages(
             PAGES[..ROUTED]
                 .iter()
@@ -405,7 +404,7 @@ impl Panel {
                 .collect(),
         );
 
-        let field = launcher.detach_entry();
+        let field = launcher.entry().clone();
         field.set_placeholder_text(Some(FIELD_PLACEHOLDER));
 
         // ── #viewfinder floating glass pill + Settings Cog ───────────────────
@@ -1035,16 +1034,6 @@ impl Panel {
         // ── Settings prefixes & rows ─────────────────────────────────────────
         {
             let on_settings = on_settings.clone();
-            launcher.set_on_enter(move |text| match settings_open(resolve(text)) {
-                Some(open) => {
-                    on_settings(open);
-                    true
-                }
-                None => false,
-            });
-        }
-        {
-            let on_settings = on_settings.clone();
             sections
                 .display
                 .set_on_arrange(move || on_settings(Open::Pane("displays")));
@@ -1094,7 +1083,9 @@ impl Panel {
                     "media" => s.media.play_pause(),
                     "power" => s.power.mode_choice().map(|w| (w, None)),
                     "prefixes" => first_focusable(prefix_list.upcast_ref()).map(|w| (w, None)),
-                    "displays" => s.display.extra_screen_first().map(|w| (w, None)),
+                    "displays" => {
+                        first_focusable(s.display.widget().upcast_ref()).map(|w| (w, None))
+                    }
                     "audio" => first_focusable(s.audio.widget().upcast_ref()).map(|w| (w, None)),
                     "notifications" => {
                         first_focusable(s.notifications.widget().upcast_ref()).map(|w| (w, None))
@@ -1221,7 +1212,8 @@ impl Panel {
                     && !v.is_empty()
                 {
                     let ms = v.parse::<u64>().ok().filter(|ms| *ms > 1).unwrap_or(1800);
-                    let launcher = self.launcher.clone();
+                    let entry = self.launcher.entry().clone();
+                    let on_settings = self.on_settings.clone();
                     let search_sheet = self.search_sheet.clone();
                     let cinemascope = self.cinemascope.clone();
                     let grading = self.grading.clone();
@@ -1237,8 +1229,10 @@ impl Panel {
                             monolith.copy_active();
                         } else if phase_ctrl.phase() == Phase::QuakeCurtain {
                             quake.run_stream();
-                        } else if !search_sheet.activate_selected() {
-                            launcher.press_enter();
+                        } else if let Some(open) = settings_open(resolve(entry.text().trim())) {
+                            on_settings(open);
+                        } else {
+                            search_sheet.activate_selected();
                         }
                     });
                 }
@@ -1291,15 +1285,6 @@ impl Panel {
             self.toggle();
         }
         self.pager.show("notifications", Door::Outside);
-    }
-
-    /// Open what a launcher result names: a settings row or a Helm page.
-    pub fn open_setting(&self, id: &str) {
-        if !id.starts_with(':') || settings_open(resolve(id)).is_some() {
-            open_setting(&self.on_settings, self.launcher.entry(), id);
-            return;
-        }
-        self.open_page(id);
     }
 
     /// Show the Helm on the page `prefix` opens (`:wifi`).

@@ -29,7 +29,6 @@ use crate::keep::{Effect, End, Keep, Why};
 use posture_devices as devices;
 use posture_displays as displays;
 use posture_displays::{HeadPlan, HeadState, Outcome};
-use posture_model::store::ExtraScreens;
 use posture_settings_kit::{
     form,
     form::{section_box, switch_row},
@@ -38,55 +37,6 @@ use posture_ui::{
     ui,
     ui::{Kind, Text, Tone},
 };
-
-type ExtraGet = fn(&ExtraScreens) -> bool;
-
-/// One switch of the "Extra screens" group (`shell::extra`).
-struct ExtraRow {
-    label: &'static str,
-    hint: &'static str,
-    get: ExtraGet,
-    set: fn(&mut ExtraScreens, bool),
-}
-
-const EXTRA_ROWS: &[ExtraRow] = &[
-    ExtraRow {
-        label: "Bar on extra screens",
-        hint: "The bar along the bottom, with the workspaces and the clock.",
-        get: |s| s.bar,
-        set: |s, on| s.bar = on,
-    },
-    ExtraRow {
-        label: "Workspace names on extra screens",
-        hint: "The pill that names the workspace.",
-        get: |s| s.workspace_names,
-        set: |s, on| s.workspace_names = on,
-    },
-    ExtraRow {
-        label: "Volume card on extra screens",
-        hint: "The card the volume and brightness keys show.",
-        get: |s| s.osd,
-        set: |s, on| s.osd = on,
-    },
-    ExtraRow {
-        label: "Key sheet on extra screens",
-        hint: "The key bindings, shown while Super is held.",
-        get: |s| s.key_sheet,
-        set: |s, on| s.key_sheet = on,
-    },
-    ExtraRow {
-        label: "Pins on extra screens",
-        hint: "Pinned workspaces follow the focus onto it. Off, they stay on one of your own screens.",
-        get: |s| s.pins,
-        set: |s, on| s.pins = on,
-    },
-    ExtraRow {
-        label: "Notifications on extra screens",
-        hint: "Popups land on it while it has the focus. Off, they go to one of your own screens; the notification centre keeps every one either way.",
-        get: |s| s.notifications,
-        set: |s, on| s.notifications = on,
-    },
-];
 
 /// How close, in canvas pixels, an edge has to come to another to snap.
 pub(crate) const SNAP: usize = 4;
@@ -100,8 +50,6 @@ type Before = (Vec<HeadState>, Vec<HeadPlan>);
 struct Details {
     group: gtk4::Box,
     title: gtk4::Label,
-    /// Hidden for the extra screen: Stop under "Extra screens" ends it.
-    enabled_row: gtk4::Box,
     enabled: gtk4::Switch,
     resolution: gtk4::DropDown,
     refresh: gtk4::DropDown,
@@ -266,7 +214,7 @@ impl DisplaysPane {
         // ── Profiles ─────────────────────────────────────────────────────
         let profiles = section_box(
             "Profiles",
-            "A profile is applied when its displays connect; the most specific wins. Save stores the layout on screen, not unapplied changes, and the extra screen's too when one is on: the next one starts there.",
+            "A profile is applied when its displays connect; the most specific wins. Save stores the layout on screen, not unapplied changes.",
         );
         let profile_list = ui::vbox(1);
         profile_list.add_css_class("settings-list");
@@ -274,60 +222,26 @@ impl DisplaysPane {
         profiles.append(&profile_list);
         profiles.append(&posture_widgets::display::save_row("Save as profile"));
 
-        // ── Extra screens: start one, then what of the shell shows on it ──
-        let on_extra = section_box(
-            "Extra screens",
-            "A screen beside yours, for a TV or a VNC viewer. Others may see it, so nothing of the shell shows on it unless you switch it on below.",
-        );
-        let extra_list = posture_widgets::display::extra_screen_list(false);
-        extra_list.add_css_class("settings-list");
-        ui::set_form_rows(&extra_list, true);
-        on_extra.append(&extra_list);
-        let now = posture_model::store::current().extra_screens();
-        let switches: Vec<(gtk4::Switch, ExtraGet)> = EXTRA_ROWS
-            .iter()
-            .map(|r| {
-                let (row, switch) = switch_row(r.label, r.hint, (r.get)(&now));
-                on_extra.append(&row);
-                let set = r.set;
-                switch.connect_active_notify(move |s| {
-                    let on = s.is_active();
-                    posture_model::store::edit::<ExtraScreens>(|e| set(e, on));
-                });
-                (switch, r.get)
-            })
-            .collect();
-        // The file, the CLI or Reset changed it: the switches follow.
-        posture_model::store::watch(&root, move |_| {
-            let now = posture_model::store::current().extra_screens();
-            for (switch, get) in &switches {
-                if switch.is_active() != get(&now) {
-                    switch.set_active(get(&now));
-                }
-            }
-        });
-
         body.append(&arrangement);
         body.append(&group);
         body.append(&footer);
         body.append(&profiles);
-        body.append(&on_extra);
         // ── Reset, as on every pane ──────────────────────────────────────
         let reset = form::ResetButtons::new(
-            "Put the system's display profiles back, and show nothing of the shell on extra screens. Your saved profiles go.",
+            "Put the system's display profiles back. Your saved profiles go.",
         )
         .asking("Delete saved profiles?");
         let (reset_footer, reset_status) = form::reset_footer(
             &reset,
-            "The profiles and the extra-screen choices as theme/settings.nix holds them.",
-            &["displays", "extra_screens"],
+            "The profiles as theme/settings.nix holds them.",
+            &["displays"],
         );
         let show_source = move || {
             let s = posture_model::store::current();
             form::set_source(
                 &reset_status,
-                s.displays.is_some() || s.extra_screens.is_some(),
-                "System default: the system's display profiles, and nothing of the shell on extra screens",
+                s.displays.is_some(),
+                "System default: the system's display profiles",
             );
         };
         show_source();
@@ -335,9 +249,8 @@ impl DisplaysPane {
         reset.connect(
             || {
                 posture_model::store::reset::<posture_model::store::Displays>();
-                posture_model::store::reset::<ExtraScreens>();
             },
-            // The profiles and the switches follow the store by themselves.
+            // The profiles follow the store by themselves.
             || {},
         );
 
@@ -358,7 +271,6 @@ impl DisplaysPane {
             details: Details {
                 group,
                 title,
-                enabled_row: enabled_row.clone(),
                 enabled,
                 resolution,
                 refresh,
@@ -634,11 +546,7 @@ impl Pane {
                 }
                 let refused = {
                     let mut drafts = q.drafts.borrow_mut();
-                    // The extra screen does not count: it is not in front of you.
-                    let others_on = drafts
-                        .iter()
-                        .enumerate()
-                        .any(|(j, d)| j != i && d.enabled && !d.extra);
+                    let others_on = drafts.iter().enumerate().any(|(j, d)| j != i && d.enabled);
                     if !on && !others_on {
                         true
                     } else {
@@ -1104,9 +1012,7 @@ impl Pane {
                 .position(|(t, _)| *t == d.transform)
                 .unwrap_or(0) as u32,
         );
-        dt.enabled_row.set_visible(!d.extra);
-        dt.sync_row
-            .set_visible(!d.extra && d.adaptive_sync.is_some());
+        dt.sync_row.set_visible(d.adaptive_sync.is_some());
         dt.sync.set_active(d.adaptive_sync.unwrap_or(false));
         for w in [&dt.resolution, &dt.refresh, &dt.scale, &dt.rotation] {
             w.set_sensitive(d.enabled);
@@ -1161,13 +1067,6 @@ pub const SEARCH: &[Entry] = &[
     row("Display", "Rotation", "Turn the picture for a portrait display", &["rotate", "orientation", "portrait", "landscape", "transform", "flip"]),
     row("Display", "Adaptive sync", "The refresh follows the frames", &["vrr", "freesync", "gsync", "variable refresh"]),
     row("Profiles", "", "Layouts applied when displays connect", &["profile", "kanshi", "docking", "dock", "external monitor"]),
-    row("Extra screens", "", "A screen for a TV or a VNC viewer", &["cast", "chromecast", "tv", "vnc", "extra screen", "second screen", "virtual screen"]),
-    row("Extra screens", "Bar on extra screens", "The bar on a TV or VNC screen", &["cast", "tv", "taskbar"]).keys(&["extra_screens.bar"]),
-    row("Extra screens", "Workspace names on extra screens", "Workspace names on a TV or VNC screen", &["cast", "tv", "label", "workspace name"]).keys(&["extra_screens.workspace_names"]),
-    row("Extra screens", "Volume card on extra screens", "The volume card on a TV or VNC screen", &["cast", "tv", "osd", "brightness"]).keys(&["extra_screens.osd"]),
-    row("Extra screens", "Key sheet on extra screens", "The key sheet on a TV or VNC screen", &["cast", "tv", "keybinds", "shortcuts"]).keys(&["extra_screens.key_sheet"]),
-    row("Extra screens", "Pins on extra screens", "Pins on a TV or VNC screen", &["cast", "tv", "pinned workspace"]).keys(&["extra_screens.pins"]),
-    row("Extra screens", "Notifications on extra screens", "Notifications on a TV or VNC screen", &["cast", "tv", "chromecast", "vnc", "privacy"]).keys(&["extra_screens.notifications"]),
 ];
 
 #[cfg(test)]

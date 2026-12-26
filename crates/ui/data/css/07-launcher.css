@@ -1,4 +1,4 @@
-/* ── Launcher (src/launcher.rs) and dmenu (crates/dmenu/src/lib.rs) ──
+/* ── dmenu (crates/dmenu/src/lib.rs) and the sharing chooser ──
    The glass card, the search field and the result rows are components
    (ui::card, ui::search_entry / ui::entry, ui::row); this places them. */
 
@@ -7,20 +7,22 @@
     padding: var(--space-4);
 }
 
-/* Uniform 44 px row rhythm in the launcher (36 px content + 8 px vertical
-   padding from .ui-row) so single-line and two-line app rows share one
-   steady cadence and the Helm's fixed stage frames whole rows cleanly. */
+/* Uniform 44 px row rhythm (36 px content + 8 px vertical padding from
+   .ui-row) so single-line and two-line rows share one steady cadence. */
 .launcher-view .ui-row {
     min-height: 36px;
 }
 
+.launcher-view .launcher-entry {
+    margin-bottom: var(--space-3);
+}
+
 /* ── dmenu — the piped-list picker (`posture dmenu`) ──
-   Same glass card and row rhythm as the launcher, sized for a short list:
+   A glass card sized for a short list:
    a titled card with the caller's prompt, the filter entry, then the items.
    Used by chrome-profile-launcher, jump-to-task and settask. ── */
 
-/* The card hugs its (usually short) item list, as the launcher's does up to
-   its 520px ceiling. */
+/* The card hugs its (usually short) item list. */
 .dmenu .launcher-scroller {
     min-height: 0;
 }
@@ -34,12 +36,6 @@
 /* Empty result list: the same box as a row. */
 .dmenu .dmenu-empty {
     padding: var(--space-3) var(--space-4);
-}
-
-/* Elephant is not answering: one quiet line between the field and the
-   list (crates/launcher/src/lib.rs, the notice). */
-.launcher-notice {
-    margin: 0 var(--space-4) var(--space-2);
 }
 
 /* ── The sharing chooser (crates/share/src/chooser.rs, `posture share`) ──

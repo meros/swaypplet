@@ -15,7 +15,6 @@ use posture_bar::BarManager;
 use posture_base_core::sway::ipc::SwayService;
 use posture_jump::jump::Jump;
 use posture_jump::keybinds::Keybinds;
-use posture_launcher::Launcher;
 use posture_notifications::stack::PopupManager;
 use posture_notifyd::dbus;
 use posture_notifyd::store::NotificationStore;
@@ -48,7 +47,6 @@ struct AppState {
     /// of the Helm, never with it.
     surfaces: Option<Rc<surfaces::Surfaces>>,
     osd: Option<Osd>,
-    launcher: Option<Launcher>,
     keybinds: Option<Rc<Keybinds>>,
     jump: Option<Rc<Jump>>,
     pins: Option<posture_jump::jump::pin::Pins>,
@@ -63,6 +61,13 @@ struct AppState {
 fn toggle_panel(state: &RefCell<AppState>) {
     if let Some(surfaces) = surfaces(state) {
         surfaces.toggle_panel();
+    }
+}
+
+/// `posture launcher`: the Helm, which opens on its search.
+fn toggle_search(state: &RefCell<AppState>) {
+    if let Some(surfaces) = surfaces(state) {
+        surfaces.toggle_search();
     }
 }
 
@@ -274,10 +279,8 @@ fn dispatch(
 ) {
     match command {
         PanelCommand::Launcher => {
-            ensure_built(app, state, |st| st.launcher.is_some());
-            if let Some(ref launcher) = state.borrow().launcher {
-                launcher.toggle();
-            }
+            ensure_built(app, state, |st| st.built);
+            toggle_search(state);
         }
         PanelCommand::Jump(action) => {
             // Every press is its own client, so the surface has to exist
@@ -467,7 +470,6 @@ pub fn run() {
         built: false,
         surfaces: None,
         osd: None,
-        launcher: None,
         keybinds: None,
         jump: None,
         pins: None,
@@ -530,10 +532,6 @@ pub fn run() {
         // compositor reports and applied in one step (`posture_displays`).
         posture_displays::start(displays_notify(&store_startup));
 
-        // An extra screen for a TV (`posture_cast`); this removes one the
-        // panel before this one left behind.
-        posture_cast::start();
-
         // Keyboard, touchpad and mouse: the saved `input` section on sway,
         // again after a hotplug or a reload (`posture_devices::input`).
         posture_devices::input::follow();
@@ -554,12 +552,10 @@ pub fn run() {
             glib::ControlFlow::Continue
         });
 
-        // SIGUSR2 toggles launcher
+        // SIGUSR2 toggles the Helm's search (`posture-launcher`)
         let s = state_clone.clone();
         posture_base_core::glib_unix::signal_add_local(12 /* SIGUSR2 */, move || {
-            if let Some(ref launcher) = s.borrow().launcher {
-                launcher.toggle();
-            }
+            toggle_search(&s);
             glib::ControlFlow::Continue
         });
 
@@ -607,19 +603,6 @@ pub fn run() {
         // ── OSD overlay ──────────────────────────────────────────────────────
         let osd = Osd::new(app);
         osd.set_audio(audio.clone());
-
-        // ── Launcher ────────────────────────────────────────────────────────
-        let launcher = Launcher::new(app);
-        // A settings row found from the launcher card opens in the panel,
-        // which holds the settings.
-        {
-            let surfaces = Rc::downgrade(&surfaces);
-            launcher.set_on_setting(move |id| {
-                if let Some(surfaces) = surfaces.upgrade() {
-                    surfaces.panel().open_setting(id);
-                }
-            });
-        }
 
         // ── Keybinding sheet ────────────────────────────────────────────────
         let keybinds = Keybinds::new(app);
@@ -686,8 +669,7 @@ pub fn run() {
             }
             // Stop-notification policy: the store resolves a
             // notification's claude-pid hint to task + visibility here,
-            // where the sway model lives — same /proc parent-chain hop and
-            // ":tN" parse the task scan uses. Bar disabled → no resolver →
+            // where the sway model lives. Bar disabled → no resolver →
             // hinted notifications follow normal rules.
             {
                 let sway = sway.clone();
@@ -695,32 +677,21 @@ pub fn run() {
                     .borrow_mut()
                     .set_task_resolver(Box::new(move |pid| {
                         let snap = sway.snapshot();
-                        let ws = posture_system::task_state::workspace_of_pid(
+                        let ws = posture_system::pid_workspace::workspace_of_pid(
                             pid,
                             &snap.pid_workspaces,
                         )?;
-                        let task = posture_system::task_state::task_of_name(&ws)?;
+                        let task = posture_system::pid_workspace::task_of_name(&ws)?;
                         let visible = snap.workspaces.iter().any(|w| w.name == ws && w.visible);
                         Some(posture_notifyd::store::TaskRef { task, visible })
                     }));
             }
-            // The extra-screen hazard's click: the Helm on its Displays
-            // page, where the running cast's Stop is.
-            let open_displays: Rc<dyn Fn()> = {
-                let surfaces = Rc::downgrade(&surfaces);
-                Rc::new(move || {
-                    if let Some(surfaces) = surfaces.upgrade() {
-                        surfaces.panel().open_page(":disp");
-                    }
-                })
-            };
             let bar = BarManager::new(
                 app,
                 sway.clone(),
                 audio.clone(),
                 Some(store_activate.clone()),
                 toggle,
-                Some(open_displays),
             );
             // Workspace names: a pill that follows the workspace on each
             // output (crates/label/src/). Needs the sway model, so it lives with
@@ -814,7 +785,6 @@ pub fn run() {
         }
 
         st.osd = Some(osd);
-        st.launcher = Some(launcher);
         st.keybinds = Some(keybinds);
         st.jump = Some(jump);
         st.pins = Some(pins);
