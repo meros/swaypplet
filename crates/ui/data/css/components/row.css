@@ -61,6 +61,11 @@ list.ui-list > row:selected > .ui-row .ui-row-title {
     font-weight: var(--w-strong);
 }
 
+/* One that is there to be seen and not to be picked; its subtitle says why. */
+.ui-row:disabled .ui-row-title {
+    color: var(--fg-disabled);
+}
+
 .ui-row-subtitle {
     font-size: var(--type-label);
     color: var(--fg-faint);
