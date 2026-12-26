@@ -292,9 +292,9 @@ fn supervise(ev: Sender<Ev>, reason: &'static str) {
         relaunch = true;
         let _ = ev.send(Ev::LockerCrashed);
         log::warn!("lock: locker died rc={rc} while locked — re-powering, relaunching");
-        let _ = Command::new("swaymsg")
-            .args(["-q", "output", "*", "power", "on"])
-            .status();
+        if let Err(e) = posture_base_core::sway::power::set_all(true) {
+            log::warn!("lock: {e}");
+        }
         std::thread::sleep(Duration::from_millis(200));
     }
 }

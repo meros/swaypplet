@@ -9,6 +9,7 @@ posture-base-core.workspace = true
 posture-model.workspace = true
 posture-system.workspace = true
 zbus.workspace = true
+futures-util.workspace = true
 tokio.workspace = true
 log.workspace = true
 libc.workspace = true

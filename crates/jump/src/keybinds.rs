@@ -155,27 +155,51 @@ fn parse_bindsym(line: &str) -> Option<Binding> {
 
 // ── Saying it shorter ───────────────────────────────────────────────────
 
-fn pretty_mods(mods: &[String]) -> String {
-    // Fixed order, so ⌘⇧ never renders as ⇧⌘ depending on how the config
-    // happened to spell the combo.
-    const ORDER: [(&str, &str); 6] = [
-        ("Mod4", "⌘"),
-        ("Ctrl", "⌃"),
-        ("Control", "⌃"),
-        ("Mod1", "⌥"),
-        ("Alt", "⌥"),
-        ("Shift", "⇧"),
-    ];
+/// The modifiers as a config spells them and as the sheet draws them. Fixed
+/// order, so ⌘⇧ never renders as ⇧⌘ depending on how the config happened to
+/// spell the combo.
+const MODS: [(&str, &str); 6] = [
+    ("Mod4", "⌘"),
+    ("Ctrl", "⌃"),
+    ("Control", "⌃"),
+    ("Mod1", "⌥"),
+    ("Alt", "⌥"),
+    ("Shift", "⇧"),
+];
 
+/// What each sign is called on a PC keyboard.
+const MOD_NAMES: [(&str, &str); 4] = [("⌘", "Super"), ("⌃", "Ctrl"), ("⌥", "Alt"), ("⇧", "Shift")];
+
+/// The line under the sheet: the signs it uses, by name, and the key that puts
+/// it away. A sheet that shows while Super is held has no such key.
+pub(crate) fn foot(bindings: &[Binding]) -> String {
+    let mods: String = bindings.iter().map(|b| pretty_mods(&b.mods)).collect();
+    let mut parts: Vec<String> = MOD_NAMES
+        .iter()
+        .filter(|(sign, _)| mods.contains(sign))
+        .map(|(sign, name)| format!("{sign} {name}"))
+        .collect();
+    let toggles = |b: &&Binding| {
+        let cmd = spoken(&b.command).join(" ");
+        cmd == "posture-keybinds" || cmd == "posture-keybinds toggle"
+    };
+    if let Some(b) = bindings.iter().find(toggles) {
+        let keys = format!("{} {}", pretty_mods(&b.mods), pretty_key(&b.key));
+        parts.push(format!("{} closes this sheet", keys.trim()));
+    }
+    parts.join("   ")
+}
+
+fn pretty_mods(mods: &[String]) -> String {
     let mut out = String::new();
-    for (name, glyph) in ORDER {
+    for (name, glyph) in MODS {
         if mods.iter().any(|m| m == name) && !out.contains(glyph) {
             out.push_str(glyph);
         }
     }
     // Anything unrecognised still shows, spelled out, rather than vanishing.
     for m in mods {
-        if !ORDER.iter().any(|(name, _)| name == m) {
+        if !MODS.iter().any(|(name, _)| name == m) {
             out.push_str(m);
         }
     }
@@ -278,27 +302,35 @@ fn workspace_label(arg: &str) -> String {
     }
 }
 
+/// A command's words, without what sway and Nix wrap around it.
+/// `nop posture osd …` (a message to the shell), `posture osd …` and
+/// `posture-osd …` are one command.
+fn spoken(command: &str) -> Vec<String> {
+    // Unquote before shortening: sway wraps a whole command in quotes when it
+    // contains `&&`, and shortening a store path inside that wrapper would
+    // leave the closing quote stranded on a token that no longer opens one.
+    let cmd = shorten(strip_exec(command));
+    let ours = cmd
+        .strip_prefix("nop posture ")
+        .or_else(|| cmd.strip_prefix("posture "));
+    let spelled = ours.map(|rest| format!("posture-{rest}"));
+    spelled
+        .as_deref()
+        .unwrap_or(&cmd)
+        .split_whitespace()
+        .map(str::to_string)
+        .collect()
+}
+
 /// What a command does, and which family it belongs to.
 ///
 /// The family is how rows collapse: four `focus` bindings that differ only in
 /// direction print as one row with four keys. `None` means the row stands
 /// alone.
 fn describe(command: &str) -> (Section, String, Option<&'static str>) {
-    // Unquote before shortening: sway wraps a whole command in quotes when it
-    // contains `&&`, and shortening a store path inside that wrapper would
-    // leave the closing quote stranded on a token that no longer opens one.
     let cmd = shorten(strip_exec(command)).trim().to_string();
-    // `nop posture osd …` (a message to the shell), `posture osd …` and
-    // `posture-osd …` are one command.
-    let ours = cmd
-        .strip_prefix("nop posture ")
-        .or_else(|| cmd.strip_prefix("posture "));
-    let spelled = ours.map(|rest| format!("posture-{rest}"));
-    let words: Vec<&str> = spelled
-        .as_deref()
-        .unwrap_or(&cmd)
-        .split_whitespace()
-        .collect();
+    let spoken = spoken(command);
+    let words: Vec<&str> = spoken.iter().map(String::as_str).collect();
 
     match words.as_slice() {
         // ── Tasks ──
@@ -332,6 +364,16 @@ fn describe(command: &str) -> (Section, String, Option<&'static str>) {
         ),
 
         // ── Workspaces ──
+        // A plain number says the same as its key: one row for all of them.
+        ["workspace", "number", arg] | ["workspace", arg]
+            if arg.chars().all(|c| c.is_ascii_digit()) =>
+        {
+            (
+                Section::Workspaces,
+                "Go to workspace".into(),
+                Some("workspace"),
+            )
+        }
         ["workspace", "number", arg] => (Section::Workspaces, workspace_label(arg), None),
         ["workspace", arg] => (Section::Workspaces, workspace_label(arg), None),
         ["move", "container", "to", "workspace", "number", _]
@@ -347,6 +389,21 @@ fn describe(command: &str) -> (Section, String, Option<&'static str>) {
             (Section::Windows, "Move window".into(), Some("move"))
         }
         ["resize", ..] => (Section::Windows, "Resize".into(), Some("resize")),
+        ["focus", "parent"] => (Section::Windows, "Focus the group around it".into(), None),
+        ["focus", "mode_toggle"] => (
+            Section::Windows,
+            "Focus floating or tiled windows".into(),
+            None,
+        ),
+        ["mode", "resize" | "\"resize\""] => {
+            (Section::Windows, "Resize with the arrows".into(), None)
+        }
+        ["splith"] | ["split", "h" | "horizontal"] => {
+            (Section::Windows, "Next window beside".into(), None)
+        }
+        ["splitv"] | ["split", "v" | "vertical"] => {
+            (Section::Windows, "Next window below".into(), None)
+        }
         ["layout", "toggle", "split"] => (Section::Windows, "Toggle split".into(), None),
         ["layout", mode] => (Section::Windows, capitalize(mode), None),
         ["fullscreen", ..] => (Section::Windows, "Fullscreen".into(), None),
@@ -366,7 +423,7 @@ fn describe(command: &str) -> (Section, String, Option<&'static str>) {
             "Switch workspace, backwards".into(),
             None,
         ),
-        ["posture-toggle", ..] => (Section::Apps, "Control centre".into(), None),
+        ["posture-toggle", ..] => (Section::Apps, "Launcher and controls".into(), Some("panel")),
         ["alacritty", ..] | ["foot", ..] | ["kitty", ..] => {
             (Section::Apps, "Terminal".into(), None)
         }
@@ -399,8 +456,8 @@ fn describe(command: &str) -> (Section, String, Option<&'static str>) {
         ["loginctl", "lock-session"] => (Section::System, "Lock screen".into(), Some("lock")),
         ["posture-page", "logout"] => (Section::System, "Log out".into(), None),
         ["posture-keybinds", ..] => (Section::System, "This sheet".into(), None),
-        ["reload"] => (Section::System, "Reload sway".into(), None),
-        ["exit"] => (Section::System, "Exit sway".into(), None),
+        ["reload"] => (Section::System, "Reload the config".into(), None),
+        ["exit"] => (Section::System, "End the session".into(), None),
 
         // ── Everything else, verbatim ──
         _ => (Section::Other, cmd, None),
@@ -490,7 +547,14 @@ pub(crate) fn sheet(bindings: &[Binding]) -> Sheet {
                 // more; printing all 28 would set the column's width alone.
                 let mut keys = p.keys.clone();
                 sort_arrows(&mut keys);
-                let keys = if keys.len() > MAX_KEYS_PER_ROW {
+                let digits = keys.iter().all(|k| matches!(k.as_bytes(), [b'0'..=b'9']));
+                if digits {
+                    // As on the keyboard, where 0 comes after 9.
+                    keys.sort_by_key(|k| (k == "0", k.clone()));
+                }
+                let keys = if digits && keys.len() > 2 {
+                    format!("{} … {}", keys[0], keys[keys.len() - 1])
+                } else if keys.len() > MAX_KEYS_PER_ROW {
                     "key".to_string()
                 } else {
                     keys.join(" ")
@@ -564,6 +628,8 @@ fn mod_rank(keys: &str) -> (usize, String) {
 struct Card {
     surface: Surface,
     body: gtk4::Box,
+    /// [`foot`].
+    foot: gtk4::Label,
 }
 
 pub struct Keybinds {
@@ -581,6 +647,7 @@ pub struct Keybinds {
     hold_timer: Rc<posture_base_core::spawn::Timeout>,
     fetching: Rc<Cell<bool>>,
     rows: Rc<RefCell<Sheet>>,
+    foot: Rc<RefCell<String>>,
 }
 
 /// How long Super must be down before the sheet appears.
@@ -609,6 +676,7 @@ impl Keybinds {
             hold_timer: Rc::default(),
             fetching: Rc::new(Cell::new(false)),
             rows: Rc::new(RefCell::new(Vec::new())),
+            foot: Rc::default(),
         });
 
         // One card per output; a monitor plugged in mid-hold joins the
@@ -621,6 +689,7 @@ impl Keybinds {
             if let Some(this) = weak.upgrade() {
                 if this.loaded.get() {
                     fill(&card.body, &this.rows.borrow());
+                    card.foot.set_text(&this.foot.borrow());
                 }
                 if this.shown.get() {
                     card.surface.show();
@@ -662,7 +731,9 @@ impl Keybinds {
             this.fetching.set(false);
             match config {
                 Ok(config) => {
-                    *this.rows.borrow_mut() = sheet(&parse(&config));
+                    let bindings = parse(&config);
+                    *this.rows.borrow_mut() = sheet(&bindings);
+                    *this.foot.borrow_mut() = foot(&bindings);
                     this.rebuild();
                     this.loaded.set(true);
                     this.try_reveal();
@@ -708,7 +779,10 @@ impl Keybinds {
 
     fn rebuild(&self) {
         let sections = self.rows.borrow();
-        self.cards.for_each(|card| fill(&card.body, &sections));
+        self.cards.for_each(|card| {
+            fill(&card.body, &sections);
+            card.foot.set_text(&self.foot.borrow());
+        });
     }
 }
 
@@ -724,10 +798,19 @@ fn build_card(app: &gtk4::Application, monitor: &gdk::Monitor) -> Card {
     surface.card().add_css_class("keybinds-card");
 
     let body = posture_ui::ui::hbox(7);
-    surface.card().append(&body);
-    surface.set_content(&body);
+    let foot = posture_ui::ui::text("", posture_ui::ui::Text::Label, posture_ui::ui::Tone::Faint);
+    foot.set_halign(gtk4::Align::Center);
+    let content = posture_ui::ui::vbox(5);
+    content.append(&body);
+    content.append(&foot);
+    surface.card().append(&content);
+    surface.set_content(&content);
 
-    Card { surface, body }
+    Card {
+        surface,
+        body,
+        foot,
+    }
 }
 
 /// Print the sheet into one card's body, replacing what was there.
@@ -942,6 +1025,63 @@ bindsym Mod4+Shift+Left move left
         assert_eq!(*section, Section::Other);
         assert_eq!(rows[0].keys, "⌘ j");
         assert_eq!(rows[0].label, "something-odd --flag");
+    }
+
+    #[test]
+    fn plain_numbers_are_one_row() {
+        let config: String = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+            .iter()
+            .map(|n| {
+                let ws = if *n == 0 { 10 } else { *n };
+                format!(
+                    "bindsym Mod4+{n} workspace number {ws}\n\
+                     bindsym Mod4+Shift+{n} move container to workspace number {ws}\n"
+                )
+            })
+            .collect();
+        let rows = &sheet(&parse(&config))[0].1;
+        let said: Vec<(&str, &str)> = rows
+            .iter()
+            .map(|r| (r.keys.as_str(), r.label.as_str()))
+            .collect();
+        assert_eq!(
+            said,
+            [
+                ("⌘ 1 … 0", "Go to workspace"),
+                ("⌘⇧ 1 … 0", "Move window to workspace")
+            ]
+        );
+    }
+
+    /// Sway's own config, which a new user starts from.
+    #[test]
+    fn sways_own_window_keys_have_names() {
+        for command in [
+            "splith",
+            "splitv",
+            "layout stacking",
+            "focus parent",
+            "focus mode_toggle",
+            "mode \"resize\"",
+            "floating toggle",
+        ] {
+            assert_eq!(describe(command).0, Section::Windows, "{command}");
+        }
+    }
+
+    #[test]
+    fn the_foot_names_the_signs_in_use_and_the_key_that_closes() {
+        let config = "\
+bindsym Mod4+Shift+q kill
+bindsym --no-warn Mod4+F1 nop posture keybinds
+";
+        assert_eq!(
+            foot(&parse(config)),
+            "⌘ Super   ⇧ Shift   ⌘ F1 closes this sheet"
+        );
+        // Shown while a key is held: nothing to press.
+        let held = "bindsym Mod4+q kill\nbindsym Super_L exec posture keybinds show\n";
+        assert_eq!(foot(&parse(held)), "⌘ Super");
     }
 
     #[test]

@@ -182,29 +182,17 @@ fn breath_input(inner: &std::rc::Weak<RefCell<Vec<Surface>>>, breath: &Rc<Breath
 /// What a user chip's click does, set once the surface knows.
 type OnUserSelect = Rc<RefCell<Option<Rc<dyn Fn(String)>>>>;
 
-/// Runs `POSTURE_LOCK_WAKE_CMD` (throttled) on any key or pointer activity.
-/// The lock script blanks outputs after locking, and swayidle resume events
-/// only fire for timeouts that already expired — right after a manual lock
-/// none has, so without this the first keypress can't re-power the screen.
-struct WakeCmd {
-    cmd: Option<String>,
+/// Powers dark screens on at any key or pointer activity, at most every two
+/// seconds. The idle manager does it only when one of its timeouts had
+/// expired; right after a lock, or after a sleep that was called off, none
+/// has, and the first key would leave the screen dark.
+#[derive(Default)]
+struct Wake {
     last: Cell<Option<Instant>>,
 }
 
-impl Default for WakeCmd {
-    fn default() -> Self {
-        Self {
-            cmd: std::env::var("POSTURE_LOCK_WAKE_CMD")
-                .ok()
-                .filter(|c| !c.is_empty()),
-            last: Cell::new(None),
-        }
-    }
-}
-
-impl WakeCmd {
+impl Wake {
     fn poke(&self) {
-        let Some(cmd) = &self.cmd else { return };
         if self
             .last
             .get()
@@ -213,15 +201,11 @@ impl WakeCmd {
             return;
         }
         self.last.set(Some(Instant::now()));
-        let cmd = cmd.clone();
-        posture_base_core::spawn::spawn_work(
-            move || std::process::Command::new("sh").args(["-c", &cmd]).status(),
-            |result| {
-                if !matches!(&result, Ok(s) if s.success()) {
-                    log::warn!("wake command failed: {result:?}");
-                }
-            },
-        );
+        posture_base_core::spawn::spawn_work(posture_base_core::sway::power::wake, |result| {
+            if let Err(e) = result {
+                log::warn!("waking the screens: {e}");
+            }
+        });
     }
 }
 
@@ -507,7 +491,7 @@ impl StatusPill {
 #[derive(Clone, Default)]
 pub struct SurfaceSet {
     inner: Rc<RefCell<Vec<Surface>>>,
-    wake: Rc<WakeCmd>,
+    wake: Rc<Wake>,
     /// Greeter mode: the card asks for `active_user`'s password and the user
     /// row stands under it. Off, the card is the lock's, for the session's
     /// own user, who is never named.

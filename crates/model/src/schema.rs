@@ -151,7 +151,9 @@ pub struct Idle {
     pub suspend_after_s: u32,
     /// Lock when the presence sensor sees you leave. Off, walking away is
     /// no different from sitting still, and the idle tiers do the locking.
-    #[serde(default = "yes")]
+    /// Off by default: many laptops have the sensor, and a lock that comes
+    /// from walking away has to be asked for.
+    #[serde(default)]
     pub walk_away_lock: bool,
     /// Try the camera while the lock screen is up. Off, the password and
     /// the fingerprint remain; nothing here can make unlocking easier.
@@ -333,7 +335,7 @@ impl Default for Idle {
             blank_after_s: Self::default_blank_after(),
             battery_blank_after_s: Self::default_battery_blank_after(),
             suspend_after_s: Self::default_suspend_after(),
-            walk_away_lock: true,
+            walk_away_lock: false,
             face_unlock: true,
             night: false,
             night_from_h: Self::default_night_from_h(),
@@ -2031,7 +2033,7 @@ mod tests {
         assert_eq!(idle.blank_after_s, 900);
         assert_eq!(idle.suspend_after_s, 1200);
         assert_eq!(idle.dim_level, 10);
-        assert!(idle.walk_away_lock && idle.face_unlock);
+        assert!(!idle.walk_away_lock && idle.face_unlock);
     }
 
     #[test]

@@ -589,15 +589,15 @@ async fn own(
         match event {
             Event::Changed(present) => {
                 published.present = present;
-                published.present_changed(iface.signal_context()).await?;
+                published.present_changed(iface.signal_emitter()).await?;
             }
             Event::Attention(attention) => {
                 published.attention = attention;
-                published.attention_changed(iface.signal_context()).await?;
+                published.attention_changed(iface.signal_emitter()).await?;
             }
             Event::Gone => {
                 published.present = false;
-                published.present_changed(iface.signal_context()).await?;
+                published.present_changed(iface.signal_emitter()).await?;
             }
         }
     }
@@ -721,7 +721,7 @@ pub fn subscribe() -> async_channel::Receiver<Event> {
 }
 
 async fn follow(events: &async_channel::Sender<Event>) -> zbus::Result<()> {
-    use zbus::export::futures_util::StreamExt;
+    use futures_util::StreamExt;
 
     let conn = zbus::Connection::session().await?;
     let proxy = PresenceOwnerProxy::new(&conn).await?;

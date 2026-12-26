@@ -72,8 +72,7 @@
 //! the switcher script). The sleep path keeps its immediate blank, because
 //! that is the machine powering down rather than an idle policy.
 //!
-//! The locker child inherits this process's env (POSTURE_LOCK_WAKE_CMD set
-//! by the service unit) plus POSTURE_LOCK_REASON=idle|manual|sleep for
+//! The locker child inherits this process's env plus POSTURE_LOCK_REASON=idle|manual|sleep for
 //! future locker-side use. It used to inherit POSTURE_LOCK_WALLPAPER and a
 //! set of POSTURE_GLASS_* material numbers as well; the compositor draws the
 //! lock's wallpaper and glass now, and the locker reads neither.
@@ -189,7 +188,7 @@ impl World for Machine {
 
 pub fn run() -> ! {
     let (tx, rx) = mpsc::channel::<Ev>();
-    // Display changes go through here, never inline. `swaymsg output * power
+    // Display changes go through here, never inline. `output * power
     // on` takes 782-820 ms to return, and this loop must stay responsive
     // across exactly that window: the presence edge that lights the screen is
     // the same edge that starts a face attempt.
@@ -375,7 +374,6 @@ fn presence_cadence(state: &State) -> Duration {
 
 /// Run a short external command, journal-logging fire + exit in the same
 /// `<scope>: <event>` format the old swayidle lifecycle scripts used.
-/// swaymsg gets `-q` so its JSON reply doesn't pollute the journal.
 fn run_cmd(scope: &str, cmd: &str, args: &[&str]) {
     run_cmd_timed(scope, cmd, args, Duration::ZERO);
 }
@@ -387,19 +385,33 @@ fn run_cmd(scope: &str, cmd: &str, args: &[&str]) {
 /// process's latency and command duration is the compositor's, and
 /// what to do about a slow wake depends on which of the two dominates. One combined number cannot answer that.
 pub(crate) fn run_cmd_timed(scope: &str, cmd: &str, args: &[&str], waited: Duration) {
-    log::info!("{scope}: fire — {cmd} {}", args.join(" "));
-    let mut command = Command::new(cmd);
-    if cmd == "swaymsg" {
-        command.arg("-q");
-    }
+    timed(
+        scope,
+        &format!("{cmd} {}", args.join(" ")),
+        waited,
+        || match Command::new(cmd).args(args).status() {
+            Ok(st) if st.success() => Ok(()),
+            Ok(st) => Err(format!("{cmd} exited {st}")),
+            Err(e) => Err(format!("{cmd} failed to spawn: {e}")),
+        },
+    );
+}
+
+/// Do `act` and log `what` it is and how long it took.
+pub(crate) fn timed(
+    scope: &str,
+    what: &str,
+    waited: Duration,
+    act: impl FnOnce() -> Result<(), String>,
+) {
+    log::info!("{scope}: fire — {what}");
     let started = Instant::now();
-    let status = command.args(args).status();
+    let result = act();
     let took = started.elapsed().as_millis();
     let queued = waited.as_millis();
-    match status {
-        Ok(st) if st.success() => log::info!("{scope}: ok in {took}ms (queued {queued}ms)"),
-        Ok(st) => log::warn!("{scope}: {cmd} exited {st} after {took}ms (queued {queued}ms)"),
-        Err(e) => log::warn!("{scope}: {cmd} failed to spawn: {e}"),
+    match result {
+        Ok(()) => log::info!("{scope}: ok in {took}ms (queued {queued}ms)"),
+        Err(e) => log::warn!("{scope}: {e} after {took}ms (queued {queued}ms)"),
     }
 }
 
