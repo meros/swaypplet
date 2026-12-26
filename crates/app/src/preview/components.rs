@@ -545,7 +545,7 @@ fn inputs(root: &gtk4::Box) {
 fn lists(root: &gtk4::Box) {
     // Rows.
     let row_button = |st: State, selected: bool, busy: bool| {
-        let (b, r) = ui::row_button(ui::icons::HEADPHONES, "WH-1000XM5", "Connected · 72 %");
+        let (b, r) = ui::row_button(ui::icons::HEADPHONES, "Headphones", "Connected · 72 %");
         r.end.append(&ui::text("A2DP", Text::Label, Tone::Faint));
         b.set_size_request(210, -1);
         ui::set_selected(&b, selected);
@@ -567,7 +567,7 @@ fn lists(root: &gtk4::Box) {
         l.set_selection_mode(gtk4::SelectionMode::Single);
         for (i, (icon, title, sub)) in [
             (ui::icons::BLUETOOTH, "Bluetooth", "On · 2 connected"),
-            (ui::icons::DISPLAY, "Displays", "Laptop + LG 28H2U"),
+            (ui::icons::DISPLAY, "Displays", "Laptop + HDMI display"),
             (ui::icons::KEYBOARD, "Input", "Swedish · Caps as Escape"),
         ]
         .into_iter()

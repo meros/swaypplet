@@ -352,7 +352,7 @@ case "$MODE" in
     notify-send -t 60000 -a "Backup" "Snapshot complete" \
       "Wrote 12 GB to /mnt/backup in 4 m 12 s, verified checksums, pruned three older snapshots to stay under the quota." || true
     sleep 0.4
-    notify-send -t 60000 -a "Calendar" "Meeting now — Åsa, Öresund" "Started 10:45." || true
+    notify-send -t 60000 -a "Calendar" "Meeting now: demo room" "Started 10:45." || true
     sleep 0.4
     notify-send -u critical -a "Disk" "Root filesystem 96% full" \
       "Only 3.1 GB left on /. Clear the nix store or the next rebuild fails." || true
