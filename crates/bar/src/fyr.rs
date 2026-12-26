@@ -3,9 +3,9 @@
 //! and stops it when it is up. A stop ends every running agent turn.
 //!
 //! The unit is the host's (the system manager), so starting and stopping it
-//! needs the polkit grant in `hosts/nixos/example-laptop/default.nix` (nixos
-//! repo). A host that has no such unit shows nothing: the segment is hidden
-//! and asks systemd nothing (`posture_host::Host`).
+//! needs a polkit grant in the host's own configuration. A host that has no
+//! such unit shows nothing: the segment is hidden and asks systemd nothing
+//! (`posture_host::Host`).
 //!
 //! State is established, not assumed. A click runs the verb, waits for the
 //! job, then reads the unit back, so a refused stop leaves the glyph as it

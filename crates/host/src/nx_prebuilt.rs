@@ -453,7 +453,10 @@ mod tests {
     #[test]
     fn a_failure_says_why_or_says_that_it_failed() {
         let p = parse(r#"{"state":"failed","detail":" build of example-laptop failed "}"#).unwrap();
-        assert_eq!(p.tooltip(Shown::Failed, 0), "build of example-laptop failed");
+        assert_eq!(
+            p.tooltip(Shown::Failed, 0),
+            "build of example-laptop failed"
+        );
         let p = parse(r#"{"state":"failed"}"#).unwrap();
         assert_eq!(p.tooltip(Shown::Failed, 0), "Update failed");
     }
