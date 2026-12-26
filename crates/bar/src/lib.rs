@@ -83,10 +83,6 @@ pub struct BarManager {
     /// `panel.toggle()`; the standalone bar passes the cross-process
     /// SIGUSR1 fallback (see `start::toggle_panel_fallback`).
     toggle_panel: Rc<dyn Fn()>,
-    /// What a click on the extra-screen hazard does: the Helm's Displays
-    /// page, where Stop is. `None` in the standalone bar, which has no
-    /// panel and no cast of its own to show.
-    open_displays: Option<Rc<dyn Fn()>>,
 }
 
 impl BarManager {
@@ -96,7 +92,6 @@ impl BarManager {
         audio: Rc<posture_audio::AudioService>,
         notifications: Option<posture_notifyd::store::StoreRef>,
         toggle_panel: Rc<dyn Fn()>,
-        open_displays: Option<Rc<dyn Fn()>>,
     ) -> Rc<Self> {
         let tasks = TaskStateService::start(&sway);
         let tray = posture_system::tray::TrayService::start();
@@ -114,14 +109,11 @@ impl BarManager {
             notifications,
             messages,
             toggle_panel,
-            open_displays,
         });
 
         // One bar per output, following hotplug. Weak: the manager owns
         // the set, and the set's build must not own the manager.
-        // None on an extra screen unless switched on (`shell::extra`); the
-        // extra-screen hazard lives on the bars of the person's own screens.
-        posture_ui::shell::extra::follow(&manager.windows, posture_ui::shell::extra::Kind::Bar);
+        manager.windows.once_named();
         let weak = Rc::downgrade(&manager);
         manager.windows.watch(move |monitor| {
             let manager = weak.upgrade().expect("the bar manager outlives its bars");
@@ -157,7 +149,6 @@ fn build_bar_window(bar: &BarManager, monitor: &gdk::Monitor) -> (Surface, decis
         notifications,
         messages,
         toggle_panel,
-        open_displays,
         ..
     } = bar;
     let toggle_panel = toggle_panel.clone();
@@ -230,7 +221,7 @@ fn build_bar_window(bar: &BarManager, monitor: &gdk::Monitor) -> (Surface, decis
     // item that the tray below never shows.
     right.append(&messages::build(messages, tray));
     right.append(&tray::build(tray));
-    right.append(&hazards::build(sway, audio, open_displays.clone()));
+    right.append(&hazards::build(sway, audio));
     // Battery + board + status instruments + clock sit in one unified glass
     // tray, separated only at true semantic boundaries by subtle inset
     // hairlines rather than per-icon table fences.
@@ -352,7 +343,6 @@ pub fn run() {
             // The standalone bar has no notification daemon of its own.
             None,
             Rc::new(start::toggle_panel_fallback),
-            None,
         ));
     });
 

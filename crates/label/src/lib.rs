@@ -144,11 +144,7 @@ impl Labels {
             hide: RefCell::new(HashMap::new()),
         });
         let labels = Labels { inner };
-        // Not on an extra screen unless switched on (`shell::extra`).
-        posture_ui::shell::extra::follow(
-            &labels.inner.toasts,
-            posture_ui::shell::extra::Kind::WorkspaceNames,
-        );
+        labels.inner.toasts.once_named();
         {
             let app = app.clone();
             labels

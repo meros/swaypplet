@@ -66,10 +66,8 @@ let
   helpers = [
     pkgs.brightnessctl
     pkgs.dconf # the light or dark mode of other apps
-    pkgs.ffmpeg-headless # casting, with wf-recorder
     pkgs.pipewire # pw-dump: which device a sound output is
     pkgs.systemd # loginctl, systemctl, and coredumpctl for a crash report
-    pkgs.wayvnc # an extra screen on a VNC viewer
     pkgs.wf-recorder # screen recording
     pkgs.xdg-utils # xdg-open
   ];

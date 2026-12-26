@@ -112,14 +112,6 @@
   "displays": {
     "profiles": []
   },
-  "extra_screens": {
-    "bar": false,
-    "workspace_names": false,
-    "osd": false,
-    "key_sheet": false,
-    "pins": false,
-    "notifications": false
-  },
   "input": {
     "layouts": null,
     "layout_switch": null,

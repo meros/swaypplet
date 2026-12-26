@@ -530,10 +530,6 @@ pub fn run() {
         // compositor reports and applied in one step (`posture_displays`).
         posture_displays::start(displays_notify(&store_startup));
 
-        // An extra screen for a TV (`posture_cast`); this removes one the
-        // panel before this one left behind.
-        posture_cast::start();
-
         // Keyboard, touchpad and mouse: the saved `input` section on sway,
         // again after a hotplug or a reload (`posture_devices::input`).
         posture_devices::input::follow();
@@ -704,23 +700,12 @@ pub fn run() {
                         Some(posture_notifyd::store::TaskRef { task, visible })
                     }));
             }
-            // The extra-screen hazard's click: the Helm on its Displays
-            // page, where the running cast's Stop is.
-            let open_displays: Rc<dyn Fn()> = {
-                let surfaces = Rc::downgrade(&surfaces);
-                Rc::new(move || {
-                    if let Some(surfaces) = surfaces.upgrade() {
-                        surfaces.panel().open_page(":disp");
-                    }
-                })
-            };
             let bar = BarManager::new(
                 app,
                 sway.clone(),
                 audio.clone(),
                 Some(store_activate.clone()),
                 toggle,
-                Some(open_displays),
             );
             // Workspace names: a pill that follows the workspace on each
             // output (crates/label/src/). Needs the sway model, so it lives with

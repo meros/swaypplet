@@ -62,7 +62,7 @@ done
 export WAYLAND_DISPLAY="$WD"
 
 # Never the real thing (see dev/render.sh), and the one output is a screen.
-export POSTURE_DRY_SESSION=1 POSTURE_SCREENS=HEADLESS-1
+export POSTURE_DRY_SESSION=1
 mkdir -p "$WORK/conf"
 export XDG_CONFIG_HOME="$WORK/conf" GTK_A11Y=none NO_AT_BRIDGE=1
 POSTURE_REST_AFTER_MS="$REST" \
