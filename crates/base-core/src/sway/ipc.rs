@@ -19,7 +19,7 @@ use std::hash::{Hash, Hasher};
 use std::os::unix::net::UnixStream;
 use std::path::PathBuf;
 use std::rc::Rc;
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime};
 
 use swayipc::{Connection, EventType, Node, NodeType};
 
@@ -71,7 +71,8 @@ pub struct SwayState {
     /// Current binding mode ("default" at rest; "" only before the first
     /// snapshot). The hazard lane shows non-default modes (docs/BAR.md).
     pub binding_mode: String,
-    /// How many times sway reloaded its config on this connection. A reload
+    /// How many times sway reloaded its config or this connection was made
+    /// again (a Poise replaced by another build says reload too). A reload
     /// puts every layer_effects back to the config's, dropping what this
     /// process set at runtime (the glass tuning); a change here is the cue
     /// to set it again.
@@ -547,12 +548,25 @@ pub fn tree_json() -> Result<serde_json::Value, String> {
     json(GET_TREE, "get_tree")
 }
 
+/// `get_version` as the compositor sends it, waiting at most `patience` for
+/// each part of the answer. swayipc's `Version` drops `poise_features`.
+pub(super) fn version_json(patience: Duration) -> Result<serde_json::Value, String> {
+    ask(GET_VERSION, "get_version", Some(patience))
+}
+
 fn json(kind: u32, name: &str) -> Result<serde_json::Value, String> {
+    ask(kind, name, None)
+}
+
+fn ask(kind: u32, name: &str, patience: Option<Duration>) -> Result<serde_json::Value, String> {
     let mut failure = "no sway socket".to_string();
     for path in socket_candidates() {
         match UnixStream::connect(&path) {
             Ok(stream) => {
-                return raw_request(stream, kind)
+                return stream
+                    .set_read_timeout(patience)
+                    .and_then(|()| stream.set_write_timeout(patience))
+                    .and_then(|()| raw_request(stream, kind))
                     .map_err(|e| format!("sway ipc: {name} failed: {e}"));
             }
             Err(e) => failure = e.to_string(),
@@ -562,6 +576,7 @@ fn json(kind: u32, name: &str) -> Result<serde_json::Value, String> {
 }
 
 const GET_TREE: u32 = 4;
+const GET_VERSION: u32 = 7;
 const GET_INPUTS: u32 = 100;
 
 /// One i3-ipc message with an empty payload, and its reply parsed. The
@@ -610,11 +625,12 @@ type Snapshot = (SwayState, u64, Vec<ClientWindow>);
 
 fn run(tx: async_channel::Sender<Snapshot>) {
     let mut connections = 0;
+    let reloads = Cell::new(None);
     reconnect(
         "sway ipc",
         || {
             connections += 1;
-            session(&tx, connections)
+            session(&tx, connections, &reloads)
         },
         |_| true,
     );
@@ -624,13 +640,22 @@ fn run(tx: async_channel::Sender<Snapshot>) {
 /// means the socket dropped and the caller should reconnect. `connection`
 /// counts them: a new one counts as a change to the windows, since another
 /// build of the compositor may be at the other end (Poise's live switch).
-fn session(tx: &async_channel::Sender<Snapshot>, connection: u64) -> Result<(), swayipc::Error> {
+/// `reloads` is [`SwayState::reloads`], `None` before the first connection.
+fn session(
+    tx: &async_channel::Sender<Snapshot>,
+    connection: u64,
+    reloads: &Cell<Option<u32>>,
+) -> Result<(), swayipc::Error> {
     let mut query = connect()?;
     let mut snapshot = || {
         snapshot(&mut query)
             .map(|(state, windows, clients)| (state, windows.wrapping_add(connection), clients))
     };
-    if tx.send_blocking(snapshot()?).is_err() {
+    let mut first = snapshot()?;
+    let mut count = reloads.get().map_or(0, |n| n + 1);
+    reloads.set(Some(count));
+    first.0.reloads = count;
+    if tx.send_blocking(first).is_err() {
         return Ok(());
     }
 
@@ -643,15 +668,15 @@ fn session(tx: &async_channel::Sender<Snapshot>, connection: u64) -> Result<(), 
         EventType::Tick,
         EventType::Mode,
     ])?;
-    let mut reloads = 0;
     for event in events {
         if let swayipc::Event::Workspace(ws) = event?
             && ws.change == swayipc::WorkspaceChange::Reload
         {
-            reloads += 1;
+            count += 1;
+            reloads.set(Some(count));
         }
         let (mut state, windows, clients) = snapshot()?;
-        state.reloads = reloads;
+        state.reloads = count;
         if tx.send_blocking((state, windows, clients)).is_err() {
             return Ok(());
         }

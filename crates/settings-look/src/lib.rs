@@ -857,6 +857,10 @@ impl LookPane {
             false,
         );
         form::subtitle(&zoom_row, "Apps grow out of the launcher");
+        // A compositor that says it has no such thing: a switch for nothing.
+        zoom_row.set_visible(
+            !posture_base_core::sway::features::known().is_some_and(|f| f.denies("handoff")),
+        );
         look.append(&zoom_row);
 
         let night_box = section_box(

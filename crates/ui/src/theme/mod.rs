@@ -244,7 +244,7 @@ mod sway;
 pub mod wallpaper;
 
 pub use crossfade::ThemeWindow;
-pub use inputs::{inputs, own_mode, theme_file};
+pub use inputs::{inputs, own_mode, set_solid, theme_file};
 
 /// Force dark mode over the Look setting while `on`, or let go of it; the
 /// shell fades to it the way it fades to a mode chosen in the pane

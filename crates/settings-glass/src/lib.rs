@@ -388,17 +388,15 @@ fn unconfigured_note() -> gtk4::Box {
     note.add_css_class("settings-empty");
 
     let title = posture_ui::ui::text(
-        "No glass configuration on this host",
+        "No glass here",
         posture_ui::ui::Text::Body,
         posture_ui::ui::Tone::Fg,
     );
     posture_ui::ui::set_weight(&title, posture_ui::ui::Weight::Strong);
 
     let body = posture_ui::ui::text(
-        "The material and the surfaces it applies to come from \
-         /etc/posture/glass.json, written by the NixOS side \
-         (users/modules/theme/glass-config.nix). Without it there is no \
-         baseline to edit against.",
+        "The compositor draws the glass, and this one has none, so cards are \
+         plain. Poise has it, and Posture sets it up by itself there.",
         posture_ui::ui::Text::Caption,
         posture_ui::ui::Tone::Muted,
     );

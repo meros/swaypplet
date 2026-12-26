@@ -486,6 +486,7 @@ pub fn run() {
         // Before the first resolution: this process resolves `auto` for
         // every other one (`theme::own_mode`).
         theme::own_mode();
+        posture_ui::glass::meet_compositor();
         theme::load_css();
         posture_base_gtk::frame_stats::init();
         // Count live widgets per type (`posture census`, the leak check).
@@ -657,6 +658,7 @@ pub fn run() {
                 let reloads = watched.snapshot().reloads;
                 if reloads != last.replace(reloads) {
                     posture_ui::glass::apply_saved();
+                    posture_ui::glass::meet_compositor_again();
                     posture_ui::theme::reapply_borders();
                     posture_displays::on_reload();
                 }
