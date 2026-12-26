@@ -307,7 +307,7 @@ pub fn publish(which: Inhibitor, armed: bool) {
 }
 
 /// Read every inhibitor once and publish, so a process that shows inhibitor
-/// state without ever toggling one (the standalone `posture bar`) starts
+/// state without ever toggling one (the lock screen) starts
 /// out correct instead of blind until the first toggle.
 pub fn prime() {
     if PRIMED.with(|p| p.replace(true)) {

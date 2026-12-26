@@ -47,12 +47,10 @@ pub struct Messages {
 }
 
 impl Messages {
-    /// `notifications` is `None` in the standalone bar, which has no
-    /// notification daemon: the tray and the windows still count.
     pub fn start(
         sway: &Rc<SwayService>,
         tray: &Rc<TrayService>,
-        notifications: Option<&StoreRef>,
+        notifications: &StoreRef,
     ) -> Rc<Self> {
         let this = Rc::new(Self {
             sway: sway.clone(),
@@ -73,17 +71,15 @@ impl Messages {
             .forever(refresh(Rc::downgrade(&this)));
         tray.presence_changes()
             .forever(refresh(Rc::downgrade(&this)));
-        if let Some(store) = notifications {
-            let weak = Rc::downgrade(&this);
-            store
-                .borrow()
-                .connect_notify(move |n| {
-                    if let Some(this) = weak.upgrade() {
-                        this.notified(n.id, &n.app_name, n.desktop_entry.as_deref());
-                    }
-                })
-                .forever();
-        }
+        let weak = Rc::downgrade(&this);
+        notifications
+            .borrow()
+            .connect_notify(move |n| {
+                if let Some(this) = weak.upgrade() {
+                    this.notified(n.id, &n.app_name, n.desktop_entry.as_deref());
+                }
+            })
+            .forever();
         this.refresh();
         this
     }

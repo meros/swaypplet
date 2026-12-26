@@ -13,9 +13,7 @@
 //!   readings and the wording; this lane only decides where the glyph
 //!   sits, so a third inhibitor arrives here for free. It is a push
 //!   path rather than a poll: whoever establishes a state publishes it
-//!   (the panel's tiles on toggle, `inhibit::prime` at startup), which
-//!   is also what fixed the standalone `posture bar` process being
-//!   blind until the first toggle.
+//!   (the panel's tiles on toggle, `inhibit::prime` at startup).
 //! - **Binding mode**: non-default sway modes off the existing IPC
 //!   subscription's `mode` event; the mode name lives in the tooltip.
 //! - **Microphone**: something is recording. The sound server pushes this

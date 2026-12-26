@@ -5,9 +5,7 @@
 //! auto exclusive zone so tiled windows sit above the bar + margins, while
 //! the Overlay panel/OSD/launcher surfaces still stack over it.
 //!
-//! The default posture process hosts the bar (`posture_app`); `posture bar`
-//! (own GApplication id) still runs it standalone for development next to
-//! a live panel.
+//! The panel's process hosts the bar (`posture_app`).
 
 mod backup;
 mod battery;
@@ -28,10 +26,8 @@ mod start;
 mod tray;
 mod workspaces;
 
-use std::cell::RefCell;
 use std::rc::Rc;
 
-use gio::prelude::*;
 use gtk4::gdk;
 use gtk4::prelude::*;
 use gtk4_layer_shell::{Edge, Layer};
@@ -39,9 +35,6 @@ use gtk4_layer_shell::{Edge, Layer};
 use posture_base_core::sway::ipc::SwayService;
 use posture_ui::anim;
 use posture_ui::shell::{Namespace, PerMonitor, Surface};
-use posture_ui::theme;
-
-const APP_ID: &str = "dev.posture.bar";
 
 /// One output's bar. Dropping it (its monitor left) destroys the surface.
 struct BarWindow {
@@ -70,15 +63,12 @@ pub struct BarManager {
     /// segment reads the same snapshot.
     /// `None` on a machine without nx, which has no such segment.
     prebuilt: Option<Rc<posture_host::nx_prebuilt::PrebuiltService>>,
-    /// Where the update segment says a refused switch. `None` in the
-    /// standalone bar, which has no notification daemon: it only logs.
-    notifications: Option<posture_notifyd::store::StoreRef>,
+    /// Where the update segment says a refused switch.
+    notifications: posture_notifyd::store::StoreRef,
     /// What the Messages cluster shows, one model for every output's bar: a
     /// per-window subscription would count each notification once per screen.
     messages: Rc<messages::Messages>,
-    /// What the start button does. In-process hosting passes a direct
-    /// `panel.toggle()`; the standalone bar passes the cross-process
-    /// SIGUSR1 fallback (see `start::toggle_panel_fallback`).
+    /// What the start button does: it opens or closes the panel.
     toggle_panel: Rc<dyn Fn()>,
 }
 
@@ -87,11 +77,11 @@ impl BarManager {
         app: &gtk4::Application,
         sway: Rc<SwayService>,
         audio: Rc<posture_audio::AudioService>,
-        notifications: Option<posture_notifyd::store::StoreRef>,
+        notifications: posture_notifyd::store::StoreRef,
         toggle_panel: Rc<dyn Fn()>,
     ) -> Rc<Self> {
         let tray = posture_system::tray::TrayService::start();
-        let messages = messages::Messages::start(&sway, &tray, notifications.as_ref());
+        let messages = messages::Messages::start(&sway, &tray, &notifications);
         let manager = Rc::new(Self {
             app: app.clone(),
             windows: PerMonitor::new(),
@@ -295,44 +285,4 @@ fn follow_setting<W: IsA<gtk4::Widget> + IsA<glib::Object>>(
     widget.set_visible(shown());
     posture_model::store::watch(&widget, move |widget| widget.set_visible(shown()));
     widget
-}
-
-pub fn run() {
-    let app = gtk4::Application::builder()
-        .application_id(APP_ID)
-        .flags(gio::ApplicationFlags::FLAGS_NONE)
-        .build();
-
-    let manager: Rc<RefCell<Option<Rc<BarManager>>>> = Rc::new(RefCell::new(None));
-
-    let manager_activate = manager.clone();
-    app.connect_activate(move |app| {
-        let mut slot = manager_activate.borrow_mut();
-        if slot.is_some() {
-            // Remote activation of an already-running instance.
-            return;
-        }
-        theme::load_css();
-        // Next to a live panel, which owns the theme and sends the glass:
-        // this bar draws the panel's answer and follows it.
-        theme::follow();
-        posture_model::store::init();
-        // Keeps itself alive through its main-context event loop.
-        let sway = SwayService::start();
-        // The standalone bar starts its own sound-server connection: the
-        // microphone hazard is the only consumer here, and one connection
-        // costs a socket.
-        *slot = Some(BarManager::new(
-            app,
-            sway,
-            posture_audio::AudioService::start(),
-            // The standalone bar has no notification daemon of its own.
-            None,
-            Rc::new(start::toggle_panel_fallback),
-        ));
-    });
-
-    // Empty argv: run() would parse std::env::args and treat the `bar`
-    // subcommand word as a file to open, which FLAGS_NONE rejects.
-    app.run_with_args::<&str>(&[]);
 }

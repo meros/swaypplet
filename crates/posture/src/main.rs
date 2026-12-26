@@ -39,7 +39,7 @@ fn main() {
     posture_base_core::paths::adopt_former_name();
 
     // The words below run a process of their own (the polkit agent, the
-    // lock screen, the bar on its own…). Anything else falls through to
+    // lock screen…). Anything else falls through to
     // `posture_app::run`, which hands it to the running panel as a
     // request (`launcher`, `osd`, `jump`, `pin`, …; crates/app/src/command.rs).
     let mut args = std::env::args();
@@ -73,9 +73,6 @@ fn main() {
         // Root D-Bus shim standing in for GDM, so GNOME's "Switch User…"
         // reaches the same greeter as everything else.
         Some("gdm-shim") => posture_switch_user::gdm_shim::run(),
-        // The status bar as its own GApplication. The panel hosts the same
-        // bars in-process; this one is for a session without the panel.
-        Some("bar") => posture_bar::run(),
         // dmenu-style picker — thin client to the panel's picker server,
         // with a standalone GTK fallback when no panel is listening.
         Some("dmenu") => posture_dmenu::run(args),

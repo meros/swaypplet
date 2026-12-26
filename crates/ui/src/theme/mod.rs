@@ -493,7 +493,7 @@ fn follow_the_sun(check: fn()) {
 }
 
 /// Follow the owner's theme, for every process that does not own it (the
-/// lock screen, the polkit agent, the standalone bar): the stylesheet only,
+/// lock screen, the polkit agent): the stylesheet only,
 /// reloaded whenever the owner publishes. The owner sends the glass and the
 /// borders; a second sender would race it.
 ///
