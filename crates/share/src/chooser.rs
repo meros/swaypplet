@@ -25,6 +25,7 @@ use posture_jump::jump::live::{self, Stream, Want};
 use posture_jump::jump::scene::{Scene, Window};
 use posture_ui::shell::{KeyboardMode, Namespace, Surface, layer};
 use posture_ui::ui;
+use posture_ui::window_view;
 
 use crate::choice::{Choice, Item};
 use crate::facts::{self, Apps, Facts, Here, Snapshot};
@@ -287,6 +288,9 @@ struct Card {
     choice: RefCell<Choice>,
 
     stream: RefCell<Option<Stream>>,
+    /// The windows of the picture on the stage that the compositor draws
+    /// itself; then nothing is captured.
+    views: RefCell<Vec<window_view::View>>,
     /// The last frame of everything seen, so going back to an item shows it
     /// at once. Large, so it goes with the card.
     seen: Rc<RefCell<HashMap<String, gdk::Texture>>>,
@@ -447,6 +451,7 @@ impl Card {
             stage_size,
             choice: RefCell::new(choice),
             stream: RefCell::new(None),
+            views: RefCell::default(),
             seen: Rc::default(),
             turn: Cell::new(0),
             up_since: Cell::new(None),
@@ -562,6 +567,7 @@ impl Card {
     fn close(&self) {
         self.turn.set(self.turn.get() + 1);
         self.stream.replace(None);
+        self.views.take();
         self.seen.borrow_mut().clear();
         if let Some(watch) = self.watch.take() {
             watch.remove();
@@ -745,6 +751,7 @@ impl Card {
         let turn = self.turn.get() + 1;
         self.turn.set(turn);
         self.stream.replace(None);
+        self.views.take();
         ui::clear_children(&self.stage);
 
         let selected = self.choice.borrow().selected();
@@ -782,6 +789,12 @@ impl Card {
             }
         }
         if live.window_ids().is_empty() {
+            return;
+        }
+        if !locked::is_locked()
+            && let Some(views) = live.draw_by_compositor(None)
+        {
+            self.views.replace(views);
             return;
         }
         let live = Rc::new(live);

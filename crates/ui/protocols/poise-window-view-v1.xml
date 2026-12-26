@@ -1,0 +1,155 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<protocol name="poise_window_view_v1">
+  <copyright>
+    Copyright © 2026 Alexander Schrab
+
+    Permission is hereby granted, free of charge, to any person obtaining a
+    copy of this software and associated documentation files (the "Software"),
+    to deal in the Software without restriction, including without limitation
+    the rights to use, copy, modify, merge, publish, distribute, sublicense,
+    and/or sell copies of the Software, and to permit persons to whom the
+    Software is furnished to do so, subject to the following conditions:
+
+    The above copyright notice and this permission notice (including the next
+    paragraph) shall be included in all copies or substantial portions of the
+    Software.
+
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL
+    THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+    FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+    DEALINGS IN THE SOFTWARE.
+  </copyright>
+
+  <description summary="live views of windows inside a surface">
+    A panel that shows another window live (a pinned window, a preview in a
+    task bar) can capture it: the compositor copies each new picture of the
+    window to the client, the client scales it, draws it and commits, and the
+    compositor draws the panel again. The compositor has the picture all along.
+
+    With this protocol the client only says where on its surface a window
+    shows, and the compositor draws it there: at the pace of the window, sharp
+    at every size, with no copy and no commit of the client. The client gets
+    no pixels of the window.
+
+    A client that may not capture windows may not use this protocol either. The
+    compositor decides that when the global is bound and again in get_view.
+    Knowing the identifier of a window gives no right: identifiers are not
+    secret. A window that the compositor keeps out of captures is kept out of
+    them inside a view as well.
+
+    Warning! The protocol described in this file is currently in the testing
+    phase. Backward compatible changes may be added together with the
+    corresponding interface version bump. Backward incompatible changes can
+    only be done by creating a new major version of the extension.
+  </description>
+
+  <interface name="poise_window_view_manager_v1" version="1">
+    <description summary="create views of windows">
+      A global that puts views of windows on a wl_surface. It is not advertised
+      to clients that may not capture windows.
+    </description>
+
+    <request name="destroy" type="destructor">
+      <description summary="destroy the manager">
+        Existing views are not affected.
+      </description>
+    </request>
+
+    <enum name="error">
+      <entry name="not_allowed" value="0"
+        summary="the client may not see other windows"/>
+    </enum>
+
+    <request name="get_view">
+      <description summary="put a view of a window on a surface">
+        Create a view of a window on the given surface.
+
+        The window is named by its identifier, as sent in the identifier event
+        of ext_foreign_toplevel_handle_v1. A window that does not exist, or no
+        longer, is no error: the view shows nothing.
+
+        A surface can have many views. They are drawn above the content of the
+        surface and below its subsurfaces, a later one above an earlier one.
+        They take no input. A view shows nothing on a lock surface.
+      </description>
+      <arg name="id" type="new_id" interface="poise_window_view_v1"/>
+      <arg name="surface" type="object" interface="wl_surface"/>
+      <arg name="identifier" type="string"
+        summary="identifier of the window in ext_foreign_toplevel_list_v1"/>
+    </request>
+  </interface>
+
+  <interface name="poise_window_view_v1" version="1">
+    <description summary="a view of a window on a surface">
+      A place on a surface where the compositor draws a window.
+
+      The view, its state and its destruction are double-buffered with the
+      surface: they apply on the next wl_surface.commit, with everything else
+      of that commit. The view is cut by the surface, moves with it, and fades
+      with it (wp_alpha_modifier_surface_v1).
+
+      The view shows the main surface of the window and its subsurfaces, as a
+      capture of the window does: no menus, and no views that the window shows
+      itself. The window goes on to draw while a view of it is on the screen,
+      wherever the window is.
+
+      The window is scaled evenly until it covers the destination and is never
+      stretched. What does not fit is cut off at the right or at the bottom.
+
+      The view goes with its surface: after that, requests do nothing.
+    </description>
+
+    <request name="destroy" type="destructor">
+      <description summary="take the view away">
+        On the next wl_surface.commit the view is gone.
+      </description>
+    </request>
+
+    <enum name="error">
+      <entry name="invalid_value" value="0"
+        summary="a size that is not positive, or a negative radius"/>
+    </enum>
+
+    <request name="set_destination">
+      <description summary="set where on the surface the window shows">
+        In surface-local coordinates. A view without a destination shows
+        nothing. A width or height that is not positive is an invalid_value
+        error.
+      </description>
+      <arg name="x" type="fixed"/>
+      <arg name="y" type="fixed"/>
+      <arg name="width" type="fixed"/>
+      <arg name="height" type="fixed"/>
+    </request>
+
+    <request name="set_source">
+      <description summary="set the part of the window that shows">
+        In the logical coordinates of the window, whose top left corner is that
+        of its window geometry. What lies outside of the window shows nothing.
+
+        With -1 for all four, as before the first request, it is the whole
+        window. Any other negative or zero width or height is an invalid_value
+        error.
+      </description>
+      <arg name="x" type="fixed"/>
+      <arg name="y" type="fixed"/>
+      <arg name="width" type="fixed"/>
+      <arg name="height" type="fixed"/>
+    </request>
+
+    <request name="set_corner_radii">
+      <description summary="round the corners of the view">
+        The radius of each corner of the destination, in surface-local
+        coordinates. The corners are circular. Before the first request all are
+        0. A radius below 0 is an invalid_value error.
+      </description>
+      <arg name="top_left" type="fixed"/>
+      <arg name="top_right" type="fixed"/>
+      <arg name="bottom_right" type="fixed"/>
+      <arg name="bottom_left" type="fixed"/>
+    </request>
+  </interface>
+</protocol>
