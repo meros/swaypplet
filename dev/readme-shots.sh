@@ -118,7 +118,6 @@ shot audio preview:audio dark
 shot bluetooth preview:bluetooth dark
 shot power preview:power light POSTURE_PREVIEW_POWER=charging
 shot polkit preview:polkit light POSTURE_PREVIEW_POLKIT_STATE=fp,prompt
-shot lock-face preview:lock dark PSTR_BEFORE= POSTURE_PREVIEW_LOCK_STATE=face
 wait
 
 wipe
@@ -131,7 +130,6 @@ crop audio audio 1080x1700+890+80 620
 crop bluetooth bluetooth 1040x1040+930+380 620
 crop power power 1100x740+890+530 700
 crop polkit polkit 1100x870+890+465 700
-crop lock-face lock-face 1440x1800+720+0 600
 if [[ bar =~ $ONLY ]] && [ -s "$RAW/hero-light.png" ]; then
   for t in dark light; do magick "$RAW/hero-$t.png" -crop 1000x90+1880+1710 +repage "$W/bar-$t.png"; done
   magick "$W/bar-dark.png" "$W/bar-light.png" -append -quality 90 "$OUT/bar.webp" && echo "wrote bar.webp"
