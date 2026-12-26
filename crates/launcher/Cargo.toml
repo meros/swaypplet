@@ -10,7 +10,6 @@ posture-base-core.workspace = true
 posture-base-gtk.workspace = true
 posture-model.workspace = true
 posture-ui.workspace = true
-posture-system.workspace = true
 posture-jump.workspace = true
 posture-settings-kit.workspace = true
 gtk4.workspace = true

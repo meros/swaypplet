@@ -7,8 +7,7 @@
 //!
 //! The default posture process hosts the bar (`posture_app`); `posture bar`
 //! (own GApplication id) still runs it standalone for development next to
-//! a live panel, and `POSTURE_NO_BAR=1` keeps the hosted bar off while
-//! an external bar owns the strip (see `posture_app`).
+//! a live panel.
 
 mod backup;
 mod battery;

@@ -6,7 +6,6 @@ license.workspace = true
 
 [dependencies]
 posture-base-core.workspace = true
-posture-tokens.workspace = true
 posture-devices.workspace = true
 posture-ui.workspace = true
 posture-jump.workspace = true

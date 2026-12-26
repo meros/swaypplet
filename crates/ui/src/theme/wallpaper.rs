@@ -801,45 +801,4 @@ mod tests {
         );
         assert_eq!(hue_of(Rgb::from(Oklch(0.6, 0.1, 359.7))), 0);
     }
-
-    /// The harness's way in: sample an image and print what the tint would
-    /// take from it, without a panel.
-    ///
-    /// ```text
-    /// PSTR_WALLPAPER_IMAGE=~/Pictures/wallpapers/x.jpg \
-    ///   cargo test -- --ignored print_wallpaper_source --nocapture
-    /// ```
-    #[test]
-    #[ignore = "harness tool: samples PSTR_WALLPAPER_IMAGE"]
-    fn print_wallpaper_source() {
-        let image =
-            PathBuf::from(std::env::var_os("PSTR_WALLPAPER_IMAGE").expect("PSTR_WALLPAPER_IMAGE"));
-        match sample_image(&image) {
-            Some(s) => println!(
-                "{s:?} {:?} text on {:?} from {}",
-                s.colours.as_ref().map(Sample::hues),
-                s.grid.text_backdrop(),
-                image.display()
-            ),
-            None => println!("cannot read {}", image.display()),
-        }
-    }
-
-    /// The harness's way to give a lock preview a measured wallpaper: sample
-    /// the image and write the cache line into `$XDG_CACHE_HOME`, as the
-    /// panel would.
-    ///
-    /// ```text
-    /// XDG_CACHE_HOME=/tmp/x PSTR_WALLPAPER_IMAGE=~/Pictures/wallpapers/x.jpg \
-    ///   cargo test -- --ignored write_wallpaper_cache
-    /// ```
-    #[test]
-    #[ignore = "harness tool: writes the cache for PSTR_WALLPAPER_IMAGE"]
-    fn write_wallpaper_cache() {
-        let image =
-            PathBuf::from(std::env::var_os("PSTR_WALLPAPER_IMAGE").expect("PSTR_WALLPAPER_IMAGE"));
-        let sample = sample_image(&image).expect("a readable image");
-        assert!(write_cache(&line(&key(&image), &sample)));
-        println!("text on {:?}", sample.grid.text_backdrop());
-    }
 }
