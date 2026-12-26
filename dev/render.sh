@@ -209,15 +209,6 @@ fi
 # display this is nested in, and picking or replaying a wallpaper stopped
 # the desktop's own video (settings/wallpaper.rs, app.rs).
 export POSTURE_DRY_SESSION=1
-# Every headless output is a screen of the person's own here. Without this
-# shell::extra takes each one for an extra screen (a virtual output for a
-# TV), and nothing per output is drawn on it: no bar, no OSD, no keybind
-# sheet. POSTURE_SCREENS names the outputs that are not.
-if [ -z "${POSTURE_SCREENS:-}" ]; then
-  POSTURE_SCREENS="$(seq -s, -f 'HEADLESS-%g' 1 "$OUTPUTS")"
-  [ "$OUTPUT" = HEADLESS-1 ] || POSTURE_SCREENS="$OUTPUT"
-  export POSTURE_SCREENS
-fi
 # The keyboard-focus line PSTR_KEYS waits for, on top of whatever else was
 # asked for.
 export RUST_LOG="${RUST_LOG:-warn},posture::focus=debug"

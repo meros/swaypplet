@@ -68,12 +68,9 @@ A click on a mark opens its popover, one kind of popover for all of them.
 | battery low | the percentage, amber | above 30 %, or charging |
 | urgent workspace | a nudge of its button | the workspace gets focus |
 | caffeine, a sway mode | a glyph, amber | it is switched off, or the mode is left |
-| extra screen (cast or VNC) | a glyph, amber | the session ends |
 | unread messages | a number beside the client | the client's window gets focus |
 | no data | nothing, on purpose | a valid status is written |
 | volume, brightness | the card | 1.5 s |
-
-There is no bar on an extra screen unless `extra_screens.bar` is on.
 
 ## Cadence
 

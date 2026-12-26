@@ -87,7 +87,7 @@ done
 [ -n "$WD" ] || { echo "no WAYLAND_DISPLAY"; exit 1; }
 export WAYLAND_DISPLAY="$WD"
 
-export GTK_A11Y=none NO_AT_BRIDGE=1 POSTURE_DRY_SESSION=1 POSTURE_SCREENS=HEADLESS-1
+export GTK_A11Y=none NO_AT_BRIDGE=1 POSTURE_DRY_SESSION=1
 # Shots land in a throwaway home, not ~/Pictures, with default settings.
 HOME="$SHOTS" RUST_LOG="warn,posture_screenshot=debug" POSTURE_FRAME_STATS="$STATS" \
   "$BIN" >"$APP" 2>&1 &

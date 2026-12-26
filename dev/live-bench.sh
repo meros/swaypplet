@@ -90,7 +90,7 @@ for _ in $(seq 100); do swaymsg -t get_version >/dev/null 2>&1 && break; sleep 0
 [ -n "$WD" ] || { echo "the compositor never came up" >&2; tail -20 "$WORK/comp.log" >&2; exit 2; }
 export WAYLAND_DISPLAY="$WD"
 
-export POSTURE_DRY_SESSION=1 POSTURE_SCREENS="$OUTPUT" GTK_A11Y=none NO_AT_BRIDGE=1
+export POSTURE_DRY_SESSION=1 GTK_A11Y=none NO_AT_BRIDGE=1
 # No blinking caret: GTK fades it on every refresh for ten seconds after a
 # field got the keyboard, which is no work of a picture's.
 mkdir -p "$WORK/conf/gtk-4.0"; export XDG_CONFIG_HOME="$WORK/conf"
