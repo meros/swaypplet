@@ -195,10 +195,15 @@ export WAYLAND_DISPLAY="$WD"
 # an empty desktop shows the material with nothing to refract.
 #   PSTR_BEFORE="exec alacritty -e btop | exec alacritty" dev/render.sh --mode panel
 if [ -n "${PSTR_BEFORE:-}" ]; then
+  windows() { swaymsg -t get_tree 2>/dev/null | grep -o '"app_id": *"[^"]' | wc -l; }
   IFS='|' read -ra before_steps <<< "$PSTR_BEFORE"
   for step in "${before_steps[@]}"; do
+    had="$(windows)"
     swaymsg "$step" >/dev/null 2>&1 || true
     sleep 1.2
+    # A busy computer opens a terminal later than that.
+    [[ "$step" == *"exec alacritty"* ]] || continue
+    for _ in $(seq 1 80); do [ "$(windows)" -gt "$had" ] && break; sleep 0.1; done
   done
 fi
 

@@ -62,7 +62,8 @@ fingerprint reader as an alternative to the password.
 ## Glass settings
 
 The Glass page of the settings has controls for presets, clarity, frost and bevel, shown below half
-dark and half light. The glass needs Poise.
+dark and half light. The glass needs Poise. Posture asks the compositor whether it can draw glass
+and sets it up by itself.
 
 <img src="screenshots/glass.webp" width="100%" alt="Glass settings page in half dark and half light mode">
 

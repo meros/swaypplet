@@ -10,6 +10,7 @@
 # --raw keeps the full PNGs, for looking at what a crop left out.
 #
 # POISE_BIN, GRIM_BIN, WTYPE_BIN: the tools, from PATH by default.
+# SHOT_LIMIT: seconds for one shot (90); a busy computer needs more.
 set -uo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 BIN="$HERE/target/release/posture" ONLY=. RAW=""
@@ -29,8 +30,16 @@ mkdir -p "$RAW" "$W/config/posture" "$W/state/posture" "$W/cache/posture"
 magick -size 1440x900 xc: -sparse-color shepards \
   '0,900 #17757f  1440,900 #f2a65e  0,0 #3b3a9c  1440,0 #c0547f  700,380 #6d4fa8' \
   -resize 2880x1800 -quality 95 "$W/wall.jpg" || exit 1
-for f in /etc/posture/settings.json; do [ -r "$f" ] && cp "$f" "$W/config/posture/"; done
-[ -e "$W/config/posture/settings.json" ] || echo '{}' > "$W/config/posture/settings.json"
+# The machine's own settings and state stay out: no backup, presence or update
+# mark in the bar, no display profile of its owner's, no NetworkManager.
+cat > "$W/settings.json" <<'JSON'
+{ "bar": { "backup": false, "presence": false, "fyr": false, "nx_update": false },
+  "displays": { "profiles": [ { "name": "Desk", "outputs": [
+    { "match": { "make": "Example", "model": "Monitor 27" }, "position": [0, 0] } ] } ] } }
+JSON
+echo '{}' > "$W/config/posture/settings.json"
+export POSTURE_SETTINGS_CONFIG="$W/settings.json"
+export POSTURE_HOST=nixos DBUS_SYSTEM_BUS_ADDRESS="unix:path=$W/no-system-bus"
 [ -d "$HOME/.config/alacritty" ] && cp -rL "$HOME/.config/alacritty" "$W/config/"
 export XDG_CONFIG_HOME="$W/config" XDG_STATE_HOME="$W/state" XDG_CACHE_HOME="$W/cache"
 
@@ -47,7 +56,7 @@ shot() { while [ "$(jobs -rp | wc -l)" -ge 3 ]; do wait -n; done; take "$@" & }
 take() {
   local name="$1" mode="$2" theme="$3"; shift 3
   [[ "$name" =~ $ONLY ]] || return 0
-  env LC_ALL=en_GB.UTF-8 PSTR_THEME="$theme" PSTR_APP_LOG="$W/$name.log" "$@" timeout 90 "$HERE/dev/render.sh" \
+  env LC_ALL=en_GB.UTF-8 PSTR_THEME="$theme" PSTR_APP_LOG="$W/$name.log" "$@" timeout "${SHOT_LIMIT:-90}" "$HERE/dev/render.sh" \
     --bin "$BIN" --res 2880x1800 --mode "$mode" --out "$RAW/$name.png" > "$W/$name.out" 2>&1
   [ -s "$RAW/$name.png" ] && echo "shot $name" || { echo "FAIL $name"; tail -5 "$W/$name.out"; }
 }
@@ -107,7 +116,8 @@ for t in dark light; do
   shot "lock-$t" preview:lock $t PSTR_BEFORE=
   shot "glass-$t" panel $t POSTURE_PANEL_QUERY=:glass POSTURE_PANEL_ACTIVATE=900 PSTR_SETTLE=2
 done
-shot displays panel dark POSTURE_PANEL_QUERY=:monitor POSTURE_PANEL_ACTIVATE=900 PSTR_SETTLE=2
+# On the GPU: in software the page has no live picture of the screen.
+shot displays panel dark POSTURE_PANEL_QUERY=:monitor POSTURE_PANEL_ACTIVATE=900 PSTR_SETTLE=2 PSTR_GPU=1
 # Under SwayFX: an offscreen Poise shows no live pictures of windows.
 shot switcher jump dark PSTR_COMPOSITOR=sway PSTR_BEFORE= PSTR_JUMP_APP="alacritty -e $W/left"
 shot keybinds keybinds dark
