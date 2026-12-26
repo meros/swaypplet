@@ -141,8 +141,10 @@ pub fn levels(mode: Mode, contrast: Contrast) -> Levels {
             border_strong: 0.30,
         },
         (Mode::Light, Contrast::Standard) => Levels {
-            muted: 0.82,
-            faint: 0.62,
+            // Stronger than dark mode's shares: over a dark window light
+            // glass is a mid grey, and dark text on it needs all it has.
+            muted: 0.92,
+            faint: 0.80,
             disabled: 0.40,
             border_subtle: 0.10,
             border_strong: 0.20,

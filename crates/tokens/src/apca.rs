@@ -86,10 +86,10 @@ mod tests {
     /// The search field's placeholder (field-large, 18/400): faint text on
     /// the field's fill (`--fill-1`, the text colour at 6 %), through the
     /// material, over every backdrop. Held to the faint
-    /// target less 1 Lc: the fill takes about 0.4 Lc off it in light mode
-    /// over black (26.6 against 27, Gruvbox and Slate), and the owner chose
-    /// to keep the spec's faint rather than lift the placeholder or every
-    /// faint text in the shell (2026-11-28). The slack is for the fill
+    /// target less 1 Lc: in light mode over black it reaches 33.5 against 34.
+    /// The owner chose on 2026-11-28 not to lift faint text for it, and on
+    /// 2026-12-26 to lift all secondary text in light mode, for the people
+    /// who read it over a dark window. The slack is for the fill
     /// alone; anything that costs more fails here.
     /// What the field's own fill may take off faint text (see below).
     const FIELD_FILL_SLACK: f64 = 1.0;
