@@ -231,15 +231,19 @@ pkgs.testers.runNixOSTest {
         until("closed", hides("posture-keybinds"))
 
     with step("Super+Tab goes back to the workspace before"):
+        def on_workspace(number):
+            machine.wait_until_succeeds(
+                in_session("poisectl -r -t get_workspaces")
+                + f" | ${pkgs.jq}/bin/jq -e '.[] | select(.focused).num == {number}'",
+                timeout=30,
+            )
+
         machine.send_key("meta_l-2")
+        on_workspace(2)
         machine.sleep(2)
         shot("empty-workspace")
         machine.send_key("meta_l-tab")
-        machine.wait_until_succeeds(
-            in_session("poisectl -r -t get_workspaces")
-            + " | ${pkgs.jq}/bin/jq -e '.[] | select(.focused).num == 1'",
-            timeout=30,
-        )
+        on_workspace(1)
 
     with step("Print takes a picture"):
         machine.send_key("print")
