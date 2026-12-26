@@ -156,6 +156,9 @@ If you are working on the code, read [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) 
 
 ## Support and licence
 
+Report security problems through "Report a vulnerability" at
+[github.com/meros/posture/security](https://github.com/meros/posture/security).
+
 Much of the code is written with AI.
 
 Posture was called swaypplet until December 2026, and it copies old settings over at the first
