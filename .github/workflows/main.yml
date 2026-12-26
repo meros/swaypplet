@@ -22,7 +22,8 @@ concurrency:
 jobs:
   package:
     runs-on: [self-hosted, meros-server]
-    timeout-minutes: 90
+    # It may first wait for Poise's job: that computer builds one at a time.
+    timeout-minutes: 210
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
