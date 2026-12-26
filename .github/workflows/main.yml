@@ -1,6 +1,10 @@
 # What takes longer than a pull request should wait: the Nix package, the
 # leak soak against it (docs/LEAKS.md), and a computer that installs Posture
 # as docs/INSTALL.md says. Runs on main, and by hand on any branch.
+#
+# On the owner's own computer, which has Nix and keeps what it built. Never
+# add `pull_request` here: this repository is public, and a stranger's code
+# must not run there. That computer also refuses such a job by itself.
 name: Main
 
 on:
@@ -17,13 +21,13 @@ concurrency:
 
 jobs:
   package:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    runs-on: [self-hosted, meros-server]
+    # It may first wait for Poise's job: that computer builds one at a time.
+    timeout-minutes: 210
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
       - name: Package
         run: nix build --print-build-logs .#posture
       - name: Leak soak
@@ -37,6 +41,8 @@ jobs:
           mkdir -p "$RUNNER_TEMP/trials/install"
           TMPDIR="$(mktemp -d)"
           export TMPDIR
+          # The machine's disk: this computer is not thrown away after the run.
+          trap 'rm -rf "$TMPDIR"' EXIT
           driver="$(nix build --no-link --print-out-paths --print-build-logs .#install-test.driver)"
           "$driver/bin/nixos-test-driver" --output_directory "$RUNNER_TEMP/trials/install"
       # With the newest Poise.

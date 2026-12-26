@@ -159,7 +159,7 @@ order (alpha handle first) keeps holding.
 | When | What |
 |---|---|
 | Per commit | fmt and clippy on the touched crates, next to the Cargo.nix hook |
-| Per PR and on main (GitHub's own runners; never a self-hosted one, since the repository is public and a stranger's pull request would run on it) | `cargo test` inside a headless sway with `POSTURE_REQUIRE_DISPLAY=1`, so widget tests fail rather than skip; clippy `-D warnings` with `unsafe_op_in_unsafe_fn` and `undocumented_unsafe_blocks`; cargo-deny; the leak soak; frame-bench `--gate`; the hidden-panel wakeup budget |
+| Per PR and on main (GitHub's own runners; a self-hosted one never takes a pull request, since the repository is public and a stranger's would run on it; it takes only `main.yml`, after a merge) | `cargo test` inside a headless sway with `POSTURE_REQUIRE_DISPLAY=1`, so widget tests fail rather than skip; clippy `-D warnings` with `unsafe_op_in_unsafe_fn` and `undocumented_unsafe_blocks`; cargo-deny; the leak soak; frame-bench `--gate`; the hidden-panel wakeup budget |
 | Nightly | cargo-fuzz on markup, bodies and IPC parsers; miri on the pure-Rust `unsafe`, ASan plus the soak for the FFI; a two-hour soak whose widget census and RSS slope must stay flat |
 | In production | one structured journal line a minute (RSS, anonymous memory, census top deltas, wakeups, late frames, idle CPU) as journald fields, so `journalctl -o json` is the time series; the census check at error level; a memcheck restart filed as a crash-class event with the census attached, so a leak lands in the Quality tab instead of blinking the bar; full-size cores; 30 days of journal |
 

@@ -11,7 +11,7 @@ own variables, `POSTURE_` the program's.
 | After an edit | `dev/check.sh` | format, clippy and every test |
 | With each push | `git push` | format, shell scripts and `Cargo.nix`, in seconds, and nothing for a document (`.githooks/pre-push`, on with `git config core.hooksPath .githooks`) |
 | On a pull request | GitHub (`.github/workflows/checks.yml`) | the same, clippy, every test, and the leak soak when a crate changed |
-| On `main` | GitHub (`.github/workflows/main.yml`) | the Nix package, and the leak soak against it |
+| On `main` | GitHub, on the owner's own runner (`.github/workflows/main.yml`) | the Nix package, and the leak soak against it |
 | Before an install or a release, and after a change to how something is drawn | `dev/gate.sh` | the leak soak, hidden buffers, live pictures and frame times. Needs a GPU and a calm computer, about five minutes |
 
 `dev/check.sh` is for you, while you work: nothing waits for it, and GitHub answers for the pull request. `dev/changed.sh` decides what a change can break; a file it does not know counts as code. A push that can change a picture ends with a line that names `dev/gate.sh`: say in the pull request whether you ran it.
