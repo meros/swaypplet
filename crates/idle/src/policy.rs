@@ -16,6 +16,7 @@ use posture_model::store::Idle;
 use posture_system::presence::Event as PresenceEvent;
 
 use crate::Ev;
+use crate::backlight::Light;
 use crate::outputs::Power;
 use crate::wayland::{LOCK_IDLE, Timeout};
 
@@ -67,8 +68,8 @@ pub(crate) trait World {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Effect {
     Power(&'static str, Power),
-    PowerBrightness(&'static str, Power, u8),
-    Brightness(&'static str, u8),
+    PowerBrightness(&'static str, Power, Light),
+    Brightness(&'static str, Light),
     /// Start a supervised locker for this reason.
     StartLocker(&'static str),
     /// Warm the next locker.
@@ -558,7 +559,7 @@ fn deadlines(s: &mut State, w: &impl World, out: &mut Vec<Effect>) {
                 s.cfg.lock_dim_after_s,
                 s.cfg.dim_level
             );
-            out.push(Effect::Brightness("lock.dim", s.cfg.dim_level));
+            out.push(Effect::Brightness("lock.dim", Light::Dim(s.cfg.dim_level)));
         } else {
             log::info!("lock.dim: skipped (session inactive, locker gone, dimmed or blanked)");
         }
@@ -583,15 +584,14 @@ fn event(s: &mut State, ev: Ev, w: &impl World, out: &mut Vec<Effect>) {
                     s.cfg.dim_after_s,
                     s.cfg.dim_level
                 );
-                out.push(Effect::Brightness("idle.dim", s.cfg.dim_level));
+                out.push(Effect::Brightness("idle.dim", Light::Dim(s.cfg.dim_level)));
             }
         }
         // Restore only what this tier faded. The resume fires whether or not
-        // the dim did, and an unconditional 100% would undo a deliberate
-        // brightness setting every time input resumed under No Lock.
+        // the dim did.
         Ev::Resumed(Timeout::Dim) => {
             if std::mem::take(&mut s.dimmed) {
-                out.push(Effect::Brightness("idle.dim.resume", 100));
+                out.push(Effect::Brightness("idle.dim.resume", Light::Restore));
             }
         }
 
@@ -658,10 +658,12 @@ fn event(s: &mut State, ev: Ev, w: &impl World, out: &mut Vec<Effect>) {
                 (true, true) => out.push(Effect::PowerBrightness(
                     "idle.lock-idle.resume",
                     Power::On,
-                    100,
+                    Light::Restore,
                 )),
                 (true, false) => out.push(Effect::Power("idle.lock-idle.resume", Power::On)),
-                (false, true) => out.push(Effect::Brightness("idle.lock-idle.resume", 100)),
+                (false, true) => {
+                    out.push(Effect::Brightness("idle.lock-idle.resume", Light::Restore))
+                }
                 (false, false) => {}
             }
         }
@@ -718,7 +720,11 @@ fn event(s: &mut State, ev: Ev, w: &impl World, out: &mut Vec<Effect>) {
                 s.blank_at = blank_deadline(&s.cfg, s.battery, w.now(), Duration::ZERO);
                 s.lock_dim_at = lock_dim_deadline(&s.cfg, w.now(), Duration::ZERO);
             }
-            out.push(Effect::PowerBrightness("after-resume", Power::On, 100));
+            out.push(Effect::PowerBrightness(
+                "after-resume",
+                Power::On,
+                Light::Restore,
+            ));
             if !s.locker_active {
                 // Awake with no lock at all: the one for this sleep could not
                 // be had. Late is better than never.
@@ -737,7 +743,7 @@ fn event(s: &mut State, ev: Ev, w: &impl World, out: &mut Vec<Effect>) {
             s.lock_dim_at = None;
             s.dimmed = false;
             s.blanked = false;
-            out.push(Effect::PowerBrightness("unlock", Power::On, 100));
+            out.push(Effect::PowerBrightness("unlock", Power::On, Light::Restore));
         }
 
         Ev::RecoverLock => {
@@ -746,7 +752,11 @@ fn event(s: &mut State, ev: Ev, w: &impl World, out: &mut Vec<Effect>) {
             // seen. Then lock with a reason that keeps the UI visible.
             s.dimmed = false;
             s.blanked = false;
-            out.push(Effect::PowerBrightness("recover", Power::On, 100));
+            out.push(Effect::PowerBrightness(
+                "recover",
+                Power::On,
+                Light::Restore,
+            ));
             ensure_locked(s, RECOVER_REASON, out);
         }
         Ev::LockerUp => {
@@ -828,7 +838,11 @@ fn event(s: &mut State, ev: Ev, w: &impl World, out: &mut Vec<Effect>) {
                     s.blank_at = blank_deadline(&s.cfg, s.battery, w.now(), Duration::ZERO);
                     s.lock_dim_at = lock_dim_deadline(&s.cfg, w.now(), Duration::ZERO);
                 }
-                out.push(Effect::PowerBrightness("switch.return", Power::On, 100));
+                out.push(Effect::PowerBrightness(
+                    "switch.return",
+                    Power::On,
+                    Light::Restore,
+                ));
             }
         }
         Ev::LockerGone { rc } => {
@@ -861,7 +875,7 @@ fn event(s: &mut State, ev: Ev, w: &impl World, out: &mut Vec<Effect>) {
                     s.dimmed = false;
                     s.blanked = false;
                     out.push(Effect::SetLockedHint(false));
-                    out.push(Effect::PowerBrightness("unlock", Power::On, 100));
+                    out.push(Effect::PowerBrightness("unlock", Power::On, Light::Restore));
                 }
                 EXIT_UNAVAILABLE => {
                     log::warn!("lock: lock unavailable (rc=2) — another locker or no protocol")
@@ -1156,7 +1170,7 @@ mod tests {
             ),
             [
                 Effect::SetLockedHint(false),
-                Effect::PowerBrightness("unlock", Power::On, 100),
+                Effect::PowerBrightness("unlock", Power::On, Light::Restore),
                 Effect::StartLocker("sleep"),
             ]
         );
@@ -1188,7 +1202,7 @@ mod tests {
             step(&mut s, Input::Event(Ev::Sleep(false)), &w),
             [
                 Effect::HoldUnlock(false),
-                Effect::PowerBrightness("after-resume", Power::On, 100),
+                Effect::PowerBrightness("after-resume", Power::On, Light::Restore),
             ]
         );
         step(&mut s, Input::Event(Ev::LockerUnlocking), &w);
@@ -1275,7 +1289,7 @@ mod tests {
             ),
             [
                 Effect::SetLockedHint(false),
-                Effect::PowerBrightness("unlock", Power::On, 100),
+                Effect::PowerBrightness("unlock", Power::On, Light::Restore),
                 Effect::Prewarm,
             ]
         );
@@ -1562,7 +1576,7 @@ mod tests {
         w.advance(Duration::from_secs(1));
         assert_eq!(
             step(&mut s, Input::Deadlines, &w),
-            [Effect::Brightness("lock.dim", s.cfg.dim_level)]
+            [Effect::Brightness("lock.dim", Light::Dim(s.cfg.dim_level))]
         );
         assert!(s.dimmed);
         assert!(s.lock_dim_at.is_none());
@@ -1586,16 +1600,16 @@ mod tests {
         w.advance(Duration::from_secs(u64::from(s.cfg.lock_dim_after_s)));
         assert_eq!(
             step(&mut s, Input::Deadlines, &w),
-            [Effect::Brightness("lock.dim", s.cfg.dim_level)]
+            [Effect::Brightness("lock.dim", Light::Dim(s.cfg.dim_level))]
         );
 
-        // Input wakes and restores brightness to 100%, disarming both timers.
+        // Input wakes and restores the brightness, disarming both timers.
         assert_eq!(
             step(&mut s, Input::Event(Ev::Resumed(Timeout::LockIdle)), &w),
             [Effect::PowerBrightness(
                 "idle.lock-idle.resume",
                 Power::On,
-                100
+                Light::Restore
             )]
         );
         assert!(!s.dimmed);
@@ -1614,7 +1628,7 @@ mod tests {
         w.advance(Duration::from_secs(1));
         assert_eq!(
             step(&mut s, Input::Deadlines, &w),
-            [Effect::Brightness("lock.dim", s.cfg.dim_level)]
+            [Effect::Brightness("lock.dim", Light::Dim(s.cfg.dim_level))]
         );
     }
 
@@ -1624,7 +1638,7 @@ mod tests {
         let mut s = state(&w);
         assert_eq!(
             step(&mut s, Input::Event(Ev::Idled(Timeout::Dim)), &w),
-            [Effect::Brightness("idle.dim", s.cfg.dim_level)]
+            [Effect::Brightness("idle.dim", Light::Dim(s.cfg.dim_level))]
         );
         step(&mut s, Input::Event(Ev::Idled(Timeout::Lock)), &w);
         step(&mut s, Input::Event(Ev::LockerUp), &w);
@@ -1639,7 +1653,7 @@ mod tests {
             [Effect::PowerBrightness(
                 "idle.lock-idle.resume",
                 Power::On,
-                100
+                Light::Restore
             )]
         );
         assert!(step(&mut s, Input::Event(Ev::Resumed(Timeout::Dim)), &w).is_empty());
@@ -1686,7 +1700,7 @@ mod tests {
         w.advance(Duration::from_secs(u64::from(s.cfg.lock_dim_after_s)));
         assert_eq!(
             step(&mut s, Input::Deadlines, &w),
-            [Effect::Brightness("lock.dim", s.cfg.dim_level)]
+            [Effect::Brightness("lock.dim", Light::Dim(s.cfg.dim_level))]
         );
     }
 
@@ -1713,13 +1727,17 @@ mod tests {
 
         assert_eq!(
             step(&mut s, Input::Event(Ev::SessionActive(true)), &w),
-            [Effect::PowerBrightness("switch.return", Power::On, 100)]
+            [Effect::PowerBrightness(
+                "switch.return",
+                Power::On,
+                Light::Restore
+            )]
         );
         assert!(s.lock_dim_at.is_some());
         w.advance(Duration::from_secs(u64::from(s.cfg.lock_dim_after_s)));
         assert_eq!(
             step(&mut s, Input::Deadlines, &w),
-            [Effect::Brightness("lock.dim", s.cfg.dim_level)]
+            [Effect::Brightness("lock.dim", Light::Dim(s.cfg.dim_level))]
         );
 
         // Blank shorter than lock_dim blanks and disarms lock_dim without dimming.

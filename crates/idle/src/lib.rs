@@ -93,6 +93,7 @@
 //! `get_idle_notification` honours it (wayland.rs). The absence path is the
 //! one tier that has to ask (`idle_inhibited`).
 
+mod backlight;
 mod locker;
 pub(crate) mod logind;
 mod outputs;
@@ -193,6 +194,9 @@ pub fn run() -> ! {
     // across exactly that window: the presence edge that lights the screen is
     // the same edge that starts a face attempt.
     let outputs = Outputs::start();
+    // The one before this may have ended while the screen was dim, and its
+    // timers are gone: no "input resumed" will come for them.
+    outputs.brightness("start", backlight::Light::Restore);
     // The timers, from the settings file, and the handle to re-arm them.
     // `saved` is the file; `cfg` is what is in force this minute, which is a
     // different set inside the night window (`Idle::resolve`). Everything
@@ -375,20 +379,10 @@ fn presence_cadence(state: &State) -> Duration {
 /// Run a short external command, journal-logging fire + exit in the same
 /// `<scope>: <event>` format the old swayidle lifecycle scripts used.
 fn run_cmd(scope: &str, cmd: &str, args: &[&str]) {
-    run_cmd_timed(scope, cmd, args, Duration::ZERO);
-}
-
-/// As `run_cmd`, plus how long the request sat in the display worker's queue
-/// before it ran.
-///
-/// The two numbers are logged separately on purpose. Queue wait is this
-/// process's latency and command duration is the compositor's, and
-/// what to do about a slow wake depends on which of the two dominates. One combined number cannot answer that.
-pub(crate) fn run_cmd_timed(scope: &str, cmd: &str, args: &[&str], waited: Duration) {
     timed(
         scope,
         &format!("{cmd} {}", args.join(" ")),
-        waited,
+        Duration::ZERO,
         || match Command::new(cmd).args(args).status() {
             Ok(st) if st.success() => Ok(()),
             Ok(st) => Err(format!("{cmd} exited {st}")),
@@ -397,7 +391,12 @@ pub(crate) fn run_cmd_timed(scope: &str, cmd: &str, args: &[&str], waited: Durat
     );
 }
 
-/// Do `act` and log `what` it is and how long it took.
+/// Do `act` and log `what` it is, how long it took, and how long the request
+/// sat in the display worker's queue before it ran.
+///
+/// The two numbers are logged separately on purpose. Queue wait is this
+/// process's latency and command duration is the compositor's, and what to do
+/// about a slow wake depends on which of the two dominates.
 pub(crate) fn timed(
     scope: &str,
     what: &str,

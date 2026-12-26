@@ -84,7 +84,6 @@ Hyprland, niri, GNOME and KDE are not supported.
 - Fingerprint unlock needs `fprintd`. Face unlock needs a camera service that is not published yet.
   The walk-away lock needs a laptop with a presence sensor and is off until turned on. Settings
   show face unlock and the walk-away lock only on a computer that has the part.
-- After the screen dims when idle, the brightness comes back at 100%, not at the level before.
 - Results for files, web search, commands on `PATH` and unit conversion come from the optional
   program [elephant](https://github.com/abenz1267/elephant).
 - Clipboard history holds text only, and it is gone after a restart on purpose: it is never written
