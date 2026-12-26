@@ -276,7 +276,8 @@ These are the only colour names a rule may use.
 
 | Token | Value | Use |
 |---|---|---|
-| `--surface-key` | `#32302f` at 0.50 | what a glass card paints, and only so the compositor finds its shape (§4). Never shown. |
+| `--surface-key` | `#32302f` at 0.50 | what a glass card paints, and only so the compositor finds its shape (§4). Never shown. Where the compositor draws no glass: `--neutral-4`, opaque. |
+| `--card-edge` | transparent | a card's 1px border. Where the compositor draws no glass: `--border-strong`. |
 | `--surface-raised` | `--neutral-4` | a surface with no glass behind it (the `.no-glass` fallback, the greeter's bare card) |
 | `--scrim` | black at 0.20 | the ground of a well and of an editor's canvas |
 

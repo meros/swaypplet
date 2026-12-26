@@ -297,24 +297,48 @@ fn motion_support() -> Motion {
         return known;
     }
     MOTION.with(|m| m.set(Some(Motion::Asked)));
+    use posture_base_core::sway::features;
+    match features::known() {
+        Some(f) => ask_about_motion(Some(f)),
+        None => features::ask(ask_about_motion),
+    }
+    MOTION.with(Cell::get).unwrap_or(Motion::Asked)
+}
+
+/// The compositor's list of features settles it; one without a list is
+/// asked with the probe ([`motion_support`]).
+fn ask_about_motion(features: Option<posture_base_core::sway::features::Features>) {
+    let features = features.unwrap_or_default();
+    if features.has("layer_motion") || features.denies("layer_motion") {
+        return settle_motion(features.has("layer_motion"));
+    }
     posture_base_core::sway::ipc::sway_refuses(
         &format!("layer_effects \"{PROBE_NAMESPACE}\" \"motion probe\""),
-        |refused| {
-            let motion = if refused {
-                Motion::Compositor
-            } else {
-                Motion::Client
-            };
-            MOTION.with(|m| m.set(Some(motion)));
-            let pending = ZERO_PENDING.with(|z| std::mem::take(&mut *z.borrow_mut()));
-            if motion == Motion::Compositor {
-                for (ns, edge) in pending {
-                    send_motion(&ns, edge, 0.0);
-                }
-            }
-        },
+        settle_motion,
     );
-    Motion::Asked
+}
+
+/// After a reload, when the compositor may be another build. What was known
+/// stands until the new answer is in.
+pub fn ask_about_motion_again() {
+    if MOTION.with(Cell::get).is_some() {
+        ask_about_motion(posture_base_core::sway::features::known());
+    }
+}
+
+fn settle_motion(by_compositor: bool) {
+    let motion = if by_compositor {
+        Motion::Compositor
+    } else {
+        Motion::Client
+    };
+    MOTION.with(|m| m.set(Some(motion)));
+    let pending = ZERO_PENDING.with(|z| std::mem::take(&mut *z.borrow_mut()));
+    if motion == Motion::Compositor {
+        for (ns, edge) in pending {
+            send_motion(&ns, edge, 0.0);
+        }
+    }
 }
 
 /// Tell sway to move `namespace`'s surfaces the way `bin` would, `px` along
@@ -406,6 +430,12 @@ fn restate_layer_blur(namespace: Option<glib::GString>) {
 }
 
 fn send_layer_blur(ns: &str, on: bool, then: impl FnOnce() + 'static) {
+    // Opaque cards: nothing behind them to turn on, and sway would log an
+    // error for each one shown.
+    if crate::theme::shown().solid {
+        then();
+        return;
+    }
     let effects = if on {
         "blur enable; liquid_glass enable"
     } else {

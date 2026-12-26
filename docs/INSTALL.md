@@ -39,8 +39,8 @@ Add Posture to your flake and turn it on:
 Then `sudo nixos-rebuild switch`, log out, and log in to sway again. The bar
 is at the bottom of the screen.
 
-On plain sway, cards are see-through without blur, because sway has none. They
-are hard to read over a busy wallpaper; a plain one helps.
+The glass is Poise's: Posture asks the compositor for it and sets it up by
+itself. On sway and SwayFX the cards are plain and opaque.
 
 Do not give Posture your own nixpkgs with `follows` at first: it is built and
 tested with the one in its lock file.

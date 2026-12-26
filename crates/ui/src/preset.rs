@@ -200,9 +200,7 @@ pub static ALL: [Preset; 5] = [
     },
 ];
 
-/// The shipped material, for tests that want a plain one. Was `clear()`, back
-/// when the row opened with a preset called Clear.
-#[cfg(test)]
+/// The shipped material: what Posture's own setup uses (`glass::System::builtin`).
 pub fn plain() -> Material {
     ALL[0].material()
 }

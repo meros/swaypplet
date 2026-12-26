@@ -40,6 +40,15 @@ thread_local! {
     /// Dark forced over the Look mode while the wallpaper's battery choice
     /// is black ([`set_battery_dark`]).
     static BATTERY_DARK: Cell<bool> = const { Cell::new(false) };
+    /// Set by [`set_solid`] in the owner.
+    static SOLID: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Say that nothing draws glass behind the cards of this session, or that
+/// something does (`glass::meet_compositor`). The owner's to say; every
+/// other process reads it in the published inputs.
+pub fn set_solid(on: bool) {
+    SOLID.with(|s| s.set(on));
 }
 
 /// Force dark mode over the Look setting, or stop forcing it: the
@@ -141,6 +150,7 @@ fn build(look: &Look, mode: Mode, tint: Tint, backdrop: Option<Backdrop>) -> Inp
         motion: (look.motion.scale() * 100.0).round() as u8,
         tint,
         backdrop,
+        solid: SOLID.with(Cell::get),
     }
 }
 
