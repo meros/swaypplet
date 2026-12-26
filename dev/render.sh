@@ -7,7 +7,7 @@
 # a nixos rebuild or touching the live session.
 #
 # Usage:
-#   dev/render.sh [--bin PATH] [--res WxH] [--out FILE] [--mode panel|launcher|polkit|preview:NAME] [--css FILE]
+#   dev/render.sh [--bin PATH] [--res WxH] [--out FILE] [--mode panel|polkit|preview:NAME] [--css FILE]
 #   PSTR_SEED_CLIPBOARD=1 dev/render.sh --mode preview:clipboard   # rows to draw
 #   PSTR_SEED_CLIPBOARD=1 POSTURE_PANEL_QUERY=:clip dev/render.sh # the Helm's Clipboard page
 #   dev/render.sh --mode keybinds --res 1600x1000                  # the held-Super sheet
@@ -209,15 +209,6 @@ fi
 # display this is nested in, and picking or replaying a wallpaper stopped
 # the desktop's own video (settings/wallpaper.rs, app.rs).
 export POSTURE_DRY_SESSION=1
-# Every headless output is a screen of the person's own here. Without this
-# shell::extra takes each one for an extra screen (a virtual output for a
-# TV), and nothing per output is drawn on it: no bar, no OSD, no keybind
-# sheet. POSTURE_SCREENS names the outputs that are not.
-if [ -z "${POSTURE_SCREENS:-}" ]; then
-  POSTURE_SCREENS="$(seq -s, -f 'HEADLESS-%g' 1 "$OUTPUTS")"
-  [ "$OUTPUT" = HEADLESS-1 ] || POSTURE_SCREENS="$OUTPUT"
-  export POSTURE_SCREENS
-fi
 # The keyboard-focus line PSTR_KEYS waits for, on top of whatever else was
 # asked for.
 export RUST_LOG="${RUST_LOG:-warn},posture::focus=debug"
@@ -235,7 +226,7 @@ case "$MODE" in
   jump)
     POSTURE_PEEK_OPEN="${PSTR_PEEK:-}" POSTURE_PINS_OPEN="${PSTR_PINS_OPEN:-}" \
       POSTURE_PICK_FIRST="${PSTR_WINDOW_SHOT:-}" \
-      POSTURE_LAUNCHER_QUERY="${PSTR_LAUNCH_QUERY:-}" "$BIN" >"$APP_LOG" 2>&1 &
+      POSTURE_PANEL_QUERY="${PSTR_LAUNCH_QUERY:-}" "$BIN" >"$APP_LOG" 2>&1 &
     for _ in $(seq 1 200); do
       [ -e "$RUNTIME/posture.pid" ] && break; sleep 0.1
     done
@@ -265,14 +256,12 @@ case "$MODE" in
     # (POSTURE_PEEK_OPEN, set before launch above).
     if [ -n "${PSTR_PEEK:-}" ]; then
       sleep 1.2
-    # PSTR_LAUNCH_QUERY=<text> opens the launcher with that query typed
-    # (POSTURE_LAUNCHER_QUERY on the main process), for its rows of
+    # PSTR_LAUNCH_QUERY=<text> opens the panel's search with that query
+    # typed (POSTURE_PANEL_QUERY on the main process), for its rows of
     # windows already open.
     elif [ -n "${PSTR_LAUNCH_QUERY:-}" ]; then
       "$BIN" launcher >>"$APP_LOG" 2>&1 || true
-      # Two seconds, and 1.5 more for each further `|` step of the query.
-      steps=$(printf '%s' "$PSTR_LAUNCH_QUERY" | tr -cd '|' | wc -c)
-      sleep "$(( 2 + (steps * 3 + 1) / 2 ))"
+      sleep 2
     # PSTR_WINDOW_SHOT=1 opens the screenshot window picker, which takes
     # the first window by itself after 1.5 s (POSTURE_PICK_FIRST, set on
     # the main process above: the picker runs there, not in the client).
@@ -557,7 +546,7 @@ for _ in $(seq 1 60); do
   swaymsg -t get_tree 2>/dev/null | grep -q '"app_id": *"[^"]*posture' && { mapped=1; break; }
   sleep 0.1
 done
-if [ "$MODE" = "panel" ] || [ "$MODE" = "launcher" ]; then
+if [ "$MODE" = "panel" ]; then
   # PSTR_SEED_CLIPBOARD=1 here too, for the Helm's Clipboard page
   # (POSTURE_PANEL_QUERY=:clip): the app is up (the bar mapped), so its
   # watcher sees the copies before the Helm opens.

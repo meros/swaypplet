@@ -13,7 +13,6 @@ posture-system.workspace = true
 posture-notifyd.workspace = true
 posture-audio.workspace = true
 posture-devices.workspace = true
-posture-cast.workspace = true
 posture-jump.workspace = true
 posture-label.workspace = true
 posture-screenshot.workspace = true

@@ -15,3 +15,4 @@ pub mod shell;
 pub mod teardown;
 pub mod theme;
 pub mod ui;
+pub mod window_view;

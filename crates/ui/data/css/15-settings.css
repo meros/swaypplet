@@ -180,7 +180,7 @@
     min-height: 260px;
 }
 
-/* The profile and extra-screen lists: rows shared with the Helm, here in
+/* The profile list: rows shared with the Helm, here in
    the pane's columns: their words on the text line and their buttons at the
    controls' edge (widgets::display drops the glyph for the pane; the type
    is ui::set_form_rows). */

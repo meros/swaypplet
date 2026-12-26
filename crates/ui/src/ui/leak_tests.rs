@@ -170,8 +170,6 @@ fn the_other_blocks_are_freed_too() {
         assert_freed("segmented", segmented());
         let b = mark(&gtk4::Label::new(Some("1")), false);
         assert_freed("mark", b);
-        let b = bay(&gtk4::Label::new(Some("1")), 0);
-        assert_freed("bay", b);
         assert_freed("rail", rail(Some(3)));
         assert_freed("list", list());
         let r = list_row(&gtk4::Label::new(Some("x")));

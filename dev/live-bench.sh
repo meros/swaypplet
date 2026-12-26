@@ -13,6 +13,11 @@
 #   gpu, cpu  of one engine or core, in percent: compositor + panel
 #   wakes     of the capture worker's thread, a second
 #
+# Under a Poise with poise_window_view_v1 the compositor draws the windows in
+# a pin itself: copied, sent and painted must then be 0, and the pictures that
+# reached the screen are counted. POSTURE_LIVE=capture measures the capture
+# there.
+#
 # The scenes:
 #   rest      a window that draws nothing: everything must be 0
 #   30, 60    one video at that rate, in the pin
@@ -90,7 +95,7 @@ for _ in $(seq 100); do swaymsg -t get_version >/dev/null 2>&1 && break; sleep 0
 [ -n "$WD" ] || { echo "the compositor never came up" >&2; tail -20 "$WORK/comp.log" >&2; exit 2; }
 export WAYLAND_DISPLAY="$WD"
 
-export POSTURE_DRY_SESSION=1 POSTURE_SCREENS="$OUTPUT" GTK_A11Y=none NO_AT_BRIDGE=1
+export POSTURE_DRY_SESSION=1 GTK_A11Y=none NO_AT_BRIDGE=1
 # No blinking caret: GTK fades it on every refresh for ten seconds after a
 # field got the keyboard, which is no work of a picture's.
 mkdir -p "$WORK/conf/gtk-4.0"; export XDG_CONFIG_HOME="$WORK/conf"
@@ -154,12 +159,22 @@ measure() {
     $2 ~ win { n++; split($3, i, "="); if (fps > 0 && (i[2] < 1000 / fps - 500 / hz || i[2] > 1000 / fps + 500 / hz)) u++ }
     END { print n + 0, u + 0 }')"
   drawn=$d; shown=$seen
+  VIEWS=; grep -q 'posture::feed.*join [0-9]* drawn' "$LOG" && VIEWS=1
   local s; s="$(awk -v t="$((b[12] - a[12]))" 'BEGIN { print t / 1e9 }')"
   awk -v n="$1" -v d="$d" -v h="$held" -v c="$copied" -v f="$sent" -v p="$painted" -v u="$uneven" -v s="$s" \
       -v g1="$((b[5] - a[5]))" -v t1="$((b[6] - a[6]))" -v g2="$((b[7] - a[7]))" -v t2="$((b[8] - a[8]))" \
       -v c1="$((b[9] - a[9]))" -v c2="$((b[10] - a[10]))" -v w="$((b[11] - a[11]))" 'BEGIN {
     printf "%-9s %6d %5d %6d %6d %7d %6d %5.1f + %5.1f %5.1f + %5.1f %6.1f\n", n, d, h, c, f, p, u,
       t1 ? 100 * g1 / t1 : 0, t2 ? 100 * g2 / t2 : 0, c1 / s, c2 / s, (w > 0 ? w : 0) / s }'
+}
+# The windows in a pin, when the compositor draws them itself
+# (poise_window_view_v1): nothing is copied, sent or painted for them, and
+# every picture reaches the screen.
+views() {
+  limit "copies, though the compositor draws the window" "$copied" -eq 0
+  limit "pictures sent, though the compositor draws the window" "$sent" -eq 0
+  limit "repaints, though the compositor draws the window" "$painted" -le 1
+  limit "pictures of the video on the screen, of $drawn" "$shown" -ge $((drawn * 95 / 100 - 1))
 }
 limit() { # WHAT, then a shell test
   local what="$1"; shift
@@ -184,13 +199,15 @@ for scene in "${scenes[@]}"; do
     30|60|10x30|10x60)
       fps="${scene#*x}"; n=1; [ "$fps" = "$scene" ] || n=10
       video "$scene" "$n" "$fps"; measure "$scene" "$fps"
-      limit "pictures of the video that were shown, of $drawn" "$sent" -ge $((drawn * 95 / 100 - 1))
-      limit "copies, of $drawn pictures" "$copied" -le $((drawn + 2 * n))
-      limit "repaints, of $drawn pictures" "$painted" -le $((drawn + 3))
+      if [ -n "$VIEWS" ]; then views; else
+        limit "pictures of the video that were shown, of $drawn" "$sent" -ge $((drawn * 95 / 100 - 1))
+        limit "copies, of $drawn pictures" "$copied" -le $((drawn + 2 * n))
+        limit "repaints, of $drawn pictures" "$painted" -le $((drawn + 3))
+      fi
       limit "pictures the window drew" "$drawn" -ge $((n * fps * FOR * PACE / 100)); end ;;
     shared)
       video shared 1 60; go $WS; "$BIN" pin region 200,200,600,400 >/dev/null 2>&1; sleep 0.8
-      go 1; sleep 1.5; measure shared 60
+      go 1; sleep 1.5; measure shared 60; [ -z "$VIEWS" ] || views
       limit "copies for two sizes, of $drawn pictures" "$copied" -le $((drawn + 2)); end ;;
     hidden)
       video hidden 1 60; go $WS; sleep 1.5; measure hidden 60

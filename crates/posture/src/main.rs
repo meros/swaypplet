@@ -74,8 +74,7 @@ fn main() {
         // reaches the same greeter as everything else.
         Some("gdm-shim") => posture_switch_user::gdm_shim::run(),
         // The status bar as its own GApplication. The panel hosts the same
-        // bars in-process; this one is for a session without them
-        // (`POSTURE_NO_BAR=1`) or without the panel.
+        // bars in-process; this one is for a session without the panel.
         Some("bar") => posture_bar::run(),
         // dmenu-style picker — thin client to the panel's picker server,
         // with a standalone GTK fallback when no panel is listening.
@@ -87,9 +86,6 @@ fn main() {
         // What systemd's OnFailure= runs when the panel dies: collect, sign,
         // save on this computer (crates/screenshot/src/quality/crash.rs). No GTK.
         Some("crash-report") => posture_screenshot::quality::crash::run(args),
-        // The Cast devices on the network, from avahi (posture_cast). No
-        // GTK.
-        Some("cast") => posture_cast::cli(args),
         // The labels the bar draws for the named workspaces, as JSON. No GTK.
         Some("workspace-labels") => posture_base_core::sway::workspace::labels_cli(args),
         // Dev-only: render one component (or the whole panel) in a plain window

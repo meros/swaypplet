@@ -276,9 +276,9 @@ fn rows(ui: &Rc<Ui>, scenes: &[(String, Option<posture_jump::jump::scene::Scene>
     });
     ui.body.append(&tuck);
 
-    let wants = ui.live.borrow().wants(None, card::device_scale(&btn));
     ui.feed.replace(None);
-    ui.feed.replace(feed::subscribe(wants, &ui.live));
+    ui.feed
+        .replace(feed::show(&ui.live, None, card::device_scale(&btn)));
 }
 
 #[cfg(test)]

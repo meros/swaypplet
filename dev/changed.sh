@@ -40,7 +40,7 @@ while IFS= read -r path; do
     # No widget and no picture in them. The soak still runs: what they
     # publish is what makes the lists rebuild.
     crates/base-core/* | crates/model/* | crates/system/* | crates/audio/* | \
-      crates/devices/* | crates/notifyd/* | crates/displays/* | crates/cast/*) tests=1 soak=1 ;;
+      crates/devices/* | crates/notifyd/* | crates/displays/*) tests=1 soak=1 ;;
     crates/*) tests=1 soak=1 drawing=1 ;;
     *) tests=1 ;;
   esac

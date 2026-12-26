@@ -73,44 +73,6 @@ button.ui-btn.deck-btn {
     margin-left: var(--space-3);
 }
 
-/* ── The launcher on the deck ── */
-.launcher-view .launcher-entry {
-    margin-bottom: var(--space-3);
-}
-
-/* Results list height lives on the widget (crates/launcher/src/lib.rs, RESULTS_HEIGHT),
-   for the same reason as the sub-sheet body above: a CSS min-height would
-   outrank the fit when it shrinks the list for a short output. */
-
-/* ── Narrow-output fallback ──
-   crates/launcher/src/lib.rs adds .card-compact to a card whose minimum height does not
-   fit the output it opened on. The lists that make it too tall, 300px of
-   results plus 340px of sub-sheet against a laptop panel that has less than
-   that left once the bar is taken, are shrunk from panel.rs instead: the fit
-   measures the card the instant it asks for less, and a class added here does
-   not reach that measurement until a later frame.
-
-   What is left is density. Each rule is small, and together they buy back
-   roughly the height the action deck spends when it wraps to a second row.
-   The card's own padding is not one of them: it is the gutter the corners
-   are concentric at (§3.6). */
-.card-compact .helm-deck-stack {
-    margin-bottom: var(--space-2);
-}
-
-.card-compact .subsheet-header {
-    padding: var(--space-1) var(--space-3);
-}
-
-.card-compact .helm-action-deck {
-    margin-top: var(--space-3);
-    padding: 0;
-}
-
-.card-compact .helm-field {
-    margin-bottom: var(--space-2);
-}
-
 /* ── The component preview host (crates/app/src/preview.rs) ── */
 
 /* The preview host's tiles (crates/app/src/preview.rs, widgets/tiles.rs). */
@@ -118,8 +80,8 @@ button.ui-btn.deck-btn {
     padding: 0;
 }
 
-/* The field stands above the stage (crates/panel/src/lib.rs): the gap the
-   launcher view gave it inside, kept outside. */
+/* The field stands above the stage (crates/panel/src/lib.rs): the gap
+   between them. */
 .helm-field {
     margin-bottom: var(--space-3);
 }
