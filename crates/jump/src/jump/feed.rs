@@ -23,6 +23,7 @@ use gtk4::glib;
 use super::card::{self, Live};
 use super::live::{self, Want};
 use super::pace::Due;
+use posture_ui::window_view;
 
 /// A view and the pictures that share it, by subscription id. Generic over
 /// the view so the bookkeeping is a unit test without a compositor.
@@ -103,10 +104,31 @@ thread_local! {
 pub struct Feed {
     keys: Vec<String>,
     id: u64,
+    /// What the compositor draws itself; then nothing is captured, and
+    /// `keys` is empty.
+    drawn: Vec<window_view::View>,
+}
+
+impl Feed {
+    /// Whether the compositor draws the windows. Such a feed costs nothing
+    /// while its picture is hidden, and need not be stopped for that.
+    pub fn is_drawn_by_compositor(&self) -> bool {
+        !self.drawn.is_empty()
+    }
+
+    /// Whether its pictures still play. Not when the compositor that drew
+    /// them was replaced: then ask again, [`show`] finds what there is now.
+    pub fn is_alive(&self) -> bool {
+        self.drawn.iter().all(window_view::View::is_alive)
+    }
 }
 
 impl Drop for Feed {
     fn drop(&mut self) {
+        if self.keys.is_empty() {
+            log::info!(target: "posture::feed", "leave {} drawn", self.drawn.len());
+            return;
+        }
         // The views leave the map before they are dropped, so their Drop
         // never runs inside a borrow of the map.
         let gone: Vec<_> = HUB.with(|h| {
@@ -123,6 +145,30 @@ impl Drop for Feed {
 /// A view's identity: its window with the piece and the size.
 fn key(want: &Want) -> String {
     format!("{}|{:?}|{:?}", want.id, want.crop, want.size)
+}
+
+/// Show the windows of `live`'s pictures live, or `piece` of them (with the
+/// size of the window): drawn by the compositor where it can
+/// (`posture_ui::window_view`), captured where it cannot. `scale` is the
+/// device pixels to one of GTK's.
+///
+/// Only for pictures with nothing of ours over them, outside of a list that
+/// scrolls: the compositor draws above all we paint.
+pub fn show(
+    live: &Rc<RefCell<Live>>,
+    piece: Option<(live::Crop, (i32, i32))>,
+    scale: f64,
+) -> Option<Feed> {
+    if let Some(drawn) = live.borrow().draw_by_compositor(piece) {
+        log::info!(target: "posture::feed", "join {} drawn", drawn.len());
+        return Some(Feed {
+            keys: Vec::new(),
+            id: 0,
+            drawn,
+        });
+    }
+    let wants = live.borrow().wants(piece.map(|(crop, _)| crop), scale);
+    subscribe(wants, live)
 }
 
 /// Feed `live`'s pictures from a capture of `wants`: every picture each
@@ -150,7 +196,11 @@ pub fn subscribe(wants: Vec<Want>, live: &Rc<RefCell<Live>>) -> Option<Feed> {
             .collect()
     });
     log::info!(target: "posture::feed", "join {keys:?}");
-    Some(Feed { keys, id })
+    Some(Feed {
+        keys,
+        id,
+        drawn: Vec::new(),
+    })
 }
 
 /// A frame, by the view it is of.
