@@ -429,18 +429,6 @@ impl Jump {
                         send(row::open(r, &st.names));
                     }
                 }
-                // Harness hook: the nested session has no keyboard to let go
-                // of, so `POSTURE_JUMP_RELEASE_MS=<ms>` releases Super that
-                // long after the switcher maps, down the same path.
-                if let Some(ms) = std::env::var("POSTURE_JUMP_RELEASE_MS")
-                    .ok()
-                    .and_then(|v| v.parse::<u64>().ok())
-                {
-                    let this = self.clone();
-                    glib::timeout_add_local_once(std::time::Duration::from_millis(ms), move || {
-                        this.feed(Ev::SuperReleased)
-                    });
-                }
             }
             Action::Select(i) => {
                 let moved = {
@@ -589,7 +577,7 @@ struct Session {
 fn read_session() -> Option<Session> {
     let mut conn = posture_base_core::sway::ipc::connect().ok()?;
     let tree = conn.get_tree().ok()?;
-    let config = conn.get_config().ok().map(|c| c.config).unwrap_or_default();
+    let config = posture_base_core::sway::ipc::config_from(&mut conn).unwrap_or_default();
     let places = place::mru(&tree);
     let output = places.first().map(|p| p.output.clone()).unwrap_or_default();
     let rect = |r: swayipc::Rect| {

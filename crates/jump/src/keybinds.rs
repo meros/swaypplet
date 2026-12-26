@@ -91,7 +91,8 @@ pub(crate) struct Row {
 
 // ── Parsing ─────────────────────────────────────────────────────────────
 
-/// Pull the `bindsym` lines out of a sway config.
+/// Pull the `bindsym` lines out of a sway config. Of two for the same key,
+/// the later one is in force and the earlier one is left out.
 ///
 /// Only depth 0 counts. Bindings nested in a `mode { … }` or `bar { … }`
 /// block belong to a keyboard state this sheet does not describe, and
@@ -99,7 +100,7 @@ pub(crate) struct Row {
 /// reachable when they are not.
 pub(crate) fn parse(config: &str) -> Vec<Binding> {
     let mut depth = 0i32;
-    let mut out = Vec::new();
+    let mut out: Vec<(Binding, bool)> = Vec::new();
 
     for line in config.lines() {
         let line = line.trim();
@@ -108,7 +109,10 @@ pub(crate) fn parse(config: &str) -> Vec<Binding> {
             && depth == 0
             && let Some(binding) = parse_bindsym(line)
         {
-            out.push(binding);
+            // A key can do one thing on the way down and another on the way up.
+            let release = line.split_whitespace().any(|w| w == "--release");
+            out.retain(|(b, r)| *r != release || !b.same_keys(&binding));
+            out.push((binding, release));
         }
 
         // Cheap brace tracking. Sway's own emitted config puts at most one
@@ -118,7 +122,14 @@ pub(crate) fn parse(config: &str) -> Vec<Binding> {
         depth = depth.max(0);
     }
 
-    out
+    out.into_iter().map(|(binding, _)| binding).collect()
+}
+
+impl Binding {
+    fn same_keys(&self, other: &Binding) -> bool {
+        self.key.eq_ignore_ascii_case(&other.key)
+            && pretty_mods(&self.mods) == pretty_mods(&other.mods)
+    }
 }
 
 fn parse_bindsym(line: &str) -> Option<Binding> {
@@ -277,7 +288,17 @@ fn describe(command: &str) -> (Section, String, Option<&'static str>) {
     // contains `&&`, and shortening a store path inside that wrapper would
     // leave the closing quote stranded on a token that no longer opens one.
     let cmd = shorten(strip_exec(command)).trim().to_string();
-    let words: Vec<&str> = cmd.split_whitespace().collect();
+    // `nop posture osd …` (a message to the shell), `posture osd …` and
+    // `posture-osd …` are one command.
+    let ours = cmd
+        .strip_prefix("nop posture ")
+        .or_else(|| cmd.strip_prefix("posture "));
+    let spelled = ours.map(|rest| format!("posture-{rest}"));
+    let words: Vec<&str> = spelled
+        .as_deref()
+        .unwrap_or(&cmd)
+        .split_whitespace()
+        .collect();
 
     match words.as_slice() {
         // ── Tasks ──
@@ -339,6 +360,12 @@ fn describe(command: &str) -> (Section, String, Option<&'static str>) {
         ["chrome-profile-launcher", ..] => (Section::Apps, "Chrome profiles".into(), None),
         ["posture-label", ..] => (Section::Workspaces, "Name workspace".into(), None),
         ["posture-launcher", ..] => (Section::Apps, "Launcher".into(), None),
+        ["posture-jump", "step", ..] => (Section::Workspaces, "Switch workspace".into(), None),
+        ["posture-jump", "step-back", ..] => (
+            Section::Workspaces,
+            "Switch workspace, backwards".into(),
+            None,
+        ),
         ["posture-toggle", ..] => (Section::Apps, "Control centre".into(), None),
         ["alacritty", ..] | ["foot", ..] | ["kitty", ..] => {
             (Section::Apps, "Terminal".into(), None)
@@ -357,6 +384,10 @@ fn describe(command: &str) -> (Section, String, Option<&'static str>) {
             capitalize(flag.trim_start_matches("--")),
             None,
         ),
+        ["posture-screenshot", "region"] => (Section::Media, "Screenshot of a region".into(), None),
+        ["posture-screenshot", "screen"] => {
+            (Section::Media, "Screenshot of the screen".into(), None)
+        }
         ["playerctl", "play-pause"] => (Section::Media, "Play / pause".into(), Some("play-pause")),
         ["playerctl", action] => (Section::Media, capitalize(action), None),
         ["grim", ..] if cmd.contains("wl-copy") => {
@@ -366,6 +397,8 @@ fn describe(command: &str) -> (Section, String, Option<&'static str>) {
 
         // ── System ──
         ["loginctl", "lock-session"] => (Section::System, "Lock screen".into(), Some("lock")),
+        ["posture-page", "logout"] => (Section::System, "Log out".into(), None),
+        ["posture-keybinds", ..] => (Section::System, "This sheet".into(), None),
         ["reload"] => (Section::System, "Reload sway".into(), None),
         ["exit"] => (Section::System, "Exit sway".into(), None),
 
@@ -808,6 +841,39 @@ bindsym Mod4+b reload
 ";
         let keys: Vec<String> = parse(config).into_iter().map(|b| b.key).collect();
         assert_eq!(keys, vec!["a", "b"]);
+    }
+
+    #[test]
+    fn of_two_lines_for_a_key_the_last_is_in_force() {
+        let config = "\
+bindsym Mod4+Shift+e exec swaynag
+bindsym --release Caps_Lock nop posture osd --caps-lock
+bindsym --no-warn Shift+Mod4+E nop posture page logout
+bindsym Caps_Lock kill
+";
+        let commands: Vec<String> = parse(config).into_iter().map(|b| b.command).collect();
+        assert_eq!(
+            commands,
+            [
+                "nop posture osd --caps-lock",
+                "nop posture page logout",
+                "kill"
+            ]
+        );
+    }
+
+    /// Every key Posture ships says what it does, in words.
+    #[test]
+    fn the_shipped_keys_have_names() {
+        let manifest = std::env::var("CARGO_MANIFEST_DIR").unwrap();
+        let config = std::fs::read_to_string(format!("{manifest}/../../dist/sway/posture.conf"))
+            .expect("dist/sway/posture.conf");
+        let bindings = parse(&config);
+        assert!(bindings.len() > 10, "{bindings:?}");
+        for b in bindings {
+            let (section, label, _) = describe(&b.command);
+            assert!(section != Section::Other, "{}: {label}", b.command);
+        }
     }
 
     #[test]

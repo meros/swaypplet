@@ -3,14 +3,12 @@ name = "posture-launcher"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-build = "build.rs"
 
 [dependencies]
 posture-base-core.workspace = true
 posture-base-gtk.workspace = true
 posture-model.workspace = true
 posture-ui.workspace = true
-posture-system.workspace = true
 posture-jump.workspace = true
 posture-settings-kit.workspace = true
 gtk4.workspace = true
@@ -19,10 +17,6 @@ serde.workspace = true
 serde_json.workspace = true
 async-channel.workspace = true
 log.workspace = true
-protobuf.workspace = true
-
-[build-dependencies]
-protobuf-codegen.workspace = true
 
 [lints]
 workspace = true

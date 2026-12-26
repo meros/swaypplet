@@ -30,5 +30,6 @@ pub mod sway;
 pub mod systemd;
 pub mod time;
 pub mod user;
+pub mod warning;
 pub mod watch;
 pub mod wayland;

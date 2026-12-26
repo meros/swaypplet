@@ -7,12 +7,11 @@
 //! (`lock_proto::EXIT_NO_PAM`), and the idle manager says it when the session
 //! starts, before anybody relies on a lock.
 
-use std::collections::HashMap;
 use std::fs::File;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use zbus::zvariant::Value;
+use crate::warning;
 
 /// PAM service name. NixOS registers it via
 /// `security.pam.services.posture-lock`; other distributions put a file of
@@ -58,49 +57,16 @@ pub fn missing_text() -> String {
     )
 }
 
-/// Say on the desktop that the screen does not lock. It stays until it is
-/// dismissed, and a later one takes its place. `false` when no notification
-/// service took it within `wait`; the caller has logged the text either way.
+/// Say on the desktop that the screen does not lock. `false` when no
+/// notification service took it within `wait`; the caller has logged the text
+/// either way.
 pub fn notify_missing(wait: Duration) -> bool {
-    let (tx, rx) = std::sync::mpsc::channel();
-    std::thread::spawn(move || {
-        let _ = tx.send(send());
-    });
-    match rx.recv_timeout(wait) {
-        Ok(Ok(())) => true,
-        Ok(Err(e)) => {
-            log::warn!("lock: no notification about the missing PAM service: {e}");
-            false
-        }
-        Err(_) => {
-            log::warn!("lock: no notification about the missing PAM service within {wait:?}");
-            false
-        }
-    }
-}
-
-fn send() -> zbus::Result<()> {
-    let hints: HashMap<&str, Value> = HashMap::from([
-        ("urgency", Value::U8(2)),
-        ("x-canonical-private-synchronous", "posture-lock-pam".into()),
-    ]);
-    zbus::blocking::Connection::session()?.call_method(
-        Some("org.freedesktop.Notifications"),
-        "/org/freedesktop/Notifications",
-        Some("org.freedesktop.Notifications"),
-        "Notify",
-        &(
-            "Posture",
-            0u32,
-            "dialog-warning",
-            "The screen does not lock",
-            missing_text(),
-            Vec::<&str>::new(),
-            hints,
-            0i32,
-        ),
-    )?;
-    Ok(())
+    warning::show(
+        "posture-lock-pam",
+        "The screen does not lock",
+        &missing_text(),
+        wait,
+    )
 }
 
 #[cfg(test)]

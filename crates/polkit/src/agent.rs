@@ -180,6 +180,15 @@ const POLKIT_BUS_NAME: &str = "org.freedesktop.PolicyKit1";
 /// How long to keep retrying a refused registration before giving up.
 const REGISTER_PATIENCE: Duration = Duration::from_secs(8);
 
+/// How often to try again while another agent has the session's place.
+const TAKEN_RETRY: Duration = Duration::from_secs(30);
+
+/// Whether polkitd refused because the session has an agent already. It sends
+/// one error for every refusal, so its text is all there is.
+fn is_taken(e: &zbus::Error) -> bool {
+    e.to_string().contains("agent already exists")
+}
+
 async fn run(sender: async_channel::Sender<AgentEvent>) -> zbus::Result<()> {
     let conn = zbus::Connection::system().await?;
     let agent = Agent { sender };
@@ -217,6 +226,8 @@ trait Bus {
     async fn unregister(&mut self, session_id: &str) -> zbus::Result<()>;
     fn now(&self) -> Instant;
     async fn sleep(&mut self, wait: Duration);
+    /// Tell the user that another program asks for the password here.
+    fn say_taken(&mut self);
 }
 
 struct SystemBus {
@@ -281,6 +292,21 @@ impl Bus for SystemBus {
     async fn sleep(&mut self, wait: Duration) {
         tokio::time::sleep(wait).await;
     }
+
+    fn say_taken(&mut self) {
+        let text = "Another password dialog (a polkit agent) runs in this session, so \
+                    Posture's is off. Stop one of them. If it is the other one, Posture's \
+                    takes over within half a minute.";
+        log::error!("polkit agent: {text}");
+        std::thread::spawn(move || {
+            posture_base_core::warning::show(
+                "posture-polkit-taken",
+                "Two programs for the password dialog",
+                text,
+                Duration::from_secs(5),
+            )
+        });
+    }
 }
 
 /// Register, then keep the registration on the user's display session.
@@ -324,7 +350,9 @@ async fn follow(mut bus: impl Bus) -> zbus::Result<()> {
 /// Retried: after a re-exec (lib.rs, `reexec`) polkitd may not have noticed
 /// the old image's connection close yet, and refuses a second agent for the
 /// session until it does; during a login hand-off the display session can
-/// still be moving. An error here ends the process (see [`start`]).
+/// still be moving. An error here ends the process (see [`start`]), except
+/// that a session with another agent is no failure to restart for: say it
+/// once and wait for the place.
 async fn register_current(bus: &mut impl Bus, previous: Option<&str>) -> zbus::Result<String> {
     if let Some(old) = previous {
         // Best effort: polkitd may refuse it now that the caller is no
@@ -336,6 +364,7 @@ async fn register_current(bus: &mut impl Bus, previous: Option<&str>) -> zbus::R
     }
     let deadline = bus.now() + REGISTER_PATIENCE;
     let mut wait = Duration::from_millis(50);
+    let mut said = false;
     loop {
         let attempt = match bus.current_session().await {
             Ok(id) => bus.register(&id).await.map(|()| id),
@@ -350,6 +379,12 @@ async fn register_current(bus: &mut impl Bus, previous: Option<&str>) -> zbus::R
                 log::info!("polkit agent: registration refused ({e}); retrying in {wait:?}");
                 bus.sleep(wait).await;
                 wait = (wait * 2).min(Duration::from_secs(1));
+            }
+            Err(e) if is_taken(&e) => {
+                if !std::mem::replace(&mut said, true) {
+                    bus.say_taken();
+                }
+                bus.sleep(TAKEN_RETRY).await;
             }
             Err(e) => {
                 log::error!("polkit RegisterAuthenticationAgent failed: {e}");
@@ -438,6 +473,9 @@ mod tests {
         /// Display sessions to move to, one per sleep.
         moves_while_waiting: VecDeque<&'static str>,
         refuse_unregister: bool,
+        /// What a refusal says.
+        why: &'static str,
+        said: Rc<RefCell<usize>>,
         clock: Instant,
         calls: Rc<RefCell<Vec<Call>>>,
         slept: Rc<RefCell<Vec<Duration>>>,
@@ -451,6 +489,8 @@ mod tests {
                 refuse: 0,
                 moves_while_waiting: VecDeque::new(),
                 refuse_unregister: false,
+                why: "refused",
+                said: Rc::default(),
                 clock: Instant::now(),
                 calls: Rc::default(),
                 slept: Rc::default(),
@@ -489,7 +529,7 @@ mod tests {
             self.calls.borrow_mut().push(reg(session_id));
             if self.refuse > 0 {
                 self.refuse -= 1;
-                return Err(refused("refused"));
+                return Err(refused(self.why));
             }
             if self.display != Some(session_id) {
                 return Err(refused("Passed session and the caller's differ"));
@@ -515,6 +555,10 @@ mod tests {
             if let Some(id) = self.moves_while_waiting.pop_front() {
                 self.display = Some(id);
             }
+        }
+
+        fn say_taken(&mut self) {
+            *self.said.borrow_mut() += 1;
         }
     }
 
@@ -594,6 +638,21 @@ mod tests {
         let waited: Duration = slept.iter().sum();
         assert!(waited >= REGISTER_PATIENCE, "gave up after {waited:?}");
         assert!(waited < REGISTER_PATIENCE + Duration::from_secs(1));
+    }
+
+    /// Another agent has the session: that is said once, and the place is
+    /// taken when it comes free.
+    #[test]
+    fn waits_for_the_place_of_another_agent() {
+        let mut bus = Fake::new(Some("26"), &[]);
+        bus.why = "An authentication agent already exists for the given subject";
+        bus.refuse = 20;
+        let said = bus.said.clone();
+        let (result, calls, slept) = bus.run();
+        assert!(result.is_ok());
+        assert_eq!(calls.len(), 21);
+        assert_eq!(*said.borrow(), 1);
+        assert_eq!(slept.last(), Some(&TAKEN_RETRY));
     }
 
     #[test]

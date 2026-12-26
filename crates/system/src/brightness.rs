@@ -9,10 +9,6 @@ use std::process::Command;
 /// The backlight as a percentage, or `None` when `brightnessctl` fails or
 /// says something this does not read.
 pub fn read() -> Option<u32> {
-    // Harness hook: a shot of a desktop without one, on a laptop.
-    if std::env::var_os("POSTURE_NO_BACKLIGHT").is_some() {
-        return None;
-    }
     let out = Command::new("brightnessctl")
         .args(["--class=backlight", "-m"])
         .output()

@@ -409,10 +409,9 @@ fn card(
 }
 
 impl Picker {
-    /// Preview-only: type `text` into the entry, driving the same filter path
-    /// a keystroke would, so `dev/render.sh --mode preview:dmenu` can shoot
-    /// the filtered and no-match states.
-    pub fn set_query(&self, text: &str) {
+    /// Type `text` into the entry, as a keystroke would.
+    #[cfg(test)]
+    fn set_query(&self, text: &str) {
         self.entry.set_text(text);
     }
 

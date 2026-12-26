@@ -838,15 +838,6 @@ impl SettingsSection {
         }
     }
 
-    /// The Input pane's layout picker, open on `query`, for the render
-    /// harness.
-    pub fn demo_layout_pick(&self, query: &str) {
-        self.ensure_pane("input");
-        if let Some(i) = self.input.get() {
-            i.demo_pick(query);
-        }
-    }
-
     /// Re-read one pane from what it edits, by its stack name.
     /// Re-read one pane from what it edits, by its stack name, if it is
     /// built (one that is not reads it when it is).

@@ -74,8 +74,7 @@ fn main() {
         // reaches the same greeter as everything else.
         Some("gdm-shim") => posture_switch_user::gdm_shim::run(),
         // The status bar as its own GApplication. The panel hosts the same
-        // bars in-process; this one is for a session without them
-        // (`POSTURE_NO_BAR=1`) or without the panel.
+        // bars in-process; this one is for a session without the panel.
         Some("bar") => posture_bar::run(),
         // dmenu-style picker — thin client to the panel's picker server,
         // with a standalone GTK fallback when no panel is listening.

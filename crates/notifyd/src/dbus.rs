@@ -30,6 +30,42 @@ enum SignalEvent {
     Replied(u32, String),
 }
 
+/// The name on the session bus that whoever shows notifications owns.
+const NAME: &str = "org.freedesktop.Notifications";
+
+/// Another program shows the notifications: name it, in the log and in a
+/// notification that it shows.
+async fn say_taken(conn: &zbus::Connection) {
+    let who = owner(conn).await.unwrap_or("Another program".into());
+    let text = format!(
+        "{who} shows the notifications here, so Posture does not: no groups, no quiet hours. \
+         To change that, stop {who} and run: systemctl --user restart posture"
+    );
+    log::error!("notifications: {text}");
+    let shown = tokio::task::spawn_blocking(move || {
+        posture_base_core::warning::show(
+            "posture-notifications-taken",
+            "Two programs for notifications",
+            &text,
+            std::time::Duration::from_secs(5),
+        )
+    });
+    let _ = shown.await;
+}
+
+/// The name of the process that owns [`NAME`].
+async fn owner(conn: &zbus::Connection) -> Option<String> {
+    let dbus = zbus::fdo::DBusProxy::new(conn).await.ok()?;
+    let pid = dbus
+        .get_connection_unix_process_id(NAME.try_into().ok()?)
+        .await
+        .ok()?;
+    let comm = std::fs::read_to_string(format!("/proc/{pid}/comm")).ok()?;
+    // A Nix wrapper's program is called `.mako-wrapped`.
+    let name = comm.trim().trim_start_matches('.');
+    Some(name.split("-wrap").next().unwrap_or(name).to_string())
+}
+
 // ── Hint parsing ─────────────────────────────────────────────────────────
 
 /// A string hint. Senders are inconsistent about whether a "string" arrives
@@ -462,7 +498,7 @@ pub fn start_server(store: Rc<RefCell<NotificationStore>>) {
                     return;
                 }
 
-                match conn.request_name("org.freedesktop.Notifications").await {
+                match conn.request_name(NAME).await {
                     Ok(_) => {
                         log::info!("Notification D-Bus server started");
 
@@ -500,9 +536,9 @@ pub fn start_server(store: Rc<RefCell<NotificationStore>>) {
                             }
                         }
                     }
+                    Err(zbus::Error::NameTaken) => say_taken(&conn).await,
                     Err(e) => {
-                        log::error!("Failed to acquire org.freedesktop.Notifications: {e}");
-                        log::error!("Is another notification daemon running? (pkill mako)");
+                        log::error!("Failed to acquire {NAME}: {e}");
                     }
                 }
             }
