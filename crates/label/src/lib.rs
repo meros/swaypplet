@@ -40,9 +40,7 @@ use posture_base_core::sway::workspace::label_for_name;
 use posture_ui::shell::{Namespace, PerMonitor, Surface};
 use posture_ui::ui;
 
-pub use store::{
-    Mode, connect_edit, mode, name_of, observe_forever, set_mode, set_name, slot_count, watch,
-};
+pub use store::{Mode, connect_edit, mode, name_of, set_mode, set_name, slot_count, watch};
 
 /// How long the toast stays.
 const TOAST_MS: u64 = 1800;

@@ -302,12 +302,6 @@ pub fn run_commands(cmds: Vec<String>) {
     );
 }
 
-/// Ordered work item executed sequentially on an [`OrderedQueue`] worker.
-enum QueueMsg {
-    Run(Vec<String>),
-    FocusedWorkspace(async_channel::Sender<Option<String>>),
-}
-
 /// A serialized FIFO Sway IPC queue backed by a single lazily-spawned worker
 /// thread and a reconnecting socket.
 ///
@@ -318,7 +312,7 @@ enum QueueMsg {
 /// the queue closes the channel so the worker drains pending commands and exits.
 pub struct OrderedQueue {
     name: &'static str,
-    tx: RefCell<Option<std::sync::mpsc::Sender<QueueMsg>>>,
+    tx: RefCell<Option<std::sync::mpsc::Sender<Vec<String>>>>,
 }
 
 impl OrderedQueue {
@@ -332,24 +326,11 @@ impl OrderedQueue {
     /// Queue `cmds` to run in exact FIFO order on the worker thread.
     pub fn run_commands(&self, cmds: Vec<String>) {
         if !cmds.is_empty() {
-            self.send(QueueMsg::Run(cmds));
+            self.send(cmds);
         }
     }
 
-    /// Query the currently focused workspace name in exact FIFO order relative
-    /// to previously queued commands, delivering the answer on the GTK main
-    /// thread.
-    pub fn focused_workspace(&self, on_done: impl FnOnce(Option<String>) + 'static) {
-        let (tx, rx) = async_channel::bounded::<Option<String>>(1);
-        self.send(QueueMsg::FocusedWorkspace(tx));
-        glib::spawn_future_local(async move {
-            if let Ok(ws) = rx.recv().await {
-                on_done(ws);
-            }
-        });
-    }
-
-    fn send(&self, mut msg: QueueMsg) {
+    fn send(&self, mut msg: Vec<String>) {
         let mut slot = self.tx.borrow_mut();
         if let Some(tx) = slot.as_ref() {
             match tx.send(msg) {
@@ -360,7 +341,7 @@ impl OrderedQueue {
                 }
             }
         }
-        let (tx, rx) = std::sync::mpsc::channel::<QueueMsg>();
+        let (tx, rx) = std::sync::mpsc::channel::<Vec<String>>();
         if tx.send(msg).is_ok() {
             crate::spawn::spawn_thread(self.name, move || ordered_worker_loop(rx));
             *slot = Some(tx);
@@ -368,32 +349,19 @@ impl OrderedQueue {
     }
 }
 
-fn ordered_worker_loop(rx: std::sync::mpsc::Receiver<QueueMsg>) {
+fn ordered_worker_loop(rx: std::sync::mpsc::Receiver<Vec<String>>) {
     let mut conn: Option<Connection> = None;
-    ordered_worker_loop_with(
-        rx,
-        &mut conn,
-        run_one_with_reconnect,
-        focused_workspace_with_reconnect,
-    );
+    ordered_worker_loop_with(rx, &mut conn, run_one_with_reconnect);
 }
 
 fn ordered_worker_loop_with<S>(
-    rx: std::sync::mpsc::Receiver<QueueMsg>,
+    rx: std::sync::mpsc::Receiver<Vec<String>>,
     state: &mut S,
     mut run_cmd: impl FnMut(&mut S, &str),
-    mut query_focused: impl FnMut(&mut S) -> Option<String>,
 ) {
-    while let Ok(msg) = rx.recv() {
-        match msg {
-            QueueMsg::Run(cmds) => {
-                for cmd in cmds {
-                    run_cmd(state, &cmd);
-                }
-            }
-            QueueMsg::FocusedWorkspace(reply) => {
-                let _ = reply.send_blocking(query_focused(state));
-            }
+    while let Ok(cmds) = rx.recv() {
+        for cmd in cmds {
+            run_cmd(state, &cmd);
         }
     }
 }
@@ -422,25 +390,6 @@ fn run_one_with_reconnect(conn: &mut Option<Connection>, cmd: &str) {
             }
         }
     }
-}
-
-fn focused_workspace_with_reconnect(conn: &mut Option<Connection>) -> Option<String> {
-    for _ in 0..2 {
-        if conn.is_none() {
-            *conn = connect().ok();
-            conn.as_ref()?;
-        }
-        let c = conn.as_mut()?;
-        match c.get_workspaces() {
-            Ok(workspaces) => {
-                return workspaces.into_iter().find(|w| w.focused).map(|w| w.name);
-            }
-            Err(_) => {
-                *conn = None;
-            }
-        }
-    }
-    None
 }
 
 /// Ask whether the compositor is a sway that refuses `cmd`, for a question
@@ -1319,50 +1268,30 @@ mod tests {
     }
 
     #[test]
-    fn ordered_queue_runs_commands_and_lookups_in_strict_fifo_order() {
-        let (tx, rx) = std::sync::mpsc::channel::<QueueMsg>();
-        let (q_tx, q_rx) = async_channel::bounded::<Option<String>>(1);
-        let log = std::sync::Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
-        let log_worker = log.clone();
-
+    fn ordered_queue_runs_commands_in_strict_fifo_order() {
+        let (tx, rx) = std::sync::mpsc::channel::<Vec<String>>();
         let handle = std::thread::spawn(move || {
-            let mut unit = ();
-            ordered_worker_loop_with(
-                rx,
-                &mut unit,
-                |_, cmd| log_worker.lock().unwrap().push(cmd.to_string()),
-                |_| {
-                    log_worker.lock().unwrap().push("QUERY".to_string());
-                    Some("1".to_string())
-                },
-            );
+            let mut log = Vec::<String>::new();
+            ordered_worker_loop_with(rx, &mut log, |log, cmd| log.push(cmd.to_string()));
+            log
         });
 
-        tx.send(QueueMsg::Run(vec![
-            "workspace_transform \"1\" 1 1 0 0".into(),
-        ]))
-        .unwrap();
-        tx.send(QueueMsg::FocusedWorkspace(q_tx)).unwrap();
-        tx.send(QueueMsg::Run(vec![
+        tx.send(vec!["workspace_transform \"1\" 1 1 0 0".into()])
+            .unwrap();
+        tx.send(vec![
             "workspace_transform \"1\" 0.965 0.82 0 0".into(),
-        ]))
-        .unwrap();
-        tx.send(QueueMsg::Run(vec![
             "workspace_transform \"1\" 1 1 0 0".into(),
-        ]))
+        ])
         .unwrap();
         drop(tx);
 
-        assert_eq!(q_rx.recv_blocking().unwrap(), Some("1".to_string()));
-        handle
+        let log = handle
             .join()
             .expect("worker drains queued commands and exits on drop");
-
         assert_eq!(
-            *log.lock().unwrap(),
+            log,
             vec![
                 "workspace_transform \"1\" 1 1 0 0",
-                "QUERY",
                 "workspace_transform \"1\" 0.965 0.82 0 0",
                 "workspace_transform \"1\" 1 1 0 0",
             ]

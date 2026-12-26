@@ -377,11 +377,6 @@ pub fn observe_reloads_forever(cb: impl Fn() + 'static) {
     WATCHERS.with(|w| w.forever(cb));
 }
 
-/// Observers of the stylesheet registered now.
-pub fn reload_slot_count() -> usize {
-    WATCHERS.with(Changes::len)
-}
-
 /// Follow the inputs for as long as this process lives, and keep what the
 /// compositor draws from them in step: sway's window borders here, and the
 /// glass material through `on_material`, called with the inputs now on

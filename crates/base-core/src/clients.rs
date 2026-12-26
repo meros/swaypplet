@@ -143,10 +143,6 @@ pub fn client_for_notification(
     })
 }
 
-pub fn client_by_id(id: &str) -> Option<&'static Client> {
-    CLIENTS.iter().find(|c| c.id == id)
-}
-
 // ── Reading the numbers ─────────────────────────────────────────────────
 
 /// The first run of digits in `s`.

@@ -24,4 +24,4 @@ pub use flat::FlatSheet;
 pub use gtk4_layer_shell::{KeyboardMode, Layer};
 pub use namespace::Namespace;
 pub use per_monitor::PerMonitor;
-pub use surface::{Surface, input_region, rect_int};
+pub use surface::Surface;

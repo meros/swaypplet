@@ -31,8 +31,8 @@ pub const TYPE: [(&str, u32); 8] = [
 /// numbers stay literals because the owner's system config reads them out of
 /// this file; `the_radius_ladder_is_concentric` holds them to the derivation.
 ///
-/// - `mark`: a glyph-sized shape that nests in nothing (a check box, a
-///   keycap, the face brackets).
+/// - `mark`: a glyph-sized shape that nests in nothing (a keycap,
+///   the face brackets).
 /// - `nested`: a fill [`NEST`] inside a tile-radius fill (a menu's items, a
 ///   dropdown's rows, rows in a section's body).
 /// - `thin`: thin glass, the bar: half its height, so a capsule.
