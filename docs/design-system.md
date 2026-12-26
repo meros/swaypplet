@@ -649,12 +649,14 @@ reaches Lc 62 there, 71 at high contrast):
 | `--on-accent` on `--accent-bg` | 60 |
 | `--on-status` on each status fill | 60 |
 
-Light glass at standard contrast is held to less: `--fg` 60, `--fg-muted`
-52, `--fg-faint` 41, `--accent` 46, a categorical colour 36. Dark text
+Light glass at standard contrast is held to less: `--fg` 40, `--fg-muted`
+35, `--fg-faint` 27, `--accent` 27, a categorical colour 16. Dark text
 reaches Lc 75 only where the glass brightens whatever is behind it, black
 included, and brightening a dark backdrop that far erases it: at the full
 targets light glass could show under half the backdrop dark glass shows.
-The light material was chosen for the backdrop instead (2026-10-02), and these are what it reaches. High contrast keeps
+The light material was chosen for the backdrop instead (2026-10-05), and
+these are what it reaches over black; over a lighter backdrop it is more.
+Dark glass at standard contrast holds `--fg-faint` to 43. High contrast keeps
 the full targets in both modes. `tokens::material::targets` holds the
 table.
 
