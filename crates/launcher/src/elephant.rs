@@ -264,7 +264,17 @@ mod tests {
     fn a_missing_socket_is_no_daemon_and_a_dead_one_is_down() {
         let path = std::env::temp_dir().join(format!("posture-el-{}.sock", std::process::id()));
         let _ = std::fs::remove_file(&path);
-        let state = || Daemon::from_error(&UnixStream::connect(&path).unwrap_err());
+        // A process another test starts holds a copy of the listener until it
+        // runs its own program, and until then the socket still answers.
+        let state = || {
+            for _ in 0..500 {
+                match UnixStream::connect(&path) {
+                    Err(e) => return Daemon::from_error(&e),
+                    Ok(_) => std::thread::sleep(std::time::Duration::from_millis(10)),
+                }
+            }
+            Daemon::Up
+        };
         assert_eq!(state(), Daemon::Absent);
         drop(std::os::unix::net::UnixListener::bind(&path).unwrap());
         assert_eq!(state(), Daemon::Down);
