@@ -33,6 +33,8 @@ use std::cell::OnceCell;
 
 use gtk4::prelude::*;
 
+use posture_host::Host;
+
 /// Which sidebar group a pane sits in.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Group {
@@ -63,7 +65,7 @@ struct Pane {
     search: &'static [posture_settings_kit::search::Entry],
 }
 
-const PANES: [Pane; 10] = [
+static PANES: [Pane; 10] = [
     Pane {
         name: "look",
         title: "Appearance",
@@ -142,9 +144,10 @@ const PANES: [Pane; 10] = [
     Pane {
         name: "system",
         title: "System",
+        // [`Pane::glyph`] on a machine that is not NixOS.
         glyph: "󱄅",
         group: Group::Machine,
-        prefixes: &[":nixos", ":nx", ":update", ":host"],
+        prefixes: posture_settings_system::PREFIXES,
         search: posture_settings_system::SEARCH,
     },
     Pane {
@@ -157,42 +160,70 @@ const PANES: [Pane; 10] = [
     },
 ];
 
+/// The part of a pane that depends on the machine: only System's and Bar's
+/// do.
+impl Pane {
+    fn glyph(&self, host: Host) -> &'static str {
+        match self.name {
+            "system" if !host.nixos => posture_ui::ui::icons::COMPUTER,
+            _ => self.glyph,
+        }
+    }
+
+    fn prefixes(&self, host: Host) -> &'static [&'static str] {
+        match self.name {
+            "system" => posture_settings_system::prefixes(host),
+            _ => self.prefixes,
+        }
+    }
+
+    fn search(&self, host: Host) -> &'static [posture_settings_kit::search::Entry] {
+        match self.name {
+            "system" => posture_settings_system::search(host),
+            "bar" => posture_settings_bar::search(host),
+            _ => self.search,
+        }
+    }
+}
+
 /// Every prefix and the pane it opens, for the omnibox's help page and the
 /// launcher's page rows.
 pub fn prefixes() -> impl Iterator<Item = (&'static [&'static str], String)> {
     PANES
         .iter()
-        .map(|p| (p.prefixes, format!("Settings · {}", p.title)))
+        .map(|p| (p.prefixes(Host::here()), format!("Settings · {}", p.title)))
 }
 
 /// Hand every pane's search table to the index (`posture_settings_kit::search::install`), which
 /// the launcher and this window query. The panel process calls it at
 /// startup; the window calls it too, so a window on its own searches.
 pub fn install_search() {
-    posture_settings_kit::search::install(
-        PANES
-            .iter()
-            .map(|p| posture_settings_kit::search::Tab {
-                name: p.name,
-                title: p.title,
-                entries: p.search,
-            })
-            .collect(),
-    );
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        let host = Host::here();
+        posture_settings_kit::search::install(
+            PANES
+                .iter()
+                .map(|p| posture_settings_kit::search::Tab {
+                    name: p.name,
+                    title: p.title,
+                    entries: p.search(host),
+                })
+                .collect(),
+        );
+    });
 }
 
 /// Every pane's prefixes and its stack name: the table the omnibox reads
 /// (`posture_launcher::route`). `:set` and `:pref` open settings on
 /// whatever pane it was last on and are not in this table.
-pub const PANE_PREFIXES: [(&[&str], &str); PANES.len()] = {
-    let mut table: [(&[&str], &str); PANES.len()] = [(&[], ""); PANES.len()];
-    let mut i = 0;
-    while i < PANES.len() {
-        table[i] = (PANES[i].prefixes, PANES[i].name);
-        i += 1;
-    }
-    table
-};
+pub fn pane_prefixes() -> &'static [(&'static [&'static str], &'static str)] {
+    static TABLE: std::sync::OnceLock<Vec<(&[&str], &str)>> = std::sync::OnceLock::new();
+    TABLE.get_or_init(|| {
+        let host = Host::here();
+        PANES.iter().map(|p| (p.prefixes(host), p.name)).collect()
+    })
+}
 
 /// What to open settings on.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -657,7 +688,7 @@ impl SettingsSection {
             let glyph = PANES
                 .iter()
                 .find(|p| p.title == pane)
-                .map_or("", |p| p.glyph);
+                .map_or("", |p| p.glyph(Host::here()));
             // The setting's name first and its place second (design-system
             // §6.2 rule 5): "Night warmth" over "Appearance › Night light",
             // which a 220 px sidebar shows whole where the path cut it.
@@ -912,7 +943,7 @@ fn group_header(group: Group) -> gtk4::ListBoxRow {
 
 /// A pane's row in the sidebar: its glyph and its title.
 fn nav_row(pane: &Pane) -> gtk4::ListBoxRow {
-    let r = posture_ui::ui::row(pane.glyph, pane.title, "");
+    let r = posture_ui::ui::row(pane.glyph(Host::here()), pane.title, "");
     posture_ui::ui::glyph::adopt(
         &r.icon,
         posture_ui::ui::Text::TitleSm,
@@ -1216,9 +1247,39 @@ mod tests {
             }
         }
         assert_eq!(prefixes().count(), PANES.len());
-        let names: Vec<&str> = PANE_PREFIXES.iter().map(|(_, name)| *name).collect();
+        let names: Vec<&str> = pane_prefixes().iter().map(|(_, name)| *name).collect();
         let panes: Vec<&str> = PANES.iter().map(|p| p.name).collect();
         assert_eq!(names, panes);
+    }
+
+    /// On a machine without nx, NixOS or Fyr no pane says any of them: not
+    /// in a prefix, not in what a search finds.
+    #[test]
+    fn a_bare_host_names_nothing_it_does_not_have() {
+        const WORDS: [&str; 5] = ["nx", "nixos", "nixos-config", "fyr", "fyrd"];
+        let named = |host| {
+            let mut found = Vec::new();
+            for pane in &PANES {
+                let entries = pane.search(host).iter();
+                let texts = entries
+                    .flat_map(|e| [&[e.group, e.title, e.subtitle][..], e.keywords].concat())
+                    .chain(pane.prefixes(host).iter().copied());
+                for text in texts {
+                    if text
+                        .to_lowercase()
+                        .split(|c: char| !c.is_alphanumeric())
+                        .any(|w| WORDS.contains(&w))
+                    {
+                        found.push(format!("{}: {text}", pane.title));
+                    }
+                }
+            }
+            found
+        };
+        assert_eq!(named(Host::BARE), Vec::<String>::new());
+        assert!(!named(Host::FULL).is_empty());
+        let system = PANES.iter().find(|p| p.name == "system").unwrap();
+        assert_ne!(system.glyph(Host::BARE), system.glyph(Host::FULL));
     }
 
     #[test]

@@ -3,7 +3,7 @@
 //!
 //! The state is root's: a service builds the next system ahead of time and
 //! reports it in `/run/nx/prebuilt.json`, which
-//! `posture_system::nx_prebuilt` parses and watches. This segment owns no
+//! `posture_host::nx_prebuilt` parses and watches. This segment owns no
 //! timer and reads no file. It is hidden while nothing is waiting and
 //! nothing is going on, which is the state of a machine that is up to date,
 //! the way the hazard lane is empty when healthy.
@@ -26,10 +26,10 @@ use std::rc::Rc;
 use gtk4::prelude::*;
 
 use posture_base_core::spawn::spawn_work;
+use posture_host::nx_prebuilt::{self, Prebuilt, PrebuiltService, Shown};
 use posture_model::store;
 use posture_notifyd::store::{StoreRef, store_add};
 use posture_notifyd::{Notification, Urgency};
-use posture_system::nx_prebuilt::{self, Prebuilt, PrebuiltService, Shown};
 use posture_ui::ui;
 
 // Nerd Font: md-download / md-alert / md-progress-download.

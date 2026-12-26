@@ -20,6 +20,7 @@ use std::rc::Rc;
 
 use gtk4::prelude::*;
 
+use posture_host::Host;
 use posture_model::{
     store,
     store::{Bar, Corner, PinSize, Pins},
@@ -41,7 +42,7 @@ struct Segment {
     set: fn(&mut Bar, bool),
 }
 
-const SEGMENTS: [Segment; 10] = [
+static SEGMENTS: [Segment; 10] = [
     Segment {
         label: "Media mark",
         hint: "What is playing, at the left of the right cluster.",
@@ -80,7 +81,7 @@ const SEGMENTS: [Segment; 10] = [
     },
     Segment {
         label: "Fyr",
-        hint: "One mark for the Fyr daemon on this machine. A click starts or stops it; a stop ends every running agent turn. A machine without Fyr shows nothing here anyway.",
+        hint: "One mark for the Fyr daemon on this machine. A click starts or stops it; a stop ends every running agent turn.",
         get: |b| b.fyr,
         set: |b, v| b.fyr = v,
     },
@@ -104,10 +105,24 @@ const SEGMENTS: [Segment; 10] = [
     },
 ];
 
+/// Whether `host` has what the segment `label` shows. A segment it can never
+/// show gets no switch.
+fn on_host(label: &str, host: Host) -> bool {
+    match label {
+        "Fyr" => host.fyr,
+        "System update" => host.nx,
+        _ => true,
+    }
+}
+
+/// The segments `host` can show.
+fn segments_on(host: Host) -> impl Iterator<Item = &'static Segment> {
+    SEGMENTS.iter().filter(move |s| on_host(s.label, host))
+}
+
 /// The status line at the system default, naming what the default is.
-fn describe(bar: &Bar, pins: &Pins) -> String {
-    let hidden: Vec<&str> = SEGMENTS
-        .iter()
+fn describe(bar: &Bar, pins: &Pins, host: Host) -> String {
+    let hidden: Vec<&str> = segments_on(host)
         .filter(|s| !(s.get)(bar))
         .map(|s| s.label)
         .collect();
@@ -154,7 +169,8 @@ struct State {
     clock_24h: gtk4::Switch,
     clock_date: gtk4::Switch,
     osd: gtk4::DropDown,
-    segments: Vec<gtk4::Switch>,
+    host: Host,
+    segments: Vec<(&'static Segment, gtk4::Switch)>,
     pin_size: gtk4::DropDown,
     pin_corner: gtk4::DropDown,
     status: gtk4::Label,
@@ -183,7 +199,7 @@ impl State {
             .iter()
             .position(|(_, in_bar)| *in_bar == bar.osd_in_bar);
         self.osd.set_selected(osd.unwrap_or(0) as u32);
-        for (segment, switch) in SEGMENTS.iter().zip(&self.segments) {
+        for (segment, switch) in &self.segments {
             switch.set_active((segment.get)(&bar));
         }
         let pins = settings.pins();
@@ -195,7 +211,7 @@ impl State {
         form::set_source(
             &self.status,
             settings.bar.is_some() || settings.pins.is_some(),
-            &describe(&bar, &pins),
+            &describe(&bar, &pins, self.host),
         );
     }
 }
@@ -207,6 +223,10 @@ pub struct BarPane {
 
 impl BarPane {
     pub fn new() -> Self {
+        Self::on(Host::here())
+    }
+
+    fn on(host: Host) -> Self {
         let root = form::pane();
 
         let settings = store::current();
@@ -231,13 +251,13 @@ impl BarPane {
             "What the bar shows at its right end. A hidden one keeps working; it is only not shown.",
         );
         let mut segments = Vec::new();
-        for segment in &SEGMENTS {
+        for segment in segments_on(host) {
             let (row, switch) = switch_row(segment.label, segment.hint, (segment.get)(&bar));
             if let Some(line) = subtitle_for(segment.label) {
                 form::subtitle(&row, line);
             }
             segments_group.append(&row);
-            segments.push(switch);
+            segments.push((segment, switch));
         }
 
         let osd_group = section_box(
@@ -284,6 +304,7 @@ impl BarPane {
             clock_24h: clock_24h.clone(),
             clock_date: clock_date.clone(),
             osd: osd.clone(),
+            host,
             segments: segments.clone(),
             pin_size: pin_size.clone(),
             pin_corner: pin_corner.clone(),
@@ -313,11 +334,11 @@ impl BarPane {
                 }
             });
         }
-        for (index, switch) in segments.iter().enumerate() {
+        for (segment, switch) in segments {
             let state = state.clone();
             switch.connect_active_notify(move |s| {
                 let on = s.is_active();
-                state.edit_bar(|b| (SEGMENTS[index].set)(b, on));
+                state.edit_bar(|b| (segment.set)(b, on));
             });
         }
         {
@@ -395,9 +416,51 @@ pub const SEARCH: &[Entry] = &[
     row("Pins & previews", "Corner", "Where pins stand on screen", &["pin position", "pin corner", "pinned workspace", "placement", "picture in picture", "pip"]).keys(&["pins.corner"]),
 ];
 
+/// [`SEARCH`] without the rows `host` does not have.
+pub fn search(host: Host) -> &'static [Entry] {
+    posture_settings_kit::search::only(SEARCH, |e| on_host(e.title, host))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_a_host_with_fyr_and_nx_has_their_switches() {
+        posture_ui::gtk_test::run("bar pane by host", || {
+            let labels = |host| -> Vec<&str> {
+                let pane = BarPane::on(host);
+                pane.state.segments.iter().map(|(s, _)| s.label).collect()
+            };
+            let (full, bare) = (labels(Host::FULL), labels(Host::BARE));
+            assert_eq!(full.len(), SEGMENTS.len());
+            assert_eq!(bare.len(), SEGMENTS.len() - 2);
+            assert!(!bare.contains(&"Fyr") && !bare.contains(&"System update"));
+        });
+    }
+
+    #[test]
+    fn a_row_the_host_does_not_have_is_not_searched() {
+        let has = |host, title: &str| search(host).iter().any(|e| e.title == title);
+        for title in ["Fyr", "System update"] {
+            assert!(has(Host::FULL, title), "{title}");
+            assert!(!has(Host::BARE, title), "{title}");
+        }
+        assert_eq!(search(Host::FULL).len(), SEARCH.len());
+        assert_eq!(search(Host::BARE).len(), SEARCH.len() - 2);
+    }
+
+    #[test]
+    fn the_status_line_names_no_segment_the_host_does_not_have() {
+        let bar = Bar {
+            fyr: false,
+            nx_update: false,
+            ..Bar::default()
+        };
+        let line = |host| describe(&bar, &Pins::default(), host);
+        assert!(line(Host::FULL).contains("fyr"));
+        assert!(!line(Host::BARE).contains("fyr") && !line(Host::BARE).contains("update"));
+    }
 
     #[test]
     fn every_segment_switch_moves_exactly_one_field() {

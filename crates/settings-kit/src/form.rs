@@ -348,7 +348,8 @@ pub fn footer(buttons: &[&gtk4::Button]) -> (gtk4::Box, gtk4::Label) {
 }
 
 /// "Copy as Nix": `render` on click, into the clipboard, and `done` on the
-/// status line to say where to paste it.
+/// status line to say where to paste it. The place is a file of the
+/// nixos-config, so the button shows only on a machine that has one.
 pub fn copy_button(
     status: &gtk4::Label,
     hint: &str,
@@ -356,6 +357,7 @@ pub fn copy_button(
     render: impl Fn() -> Option<String> + 'static,
 ) -> gtk4::Button {
     let button = action_button("Copy as Nix", hint);
+    button.set_visible(posture_host::Host::here().nx);
     let status = status.clone();
     button.connect_clicked(move |_| {
         let Some(text) = render() else {

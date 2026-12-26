@@ -27,7 +27,7 @@ own variables, `POSTURE_` the program's.
 
 ## Code layout
 
-The code is a Cargo workspace of 44 crates. Nix builds each crate as its own derivation (`nix/package.nix`, from the generated `Cargo.nix`), so a rebuild compiles the crate you changed, the crates that use it and the binary. Everything else comes from the store.
+The code is a Cargo workspace of 45 crates. Nix builds each crate as its own derivation (`nix/package.nix`, from the generated `Cargo.nix`), so a rebuild compiles the crate you changed, the crates that use it and the binary. Everything else comes from the store.
 
 | Layer | Crates | What they hold |
 |---|---|---|
@@ -36,7 +36,8 @@ The code is a Cargo workspace of 44 crates. Nix builds each crate as its own der
 | | `model` | the settings schema and store, keyboard layouts, the wallpaper's parsing |
 | | `base-gtk` | the base that needs a widget: surface opacity, the widget census, frame statistics, the Helm's handoff |
 | | `ui` | the theme, layer-shell surfaces, motion, the glass material and the UI components |
-| Services | `system` | the small services: power, battery, clipboard, inhibitors, tray, MPRIS, task state, the wallpaper, the session actions; every `systemctl` and `systemd-run`, and the nx runner both settings panes deploy with |
+| Services | `system` | the small services: power, battery, clipboard, inhibitors, tray, MPRIS, task state, the wallpaper, the session actions; every `systemctl` and `systemd-run` |
+| | `host` | what only some machines have: `nx` and its nixos-config, and the Fyr daemon. `Host::here()` says which this one has, and what draws them asks it first. `POSTURE_HOST=none` (or `nx,fyr`) renders as another machine |
 | | `audio`, `devices`, `notifyd`, `displays`, `cast`, `ambient` | sound; network, input and Bluetooth; the notification daemon; output management; casting; night light and the wallpaper on battery |
 | Features | `jump`, `screenshot`, `fp`, `switch-user`, `auth-card`, `lock`, `greet`, `idle`, `polkit`, `notifications`, `widgets` | Super+Tab and the key sheet; screenshots and reports; fingerprints; user switching; the card the lock screen and the greeter share; the lock screen; the greeter; the idle manager; the polkit agent; the popups; the panel's sections |
 | Settings | `settings-kit`, `launcher`, `settings-<pane>` (ten), `settings` | the form helpers and the search index; the launcher, which searches it too; one crate per pane; the window that holds them |

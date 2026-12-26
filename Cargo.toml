@@ -33,6 +33,7 @@ posture-tokens = { path = "crates/tokens" }
 posture-model = { path = "crates/model" }
 posture-ui = { path = "crates/ui" }
 posture-system = { path = "crates/system" }
+posture-host = { path = "crates/host" }
 posture-audio = { path = "crates/audio" }
 posture-devices = { path = "crates/devices" }
 posture-notifyd = { path = "crates/notifyd" }
@@ -138,6 +139,8 @@ opt-level = 1
 [profile.release.package.posture-ui]
 opt-level = 1
 [profile.release.package.posture-system]
+opt-level = 1
+[profile.release.package.posture-host]
 opt-level = 1
 [profile.release.package.posture-audio]
 opt-level = 1
