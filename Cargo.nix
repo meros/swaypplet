@@ -5410,10 +5410,6 @@ rec {
             packageId = "posture-label";
           }
           {
-            name = "posture-launcher";
-            packageId = "posture-launcher";
-          }
-          {
             name = "posture-model";
             packageId = "posture-model";
           }
@@ -6209,10 +6205,6 @@ rec {
             name = "gtk4";
             packageId = "gtk4";
             features = [ "v4_14" ];
-          }
-          {
-            name = "gtk4-layer-shell";
-            packageId = "gtk4-layer-shell";
           }
           {
             name = "log";

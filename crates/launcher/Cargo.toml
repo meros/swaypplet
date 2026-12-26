@@ -14,7 +14,6 @@ posture-system.workspace = true
 posture-jump.workspace = true
 posture-settings-kit.workspace = true
 gtk4.workspace = true
-gtk4-layer-shell.workspace = true
 glib.workspace = true
 serde.workspace = true
 serde_json.workspace = true

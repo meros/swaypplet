@@ -8,11 +8,9 @@
 //!   order the protocols allow.
 //! - [`PerMonitor`]: one of something per output, following hotplug.
 //! - [`FlatSheet`]: one colour over a whole output, without buffers.
-//! - [`fit`]: a card fitted to the output it opened on.
 //! - [`layer`]: the layer-shell window underneath all of them. Only this
 //!   module creates one (design lint `layer-window`).
 
-pub mod fit;
 mod flat;
 pub mod layer;
 mod namespace;
