@@ -4,9 +4,9 @@
 #   dev/readme-shots.sh [--bin PATH] [--only REGEX] [--raw DIR]
 #
 # Writes docs/screenshots/*.webp. Devices, networks and notifications are
-# the harness's invented ones; the settings, the launcher's history and the
-# wallpaper are made here, so nothing of the machine's owner is in a shot
-# except the key bindings and the look of the session's Poise config.
+# the harness's invented ones. The settings, the launcher's history, the
+# wallpaper and the key bindings are made here, so nothing of the machine's
+# owner is in a shot except the look of the session's Poise config.
 # --raw keeps the full PNGs, for looking at what a crop left out.
 #
 # POISE_BIN, GRIM_BIN, WTYPE_BIN: the tools, from PATH by default.
@@ -39,8 +39,6 @@ page() { printf '#!/bin/sh\nbat --paging=never --color=always --theme=gruvbox-da
 page left 40:110 crates/tokens/src/motion.rs
 page right 1:70 crates/tokens/src/material.rs
 export PSTR_COMPOSITOR=poise PSTR_LOOK=live PSTR_WALLPAPER="$W/wall.jpg" PSTR_SCALE=2
-# Whose bindings the key sheet shows.
-export PSTR_KEYBINDS_FROM="${PSTR_KEYBINDS_FROM:-${PSTR_GLASS_FROM:-$HOME/.config/poise/config}}"
 export PSTR_BEFORE="exec alacritty -e $W/left | exec alacritty -e $W/right"
 export POSTURE_NET_FIXTURE="${POSTURE_NET_FIXTURE:-wifi}" POSTURE_FAKE_BLUETOOTH=1
 
@@ -83,8 +81,22 @@ wipe() {
     -delay 4 $(ls -r "$d"/[0-9]*.png) -loop 0 -quality 82 "$OUT/hero.webp" && echo "wrote hero.webp"
 }
 
-grep '^bindsym' "$PSTR_KEYBINDS_FROM" 2>/dev/null \
-  | grep -vE 'systemd-run|brightnessctl|fyr-app|calc-toggle|log-out|poise_' > "$W/keys"
+# The key sheet's bindings are made here, so that it never shows somebody's own.
+cat > "$W/keys" <<'KEYS'
+bindsym Mod4+Return exec alacritty
+bindsym Mod4+q kill
+bindsym Mod4+f fullscreen toggle
+bindsym Mod4+Left focus left
+bindsym Mod4+Right focus right
+bindsym Mod4+Up focus up
+bindsym Mod4+Down focus down
+bindsym Mod4+1 workspace number 1
+bindsym Mod4+2 workspace number 2
+bindsym Mod4+3 workspace number 3
+bindsym Mod4+space nop posture toggle
+bindsym --no-repeat Mod4+Tab exec posture jump step
+bindsym Print exec posture screenshot region
+KEYS
 export PSTR_KEYBINDS_FROM="$W/keys"
 
 for t in dark light; do
