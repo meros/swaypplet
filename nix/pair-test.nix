@@ -58,7 +58,9 @@ pkgs.testers.runNixOSTest {
     };
 
   testScript = ''
+    import contextlib
     import json
+    import re
     import shlex
 
     UNITS = ["posture", "posture-idle", "posture-polkit-agent"]
@@ -92,7 +94,6 @@ pkgs.testers.runNixOSTest {
             if done:
                 return
             machine.sleep(1)
-        shot("failed")
         raise Exception(f"not {what}: {seen}")
 
 
@@ -147,11 +148,12 @@ pkgs.testers.runNixOSTest {
         )
 
 
-    def log_in(command):
-        """Choose the session that runs `command`, then name and password."""
+    def log_in(session):
+        """Choose the session, then name and password. `session` is a pattern
+        for its name as the text recognition reads it."""
         machine.wait_for_text("Username", timeout=300)
         for _ in range(4):
-            if command in machine.get_screen_text():
+            if re.search(session, machine.get_screen_text()):
                 break
             machine.send_key("f3")
             machine.sleep(1)
@@ -159,9 +161,11 @@ pkgs.testers.runNixOSTest {
             machine.send_key("down")
             machine.send_key("ret")
             machine.sleep(1)
+        else:
+            raise Exception(f"no session {session} to choose")
         machine.send_chars("alice\n")
         machine.wait_for_text("Password", timeout=120)
-        shot(f"login-{command}")
+        shot("login")
         machine.send_chars("correct horse\n")
 
 
@@ -170,23 +174,38 @@ pkgs.testers.runNixOSTest {
             machine.wait_until_succeeds(alice(f"systemctl --user is-active {unit}"), timeout=300)
 
 
+    went_wrong = []
+
+
+    @contextlib.contextmanager
+    def step(name):
+        """A subtest that lets the next ones run too when it fails: one run
+        shows all that is wrong. The last line of the test fails then."""
+        try:
+            with subtest(name):
+                yield
+        except Exception as error:
+            shot("wrong")
+            went_wrong.append(f"{name}: {error}")
+
+
     machine.wait_for_unit("greetd.service")
 
     with subtest("a login to Poise brings up Posture"):
-        log_in("poise-session")
+        log_in("Poise")
         shell_runs()
         until("the bar", shows("posture-bar"))
         logged("posture-polkit-agent", "polkit agent registered for session")
         machine.sleep(8)
         shot("first-screen")
 
-    with subtest("Super+Return opens a terminal"):
+    with step("Super+Return opens a terminal"):
         machine.send_key("meta_l-ret")
         machine.wait_until_succeeds("pgrep -u alice -x foot", timeout=120)
         machine.sleep(3)
         shot("terminal")
 
-    with subtest("Super+Space opens the launcher, and it starts a program"):
+    with step("Super+Space opens the launcher, and it starts a program"):
         machine.send_key("meta_l-spc")
         until("the launcher", typing_in("posture"))
         machine.sleep(3)
@@ -200,7 +219,7 @@ pkgs.testers.runNixOSTest {
         machine.sleep(2)
         shot("two-terminals")
 
-    with subtest("Super+F1 shows the keys"):
+    with step("Super+F1 shows the keys"):
         machine.send_key("meta_l-f1")
         until("the keys", shows("posture-keybinds"))
         machine.sleep(3)
@@ -208,7 +227,7 @@ pkgs.testers.runNixOSTest {
         machine.send_key("esc")
         until("closed", hides("posture-keybinds"))
 
-    with subtest("Super+Tab goes back to the workspace before"):
+    with step("Super+Tab goes back to the workspace before"):
         machine.send_key("meta_l-2")
         machine.sleep(2)
         shot("empty-workspace")
@@ -219,13 +238,13 @@ pkgs.testers.runNixOSTest {
             timeout=30,
         )
 
-    with subtest("Print takes a picture"):
+    with step("Print takes a picture"):
         machine.send_key("meta_l-print")
         machine.wait_until_succeeds("ls /home/alice/Pictures/Screenshots/screenshot-*.png", timeout=60)
         machine.sleep(1)
         shot("after-a-screenshot")
 
-    with subtest("Super+Ctrl+L locks, and only the password opens it"):
+    with step("Super+Ctrl+L locks, and only the password opens it"):
         machine.send_key("meta_l-ctrl-l")
         until("locked", locked(True))
         machine.sleep(4)
@@ -240,7 +259,7 @@ pkgs.testers.runNixOSTest {
         until("unlocked", locked(False))
         machine.sleep(2)
 
-    with subtest("a question for an administrator is one password dialog"):
+    with step("a question for an administrator is one password dialog"):
         machine.succeed(in_session("poisectl exec systemctl start errand"))
         until("the dialog", typing_in("posture-polkit"))
         machine.sleep(3)
@@ -249,7 +268,7 @@ pkgs.testers.runNixOSTest {
         machine.wait_for_file("/run/errand-done", timeout=60)
         until("closed", hides("posture-polkit"))
 
-    with subtest("a program's notification shows"):
+    with step("a program's notification shows"):
         machine.succeed(alice(
             "busctl --user call org.freedesktop.Notifications /org/freedesktop/Notifications"
             " org.freedesktop.Notifications Notify 'susssasa{sv}i' Mail 0 ''' 'New message'"
@@ -259,7 +278,7 @@ pkgs.testers.runNixOSTest {
         machine.sleep(2)
         shot("notification")
 
-    with subtest("an app that asks for the screen gets what is chosen"):
+    with step("an app that asks for the screen gets what is chosen"):
         machine.succeed(alice("${share}/bin/ask-to-share > /tmp/share.log 2>&1 &"))
         until("the chooser", shows("posture-window-picker"), 90)
         machine.sleep(4)
@@ -270,7 +289,7 @@ pkgs.testers.runNixOSTest {
         said = machine.succeed("cat /tmp/share.log")
         assert "shared" in said, said
 
-    with subtest("Poise is replaced, and Posture stays and sets up its glass again"):
+    with step("Poise is replaced, and Posture stays and sets up its glass again"):
         def main_pid():
             return machine.succeed(alice("systemctl --user show posture -P MainPID")).strip()
 
@@ -291,12 +310,12 @@ pkgs.testers.runNixOSTest {
         machine.sleep(3)
         shot("after-the-switch")
 
-    with subtest("nothing crashed on the way"):
+    with step("nothing crashed on the way"):
         for unit in UNITS:
             assert machine.succeed(alice(f"systemctl --user show {unit} -P NRestarts")).strip() == "0", unit
         machine.succeed("test -z \"$(coredumpctl list --no-legend 2>/dev/null)\"")
 
-    with subtest("Super+Shift+E asks, and logs out"):
+    with step("Super+Shift+E asks, and logs out"):
         machine.send_key("meta_l-shift-e")
         until("the question", typing_in("posture"))
         machine.sleep(3)
@@ -304,11 +323,13 @@ pkgs.testers.runNixOSTest {
         machine.send_key("ret")
         machine.wait_until_fails("pgrep -u alice -f poise-host", timeout=120)
 
-    with subtest("the old session still starts, with Posture"):
-        log_in("sway")
+    with step("the old session still starts, with Posture"):
+        log_in("S[wu]ay")
         machine.wait_until_succeeds("pgrep -u alice -x sway", timeout=120)
         shell_runs()
         machine.sleep(10)
         shot("sway")
+
+    assert not went_wrong, "\n".join(went_wrong)
   '';
 }
