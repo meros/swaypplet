@@ -1,0 +1,17 @@
+[Unit]
+Description=Posture idle manager: dim, lock, screen off, suspend
+PartOf=graphical-session.target
+After=graphical-session.target
+ConditionEnvironment=SWAYSOCK
+ConditionUser=!@system
+
+[Service]
+ExecStart=/usr/bin/posture idle
+SyslogIdentifier=posture-idle
+# It says when it locked and why; the lock screen is its child and logs here.
+Environment=RUST_LOG=info
+Restart=on-failure
+RestartSec=1
+
+[Install]
+WantedBy=graphical-session.target

@@ -1,0 +1,11 @@
+[Unit]
+Description=Save a report of a Posture crash on this computer
+# Started by posture.service when it fails. A crash loop is saved once and
+# then counted; this caps the attempts.
+StartLimitIntervalSec=600
+StartLimitBurst=3
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/posture crash-report
+SyslogIdentifier=posture-crash-report
