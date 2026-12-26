@@ -14,9 +14,11 @@ Posture brings those parts into one program with a single settings store and col
 change reaches all of them at the same time.
 
 Posture is made as a pair with the [Poise](https://github.com/meros/poise) compositor. Poise places
-your windows and draws glass behind Posture's cards, and each program works without the other.
-Posture is an early version (0.1.0), and [Limitations](#limitations) lists what is tested and what
-is not supported yet.
+your windows and draws glass behind Posture's cards, and each program works without the other. On
+GitHub, [a test on main](nix/pair-test.nix) installs and uses them together in a NixOS virtual
+machine, covering login, launcher, lock, password dialog, screen sharing, and log out. Posture is an
+early version (0.1.0), and [Limitations](#limitations) lists what is tested and what is not
+supported yet.
 
 ## Features
 
