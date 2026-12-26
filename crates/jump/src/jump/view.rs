@@ -154,7 +154,7 @@ impl View {
     /// workspace changed shape or the view was stopped.
     pub fn show_scene(&mut self, scene: Option<Scene>) {
         let wanted = Shown::Workspace(scene);
-        if self.shown == wanted && self.feed.as_ref().is_some_and(Feed::is_alive) {
+        if self.shown == wanted && self.feed.as_ref().is_some_and(Feed::is_current) {
             return;
         }
         let Shown::Workspace(scene) = &wanted else {
@@ -185,7 +185,7 @@ impl View {
     /// Show `crop` of the window `id`, which is `size` in sway's pixels.
     pub fn show_region(&mut self, id: &str, crop: Crop, size: (i32, i32)) {
         let wanted = Shown::Region(id.to_string(), size);
-        if self.shown == wanted && self.feed.as_ref().is_some_and(Feed::is_alive) {
+        if self.shown == wanted && self.feed.as_ref().is_some_and(Feed::is_current) {
             return;
         }
         self.clear();
