@@ -44,7 +44,7 @@ fn base() -> Snapshot {
         wwan_enabled: None,
         bluetooth_powered: Some(true),
         active: ActiveConnection::Wifi {
-            ssid: "Björkhagen 5G".into(),
+            ssid: "Example 5G".into(),
             signal: 82,
             device: "wlp0s20f3".into(),
             freq_mhz: Some(5180),
@@ -60,29 +60,29 @@ fn base() -> Snapshot {
             freq_mhz: Some(5180),
             security: "WPA3".into(),
             metered: Metered::No,
-            connection_id: Some("Björkhagen 5G".into()),
+            connection_id: Some("Example 5G".into()),
             power_saving: false,
         }),
         connectivity: ConnectivityState::Full,
         portal_uri: Some("http://nmcheck.gnome.org/check_network_status.txt".into()),
         networks: vec![
-            wifi("Björkhagen 5G", 82, "WPA3", 5180, true, true),
-            wifi("Björkhagen", 74, "WPA2", 2437, true, false),
-            wifi("Kafé Torget", 61, "", 2412, false, false),
+            wifi("Example 5G", 82, "WPA3", 5180, true, true),
+            wifi("Example", 74, "WPA2", 2437, true, false),
+            wifi("Demo Café", 61, "", 2412, false, false),
             wifi("Router-4F2C", 55, "WPA2", 5500, false, false),
-            wifi("iPhone (Ada)", 44, "WPA2 WPA3", 5745, false, false),
-            wifi("Hus 12 gäst", 28, "WPA2", 2462, false, false),
+            wifi("Demo phone", 44, "WPA2 WPA3", 5745, false, false),
+            wifi("Guest network", 28, "WPA2", 2462, false, false),
         ],
         saved: vec![
             SavedNetwork {
-                id: "Björkhagen 5G".into(),
-                ssid: "Björkhagen 5G".into(),
+                id: "Example 5G".into(),
+                ssid: "Example 5G".into(),
                 autoconnect: true,
                 last_used: 1_790_400_000,
             },
             SavedNetwork {
-                id: "Björkhagen".into(),
-                ssid: "Björkhagen".into(),
+                id: "Example".into(),
+                ssid: "Example".into(),
                 autoconnect: true,
                 last_used: 1_790_300_000,
             },
@@ -132,7 +132,7 @@ pub fn snapshot(name: &str) -> Snapshot {
             s.networks[0].in_use = false;
             s.wifi_state = 70;
             s.activating = Some(Activation {
-                ssid: "Björkhagen 5G".into(),
+                ssid: "Example 5G".into(),
                 stage: "Getting an address…",
             });
         }
@@ -146,7 +146,7 @@ pub fn snapshot(name: &str) -> Snapshot {
         }
         "portal" => {
             s.active = ActiveConnection::Wifi {
-                ssid: "Kafé Torget".into(),
+                ssid: "Demo Café".into(),
                 signal: 61,
                 device: "wlp0s20f3".into(),
                 freq_mhz: Some(2412),
@@ -155,7 +155,7 @@ pub fn snapshot(name: &str) -> Snapshot {
                 d.freq_mhz = Some(2412);
                 d.bitrate_mbps = Some(72);
                 d.security = String::new();
-                d.connection_id = Some("Kafé Torget".into());
+                d.connection_id = Some("Demo Café".into());
                 d.metered = Metered::GuessYes;
             }
             s.connectivity = ConnectivityState::Portal;
@@ -202,7 +202,7 @@ pub fn snapshot(name: &str) -> Snapshot {
 
 /// The joining network a fixture failure belongs to.
 pub fn pending(name: &str) -> Option<String> {
-    (name == "wrong-password").then(|| "Björkhagen 5G".to_string())
+    (name == "wrong-password").then(|| "Example 5G".to_string())
 }
 
 pub fn tailscale(name: &str) -> Option<Status> {

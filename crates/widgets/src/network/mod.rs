@@ -1199,8 +1199,8 @@ mod tests {
     #[test]
     fn the_tile_says_why_wifi_is_in_its_state() {
         let st = |name: &str| wifi_tile_status(&posture_devices::network::fixture::snapshot(name));
-        assert_eq!(st(""), "Björkhagen 5G");
-        assert_eq!(st("connecting"), "Joining Björkhagen 5G…");
+        assert_eq!(st(""), "Example 5G");
+        assert_eq!(st("connecting"), "Joining Example 5G…");
         assert_eq!(st("airplane"), "Airplane mode");
         assert_eq!(st("service-down"), "");
         let mut off = posture_devices::network::fixture::snapshot("");
