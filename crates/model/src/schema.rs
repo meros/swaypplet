@@ -362,9 +362,6 @@ pub struct Bar {
     /// material, which is why this is a setting and not a build flag.
     #[serde(default)]
     pub osd_in_bar: bool,
-    /// The four-bay task board in the bar's right track (`bar/board.rs`).
-    #[serde(default)]
-    pub board: bool,
     /// The other segments of the right cluster. Hidden, not removed: the
     /// widget is still built and its service still runs.
     #[serde(default = "yes")]
@@ -408,7 +405,6 @@ impl Default for Bar {
             clock_24h: true,
             clock_date: false,
             osd_in_bar: false,
-            board: false,
             media: true,
             tray: true,
             messages: true,
@@ -1292,35 +1288,12 @@ pub struct DisplayOutput {
     pub adaptive_sync: Option<bool>,
 }
 
-/// How the extra screen (`posture_cast::output`) stands while a profile
-/// is on screen. It has no `match`: there is one extra screen at a time,
-/// and sway gives it a new name each time. A field left out keeps what the
-/// extra screen gets by default: 1920×1080 at 60 Hz, scale 1, to the right
-/// of the screens.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
-pub struct ExtraScreenLayout {
-    /// Width, height and refresh in mHz: `[1920, 1080, 60000]`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub mode: Option<[u32; 3]>,
-    /// The top-left corner in the layout, logical pixels.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub position: Option<[i32; 2]>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub scale: Option<f64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub transform: Option<OutputTransform>,
-}
-
 /// A named layout for one set of connected outputs.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct DisplayProfile {
     pub name: String,
     #[serde(default)]
     pub outputs: Vec<DisplayOutput>,
-    /// The extra screen's layout under this profile. Matching ignores it:
-    /// a cast that starts or stops never changes which profile fits.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub extra_screen: Option<ExtraScreenLayout>,
 }
 
 /// Display profiles, kanshi's job in the panel (`posture_displays`): the
@@ -1347,10 +1320,6 @@ impl Displays {
                         |s: Option<f64>| s.filter(|s| s.is_finite()).map(|s| s.clamp(0.25, 8.0));
                     for o in &mut p.outputs {
                         o.scale = fix(o.scale);
-                    }
-                    if let Some(e) = &mut p.extra_screen {
-                        e.scale = fix(e.scale);
-                        e.mode = e.mode.filter(|[w, h, _]| *w > 0 && *h > 0);
                     }
                     p
                 })
@@ -1477,64 +1446,42 @@ impl Input {
     }
 }
 
-/// What of the shell shows on an extra screen: a virtual output made for a
-/// TV or a VNC viewer (`posture_cast`). Off, the surface is not built
-/// there (one per output) or goes to one of the person's own screens
-/// (placed on the focused output); `shell::extra` holds the rules. All off
-/// by default: an extra screen is often a TV other people see.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
-pub struct ExtraScreens {
-    /// The bar (and its peek, which lives in it).
-    #[serde(default)]
-    pub bar: bool,
-    /// The workspace-name pill and its hover strip (`label`).
-    #[serde(default)]
-    pub workspace_names: bool,
-    /// The volume and brightness card.
-    #[serde(default)]
-    pub osd: bool,
-    /// The key binding sheet.
-    #[serde(default)]
-    pub key_sheet: bool,
-    /// Pins: a pin follows the focused output, or a screen instead.
-    #[serde(default)]
-    pub pins: bool,
-    /// Notification popups. Was `alerts.on_extra_screens` (see [`migrate`]).
-    #[serde(default)]
-    pub notifications: bool,
-}
-
-/// Bring a settings file written by an older build up to date, before its
-/// keys are checked. `alerts.on_extra_screens` became
-/// `extra_screens.notifications` when every surface got a switch; a value
-/// already in the new place wins. An `alerts` section left empty is
-/// removed, or it would hold every alert setting at its default over the
-/// system's.
+/// Take out of a settings file what an older build wrote and this one does
+/// not have, before its keys are checked: an old file then loads without a
+/// word about it, and the next save leaves it out. An `alerts` section left
+/// empty is removed, or it would hold every alert setting at its default
+/// over the system's.
 pub fn migrate(value: &mut Value) {
-    // The pins' frame rate, which is gone (2026-12-26).
-    if let Some(pins) = value.get_mut("pins").and_then(Value::as_object_mut) {
-        pins.remove("fps");
-    }
-    let Some(old) = value
-        .get_mut("alerts")
-        .and_then(Value::as_object_mut)
-        .and_then(|a| a.remove("on_extra_screens"))
-    else {
-        return;
-    };
-    if value["alerts"].as_object().is_some_and(|a| a.is_empty())
-        && let Some(root) = value.as_object_mut()
-    {
-        root.remove("alerts");
-    }
     let Some(root) = value.as_object_mut() else {
         return;
     };
-    let extra = root
-        .entry("extra_screens")
-        .or_insert_with(|| Value::Object(Default::default()));
-    if let Some(extra) = extra.as_object_mut() {
-        extra.entry("notifications").or_insert(old);
+    // The pins' frame rate (gone 2026-12-26).
+    if let Some(pins) = root.get_mut("pins").and_then(Value::as_object_mut) {
+        pins.remove("fps");
+    }
+    // The extra screen, for a TV or a VNC viewer (gone 2026-12-26).
+    root.remove("extra_screens");
+    if let Some(alerts) = root.get_mut("alerts").and_then(Value::as_object_mut)
+        && alerts.remove("on_extra_screens").is_some()
+        && alerts.is_empty()
+    {
+        root.remove("alerts");
+    }
+    // The bar's task board (gone 2026-12-26).
+    if let Some(bar) = root.get_mut("bar").and_then(Value::as_object_mut)
+        && bar.remove("board").is_some()
+        && bar.is_empty()
+    {
+        root.remove("bar");
+    }
+    if let Some(profiles) = root
+        .get_mut("displays")
+        .and_then(|d| d.get_mut("profiles"))
+        .and_then(Value::as_array_mut)
+    {
+        for profile in profiles.iter_mut().filter_map(Value::as_object_mut) {
+            profile.remove("extra_screen");
+        }
     }
 }
 
@@ -1569,8 +1516,6 @@ pub struct Settings {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub displays: Option<Displays>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub extra_screens: Option<ExtraScreens>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub input: Option<Input>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub devices: Option<Devices>,
@@ -1578,7 +1523,7 @@ pub struct Settings {
 
 impl Settings {
     /// The section names, in the order the file and the pane list them.
-    pub const SECTIONS: [&'static str; 16] = [
+    pub const SECTIONS: [&'static str; 15] = [
         "wallpaper",
         "look",
         "idle",
@@ -1592,7 +1537,6 @@ impl Settings {
         "night_light",
         "daylight",
         "displays",
-        "extra_screens",
         "input",
         "devices",
     ];
@@ -1600,7 +1544,7 @@ impl Settings {
     /// The sections with a system layer, which is every one but the
     /// wallpaper (its system default is the sway config's `bg` line) and the
     /// device names (a person's own).
-    pub const NIX_SECTIONS: [&'static str; 14] = [
+    pub const NIX_SECTIONS: [&'static str; 13] = [
         "look",
         "idle",
         "bar",
@@ -1613,7 +1557,6 @@ impl Settings {
         "night_light",
         "daylight",
         "displays",
-        "extra_screens",
         "input",
     ];
 
@@ -1636,11 +1579,6 @@ impl Settings {
     }
     pub fn alerts(&self) -> Alerts {
         self.alerts.or(system().alerts).unwrap_or_default()
-    }
-    pub fn extra_screens(&self) -> ExtraScreens {
-        self.extra_screens
-            .or(system().extra_screens)
-            .unwrap_or_default()
     }
     pub fn capture(&self) -> Capture {
         self.capture
@@ -1701,7 +1639,6 @@ impl Settings {
             night_light: Some(self.night_light()),
             daylight: Some(self.daylight()),
             displays: Some(self.displays()),
-            extra_screens: Some(self.extra_screens()),
             input: Some(self.input()),
             devices: self.devices.clone(),
         }
@@ -1733,7 +1670,6 @@ impl Settings {
             night_light: Some(NightLight::default()),
             daylight: Some(Daylight::default()),
             displays: Some(Displays::default()),
-            extra_screens: Some(ExtraScreens::default()),
             input: Some(Input::default()),
             devices: Some(Devices::default()),
         }
@@ -1915,7 +1851,6 @@ section!(Launcher, launcher, launcher);
 section!(NightLight, night_light, night_light);
 section!(Daylight, daylight, daylight);
 section!(Displays, displays, displays);
-section!(ExtraScreens, extra_screens, extra_screens);
 section!(Input, input, input);
 section!(Devices, devices, devices);
 
@@ -2229,7 +2164,7 @@ mod tests {
     fn reset_drops_one_section_or_all() {
         let mut s = Settings::default();
         s.set("idle.dim_level", serde_json::json!(40)).unwrap();
-        s.set("bar.board", serde_json::json!(true)).unwrap();
+        s.set("bar.clock_date", serde_json::json!(true)).unwrap();
         s.reset(Some("idle")).unwrap();
         assert!(s.idle.is_none() && s.bar.is_some());
         assert!(s.reset(Some("glass")).is_err());
@@ -2450,43 +2385,61 @@ mod tests {
     }
 
     #[test]
-    fn the_old_notification_switch_moves_to_extra_screens() {
+    fn a_file_with_the_extra_screen_loads_with_the_rest_of_it() {
         use serde_json::json;
-        // Switched on in the Alerts tab by the build before.
-        let mut v = json!({"alerts": {"stack": 4, "on_extra_screens": true}});
-        migrate(&mut v);
-        assert_eq!(
-            v,
-            json!({"alerts": {"stack": 4}, "extra_screens": {"notifications": true}})
-        );
-        assert!(unknown_keys(&v).is_empty());
-        let s: Settings = serde_json::from_value(v).unwrap();
-        assert!(s.extra_screens().notifications);
-        assert_eq!(s.alerts().stack, 4);
-        // A value already in the new place wins; an emptied alerts goes.
         let mut v = json!({
-            "alerts": {"on_extra_screens": true},
-            "extra_screens": {"notifications": false, "bar": true}
+            "alerts": {"stack": 4, "on_extra_screens": true},
+            "extra_screens": {"bar": true, "notifications": true},
+            "displays": {"profiles": [{
+                "name": "desk",
+                "outputs": [{"match": {"name": "DP-1"}, "scale": 1.5}],
+                "extra_screen": {"mode": [1280, 720, 60000], "position": [960, 0]}
+            }]},
+            "bar": {"clock_24h": false}
         });
         migrate(&mut v);
-        assert_eq!(
-            v,
-            json!({"extra_screens": {"notifications": false, "bar": true}})
-        );
-        // Nothing to move: untouched.
-        let mut v = json!({"alerts": {"stack": 2}});
+        assert!(unknown_keys(&v).is_empty(), "{:?}", unknown_keys(&v));
+        let s: Settings = serde_json::from_value(v).unwrap();
+        assert_eq!(s.alerts().stack, 4);
+        assert!(!s.bar().clock_24h);
+        let profiles = s.displays().profiles;
+        assert_eq!(profiles.len(), 1);
+        assert_eq!(profiles[0].name, "desk");
+        assert_eq!(profiles[0].outputs[0].scale, Some(1.5));
+        // Alerts that held only the old switch follow the system again.
+        let mut v = json!({"alerts": {"on_extra_screens": true}});
         migrate(&mut v);
-        assert_eq!(v, json!({"alerts": {"stack": 2}}));
+        assert_eq!(v, json!({}));
+        // An empty section the user wrote, and a file of another shape, stay.
+        for same in [
+            json!({"alerts": {}}),
+            json!({"alerts": {"stack": 2}}),
+            json!([1]),
+        ] {
+            let mut v = same.clone();
+            migrate(&mut v);
+            assert_eq!(v, same);
+        }
     }
 
+    /// A file from before the bar's task board went keeps the bar's other
+    /// settings.
     #[test]
-    fn nothing_shows_on_an_extra_screen_by_default() {
-        let d = Settings::default().extra_screens();
-        assert_eq!(d, ExtraScreens::default());
-        assert!(!(d.bar || d.workspace_names || d.osd || d.key_sheet || d.pins || d.notifications));
-        // A file that names one switch leaves the others off.
-        let s: Settings = serde_json::from_str(r#"{"extra_screens": {"pins": true}}"#).unwrap();
-        assert!(s.extra_screens().pins && !s.extra_screens().bar);
+    fn a_file_with_the_task_board_loads_with_the_rest_of_it() {
+        use serde_json::json;
+        let mut v = json!({"bar": {"board": true, "clock_date": true, "tray": false}});
+        migrate(&mut v);
+        assert!(unknown_keys(&v).is_empty(), "{:?}", unknown_keys(&v));
+        let s: Settings = serde_json::from_value(v).unwrap();
+        assert!(s.bar().clock_date);
+        assert!(!s.bar().tray);
+        // A bar that held only the old switch follows the system again.
+        let mut v = json!({"bar": {"board": false}});
+        migrate(&mut v);
+        assert_eq!(v, json!({}));
+        let mut v = json!({"bar": {}});
+        migrate(&mut v);
+        assert_eq!(v, json!({"bar": {}}));
     }
 
     #[test]

@@ -84,7 +84,7 @@ pub fn is_open() -> bool {
     OPEN.with(|o| o.borrow().is_some())
 }
 
-/// Open the sheet on every screen pins may stand on, for a card `size` big.
+/// Open the sheet on every screen, for a card `size` big.
 /// `fixed` says whether the pin is fixed now, which offers "Follow focus".
 /// `done` runs once, with what was chosen; nothing happens while a sheet is
 /// already open.
@@ -98,13 +98,8 @@ pub fn choose(
     if is_open() {
         return;
     }
-    let connected = layer::connectors();
-    let allowed = posture_ui::shell::extra::Kind::Pins.allowed();
     let mut sheets = Vec::new();
-    for output in &connected {
-        if !posture_ui::shell::extra::shows(allowed, output, &connected) {
-            continue;
-        }
+    for output in &layer::connectors() {
         let monitor = layer::monitor_by_connector(output);
         let surface = Surface::builder(app, Namespace::PinSpot)
             .monitor(monitor.as_ref())

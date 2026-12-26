@@ -304,8 +304,8 @@ impl Surface {
     /// remaps it on every change to the monitor list (1.3.0,
     /// `monitors_changed` in gtk4-layer-shell.c), and sway places the new
     /// surface on the focused output again; while such a surface holds the
-    /// keyboard, sway gives a new output's workspace the focus, so making an
-    /// extra screen for a cast moved the open Helm onto the TV. Pinned, it
+    /// keyboard, sway gives a new output's workspace the focus, so
+    /// plugging in a monitor could move the open Helm onto it. Pinned, it
     /// stays where it opened: gtk4-layer-shell leaves a surface with a
     /// monitor alone, and only unpins it when that monitor goes away.
     /// Without an answer from sway it is left to the compositor, as before.

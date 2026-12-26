@@ -28,7 +28,7 @@ groups, `crates/settings/src/`:
 | Input | keyboard layouts, layout switch, Caps Lock, key repeat; touchpad and mouse; key steps, volume boost; the connected devices | `input`, `keys` |
 | Alerts | popup linger, corner and depth; quiet hours; quiet by context; what a screenshot becomes | `alerts`, `capture` |
 | Launcher | which kinds of result a search lists; ranking by use, and forgetting it | `launcher` |
-| Displays | where the outputs stand, and each one's mode, scale, rotation and adaptive sync; the profiles; the extra screen and what shows on it | `displays` (the profiles), `extra_screens` |
+| Displays | where the outputs stand, and each one's mode, scale, rotation and adaptive sync; the profiles | `displays` (the profiles) |
 | **This machine** | | |
 | System | nothing: it shows which nixos-config commit this host runs against origin/main, and runs `nx apply` or `nx` on a press | none |
 | Quality | nothing: the problem reports and crashes, to open, copy the path of or delete (docs/QUALITY.md) | none; `$XDG_STATE_HOME/posture/reports` |
@@ -60,14 +60,9 @@ from here reverts too. A hand layout is no profile; "Save as profile"
 stores the layout on screen. The Helm's displays page applies a profile
 that fits and lists what is connected; ordering, deleting and saving
 profiles, and turning outputs on and off, are this pane's; deleting one asks
-first (`ui::arm`). Both pages carry the same extra-screen rows
-(`widgets::display::extra_screen_list`): a virtual output sent to a TV or a
-VNC viewer, with Start and Stop. In the pane they head one "Extra screens"
-group, above the six switches for what shows on it ("Bar on extra screens"
-and the rest), and both lists drop their glyphs so they read in the pane's
-label and control columns. A control that the Helm gets for the Displays
-page goes in this pane too. Displays' Reset puts the system's profiles back
-and turns the six switches off; it asks first, since saved profiles go.
+first (`ui::arm`). A control that the Helm gets for the Displays page goes in
+this pane too. Displays' Reset puts the system's profiles back; it asks
+first, since saved profiles go.
 
 The System pane (`system_pane.rs`) has no settings. It reads
 what `nx status` prints, directly: the `configurationRevision` in each
@@ -204,8 +199,8 @@ and Bar tabs is `nix <section>` into the clipboard.
 ## How an edit reaches its reader
 
 - **Bar** rows are read in this process. `store::update` publishes through
-  `store::observe`, so the clock (`bar/clock.rs`), the board (`bar/mod.rs`)
-  and the OSD route (`app.rs`) follow at once. The panel also stats the
+  `store::observe`, so the clock (`bar/clock.rs`), the segments
+  (`bar/lib.rs`) and the OSD route (`app.rs`) follow at once. The panel also stats the
   file once a second (`store::watch`), so a CLI or hand edit lands in the
   live copy without a restart.
 - **Look**: the wallpaper is one `output * bg` command over sway IPC;
@@ -238,9 +233,7 @@ and Bar tabs is `nix <section>` into the clipboard.
   and `outputs`, each output a `match` of `name`, `make`, `model`,
   `serial` as globs, and optionally `enabled`, `mode` `[w, h, mHz]`,
   `position` `[x, y]`, `scale`, `transform` in sway's spelling, and
-  `adaptive_sync`; and optionally `extra_screen`, the extra screen's
-  `mode`, `position`, `scale` and `transform` under that profile, with no
-  `match`) are read in this process by `services::displays`, which
+  `adaptive_sync`) are read in this process by `services::displays`, which
   replaces kanshi over `zwlr_output_manager_v1`. A profile matches when its
   outputs claim every connected output, each a different one; the most
   specific match wins (an exact serial over make and model over a
@@ -250,13 +243,7 @@ and Bar tabs is `nix <section>` into the clipboard.
   configuration is tested before it is applied; one the compositor refuses
   leaves the outputs as they were and posts a notification. An output no
   profile names and the compositor left at scale 1 gets a scale from its
-  density (about 110 px per logical inch, in quarter steps). The extra
-  screen is never matched, so a cast that starts or stops leaves the
-  profile alone; the Displays tab arranges it like a screen (no Enabled,
-  no adaptive sync), "Save as profile" keeps its layout when one is on
-  (and keeps the profile's old one when none is), the layout goes with the
-  profile when it is shown, and a new cast makes its extra screen there
-  (`displays::extra_layout`). The section is
+  density (about 110 px per logical inch, in quarter steps). The section is
   replaced whole by the user's copy, so the first "Save current layout"
   copies the Nix profiles into the user file, and later Nix edits do not
   reach that account until Reset. From the command line,
@@ -285,26 +272,8 @@ and Bar tabs is `nix <section>` into the clipboard.
   it. The Look pane's group shows the day's resulting switch times
   (`theme::sun::switches_today`). The panel's Night Light tile and the display
   section's warmth slider edit this section too.
-- **Extra screens** (`extra_screens`: `bar`, `workspace_names`, `osd`,
-  `key_sheet`, `pins`, `notifications`, all default off) say what of the
-  shell shows on an extra screen, a virtual output made for a TV or a VNC
-  viewer (`services::cast`); the Displays pane's "Extra screens" group.
-  The rules are `shell::extra`'s. A surface built per output (the bar, the
-  workspace names, the OSD card, the key sheet) is not built on an extra
-  screen while its switch is off; `PerMonitor` reconciles on every
-  settings change and every monitor change, so a switch flipped while an
-  extra screen runs adds or drops it at once. A surface placed on the
-  focused output (pins, notification popups) goes, while its switch is off
-  and the focus is on an extra screen, to the screen it last used, else the
-  built-in panel, else the first screen; nothing is held back. A session of
-  only virtual outputs has no extra screen. `alerts.on_extra_screens`, the
-  first of these switches, is moved here when a file is read
-  (`schema::migrate`). In the nested harness every output is headless;
-  `POSTURE_SCREENS=HEADLESS-1,HEADLESS-2` counts those as screens, so a
-  further one is an extra screen.
 - **Alerts**: a popup reads linger, corner and depth as it is created and
-  keeps them (`notifications/stack.rs`), and whether it may land on an
-  extra screen from `extra_screens.notifications` (below); quiet hours is a 30 s tick plus an
+  keeps them (`notifications/stack.rs`); quiet hours is a 30 s tick plus an
   observer (`services/notifications/quiet.rs`), edge-triggered so a manual DND
   toggle inside the window stands. Quiet by context (`context_quiet`, the
   master switch, over `quiet_when_sharing`, `quiet_when_mirrored`,

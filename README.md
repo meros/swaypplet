@@ -128,11 +128,11 @@ Settings opens in place of the control panel, over whatever you are doing. Its t
 - **Displays** arranges your screens on live pictures of them, and names them by what they are.
 - **Quality** lists your problem reports and crashes. Super+Alt+Print saves a report with a screenshot and the recent log, and a crash saves one by itself. They stay on your computer and nothing is sent; copy a report's path to have an agent on your machine look at it.
 
-### Displays and extra screens
+### Displays
 
 <p align="center"><img src="docs/screenshots/displays.webp" alt="The Displays settings tab, with a live picture of the screen" width="100%"></p>
 
-In Settings, Displays saves your output layouts as profiles and applies the matching one by itself when its screens connect. You can also add an extra screen that is not a monitor. It can be a virtual output shown on a VNC viewer such as a tablet, or a screen cast to a TV or Nest Hub on the network. Because others may see it, nothing of the shell appears there unless you switch it on.
+In Settings, Displays saves your output layouts as profiles and applies the matching one by itself when its screens connect.
 
 <sub>Every picture here is made by `dev/readme-shots.sh`, which runs Posture under an offscreen Poise at scale 2 over a generated gradient (the Super+Tab one under SwayFX). Devices, networks and notifications are invented test data.</sub>
 
@@ -207,7 +207,6 @@ bindsym Print exec posture screenshot region
 | `posture polkit-agent` | the polkit authentication agent |
 | `posture settings get\|set …` | read and change settings from a script or a key binding |
 | `posture report [region\|window\|screen]` | a screenshot and a description, saved on this computer ([docs/QUALITY.md](docs/QUALITY.md)) |
-| `posture cast list` | the Cast devices on the network (TVs, Nest Hubs, speakers), from avahi |
 | `posture crash-report` | what systemd runs when the service fails: a crash report, saved on this computer |
 
 ## Documentation
