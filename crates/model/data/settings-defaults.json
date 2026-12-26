@@ -48,7 +48,6 @@
   },
   "pins": {
     "size": "medium",
-    "fps": 30,
     "corner": "bottom_right"
   },
   "keys": {

@@ -6,8 +6,10 @@
 //! Each tile is a toggle button (selection, focus and the arrow keys stay
 //! GTK's) holding a [`LivePicture`] fed by `jump::feed`, the capture the
 //! pins and the bar's peek share, of the whole output (`live::output_id`).
-//! The frames are cut on the GPU to the tile's size, ten a second at most,
-//! and only while the canvas is on screen: from [`SETTLE`] after it maps
+//! The frames are cut on the GPU to the tile's size, every one the screen
+//! shows. The screen this page is on has these pictures in it, so a frame
+//! there is damage that asks for the next; it ends once a frame looks as
+//! the last did (`gpu::Drawn::Same`), a few in. They come only while the canvas is on screen: from [`SETTLE`] after it maps
 //! (a tab flicked past starts no capture) until it unmaps. An
 //! output not on yet (switched on in the draft, not applied) has nothing to
 //! show and keeps the plain ground with its name.
@@ -39,9 +41,6 @@ use posture_ui::ui::screen_tile;
 use crate::arrange::{self, Draft, Fit, Rect};
 use crate::{Pane, SNAP};
 
-/// Frames a second each picture may take: enough to read as live, little
-/// for the compositor to copy.
-const FPS: u32 = 10;
 /// How long the canvas is on screen before its pictures are captured: a
 /// tab passed on the way to another starts and stops no capture.
 const SETTLE: std::time::Duration = std::time::Duration::from_millis(300);
@@ -613,7 +612,7 @@ impl Pane {
         }
         // The new subscription joins before the old one leaves, so a
         // stream they share keeps running.
-        let fed = feed::subscribe(wants, FPS, &live).map(|f| (key, f));
+        let fed = feed::subscribe(wants, &live).map(|f| (key, f));
         let old = std::mem::replace(&mut *c.feed.borrow_mut(), fed);
         drop(old);
         for tile in c.tiles.borrow().iter() {

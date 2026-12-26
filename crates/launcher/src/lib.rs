@@ -1601,8 +1601,7 @@ fn start_live(state: &Rc<RefCell<LauncherState>>) {
     if wants.is_empty() {
         return;
     }
-    let fps = posture_jump::jump::view::fps();
-    let sub = posture_jump::jump::feed::subscribe(wants, fps, &s.live);
+    let sub = posture_jump::jump::feed::subscribe(wants, &s.live);
     s.feed.replace(sub);
 }
 

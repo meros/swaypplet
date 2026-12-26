@@ -43,10 +43,6 @@ const ARM: Duration = Duration::from_millis(500);
 const REST: Duration = Duration::from_millis(70);
 /// How often the open windows are looked at for one that closed.
 const LOOK: Duration = Duration::from_millis(600);
-/// Frames per second of the picture, and of a screen of many windows.
-const FPS: u32 = 15;
-const FPS_MANY: u32 = 8;
-const MANY: usize = 4;
 
 /// The list's width and the picture's widest, in layout pixels.
 const LIST_W: i32 = 372;
@@ -230,7 +226,6 @@ async fn still_of(here: &Here, stage: (i32, i32), scale: f64) -> Option<gdk::Tex
             crop: None,
             size: (device(w), device(h)),
         }],
-        1,
         tx,
     );
     match glib::future_with_timeout(STILL, rx.recv()).await {
@@ -807,10 +802,8 @@ impl Card {
             return;
         }
         let wants = live.wants(None, self.scale());
-        let fps = if wants.len() > MANY { FPS_MANY } else { FPS };
         let (tx, rx) = async_channel::unbounded::<live::Frame>();
-        self.stream
-            .replace(Some(Stream::start_wants(wants, fps, tx)));
+        self.stream.replace(Some(Stream::start_wants(wants, tx)));
         let seen = self.seen.clone();
         let (weak, turn, asked) = (Rc::downgrade(self), self.turn.get(), Instant::now());
         glib::spawn_future_local(async move {

@@ -18,6 +18,7 @@ use gtk4::prelude::*;
 use gtk4::{gdk, glib};
 
 use super::live::{Crop, Frame, Want};
+use super::pace::Due;
 use super::scene::{self, Scene};
 
 /// Every picture a window's frames land on, by window identifier. Each
@@ -116,26 +117,33 @@ impl Live {
 
     /// Put a frame on every picture of its window, and hand back the
     /// texture it became, for a caller that keeps the last one.
-    pub fn frame(&self, frame: Frame) -> Option<gdk::Texture> {
+    pub fn frame(&self, mut frame: Frame) -> Option<gdk::Texture> {
         if !self.pictures.contains_key(&frame.id) {
             return None;
         }
+        let due = Due::new(std::mem::take(&mut frame.permits));
         let (id, texture) = if self.private {
             texture(frame)
         } else {
             remember(frame)
         }?;
-        self.show(&id, &texture);
+        self.show_due(&id, &texture, &due);
         Some(texture)
     }
 
     /// Put a texture on every picture of a window.
     pub fn show(&self, id: &str, texture: &gdk::Texture) {
+        self.show_due(id, texture, &Due::default());
+    }
+
+    /// [`Self::show`] for a live frame: the first picture to paint it lets
+    /// the next one be asked for.
+    pub fn show_due(&self, id: &str, texture: &gdk::Texture, due: &Due) {
         let Some(pics) = self.pictures.get(id) else {
             return;
         };
         for pic in pics {
-            pic.set_texture(texture.clone());
+            pic.set_frame(texture.clone(), due.clone());
             // The icon under it stops being visible once there are pixels;
             // the class lets the stylesheet drop the placeholder's panel too.
             if let Some(parent) = pic.parent() {
@@ -164,11 +172,10 @@ pub fn device_scale(widget: &impl IsA<gtk4::Widget>) -> f64 {
 
 /// A frame as a texture, and the window it is of.
 ///
-/// `None` when GTK would not take the frame's dmabuf; live frames are
-/// then off for the process (`gpu::refuse`), and the pictures keep what
-/// they had.
+/// `None` when GTK would not take the frame's dmabuf; live frames then
+/// stop for a while (`gpu::refuse`), and the pictures keep what they had.
 pub fn texture(frame: Frame) -> Option<(String, gdk::Texture)> {
-    if !super::gpu::usable() {
+    if super::gpu::refused_until().is_some() {
         // Dropped: its output buffer goes back at once.
         return None;
     }
@@ -552,7 +559,12 @@ fn placed((w, h): (f32, f32), (tw, th): (f32, f32), scale: f32) -> ((f32, f32, f
 
 #[cfg(test)]
 mod tests {
-    use super::{draw_size, extent, inner_corners, on_grid, outer_corners, place_in, placed};
+    use super::{
+        Due, LivePicture, draw_size, extent, inner_corners, on_grid, outer_corners, place_in,
+        placed,
+    };
+    use gtk4::prelude::*;
+    use gtk4::{gdk, glib};
 
     #[test]
     fn only_the_windows_on_the_pictures_corners_take_its_radius() {
@@ -679,6 +691,52 @@ mod tests {
             (0, 0, 440, 275)
         );
     }
+
+    /// A row out of view is drawn by GTK and clipped away: it must not ask
+    /// for frames, and must go on by itself once it is scrolled in.
+    #[test]
+    fn a_picture_scrolled_out_of_view_asks_for_no_frames() {
+        use crate::jump::pace::{Bell, Gate};
+        posture_ui::gtk_test::run("scrolled-out live picture", || {
+            let texture = || {
+                let bytes = glib::Bytes::from_owned(vec![255u8; 4 * 4 * 4]);
+                gdk::MemoryTexture::new(4, 4, gdk::MemoryFormat::R8g8b8a8, &bytes, 16)
+                    .upcast::<gdk::Texture>()
+            };
+            let list = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+            let pictures = [(); 2].map(|()| {
+                let picture = LivePicture::new();
+                picture.set_size_request(100, 100);
+                list.append(&picture);
+                // Far apart, so the second starts below the edge.
+                let gap = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+                gap.set_size_request(100, 400);
+                list.append(&gap);
+                picture
+            });
+            let view = gtk4::ScrolledWindow::new();
+            view.set_child(Some(&list));
+            view.set_propagate_natural_height(false);
+            view.set_size_request(120, 150);
+            view.set_valign(gtk4::Align::Start);
+            view.set_vexpand(false);
+            let window = gtk4::Window::new();
+            window.set_child(Some(&view));
+            window.present();
+            let gates = [(); 2].map(|()| Gate::new(Bell::new().unwrap()));
+            for (picture, gate) in pictures.iter().zip(&gates) {
+                while gate.open() {
+                    picture.set_frame(texture(), Due::new(vec![gate.take()]));
+                }
+            }
+            posture_ui::gtk_test::wait_until("the one in view is painted", || gates[0].open());
+            posture_ui::gtk_test::settle(200);
+            assert!(!gates[1].open(), "it asked for frames out of view");
+            view.vadjustment().set_value(450.0);
+            posture_ui::gtk_test::wait_until("scrolled in, it goes on", || gates[1].open());
+            window.destroy();
+        });
+    }
 }
 
 mod picture_imp {
@@ -687,6 +745,8 @@ mod picture_imp {
     use gtk4::prelude::*;
     use gtk4::subclass::prelude::*;
     use gtk4::{gdk, glib, graphene, gsk};
+
+    use super::Due;
 
     #[derive(Default)]
     pub struct LivePicture {
@@ -697,6 +757,11 @@ mod picture_imp {
         pub device_box: std::cell::Cell<Option<(u32, u32)>>,
         /// Corner radii, top left first and clockwise; all 0 is square.
         pub corners: std::cell::Cell<[f32; 4]>,
+        /// What the frames set since the last paint hold.
+        pub due: RefCell<Vec<Due>>,
+        /// The scrolled window it is in, while mapped, and what listens to
+        /// its scrolling.
+        pub scrolled: RefCell<Option<(gtk4::ScrolledWindow, Vec<glib::SignalHandlerId>)>>,
     }
 
     #[glib::object_subclass]
@@ -708,8 +773,70 @@ mod picture_imp {
 
     impl ObjectImpl for LivePicture {}
 
+    impl LivePicture {
+        /// Whether any of it is inside the scrolled window it is in.
+        fn in_view(&self) -> bool {
+            let scrolled = self.scrolled.borrow();
+            let Some((view, _)) = &*scrolled else {
+                return true;
+            };
+            self.obj().compute_bounds(view).is_none_or(|b| {
+                let (w, h) = (view.width() as f32, view.height() as f32);
+                b.x() < w && b.y() < h && b.x() + b.width() > 0.0 && b.y() + b.height() > 0.0
+            })
+        }
+    }
+
     impl WidgetImpl for LivePicture {
+        fn map(&self) {
+            self.parent_map();
+            let obj = self.obj();
+            let Some(view) = obj
+                .ancestor(gtk4::ScrolledWindow::static_type())
+                .and_downcast::<gtk4::ScrolledWindow>()
+            else {
+                return;
+            };
+            // GTK keeps what a row drew and only moves it when the list
+            // scrolls. A picture that comes into view has to paint again to
+            // ask for the frames it did without.
+            let listeners = [view.vadjustment(), view.hadjustment()]
+                .iter()
+                .map(|adjustment| {
+                    let weak = obj.downgrade();
+                    adjustment.connect_value_changed(move |_| {
+                        if let Some(pic) = weak.upgrade()
+                            && !pic.imp().due.borrow().is_empty()
+                        {
+                            pic.queue_draw();
+                        }
+                    })
+                })
+                .collect();
+            self.scrolled.replace(Some((view, listeners)));
+        }
+
+        fn unmap(&self) {
+            if let Some((view, listeners)) = self.scrolled.take() {
+                for (adjustment, id) in [view.vadjustment(), view.hadjustment()]
+                    .iter()
+                    .zip(listeners)
+                {
+                    adjustment.disconnect(id);
+                }
+            }
+            self.parent_unmap();
+        }
+
         fn snapshot(&self, snapshot: &gtk4::Snapshot) {
+            // Seen: the frames it was sent since the last paint make room
+            // for the next. GTK draws a row that is scrolled out too, and
+            // clips it away; that one is sent no more.
+            if !self.due.borrow().is_empty() && self.in_view() {
+                for due in self.due.take() {
+                    due.painted();
+                }
+            }
             let Some(texture) = &*self.texture.borrow() else {
                 return;
             };
@@ -802,6 +929,14 @@ impl LivePicture {
         use gtk4::subclass::prelude::ObjectSubclassIsExt;
         self.imp().texture.replace(Some(texture));
         self.queue_draw();
+    }
+
+    /// [`Self::set_texture`] with a live frame's, whose permits are given
+    /// back when it is painted. Those of a frame it replaces stay too.
+    fn set_frame(&self, texture: gdk::Texture, due: Due) {
+        use gtk4::subclass::prelude::ObjectSubclassIsExt;
+        self.imp().due.borrow_mut().push(due);
+        self.set_texture(texture);
     }
 }
 

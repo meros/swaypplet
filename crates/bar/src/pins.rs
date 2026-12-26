@@ -32,8 +32,6 @@ const PIN_OUTLINE: &str = "\u{f0931}";
 /// A pin's picture in the popover, 16:10.
 const ROW_W: i32 = 192;
 const ROW_H: i32 = 120;
-/// Enough to read as live in a popover that is open for a glance.
-const ROW_FPS: u32 = 15;
 
 /// The mark's parts. The revealer owns it, through a handler of its own;
 /// everything else holds it weakly, and it holds the revealer and the mark
@@ -280,7 +278,7 @@ fn rows(ui: &Rc<Ui>, scenes: &[(String, Option<posture_jump::jump::scene::Scene>
 
     let wants = ui.live.borrow().wants(None, card::device_scale(&btn));
     ui.feed.replace(None);
-    ui.feed.replace(feed::subscribe(wants, ROW_FPS, &ui.live));
+    ui.feed.replace(feed::subscribe(wants, &ui.live));
 }
 
 #[cfg(test)]

@@ -1714,8 +1714,7 @@ fn sync_live_feed(inner: &Rc<SearchSheetInner>) {
     if wants.is_empty() {
         return;
     }
-    let fps = posture_jump::jump::view::fps();
-    let sub = feed::subscribe(wants, fps, &inner.live);
+    let sub = feed::subscribe(wants, &inner.live);
     inner.feed.replace(sub);
 }
 

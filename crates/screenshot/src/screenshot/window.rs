@@ -27,8 +27,6 @@ const TILE_W: i32 = 240;
 const TILE_H: i32 = 150;
 /// Tiles per line.
 const COLUMNS: u32 = 4;
-/// Live at a glance's rate; the shot itself is captured separately.
-const GRID_FPS: u32 = 15;
 
 /// What happens with the shot.
 /// The answer: the picked window's picture, or `None` when the grid was
@@ -159,7 +157,7 @@ fn show(app: &gtk4::Application, windows: Vec<(scene::Window, String, String)>, 
             let wants = live.borrow().wants(None, card::device_scale(window));
             picker
                 .stream
-                .replace(Some(live::Stream::start_wants(wants, GRID_FPS, tx)));
+                .replace(Some(live::Stream::start_wants(wants, tx)));
         };
         if window.is_mapped() {
             start(&window);
