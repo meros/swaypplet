@@ -10,9 +10,9 @@
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
+use futures_util::StreamExt;
 use posture_base_core::logind;
 use tokio::sync::oneshot;
-use zbus::export::futures_util::StreamExt;
 use zbus::interface;
 use zbus::zvariant::OwnedValue;
 
@@ -232,9 +232,9 @@ trait Bus {
 
 struct SystemBus {
     conn: zbus::Connection,
-    owner_changes: zbus::fdo::NameOwnerChangedStream<'static>,
-    sessions_new: logind::SessionNewStream<'static>,
-    sessions_removed: logind::SessionRemovedStream<'static>,
+    owner_changes: zbus::fdo::NameOwnerChangedStream,
+    sessions_new: logind::SessionNewStream,
+    sessions_removed: logind::SessionRemovedStream,
 }
 
 impl SystemBus {

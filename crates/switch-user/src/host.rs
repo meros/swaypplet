@@ -28,11 +28,8 @@ use super::rows::{self, Session};
 const ICON_DIR: &str = "/var/lib/AccountsService/icons";
 
 /// The interface we pull TTY/Class off, as `GetAll` wants it.
-fn session_iface() -> zbus::zvariant::Optional<InterfaceName<'static>> {
-    Some(InterfaceName::from_static_str_unchecked(
-        "org.freedesktop.login1.Session",
-    ))
-    .into()
+fn session_iface() -> InterfaceName<'static> {
+    InterfaceName::from_static_str_unchecked("org.freedesktop.login1.Session")
 }
 
 /// Static host config, written by Nix (`environment.etc`), so adding a user or
