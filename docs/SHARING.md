@@ -36,8 +36,8 @@ short `PATH`. Restart the portal after a change
   its own, and if that fails too it runs `--fallback`. Whichever it was, only
   a line the portal offered is passed on.
 - **Pictures** are taken only of the selected item, only while the chooser is
-  up, at 15 frames a second (8 for a screen with more than four windows). A
-  compositor that captures no windows gets their icons.
+  up, and play as the windows themselves do. A compositor that captures no
+  windows gets their icons.
 - **The screen the chooser is on** is shown as it was just before it opened,
   with its windows live on top. Its own picture would have the chooser in it.
 - **Which app asks** is not shown: the portal does not tell a chooser.

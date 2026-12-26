@@ -23,8 +23,9 @@ use std::ffi::c_void;
 use std::fs::File;
 use std::os::fd::{AsFd, AsRawFd, OwnedFd};
 use std::os::unix::fs::MetadataExt;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::{Duration, Instant};
 
 use glow::HasContext;
 use khronos_egl as egl;
@@ -43,19 +44,41 @@ const MOD_INVALID: u64 = 0x00ff_ffff_ffff_ffff;
 /// is free (`live.rs`).
 const OUT_SLOTS: usize = 3;
 
-static REFUSED: AtomicBool = AtomicBool::new(false);
-
-/// Turn live frames off for the rest of the process: GTK could not take
-/// one of them, and would not take the next.
-pub fn refuse(why: &str) {
-    if !REFUSED.swap(true, Ordering::Relaxed) {
-        log::warn!("jump: gtk refused a live frame ({why}); live pictures stop");
-    }
+/// What averaging a captured picture gave.
+pub enum Drawn {
+    Frame(GpuFrame),
+    /// Pixel for pixel the last frame given: nothing to show.
+    Same,
+    /// Every output buffer is still GTK's.
+    Busy,
 }
 
-/// Whether GTK still takes live frames.
-pub fn usable() -> bool {
-    !REFUSED.load(Ordering::Relaxed)
+/// When live frames are tried again, and how long that wait was.
+static REFUSED: Mutex<Option<(Instant, Duration)>> = Mutex::new(None);
+const REFUSED_MIN: Duration = Duration::from_secs(10);
+const REFUSED_MAX: Duration = Duration::from_secs(600);
+
+/// Stop live frames for a while: GTK could not take one of them, and would
+/// likely not take the next. Each time in a row is twice as long.
+pub fn refuse(why: &str) {
+    let mut refused = REFUSED.lock().unwrap_or_else(PoisonError::into_inner);
+    let now = Instant::now();
+    let wait = match *refused {
+        Some((until, _)) if now < until => return,
+        // Long after the last time it is a new trouble, not the same one.
+        Some((until, wait)) if now < until + wait => (wait * 2).min(REFUSED_MAX),
+        _ => REFUSED_MIN,
+    };
+    log::warn!("jump: gtk refused a live frame ({why}); live pictures again in {wait:?}");
+    *refused = Some((now + wait, wait));
+}
+
+/// When GTK is offered live frames again, if it refused one lately.
+pub fn refused_until() -> Option<Instant> {
+    let refused = REFUSED.lock().unwrap_or_else(PoisonError::into_inner);
+    refused
+        .map(|(until, _)| until)
+        .filter(|t| Instant::now() < *t)
 }
 
 /// The capture formats the shader reads, best first: alpha over none, so a
@@ -151,6 +174,9 @@ pub struct Gpu {
     gl: glow::Context,
     image_target: ImageTargetFn,
     program: glow::Program,
+    /// Whether two frames differ ([`Gpu::differs`]).
+    differ: glow::Program,
+    query: glow::Query,
     vao: glow::VertexArray,
     u_origin: Option<glow::UniformLocation>,
     u_ratio: Option<glow::UniformLocation>,
@@ -234,13 +260,21 @@ impl Gpu {
             .map(|f| unsafe { std::mem::transmute::<extern "system" fn(), ImageTargetFn>(f) })
             .ok_or("no glEGLImageTargetTexture2DOES")?;
 
-        let (program, vao) = unsafe { build_program(&gl)? };
+        let program = unsafe { build_program(&gl, FRAGMENT)? };
+        let differ = unsafe { build_program(&gl, DIFFER)? };
+        let query = unsafe { gl.create_query()? };
+        let vao = unsafe { gl.create_vertex_array()? };
         let at = |name: &str| unsafe { gl.get_uniform_location(program, name) };
         let (u_origin, u_ratio, u_end, u_opaque) =
             (at("origin"), at("ratio"), at("end"), at("opaque"));
         unsafe {
             gl.use_program(Some(program));
             gl.uniform_1_i32(at("src").as_ref(), 0);
+            gl.use_program(Some(differ));
+            for (unit, name) in ["one", "other"].into_iter().enumerate() {
+                let at = gl.get_uniform_location(differ, name);
+                gl.uniform_1_i32(at.as_ref(), unit as i32);
+            }
         }
         log::info!("jump: gpu frames on {}", path.display());
         Ok(Gpu {
@@ -252,6 +286,8 @@ impl Gpu {
             gl,
             image_target,
             program,
+            differ,
+            query,
             vao,
             u_origin,
             u_ratio,
@@ -317,23 +353,29 @@ impl Gpu {
     /// Average `region` of `src` (x, y, width, height in its pixels) into a
     /// `width` by `height` frame, drawn in one of `pool`'s buffers.
     ///
-    /// `None` when every buffer of the pool is still GTK's.
+    /// A frame that looks as the last one given is not given again. That is
+    /// what a crop shows while its window draws somewhere else, and what
+    /// ends the loop of a picture on the screen it is of: each frame there
+    /// is new damage, which asks for the next one.
     pub fn downscale(
         &self,
         src: &CaptureBuffer,
         (x0, y0, w, h): (u32, u32, u32, u32),
         (width, height): (u32, u32),
         pool: &mut Pool,
-    ) -> Result<Option<GpuFrame>, String> {
-        let slot = match pool.free(width, height) {
+    ) -> Result<Drawn, String> {
+        let index = match pool.free(width, height) {
             Some(i) => i,
             None if pool.slots.len() < OUT_SLOTS => {
                 pool.slots.push(unsafe { self.out_slot(width, height)? });
                 pool.slots.len() - 1
             }
-            None => return Ok(None),
+            None => return Ok(Drawn::Busy),
         };
-        let slot = &pool.slots[slot];
+        let slot = &pool.slots[index];
+        let last = (pool.slots.iter().enumerate())
+            .find(|(i, s)| *i != index && s.last && (s.width, s.height) == (width, height))
+            .map(|(_, s)| s);
         let gl = &self.gl;
         unsafe {
             gl.bind_framebuffer(glow::FRAMEBUFFER, Some(slot.fbo));
@@ -351,15 +393,19 @@ impl Gpu {
             gl.uniform_2_f32(self.u_end.as_ref(), (x0 + w) as f32, (y0 + h) as f32);
             gl.uniform_1_i32(self.u_opaque.as_ref(), i32::from(opaque(src.fourcc)));
             gl.draw_arrays(glow::TRIANGLES, 0, 3);
+            let asked = last.is_some_and(|last| self.ask_differs(slot, last));
             // The frame crosses to GTK finished. Waiting here costs the
             // worker the draw of a small frame; an implicit fence would
             // cost nothing here but is not honoured by every driver.
             gl.finish();
             gl.bind_framebuffer(glow::FRAMEBUFFER, None);
+            if asked && gl.get_query_parameter_u32(self.query, glow::QUERY_RESULT) == 0 {
+                return Ok(Drawn::Same);
+            }
         }
         let fd = slot.bo.fd().map_err(|e| format!("out fd: {e}"))?;
         slot.busy.store(true, Ordering::Release);
-        Ok(Some(GpuFrame {
+        let frame = GpuFrame {
             fd,
             stride: slot.bo.stride_for_plane(0),
             offset: slot.bo.offset(0),
@@ -368,7 +414,30 @@ impl Gpu {
             width,
             height,
             busy: Busy(slot.busy.clone()),
-        }))
+        };
+        for (i, slot) in pool.slots.iter_mut().enumerate() {
+            slot.last = i == index;
+        }
+        Ok(Drawn::Frame(frame))
+    }
+
+    /// Have the GPU count whether any pixel of `one` differs from `other`'s,
+    /// in [`Gpu::query`], once it is done. The pass draws into `one`'s mark,
+    /// a target of its own, since a texture that is read cannot be the target.
+    unsafe fn ask_differs(&self, one: &OutSlot, other: &OutSlot) -> bool {
+        let gl = &self.gl;
+        unsafe {
+            gl.bind_framebuffer(glow::FRAMEBUFFER, Some(one.mark.1));
+            gl.use_program(Some(self.differ));
+            gl.active_texture(glow::TEXTURE1);
+            gl.bind_texture(glow::TEXTURE_2D, Some(other.texture));
+            gl.active_texture(glow::TEXTURE0);
+            gl.bind_texture(glow::TEXTURE_2D, Some(one.texture));
+            gl.begin_query(glow::ANY_SAMPLES_PASSED, self.query);
+            gl.draw_arrays(glow::TRIANGLES, 0, 3);
+            gl.end_query(glow::ANY_SAMPLES_PASSED);
+        }
+        true
     }
 
     /// An output buffer: linear ARGB8888, which every GTK renderer imports,
@@ -406,15 +475,43 @@ impl Gpu {
                 return Err(format!("out framebuffer incomplete: {status:#x}"));
             }
         }
+        let mark = unsafe { self.mark(width, height)? };
         Ok(OutSlot {
             bo,
             image,
             texture,
             fbo,
+            mark,
+            last: false,
             width,
             height,
             busy: Arc::new(AtomicBool::new(false)),
         })
+    }
+
+    /// One byte a pixel to draw into, for a pass that only counts.
+    unsafe fn mark(
+        &self,
+        width: u32,
+        height: u32,
+    ) -> Result<(glow::Renderbuffer, glow::Framebuffer), String> {
+        let gl = &self.gl;
+        unsafe {
+            let store = gl.create_renderbuffer()?;
+            gl.bind_renderbuffer(glow::RENDERBUFFER, Some(store));
+            gl.renderbuffer_storage(glow::RENDERBUFFER, glow::R8, width as i32, height as i32);
+            let fbo = gl.create_framebuffer()?;
+            gl.bind_framebuffer(glow::FRAMEBUFFER, Some(fbo));
+            gl.framebuffer_renderbuffer(
+                glow::FRAMEBUFFER,
+                glow::COLOR_ATTACHMENT0,
+                glow::RENDERBUFFER,
+                Some(store),
+            );
+            gl.bind_framebuffer(glow::FRAMEBUFFER, None);
+            gl.bind_renderbuffer(glow::RENDERBUFFER, None);
+            Ok((store, fbo))
+        }
     }
 
     /// A dmabuf as an EGL image and a texture bound to it.
@@ -510,6 +607,8 @@ impl Gpu {
         for slot in pool.slots.drain(..) {
             unsafe {
                 self.gl.delete_framebuffer(slot.fbo);
+                self.gl.delete_framebuffer(slot.mark.1);
+                self.gl.delete_renderbuffer(slot.mark.0);
                 self.gl.delete_texture(slot.texture);
             }
             let _ = self.egl.destroy_image(self.display, slot.image);
@@ -535,6 +634,8 @@ impl Drop for Gpu {
     fn drop(&mut self) {
         unsafe {
             self.gl.delete_program(self.program);
+            self.gl.delete_program(self.differ);
+            self.gl.delete_query(self.query);
             self.gl.delete_vertex_array(self.vao);
         }
         let _ = self.egl.make_current(self.display, None, None, None);
@@ -593,6 +694,10 @@ struct OutSlot {
     image: egl::Image,
     texture: glow::Texture,
     fbo: glow::Framebuffer,
+    /// What [`Gpu::ask_differs`] draws into.
+    mark: (glow::Renderbuffer, glow::Framebuffer),
+    /// It holds the last frame given.
+    last: bool,
     width: u32,
     height: u32,
     busy: Arc<AtomicBool>,
@@ -610,9 +715,17 @@ impl Pool {
     fn free(&mut self, width: u32, height: u32) -> Option<usize> {
         self.slots
             .retain(|s| (s.width, s.height) == (width, height) || s.busy.load(Ordering::Acquire));
-        self.slots
-            .iter()
-            .position(|s| (s.width, s.height) == (width, height) && !s.busy.load(Ordering::Acquire))
+        // Not the last frame's while there is another, or room for one: the
+        // next is held against it.
+        let room = self.slots.len() < OUT_SLOTS;
+        (self.slots.iter().enumerate())
+            .filter(|(_, s)| {
+                (s.width, s.height) == (width, height)
+                    && !s.busy.load(Ordering::Acquire)
+                    && !(s.last && room)
+            })
+            .min_by_key(|(_, s)| s.last)
+            .map(|(i, _)| i)
     }
 }
 
@@ -698,13 +811,26 @@ void main() {
 }
 "#;
 
-unsafe fn build_program(gl: &glow::Context) -> Result<(glow::Program, glow::VertexArray), String> {
+/// Draws only the pixels where two frames of one size differ.
+const DIFFER: &str = r#"#version 300 es
+precision highp float;
+uniform highp sampler2D one;
+uniform highp sampler2D other;
+out vec4 color;
+void main() {
+    ivec2 at = ivec2(gl_FragCoord.xy);
+    if (texelFetch(one, at, 0) == texelFetch(other, at, 0)) discard;
+    color = vec4(1.0);
+}
+"#;
+
+unsafe fn build_program(gl: &glow::Context, fragment: &str) -> Result<glow::Program, String> {
     unsafe {
         let program = gl.create_program()?;
         let mut shaders = Vec::new();
         for (kind, source) in [
             (glow::VERTEX_SHADER, VERTEX),
-            (glow::FRAGMENT_SHADER, FRAGMENT),
+            (glow::FRAGMENT_SHADER, fragment),
         ] {
             let shader = gl.create_shader(kind)?;
             gl.shader_source(shader, source);
@@ -723,8 +849,7 @@ unsafe fn build_program(gl: &glow::Context) -> Result<(glow::Program, glow::Vert
         if !gl.get_program_link_status(program) {
             return Err(format!("program: {}", gl.get_program_info_log(program)));
         }
-        let vao = gl.create_vertex_array()?;
-        Ok((program, vao))
+        Ok(program)
     }
 }
 
@@ -898,10 +1023,7 @@ mod tests {
         fill(&mut buffer, &pixels);
         let (ow, oh) = crate::jump::live::out_size(cut.2, cut.3, size);
         let mut pool = Pool::default();
-        let frame = gpu
-            .downscale(&buffer, cut, (ow, oh), &mut pool)
-            .expect("draw")
-            .expect("a free slot");
+        let frame = given(gpu.downscale(&buffer, cut, (ow, oh), &mut pool));
         let got = read(&pool, &frame);
         let rgba = matches!(fourcc, ABGR8888 | XBGR8888);
         let want = reference(&pixels, w, cut, (ow, oh), opaque(fourcc), rgba);
@@ -918,6 +1040,52 @@ mod tests {
         );
         assert!(worst <= 1, "worst difference {worst}");
         drop(frame);
+        gpu.release_pool(&mut pool);
+        gpu.release_capture(buffer);
+    }
+
+    fn given(drawn: Result<Drawn, String>) -> GpuFrame {
+        match drawn.expect("draw") {
+            Drawn::Frame(frame) => frame,
+            Drawn::Same => panic!("the same frame"),
+            Drawn::Busy => panic!("no free slot"),
+        }
+    }
+
+    #[test]
+    fn a_frame_that_looks_as_the_last_is_not_given_again() {
+        let Some(gpu) = gpu() else { return };
+        let mut buffer = gpu
+            .capture_buffer(400, 300, XRGB8888, &[MOD_LINEAR])
+            .expect("capture buffer");
+        let mut pixels = image(400, 300, false);
+        let (cut, size) = ((0, 0, 200, 300), (100, 150));
+        let mut pool = Pool::default();
+        fill(&mut buffer, &pixels);
+        let first = given(gpu.downscale(&buffer, cut, size, &mut pool));
+        let mut same = |buffer: &CaptureBuffer| {
+            matches!(gpu.downscale(buffer, cut, size, &mut pool), Ok(Drawn::Same))
+        };
+        assert!(same(&buffer));
+        // The window draws outside the piece that is shown.
+        pixels[4 * 300..4 * 400].fill(0);
+        fill(&mut buffer, &pixels);
+        assert!(same(&buffer));
+        // And also once GTK is done with the last one.
+        drop(first);
+        assert!(same(&buffer));
+        // One corner pixel of the piece.
+        let at = 4 * (299 * 400);
+        for v in &mut pixels[at..at + 3] {
+            *v = v.wrapping_add(128);
+        }
+        fill(&mut buffer, &pixels);
+        let next = given(gpu.downscale(&buffer, cut, size, &mut pool));
+        assert!(matches!(
+            gpu.downscale(&buffer, cut, size, &mut pool),
+            Ok(Drawn::Same)
+        ));
+        drop(next);
         gpu.release_pool(&mut pool);
         gpu.release_capture(buffer);
     }
@@ -967,11 +1135,8 @@ mod bench {
             let mut run = |n: u32| {
                 let t = std::time::Instant::now();
                 for _ in 0..n {
-                    let frame = gpu
-                        .downscale(&buffer, (0, 0, 2900, 1736), (800, 479), &mut pool)
-                        .expect("draw")
-                        .expect("slot");
-                    drop(frame);
+                    let drawn = gpu.downscale(&buffer, (0, 0, 2900, 1736), (800, 479), &mut pool);
+                    drop(drawn.expect("draw"));
                 }
                 t.elapsed().as_secs_f64() * 1000.0 / f64::from(n)
             };

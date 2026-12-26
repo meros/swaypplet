@@ -6,8 +6,9 @@
 //! thinking, a video.
 //!
 //! A pin is a workspace view (`view.rs`, the same card the bar's peek shows)
-//! on its own small layer surface, at the view's frame cap. A pin hides while its workspace is on a screen, since
-//! then the real thing is in sight, and its capture stops with it.
+//! on its own small layer surface. A pin hides while its workspace is on a
+//! screen, since then the real thing is in sight, and its capture stops with
+//! it.
 //!
 //! That rule made pinning silent: you pin the workspace you are on, which is
 //! exactly when its pin hides. So every change says so. Pinning and
@@ -28,9 +29,8 @@
 //! "Follow focus" lets it go back to following. A fixed pin whose screen is
 //! unplugged follows focus until the screen comes back.
 //!
-//! Which corner, how big, and how many frames a second is the Pins &
-//! previews setting, on the settings' Bar tab. It applies live, down the
-//! same rebuild ([`Pins::follow_setting`]).
+//! Which corner and how big is the Pins & previews setting, on the settings'
+//! Bar tab. It applies live, down the same rebuild ([`Pins::follow_setting`]).
 //!
 //! The bar is where pins live when they are not floating (`posture_bar::pins`): a
 //! mark while any exist, a popover with every pin live, and a tuck that takes
@@ -47,7 +47,7 @@ use gtk4_layer_shell::{Edge, LayerShell as _};
 use super::live;
 use super::scene::{self, Scene};
 use super::spot::{self, Spot};
-use super::view::{self, PIN_GLYPH, UNPIN_GLYPH, View};
+use super::view::{PIN_GLYPH, UNPIN_GLYPH, View};
 use posture_base_core::service::Changes;
 use posture_base_core::sway::ipc::SwayService;
 use posture_model::{store, store::Corner};
@@ -974,7 +974,7 @@ fn update_region(pin: &mut Pin, window: &scene::Window, show: bool) {
         return;
     };
     pin.view
-        .show_region(&region.id, region.crop, (window.w, window.h), view::fps());
+        .show_region(&region.id, region.crop, (window.w, window.h));
     if !pin.surface.is_shown() {
         pin.surface.show();
     }
@@ -986,7 +986,7 @@ fn update(pin: &mut Pin, scene: Option<Scene>, show: bool) {
         hide(pin);
         return;
     }
-    pin.view.show_scene(scene, view::fps());
+    pin.view.show_scene(scene);
     if !pin.surface.is_shown() {
         pin.surface.show();
     }

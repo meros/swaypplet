@@ -24,10 +24,7 @@ use gtk4::prelude::*;
 use super::popover;
 use posture_base_core::spawn::Timeout;
 use posture_jump::jump::pin;
-use posture_jump::jump::{
-    view,
-    view::{PIN_GLYPH, UNPIN_GLYPH, View},
-};
+use posture_jump::jump::view::{PIN_GLYPH, UNPIN_GLYPH, View};
 
 /// How long the pointer rests on a button before the peek opens.
 const HOVER_MS: u64 = 350;
@@ -142,7 +139,7 @@ fn show(
     let label = posture_base_core::sway::workspace::label_for_name(&workspace);
     let mut view = View::new(&label, "click to go");
     view.set_scale(posture_jump::jump::card::device_scale(button));
-    view.show_scene(Some(scene), view::fps());
+    view.show_scene(Some(scene));
 
     // The pin button: pin what you are looking at, or unpin it.
     let toggle = if pin::is_pinned(&workspace) {

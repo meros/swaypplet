@@ -24,7 +24,7 @@ groups, `crates/settings/src/`:
 | Appearance | `output * bg` on the compositor; whether the theme takes its colours from it; how much the shell animates; when day and night are; the night light and its warmth | `wallpaper`, `look`, `daylight`, `night_light` |
 | Glass | the liquid-glass material | `~/.config/posture/glass.json` |
 | Idle & Lock | the idle manager's timers; the night window; walk-away lock; face unlock; what sudo and pkexec may ask for | `idle`, `elevate` |
-| Bar | clock format, segments, OSD placement; pins and previews: size, frame rate, corner | `bar`, `pins` |
+| Bar | clock format, segments, OSD placement; pins and previews: size, corner | `bar`, `pins` |
 | Input | keyboard layouts, layout switch, Caps Lock, key repeat; touchpad and mouse; key steps, volume boost; the connected devices | `input`, `keys` |
 | Alerts | popup linger, corner and depth; quiet hours; quiet by context; what a screenshot becomes | `alerts`, `capture` |
 | Launcher | which kinds of result a search lists; ranking by use, and forgetting it | `launcher` |
@@ -48,7 +48,7 @@ tested (`arrange.rs`): a dragged output lands flush against the nearest
 edge of another, snaps its free edge to theirs, never overlaps and never
 leaves one stranded, and the layout goes back against 0,0. The canvas
 (`canvas.rs`) shows each output as a live picture of its screen (the
-pins' GPU capture, of a whole output, 10 fps, only while on screen); a
+pins' GPU capture, of a whole output, only while on screen); a
 carried tile follows the hand, the canvas zooms out to give it room on
 every side, a dashed slot shows where it lands, and it glides there on
 release. Apply sends the

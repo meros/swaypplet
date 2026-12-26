@@ -870,8 +870,7 @@ fn sync_cards_and_feed(inner: &Rc<CinemaInner>, animate: bool, entering: bool) {
             s.feed = None;
             s.feed_wants = wants.clone();
             if !wants.is_empty() {
-                let fps = posture_jump::jump::view::fps();
-                s.feed = feed::subscribe(wants, fps, &inner.live);
+                s.feed = feed::subscribe(wants, &inner.live);
             }
         }
     }

@@ -37,10 +37,10 @@ const STARTUP: Duration = Duration::from_secs(2);
 const SUN_PERIOD: Duration = Duration::from_secs(60);
 /// A ramp writes a table when it has moved this far, in mired.
 const STEP_MIRED: f64 = 0.5;
-/// And never more often than this during a smooth ramp.
-const MIN_STEP: Duration = Duration::from_millis(100);
-/// Minimum interval between direct live-drag gamma table writes (~20 Hz).
-const PREVIEW_MIN_STEP: Duration = Duration::from_millis(50);
+/// And never more often than a 120 Hz screen refreshes: the whole screen
+/// changes colour, so a manual change plays at the screen's own pace. A sun
+/// minute moves so little that [`STEP_MIRED`] spaces it seconds apart.
+const MIN_STEP: Duration = Duration::from_millis(8);
 
 /// Mirror of `night_light.enabled` for the tile's state reader, which runs
 /// off the GTK thread where the settings do not live.
@@ -54,7 +54,7 @@ thread_local! {
 }
 
 /// Immediately preview a colour temperature in kelvin (bypassing the 1 s
-/// `MANUAL` ramp, throttled to ~20 Hz with trailing-edge coalescing) while
+/// `MANUAL` ramp, one step per refresh with trailing-edge coalescing) while
 /// scrubbing a Night Warmth slider in the Grading Rail.
 ///
 /// Pass `None` when the drag or grading session ends to release the override
@@ -125,7 +125,7 @@ impl Ramp {
 /// How often a ramp over `mired` in `duration` steps: as often as it moves
 /// [`STEP_MIRED`], never faster than [`MIN_STEP`] and never slower than the
 /// whole ramp. A slow sun minute ticks every few seconds, a manual change
-/// every 100 ms.
+/// on every refresh.
 fn tick_every(mired: f64, duration: Duration) -> Duration {
     let steps = (mired.abs() / STEP_MIRED).max(1.0);
     duration
@@ -142,7 +142,7 @@ struct Engine {
     tick: posture_base_core::spawn::Timeout,
     minute: posture_base_core::spawn::Timeout,
     settings: Cell<NightLight>,
-    /// Last direct preview write timestamp (20 Hz throttle).
+    /// When the last preview was written, for [`MIN_STEP`].
     last_preview: Cell<Option<Instant>>,
     /// Trailing-edge timer ensuring the final slider value always lands.
     preview_timer: posture_base_core::spawn::Timeout,
@@ -201,7 +201,7 @@ impl Engine {
         self.gamma.set(kelvin);
     }
 
-    /// Direct immediate preview step at up to 20 Hz, bypassing the 1 s smooth
+    /// Direct immediate preview step, one per refresh at most, bypassing the 1 s smooth
     /// ramp (`MANUAL`) while scrubbing sliders or peeking Compare (Before).
     fn preview_step(self: &Rc<Self>, kelvin: f64) {
         let k = kelvin.clamp(f64::from(NightLight::MIN_K), f64::from(NightLight::DAY_K));
@@ -210,7 +210,7 @@ impl Engine {
         let now = Instant::now();
         let remaining = self.last_preview.get().and_then(|last| {
             let elapsed = now.saturating_duration_since(last);
-            PREVIEW_MIN_STEP.checked_sub(elapsed)
+            MIN_STEP.checked_sub(elapsed)
         });
         match remaining {
             None => {
@@ -323,7 +323,7 @@ mod tests {
 
     #[test]
     fn a_ramp_ticks_once_per_half_mired_within_its_bounds() {
-        // A manual change over a second: never faster than 10 Hz.
+        // A manual change over a second: one step per refresh.
         assert_eq!(tick_every(150.0, MANUAL), MIN_STEP);
         // A slow sun minute moving 6 mired: twelve steps, every 5 s.
         assert_eq!(tick_every(-6.0, SUN_PERIOD), Duration::from_secs(5));

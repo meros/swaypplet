@@ -104,13 +104,6 @@ const SEGMENTS: [Segment; 10] = [
     },
 ];
 
-/// The frame-rate dropdown's rows, in [`Pins::FRAME_RATES`] order.
-const FRAME_RATE_LABELS: [&str; 3] = [
-    "15 a second — lightest",
-    "30 a second",
-    "60 a second — smoothest",
-];
-
 /// The status line at the system default, naming what the default is.
 fn describe(bar: &Bar, pins: &Pins) -> String {
     let hidden: Vec<&str> = SEGMENTS
@@ -119,7 +112,7 @@ fn describe(bar: &Bar, pins: &Pins) -> String {
         .map(|s| s.label)
         .collect();
     format!(
-        "System default: {} clock{}, volume and brightness {}, {} hidden; {} pins at {} a second, {}",
+        "System default: {} clock{}, volume and brightness {}, {} hidden; {} pins, {}",
         if bar.clock_24h { "24-hour" } else { "12-hour" },
         if bar.clock_date { " with the date" } else { "" },
         if bar.osd_in_bar {
@@ -138,7 +131,6 @@ fn describe(bar: &Bar, pins: &Pins) -> String {
             .next()
             .unwrap_or("")
             .to_lowercase(),
-        pins.fps,
         pins.corner.label().to_lowercase(),
     )
 }
@@ -164,7 +156,6 @@ struct State {
     osd: gtk4::DropDown,
     segments: Vec<gtk4::Switch>,
     pin_size: gtk4::DropDown,
-    pin_fps: gtk4::DropDown,
     pin_corner: gtk4::DropDown,
     status: gtk4::Label,
     guard: form::Sync,
@@ -199,8 +190,6 @@ impl State {
         let pos = |i: Option<usize>| i.unwrap_or(0) as u32;
         self.pin_size
             .set_selected(pos(PinSize::ALL.iter().position(|s| *s == pins.size)));
-        self.pin_fps
-            .set_selected(pos(Pins::FRAME_RATES.iter().position(|r| *r == pins.fps)));
         self.pin_corner
             .set_selected(pos(Corner::ALL.iter().position(|c| *c == pins.corner)));
         form::set_source(
@@ -274,12 +263,6 @@ impl BarPane {
             &size_labels,
         );
         pins_group.append(&row_size);
-        let (row_fps, pin_fps) = dropdown_row(
-            "Frame rate",
-            "How often pins and the peek redraw. Smoother costs more: 60 a second is twice the work of 30.",
-            &FRAME_RATE_LABELS,
-        );
-        pins_group.append(&row_fps);
         let corner_labels: Vec<&str> = Corner::ALL.iter().map(|c| c.label()).collect();
         let (row_corner, pin_corner) = dropdown_row(
             "Corner",
@@ -303,7 +286,6 @@ impl BarPane {
             osd: osd.clone(),
             segments: segments.clone(),
             pin_size: pin_size.clone(),
-            pin_fps: pin_fps.clone(),
             pin_corner: pin_corner.clone(),
             status,
             guard: form::Sync::default(),
@@ -343,14 +325,6 @@ impl BarPane {
             pin_size.connect_selected_notify(move |d| {
                 if let Some(s) = PinSize::ALL.get(d.selected() as usize).copied() {
                     state.edit_pins(|p| p.size = s);
-                }
-            });
-        }
-        {
-            let state = state.clone();
-            pin_fps.connect_selected_notify(move |d| {
-                if let Some(r) = Pins::FRAME_RATES.get(d.selected() as usize).copied() {
-                    state.edit_pins(|p| p.fps = r);
                 }
             });
         }
@@ -418,20 +392,12 @@ pub const SEARCH: &[Entry] = &[
     row("Segments", "Task board", "Tasks 1–4 on the bar", &["tasks", "todo", "board"]).keys(&["bar.board"]).toggle("bar.board"),
     row("Volume & brightness", "Shown as", "Where a volume or brightness key shows", &["osd", "on screen display", "popup", "volume popup", "overlay"]).keys(&["bar.osd_in_bar"]).toggle("bar.osd_in_bar"),
     row("Pins & previews", "Size", "How big pins and the peek are", &["pin size", "pinned workspace", "preview size", "peek", "thumbnail", "picture in picture", "pip"]).keys(&["pins.size"]),
-    row("Pins & previews", "Frame rate", "How smooth pins and the peek are", &["fps", "frames per second", "pin fps", "refresh", "smooth", "live preview"]).keys(&["pins.fps"]),
     row("Pins & previews", "Corner", "Where pins stand on screen", &["pin position", "pin corner", "pinned workspace", "placement", "picture in picture", "pip"]).keys(&["pins.corner"]),
 ];
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn the_frame_rate_rows_name_the_rates_they_pick() {
-        for (label, rate) in FRAME_RATE_LABELS.iter().zip(Pins::FRAME_RATES) {
-            assert!(label.starts_with(&format!("{rate} ")), "{label}");
-        }
-    }
 
     #[test]
     fn every_segment_switch_moves_exactly_one_field() {
