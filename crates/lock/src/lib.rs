@@ -293,7 +293,7 @@ fn follow_holds(unlock: Rc<RefCell<auth::UnlockGate>>) {
 /// process's session. Best-effort: without the bus the lock still unlocks by
 /// password, fingerprint and face.
 fn follow_unlock(on_unlock: impl Fn() + 'static) {
-    use zbus::export::futures_util::StreamExt;
+    use futures_util::StreamExt;
     let (tx, rx) = async_channel::unbounded::<()>();
     posture_base_core::spawn::spawn_tokio("lock-unlock-signal", async move {
         let run = async {

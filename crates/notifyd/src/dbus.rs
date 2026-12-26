@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use zbus::zvariant::Value;
-use zbus::{SignalContext, interface};
+use zbus::{interface, object_server::SignalEmitter};
 
 use super::store::{self, NotificationStore};
 use super::{CloseReason, ImageData, ImageSource, Notification, Urgency};
@@ -433,14 +433,14 @@ impl NotificationServer {
 
     #[zbus(signal)]
     async fn notification_closed(
-        emitter: &SignalContext<'_>,
+        emitter: &SignalEmitter<'_>,
         id: u32,
         reason: u32,
     ) -> zbus::Result<()>;
 
     #[zbus(signal)]
     async fn action_invoked(
-        emitter: &SignalContext<'_>,
+        emitter: &SignalEmitter<'_>,
         id: u32,
         action_key: &str,
     ) -> zbus::Result<()>;
@@ -450,7 +450,7 @@ impl NotificationServer {
     /// (Desktop Notifications spec 1.2). Sent just before `ActionInvoked`.
     #[zbus(signal)]
     async fn activation_token(
-        emitter: &SignalContext<'_>,
+        emitter: &SignalEmitter<'_>,
         id: u32,
         activation_token: &str,
     ) -> zbus::Result<()>;
@@ -458,7 +458,7 @@ impl NotificationServer {
     /// Text the user typed into a card offering `inline-reply`.
     #[zbus(signal)]
     async fn notification_replied(
-        emitter: &SignalContext<'_>,
+        emitter: &SignalEmitter<'_>,
         id: u32,
         text: &str,
     ) -> zbus::Result<()>;
@@ -483,7 +483,7 @@ pub fn start_server(store: Rc<RefCell<NotificationStore>>) {
         // — it halts the socket reader, with the session-wide consequences
         // described in `notify()`. Deep queue + non-blocking `notify()` is
         // belt and braces; neither alone is worth relying on.
-        let session = match zbus::ConnectionBuilder::session() {
+        let session = match zbus::connection::Builder::session() {
             Ok(b) => b.max_queued(1024).build().await,
             Err(e) => Err(e),
         };
@@ -516,7 +516,7 @@ pub fn start_server(store: Rc<RefCell<NotificationStore>>) {
 
                         // Emit signals the GTK thread asks for, for as long as it's alive.
                         while let Some(event) = signal_rx.recv().await {
-                            let ctxt = iface_ref.signal_context();
+                            let ctxt = iface_ref.signal_emitter();
                             let result = match event {
                                 SignalEvent::Closed(id, reason) => {
                                     NotificationServer::notification_closed(ctxt, id, reason).await

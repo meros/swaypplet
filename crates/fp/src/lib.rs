@@ -29,7 +29,7 @@ pub mod verify;
 
 use std::time::Duration;
 
-use zbus::export::futures_util::{FutureExt, StreamExt};
+use futures_util::{FutureExt, StreamExt};
 use zbus::proxy;
 
 use posture_base_core::logind::take_sleep_inhibitor;
@@ -41,7 +41,7 @@ use posture_base_core::logind::take_sleep_inhibitor;
     default_service = "net.reactivated.Fprint",
     default_path = "/net/reactivated/Fprint/Manager"
 )]
-pub(crate) trait Manager {
+pub trait Manager {
     fn get_default_device(&self) -> zbus::Result<zbus::zvariant::OwnedObjectPath>;
 }
 
@@ -49,7 +49,7 @@ pub(crate) trait Manager {
     interface = "net.reactivated.Fprint.Device",
     default_service = "net.reactivated.Fprint"
 )]
-pub(crate) trait Device {
+pub trait Device {
     /// Empty username = the calling user (polkit-gated to active local sessions).
     fn claim(&self, username: &str) -> zbus::Result<()>;
     fn release(&self) -> zbus::Result<()>;

@@ -20,6 +20,7 @@ pam.workspace = true
 glib.workspace = true
 gdk4.workspace = true
 zbus.workspace = true
+futures-util.workspace = true
 tokio.workspace = true
 async-channel.workspace = true
 log.workspace = true

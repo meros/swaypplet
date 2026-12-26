@@ -28,7 +28,7 @@ use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use zbus::export::futures_util::StreamExt;
+use futures_util::StreamExt;
 use zbus::zvariant::{ObjectPath, OwnedObjectPath};
 use zbus::{Connection, MatchRule, MessageStream, Proxy};
 
