@@ -199,12 +199,10 @@ pkgs.testers.runNixOSTest {
         machine.sleep(8)
         shot("first-screen")
 
-    with step("Super+Return opens a terminal"):
-        machine.send_key("meta_l-ret")
-        machine.wait_until_succeeds("pgrep -u alice -x foot", timeout=120)
-        machine.sleep(3)
-        shot("terminal")
+    def terminals(number):
+        machine.wait_until_succeeds(f"test $(pgrep -u alice -x foot | wc -l) = {number}", timeout=60)
 
+    # First, while no terminal is open: with one, Return goes to its window.
     with step("Super+Space opens the launcher, and it starts a program"):
         machine.send_key("meta_l-spc")
         until("the launcher", typing_in("posture"))
@@ -216,9 +214,15 @@ pkgs.testers.runNixOSTest {
         machine.sleep(3)
         shot("launcher-search")
         machine.send_key("ret")
-        machine.wait_until_succeeds("test $(pgrep -u alice -x foot | wc -l) = 2", timeout=60)
+        terminals(1)
         until("closed", hides("posture"))
-        machine.sleep(2)
+        machine.sleep(3)
+        shot("terminal")
+
+    with step("Super+Return opens a terminal"):
+        machine.send_key("meta_l-ret")
+        terminals(2)
+        machine.sleep(3)
         shot("two-terminals")
 
     with step("Super+F1 shows the keys"):
@@ -291,7 +295,7 @@ pkgs.testers.runNixOSTest {
 
     with step("an app that asks for the screen gets what is chosen"):
         machine.succeed(alice("${share}/bin/ask-to-share > /tmp/share.log 2>&1 &"))
-        until("the chooser", shows("posture-window-picker"), 90)
+        until("the chooser", typing_in("posture-launcher"), 90)
         machine.sleep(4)
         shot("share-chooser")
         machine.send_key("ret")
@@ -317,7 +321,7 @@ pkgs.testers.runNixOSTest {
         until("glass on the bar", lambda: (bool(glass()), "none"), 30)
         until("the bar", shows("posture-bar"))
         assert main_pid() == before, "Posture was started again"
-        machine.succeed("test $(pgrep -u alice -x foot | wc -l) = 2")
+        terminals(2)
         machine.sleep(3)
         shot("after-the-switch")
 
@@ -331,12 +335,17 @@ pkgs.testers.runNixOSTest {
         until("the question", typing_in("posture"))
         machine.sleep(3)
         shot("log-out")
+        # Once more, so that nobody closes their windows by mistake.
+        machine.send_key("ret")
+        machine.sleep(1)
+        shot("log-out-sure")
         machine.send_key("ret")
         machine.wait_until_fails("pgrep -u alice -f poise-host", timeout=120)
 
     with step("the old session still starts, with Posture"):
         log_in("S[wu]ay")
-        machine.wait_until_succeeds("pgrep -u alice -x sway", timeout=120)
+        # NixOS wraps it.
+        machine.wait_until_succeeds("pgrep -u alice -x 'sway|[.]sway-wrapped'", timeout=120)
         shell_runs()
         machine.sleep(10)
         shot("sway")
