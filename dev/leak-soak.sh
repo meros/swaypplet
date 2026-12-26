@@ -17,8 +17,13 @@
 # `GtkEntry +769`.
 #
 # Usage:
-#   dev/leak-soak.sh [--bin PATH] [--reps N] [--only NAME[,NAME…]]
+#   dev/leak-soak.sh [--bin PATH] [--reps N] [--only NAME[,NAME…]] [--split]
 #   dev/leak-soak.sh --list
+#
+# --split runs the scenarios in four groups side by side, each in a session
+# and a panel of its own. A scenario is nearly all waiting for a surface to
+# open or fade, so the run takes as long as the longest group and not as the
+# sum of them. The scenarios and their repetitions are the same.
 #
 # Exit 0: nothing grew. 1: something leaked (named on stderr). 2: harness.
 set -uo pipefail
@@ -27,6 +32,47 @@ SCENARIOS=(helm pages search launcher notify notify-low notify-replace osd keybi
            workspaces windows bluetooth)
 
 if [ "${1:-}" = --list ]; then printf '%s\n' "${SCENARIOS[@]}"; exit 0; fi
+
+# --split: about a minute a group at 10 repetitions. Every scenario must be in one.
+SPLIT=(pages search,windows helm,workspaces,launcher,keybinds
+         notify,notify-low,notify-replace,osd,bluetooth)
+if [[ " $* " == *" --split "* ]]; then
+  if [ "$(tr ' ' '\n' <<<"${SPLIT[*]//,/ }" | sort)" != "$(printf '%s\n' "${SCENARIOS[@]}" | sort)" ]; then
+    echo "--split: the groups and the scenarios differ" >&2; exit 2
+  fi
+  args=()
+  for a in "$@"; do
+    case "$a" in
+      --split) ;;
+      --only) echo "--split runs every scenario; leave out --only" >&2; exit 2 ;;
+      *) args+=("$a") ;;
+    esac
+  done
+  logs="$(mktemp -d "${TMPDIR:-/tmp}/pstr-split-XXXX")"; pids=()
+  trap 'kill "${pids[@]}" 2>/dev/null; wait; rm -rf "$logs"' EXIT
+  trap 'exit 2' INT TERM HUP
+  for i in "${!SPLIT[@]}"; do
+    "$0" "${args[@]}" --only "${SPLIT[$i]}" >"$logs/$i" 2>&1 &
+    pids+=($!)
+  done
+  status=0
+  for i in "${!pids[@]}"; do
+    wait "${pids[$i]}"; s=$?
+    cat "$logs/$i" >&2
+    # A leak (1) is said before a harness that failed (2).
+    case "$s" in
+      0) ;;
+      1) status=1 ;;
+      *) echo "group ${SPLIT[$i]}: exit $s" >&2; [ "$status" = 1 ] || status=2 ;;
+    esac
+  done
+  exit "$status"
+fi
+
+# Plain software drawing, as `nix flake check` runs this (nix/headless-session.sh):
+# it counts widgets and looks at no picture, and GL in software costs every
+# group memory and CPU.
+export WLR_RENDERER="${WLR_RENDERER:-pixman}" GSK_RENDERER="${GSK_RENDERER:-cairo}"
 
 # A session of its own: runtime directory, bus, cache and state.
 . "$(dirname "$0")/private-session.sh"
@@ -101,12 +147,24 @@ for _ in $(seq 100); do "$BIN" census >/dev/null 2>&1 && break; sleep 0.2; done
 # scenario's: read the census without it, so the first line is always the
 # total and the rest the types.
 counts() { "$BIN" census "$@" | grep -v '^grown since start:'; }
-case "$(counts 2>&1 | head -1)" in
-  *"live widgets") ;;
-  *) echo "the panel is not counting widgets: $(counts 2>&1 | head -1)" >&2; exit 2 ;;
-esac
-census() { counts 2>/dev/null | tail -n +2; }
-widgets() { counts 2>/dev/null | head -1 | cut -d' ' -f1; }
+# count FILE: the types into FILE and the total into $total, from one census.
+# Asked again while the panel is too busy to answer, and the end of the run
+# when it never does: a missing census must not read as an empty one, which
+# would show a leak that is not there or hide one that is.
+count() {
+  local try first
+  for try in $(seq 30); do
+    counts >"$WORK/census" 2>"$WORK/census.err"
+    first="$(head -1 "$WORK/census")"
+    case "$first" in
+      *" live widgets") total="${first%% *}"; tail -n +2 "$WORK/census" >"$1"; return ;;
+    esac
+    sleep 0.3
+  done
+  echo "the panel is not counting widgets: $first $(tail -n 3 "$WORK/census.err")" >&2
+  exit 2
+}
+count /dev/null
 quiet() { "$BIN" "$@" >/dev/null 2>&1; }
 
 PAGES=(:wifi :bt :disp :audio :clip :notif :power :media
@@ -158,20 +216,21 @@ after_scenario() { [ "$1" = bluetooth ] && quiet toggle; sleep 1; }
 verdict() { awk -v k="$1" '$1 == k { sub(/^[a-z]+ /, ""); printf "%s%s", n++ ? ", " : "", $0 }'; }
 
 leaked=0
-printf '%-15s %8s %8s  %s\n' scenario before after grew >&2
+printf '%-15s %8s %8s %5s  %s\n' scenario before after secs grew >&2
 for s in "${SCENARIOS[@]}"; do
   if [ -n "$ONLY" ] && ! [[ ",$ONLY," == *",$s,"* ]]; then continue; fi
+  t0=$SECONDS
   before_scenario "$s"
   # Warm up first: the first time anything opens it builds what it keeps.
   step "$s"; step "$s"; sleep 1
-  census > "$WORK/before"; wb=$(widgets)
+  count "$WORK/before"; wb=$total
   half=$(( REPS / 2 ))
   for _ in $(seq "$half"); do step "$s"; done
   sleep 2  # let exits finish their fades and be dropped
-  census > "$WORK/mid"
+  count "$WORK/mid"
   for _ in $(seq $(( REPS - half ))); do step "$s"; done
   sleep 2
-  census > "$WORK/after"; wa=$(widgets)
+  count "$WORK/after"; wa=$total
   after_scenario "$s"
   # A leak grows with every repetition, so in each half too, by at least a
   # quarter of what it needs over the whole run. A list that fills or
@@ -192,12 +251,12 @@ for s in "${SCENARIOS[@]}"; do
   # the total flat, at 10 repetitions).
   if [ -n "$grew" ] && [ $(( (wa - wb) * 2 )) -lt "$REPS" ]; then
     grew="${grew%, } (total flat: churn, not counted)"
-    printf '%-15s %8s %8s  %s\n' "$s" "$wb" "$wa" "$grew" >&2
+    printf '%-15s %8s %8s %5s  %s\n' "$s" "$wb" "$wa" "$((SECONDS - t0))" "$grew" >&2
     continue
   fi
-  printf '%-15s %8s %8s  %s\n' "$s" "$wb" "$wa" "${grew%, }" >&2
+  printf '%-15s %8s %8s %5s  %s\n' "$s" "$wb" "$wa" "$((SECONDS - t0))" "${grew%, }" >&2
   [ -n "$step_note" ] &&
-    printf '%-15s %8s %8s  %s\n' "" "" "" "$step_note (one half only: a step, not counted)" >&2
+    printf '%-15s %8s %8s %5s  %s\n' "" "" "" "" "$step_note (one half only: a step, not counted)" >&2
   [ -n "$grew" ] && leaked=1
 done
 

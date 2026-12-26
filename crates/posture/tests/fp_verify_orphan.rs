@@ -35,7 +35,8 @@ fn start(name: &str, write: OwnedFd) -> (Reaped, UnixListener) {
     let _ = std::fs::remove_file(&sock);
     let bus = UnixListener::bind(&sock).expect("bind the scripted bus");
     let fd = write.as_raw_fd();
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_posture"));
+    let mut cmd =
+        Command::new(std::env::var_os("CARGO_BIN_EXE_posture").expect("run through cargo"));
     // Leaves the home of whoever runs the tests alone (paths::adopt_former_name).
     cmd.env("PSTR_SESSION", "test");
     cmd.args(["fp-verify", "nobody"])

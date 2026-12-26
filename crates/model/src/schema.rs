@@ -2524,7 +2524,8 @@ mod tests {
     #[test]
     #[ignore]
     fn write_settings_defaults() {
-        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/data/settings-defaults.json");
+        let dir = std::env::var("CARGO_MANIFEST_DIR").expect("run through cargo");
+        let path = format!("{dir}/data/settings-defaults.json");
         std::fs::write(path, defaults_json()).unwrap();
     }
 }
