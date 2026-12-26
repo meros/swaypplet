@@ -1,5 +1,6 @@
-# What takes longer than a pull request should wait: the Nix package, and the
-# leak soak against it (docs/LEAKS.md). Runs on main, and by hand on any branch.
+# What takes longer than a pull request should wait: the Nix package, the
+# leak soak against it (docs/LEAKS.md), and a computer that installs Posture
+# as docs/INSTALL.md says. Runs on main, and by hand on any branch.
 name: Main
 
 on:
@@ -27,3 +28,6 @@ jobs:
         run: nix build --print-build-logs .#posture
       - name: Leak soak
         run: nix build --print-build-logs .#checks.x86_64-linux.soak
+      - name: Install test
+        if: ${{ !cancelled() }}
+        run: nix build --print-build-logs .#install-test
