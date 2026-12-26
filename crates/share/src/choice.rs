@@ -7,17 +7,15 @@
 //! moving on to a neighbour somebody was about to press Enter on.
 
 /// One row of the list.
-///
-/// A window that may not be shared (Poise's private windows, to come) gets
-/// its mark here, beside `gone`: `refresh` keeps it in the list, and `step`,
-/// `select` and `filter` pass it by, so it can be seen and never answered.
-/// `Facts::detail` says why, and nothing of it is captured, because only the
-/// selected item is.
 pub struct Item {
     /// What the filter looks in.
     pub words: String,
     /// The window closed while the chooser was up.
     pub gone: bool,
+    /// The compositor keeps the window out of shares. It stays in the list,
+    /// so that one sees why it cannot be picked, and is never selected:
+    /// `step`, `select` and `filter` pass it by.
+    pub private: bool,
 }
 
 pub struct Choice {
@@ -57,7 +55,14 @@ impl Choice {
     pub fn filter(&mut self, query: &str) {
         self.query = query.to_string();
         self.refresh();
-        self.selected = self.visible.first().copied();
+        let first = self.open().next();
+        self.selected = first;
+    }
+
+    /// The shown items that may be picked.
+    fn open(&self) -> impl DoubleEndedIterator<Item = usize> {
+        let shown = self.visible.iter().copied();
+        shown.filter(|v| !self.items[*v].private)
     }
 
     fn refresh(&mut self) {
@@ -81,24 +86,25 @@ impl Choice {
     /// Move `delta` items, around both ends. With nothing selected, to the
     /// first or the last.
     pub fn step(&mut self, delta: i32) {
-        let len = self.visible.len() as i32;
+        let open: Vec<usize> = self.open().collect();
+        let len = open.len() as i32;
         if len == 0 {
             return;
         }
         let at = self
             .selected
-            .and_then(|s| self.visible.iter().position(|v| *v == s));
+            .and_then(|s| open.iter().position(|v| *v == s));
         let next = match at {
             Some(at) => (at as i32 + delta).rem_euclid(len),
             None if delta > 0 => 0,
             None => len - 1,
         };
-        self.selected = Some(self.visible[next as usize]);
+        self.selected = Some(open[next as usize]);
     }
 
-    /// Select `item`, if it is shown.
+    /// Select `item`, if it is shown and may be picked.
     pub fn select(&mut self, item: usize) {
-        if self.visible.contains(&item) {
+        if self.visible.contains(&item) && !self.items[item].private {
             self.selected = Some(item);
         }
     }
@@ -114,6 +120,15 @@ impl Choice {
         self.items[item].gone = true;
         self.visible.retain(|v| *v != item);
         if self.selected == Some(item) {
+            self.selected = None;
+        }
+    }
+
+    /// The window became private, or is so no more. One that was selected is
+    /// not any longer.
+    pub fn set_private(&mut self, item: usize, private: bool) {
+        self.items[item].private = private;
+        if private && self.selected == Some(item) {
             self.selected = None;
         }
     }
@@ -134,6 +149,7 @@ mod tests {
                 .map(|w| Item {
                     words: w.to_string(),
                     gone: false,
+                    private: false,
                 })
                 .collect(),
         )
@@ -183,6 +199,27 @@ mod tests {
         c.step(-1);
         assert_eq!(c.selected(), Some(2));
         c.step(1);
+        assert_eq!(c.selected(), Some(0));
+    }
+
+    #[test]
+    fn a_private_window_is_listed_and_never_selected() {
+        let mut c = choice(&["a", "b", "c"]);
+        c.set_private(0, true);
+        assert_eq!(c.selected(), None);
+        c.filter("");
+        assert_eq!((c.visible(), c.selected()), (&[0, 1, 2][..], Some(1)));
+        c.step(-1);
+        assert_eq!(c.selected(), Some(2));
+        c.step(1);
+        c.select(0);
+        assert_eq!(c.selected(), Some(1));
+        c.filter("a");
+        assert_eq!((c.visible(), c.selected()), (&[0][..], None));
+        c.step(1);
+        assert_eq!(c.selected(), None);
+        c.set_private(0, false);
+        c.select(0);
         assert_eq!(c.selected(), Some(0));
     }
 
