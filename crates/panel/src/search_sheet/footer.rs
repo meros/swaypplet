@@ -13,7 +13,7 @@ use super::tray::{INHIBITOR_DURATIONS, TrayWidget};
 pub(super) fn sync_footer(inner: &Rc<SearchSheetInner>) {
     let s = inner.state.borrow();
     if s.alt_held {
-        ui::set_search_footer_hints(&inner.card, &[("Alt+1–9", "Direct fire")], "Alt held");
+        ui::set_search_footer_hints(&inner.card, &[("Alt+1–9", "Open that row")], "Alt held");
         return;
     }
 
@@ -44,7 +44,7 @@ pub(super) fn sync_footer(inner: &Rc<SearchSheetInner>) {
                 ui::set_search_footer_hints(
                     &inner.card,
                     &[
-                        ("↵", "Focus window"),
+                        ("↵", "Go to window"),
                         ("←/→", "Pick window"),
                         ("Esc", "Back"),
                     ],
@@ -54,7 +54,7 @@ pub(super) fn sync_footer(inner: &Rc<SearchSheetInner>) {
             TrayWidget::Slider { .. } => {
                 ui::set_search_footer_hints(
                     &inner.card,
-                    &[("←/→", "Adjust"), ("⇧←/→", "Coarse"), ("Esc", "Back")],
+                    &[("←/→", "Adjust"), ("⇧←/→", "Bigger steps"), ("Esc", "Back")],
                     &count_str,
                 );
             }
@@ -78,7 +78,7 @@ pub(super) fn sync_footer(inner: &Rc<SearchSheetInner>) {
     if item.provider == WINDOW_PROVIDER {
         ui::set_search_footer_hints(
             &inner.card,
-            &[("↵", "Focus window"), ("Tab", "CinemaScope")],
+            &[("↵", "Go to window"), ("Tab", "Show windows")],
             &count_str,
         );
     } else if item.provider == "desktopapplications" {
@@ -87,7 +87,7 @@ pub(super) fn sync_footer(inner: &Rc<SearchSheetInner>) {
                 &inner.card,
                 &[
                     ("↵", "Launch new"),
-                    ("Tab", "CinemaScope"),
+                    ("Tab", "Its windows"),
                     ("→", "Pick window"),
                 ],
                 &count_str,
@@ -112,13 +112,13 @@ pub(super) fn sync_footer(inner: &Rc<SearchSheetInner>) {
             if (inner.host.is_armed)(&item.identifier) {
                 ui::set_search_footer_hints(
                     &inner.card,
-                    &[("↵", "Confirm now"), ("Esc", "Disarm")],
+                    &[("↵", item.text.as_str()), ("Esc", "Cancel")],
                     &count_str,
                 );
             } else {
                 ui::set_search_footer_hints(
                     &inner.card,
-                    &[("↵ ×2", "Confirm"), ("Esc", "Cancel")],
+                    &[("↵ ×2", item.text.as_str()), ("Esc", "Cancel")],
                     &count_str,
                 );
             }
@@ -135,21 +135,21 @@ pub(super) fn sync_footer(inner: &Rc<SearchSheetInner>) {
                 ControlKind::Toggle => {
                     ui::set_search_footer_hints(
                         &inner.card,
-                        &[("↵", "Toggle in place"), ("⇧↵", "Open Settings")],
+                        &[("↵", "Toggle"), ("⇧↵", "Open Settings")],
                         &count_str,
                     );
                 }
                 ControlKind::Segmented { choices } if is_compact_segmented(choices) => {
                     ui::set_search_footer_hints(
                         &inner.card,
-                        &[("↵", "Cycle"), ("⇧↵", "Open Settings")],
+                        &[("↵", "Next choice"), ("⇧↵", "Open Settings")],
                         &count_str,
                     );
                 }
                 ControlKind::Slider { .. } => {
                     ui::set_search_footer_hints(
                         &inner.card,
-                        &[("→", "Scrub live"), ("⇧↵", "Open Settings")],
+                        &[("→", "Adjust"), ("⇧↵", "Open Settings")],
                         &count_str,
                     );
                 }

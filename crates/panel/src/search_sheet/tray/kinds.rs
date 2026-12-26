@@ -143,7 +143,7 @@ fn populate_app_windows_tray(
         format!("{n} Open Windows")
     };
     let hint = ui::text(
-        "→ jump to one · Tab for 16:9 CinemaScope",
+        "→ pick one · Tab shows them large",
         Text::Caption,
         Tone::Faint,
     );
@@ -380,7 +380,7 @@ pub(super) fn destructive(inner: &Rc<SearchSheetInner>, item: &SearchResult, key
     lbl.set_wrap(true);
     head.append(&lbl);
     if armed {
-        head.append(&ui::search_pill("Esc disarms", SearchPillTone::Warning));
+        head.append(&ui::search_pill("Esc cancels", SearchPillTone::Warning));
     }
     inner.card.tray.append(&head);
 

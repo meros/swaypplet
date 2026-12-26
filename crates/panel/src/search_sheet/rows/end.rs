@@ -15,7 +15,7 @@ use crate::search_sheet::controls::{
 };
 use crate::search_sheet::format::{is_compact_segmented, parse_color};
 
-use super::{RowControl, setting_badge, switch_tone};
+use super::{RowControl, has_icon, setting_badge, switch_tone};
 
 /// Live thumbnail dimensions for `WINDOW_PROVIDER` rows (`100×56`, exact 16:9).
 const WINDOW_THUMB_W: i32 = 100;
@@ -25,9 +25,21 @@ const WINDOW_THUMB_H: i32 = 56;
 pub(super) fn window(end: &gtk4::Box, result: &SearchResult) -> Option<(String, LivePicture)> {
     let picture = LivePicture::new();
     picture.set_size_request(WINDOW_THUMB_W, WINDOW_THUMB_H);
-    picture.set_valign(gtk4::Align::Center);
-    ui::thumb::adopt(&picture);
-    end.append(&picture);
+    // The app's icon until there is a picture, and for good where there are
+    // none: a computer without 3D graphics.
+    let ground = ui::thumb();
+    ground.set_size_request(WINDOW_THUMB_W, WINDOW_THUMB_H);
+    if has_icon(&result.icon) {
+        let icon = gtk4::Image::from_icon_name(&result.icon);
+        icon.set_pixel_size(24);
+        icon.set_hexpand(true);
+        ground.append(&icon);
+    }
+    let frame = gtk4::Overlay::new();
+    frame.set_valign(gtk4::Align::Center);
+    frame.set_child(Some(&ground));
+    frame.add_overlay(&picture);
+    end.append(&frame);
     let id = result.identifier.split_whitespace().nth(1)?;
     Some((id.to_string(), picture))
 }
@@ -211,7 +223,7 @@ pub(super) fn clipboard(end: &gtk4::Box, result: &SearchResult) {
 
 /// A log out, restart or shut down that the next Enter runs.
 pub(super) fn armed(end: &gtk4::Box) {
-    end.append(&ui::search_pill("Armed", SearchPillTone::Danger));
+    end.append(&ui::search_pill("Are you sure?", SearchPillTone::Danger));
 }
 
 /// Everything else: where the result comes from.

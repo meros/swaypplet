@@ -297,6 +297,14 @@ fn subtitle(result: &SearchResult) -> &str {
     }
 }
 
+/// Whether the icon theme has `name`.
+fn has_icon(name: &str) -> bool {
+    !name.is_empty()
+        && !name.contains('/')
+        && gtk4::gdk::Display::default()
+            .is_some_and(|d| gtk4::IconTheme::for_display(&d).has_icon(name))
+}
+
 /// The app's own icon where the theme has one, otherwise a glyph on a disc.
 /// `switch` is a quick switch's state and glyph.
 fn medallion(
@@ -305,11 +313,7 @@ fn medallion(
     destructive: bool,
     running: bool,
 ) -> gtk4::Overlay {
-    if !result.icon.is_empty()
-        && !result.icon.contains('/')
-        && let Some(display) = gtk4::gdk::Display::default()
-        && gtk4::IconTheme::for_display(&display).has_icon(&result.icon)
-    {
+    if has_icon(&result.icon) {
         let icon = gtk4::Image::builder()
             .icon_name(&result.icon)
             .pixel_size(24)
